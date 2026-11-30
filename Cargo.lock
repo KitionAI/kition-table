@@ -1201,7 +1201,7 @@ dependencies = [
 [[package]]
 name = "kition-tessera-icons"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-tessera?rev=832f61a5e4b4ac1a5083620bfdeeb92a86560694#832f61a5e4b4ac1a5083620bfdeeb92a86560694"
+source = "git+https://github.com/KitionAI/kition-tessera?rev=94c2adb3e9387393848dc03770fd3daca9702ecf#94c2adb3e9387393848dc03770fd3daca9702ecf"
 
 [[package]]
 name = "kition-time"

@@ -37,7 +37,7 @@ kition-kits = { git = "https://github.com/KitionAI/kition-sdk", rev = "e9413ec84
 kition-env = { git = "https://github.com/KitionAI/kition-sdk", rev = "e9413ec84aa7672942d9da2cbad1b76dda3d31ce" }
 
 # Tessera's icons (the editor's own), as SVG path data the picture strokes; pinned by commit.
-kition-tessera-icons = { git = "https://github.com/KitionAI/kition-tessera", rev = "832f61a5e4b4ac1a5083620bfdeeb92a86560694" }
+kition-tessera-icons = { git = "https://github.com/KitionAI/kition-tessera", rev = "94c2adb3e9387393848dc03770fd3daca9702ecf" }
 
 # foundation
 base64 = "0.22"
