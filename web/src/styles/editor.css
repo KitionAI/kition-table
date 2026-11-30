@@ -1,0 +1,839 @@
+/* The table editor's component classes (`.data-*`, the skeleton, the disclosure),
+   only the rules whose classes the editor and its UI primitives use. */
+/* The keyboard focus ring for the registry primitives: the project ring color
+   with a background gap, instead of the platform's accent-colored outline. */
+@layer utilities {
+  .focus-ring:focus-visible {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--ring);
+  }
+  .no-focus-ring:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+}
+
+@layer components {
+
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    border-radius: 0.375rem;
+    background-color: var(--muted);
+  }
+  .skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--foreground) 6%, transparent),
+      transparent
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.6s ease-in-out infinite;
+  }
+
+  .workspace-pane-spinner {
+    @apply size-6 animate-spin rounded-full border-2 border-input border-t-primary;
+  }
+
+  .dark img.media,
+  .dark [data-media],
+  .dark .data-inline-gallery .kui-gallery-cover img,
+  .dark .data-inline-gallery .kui-gallery-cover canvas,
+  .dark .data-inline-attachment-thumb-button img {
+    outline: 1px solid hsl(0 0% 100% / 0.08);
+    outline-offset: -1px;
+    background: var(--muted);
+  }
+
+  .data-inline-shell {
+    @apply relative flex h-full min-h-0 overflow-hidden bg-card text-foreground dark:bg-background dark:text-foreground;
+  }
+
+  .data-inline-editor {
+    @apply relative flex h-full min-w-0 flex-1 flex-col bg-card px-1.5 py-0 dark:bg-background;
+  }
+
+  .data-inline-topbar {
+    @apply flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border px-3 dark:border-border;
+  }
+
+  .data-inline-header-left {
+    @apply flex min-w-0 flex-1 items-center gap-2;
+  }
+
+  .data-inline-search {
+    @apply w-56 min-w-28 shrink;
+  }
+
+  /* The views' tab row (Tessera's Tabs, navigation, 2xs): it shrinks and scrolls before the add-view button goes. */
+  .data-inline-view-tabs.kui-tabs {
+    @apply min-w-0 shrink;
+  }
+
+  .data-inline-view-tabs .kui-tabs-list {
+    scrollbar-width: none;
+  }
+
+  .data-inline-view-tabs .kui-tabs-list::-webkit-scrollbar {
+    display: none;
+  }
+
+  .data-inline-add-view {
+    @apply relative shrink-0;
+  }
+
+  .data-inline-property-bar {
+    @apply relative z-20 flex min-h-11 shrink-0 items-center gap-1 overflow-visible border-b border-border px-3 py-1.5 dark:border-border;
+    container-type: inline-size;
+  }
+
+  /* A narrow bar (a kit pane beside a host's sidebar) shows its controls as icons, named by their
+     title and aria-label, so "Search records" stays in view without the bar scrolling. */
+  @container (max-width: 880px) {
+    .data-inline-toolbar-group-label {
+      display: none;
+    }
+  }
+
+  /* The toolbar's panel buttons (ToolbarPopover) are Tessera ghost Buttons; app.css draws the
+     ones whose setting is in use in the primary tint. */
+  .data-inline-toolbar-group {
+    @apply text-foreground transition-colors dark:text-muted-foreground;
+  }
+
+  .data-inline-toolbar-group.is-active {
+    @apply shadow-sm ring-1 ring-black/5 dark:ring-white/10;
+  }
+
+  .data-inline-toolbar-group.is-open {
+    @apply ring-2 ring-ring/20;
+  }
+
+  .data-inline-toolbar-group span {
+    @apply min-w-0 truncate;
+  }
+
+  .data-inline-toolbar-popover {
+    @apply relative shrink-0;
+  }
+
+  /* A toolbar button's panel: Tessera's AnchoredPanel (its look, placed under the button, drawn at
+     the end of the page), at Table's widths. */
+  .data-inline-toolbar-menu {
+    @apply w-[340px] max-w-[calc(100vw-2rem)];
+  }
+
+  .data-inline-toolbar-menu--filter {
+    @apply w-[600px];
+  }
+
+  .data-inline-toolbar-menu--rules {
+    @apply w-[420px];
+  }
+
+  .data-inline-toolbar-menu-head {
+    @apply mb-3 flex items-center justify-between gap-3 text-sm;
+  }
+
+  .data-inline-toolbar-menu-head strong {
+    @apply truncate font-semibold;
+  }
+
+  .data-inline-sort-list {
+    @apply flex flex-col gap-2;
+  }
+
+  .data-inline-sort-row {
+    @apply grid grid-cols-[auto_minmax(0,1fr)_minmax(8.5rem,10.5rem)_auto] items-center gap-2;
+  }
+
+  .data-inline-sort-handle {
+    @apply inline-flex size-6 cursor-grab items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground active:cursor-grabbing;
+  }
+
+  .data-inline-sort-field {
+    @apply w-full min-w-0;
+  }
+
+  .data-inline-sort-add-link {
+    @apply mt-2;
+  }
+
+  .data-inline-sort-direction {
+    @apply !w-full min-w-0;
+  }
+
+  .data-inline-toolbar-form {
+    @apply grid gap-2;
+  }
+
+  .data-inline-toolbar-hint {
+    @apply rounded-md bg-muted/70 px-2 py-1.5 text-xs leading-5 text-muted-foreground;
+  }
+
+  .data-inline-filter-group {
+    @apply grid gap-2 rounded-md;
+  }
+
+  .data-inline-filter-group--nested {
+    @apply mt-1 border border-dashed border-border bg-muted/30 p-2;
+  }
+
+  .data-inline-filter-group-head {
+    @apply flex items-center gap-2;
+  }
+
+  .data-inline-filter-children {
+    @apply grid gap-2;
+  }
+
+  .data-inline-filter-actions {
+    @apply flex items-center gap-2 pt-1;
+  }
+
+  .data-inline-filter-popover {
+    @apply flex flex-col gap-2;
+  }
+
+  .data-inline-filter-conjunction {
+    @apply relative inline-flex;
+  }
+
+  .data-inline-filter-condition {
+    @apply grid items-center gap-2 grid-cols-[160px_110px_1fr_28px];
+  }
+
+  .data-inline-filter-cell {
+    @apply relative flex min-w-0;
+  }
+
+  .data-inline-filter-cell-button.kui-button {
+    @apply w-full min-w-0 justify-start gap-1 px-2 text-left;
+  }
+
+  .data-inline-filter-cell-button.is-placeholder {
+    @apply text-muted-foreground;
+  }
+
+  .data-inline-filter-cell-label {
+    @apply flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap;
+  }
+
+  /* A condition's value cell, and the option pickers' box in it: the box fills the cell, so a
+     picker's button is as wide as the cell (as the field and operator pickers are in theirs). */
+  .data-inline-filter-value {
+    @apply flex min-w-0 flex-1;
+  }
+
+  .data-inline-filter-value-input {
+    @apply h-8 w-full;
+  }
+
+  .data-inline-filter-value-checkbox {
+    @apply inline-flex items-center gap-2 text-sm;
+  }
+
+  .data-inline-filter-choice-dot {
+    @apply inline-block w-2 h-2 rounded-full bg-muted;
+  }
+
+  /* The column colour's dot before its name (the field settings' colour Select). */
+  .data-inline-tone-dot {
+    @apply inline-block size-3 rounded-full border border-border;
+  }
+
+  .data-inline-filter-chip-list {
+    @apply inline-flex flex-1 min-w-0 flex-wrap gap-1;
+  }
+
+  .data-inline-filter-chip {
+    @apply inline-flex items-center gap-1 rounded-full bg-muted px-1.5 text-xs leading-5;
+  }
+
+  .data-inline-filter-chip-remove {
+    @apply inline-flex cursor-pointer opacity-70 hover:opacity-100;
+  }
+
+  .data-inline-check-list {
+    @apply grid max-h-64 gap-1 overflow-auto pr-1;
+  }
+
+  .data-inline-check-list label {
+    @apply grid cursor-pointer grid-cols-[16px_1fr_auto] items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted;
+  }
+
+  .data-inline-check-list small {
+    @apply text-kui-2xs uppercase text-muted-foreground;
+  }
+
+  .data-inline-field-config-search {
+    @apply mb-2 flex items-center gap-2;
+  }
+
+  .data-inline-field-config-list {
+    @apply grid max-h-72 gap-0.5 overflow-auto pr-1;
+  }
+
+  .data-inline-field-config-empty {
+    @apply px-2 py-6 text-center text-xs text-muted-foreground;
+  }
+
+  .data-inline-field-config-row {
+    @apply grid cursor-pointer grid-cols-[20px_1fr_auto] items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none hover:bg-muted focus-visible:bg-muted;
+  }
+
+  .data-inline-field-config-icon {
+    @apply inline-flex size-5 items-center justify-center text-muted-foreground;
+  }
+
+  .data-inline-field-config-icon .data-inline-field-type-aa {
+    @apply text-kui-xs font-semibold leading-none;
+  }
+
+  .data-inline-field-config-title {
+    @apply min-w-0 truncate;
+  }
+
+  .data-inline-field-config-actions {
+    @apply inline-flex shrink-0 items-center gap-0.5;
+  }
+
+  .data-inline-field-config-lock {
+    @apply inline-flex size-6 items-center justify-center text-muted-foreground;
+  }
+
+  .data-inline-field-config-add.kui-button {
+    @apply mt-2 w-full justify-start;
+  }
+
+  .data-inline-property-divider {
+    @apply mx-1 h-5 w-px shrink-0 bg-border;
+  }
+
+  .data-inline-toolbar-spacer {
+    @apply min-w-4 flex-1;
+  }
+
+  .data-inline-add-record-button {
+
+    @apply h-8 shrink-0 gap-2 rounded-md px-3 text-sm shadow-none;
+  }
+
+  .data-inline-danger-button {
+    @apply h-8 shrink-0 gap-2 rounded-md border-transparent bg-transparent px-2 text-sm shadow-none hover:bg-muted dark:hover:bg-muted;
+  }
+
+  .data-inline-toolbar-divider {
+    @apply mx-1 hidden h-5 w-px shrink-0 bg-border sm:block;
+  }
+
+  .data-inline-grid-canvas {
+    @apply min-h-0 flex-1 overflow-hidden bg-card dark:bg-background;
+  }
+
+  .data-inline-grid {
+    width: max(100%, var(--data-inline-grid-min-width, 1100px));
+    min-width: var(--data-inline-grid-min-width, 1100px);
+    @apply border-separate border-spacing-0 text-sm;
+  }
+
+  .data-inline-grid th,
+  .data-inline-grid td {
+    @apply h-10 border-b border-r border-border px-2 align-middle dark:border-border;
+  }
+
+  .data-inline-grid th:last-child,
+  .data-inline-grid td:last-child {
+    @apply border-r-0;
+  }
+
+  .data-inline-grid th {
+    @apply sticky top-0 z-10 h-8 bg-surface-soft px-2 text-left text-kui-md font-normal text-muted-foreground shadow-[inset_0_-1px_0_rgba(15,23,42,0.08)] dark:bg-muted dark:text-muted-foreground;
+  }
+
+  .data-inline-grid tr:hover td {
+    @apply bg-primary/5 dark:bg-primary/10;
+  }
+
+  .data-inline-grid tr.is-dragging td {
+    @apply bg-primary/10 opacity-50 dark:bg-primary/20;
+  }
+
+  .data-inline-field-type-aa {
+    @apply text-xs font-semibold text-muted-foreground;
+  }
+
+  .data-inline-cell-input {
+    @apply h-8 w-full min-w-0 appearance-none rounded-none border-0 bg-transparent px-2 shadow-none outline-none ring-0 transition-colors focus:border-0 focus:bg-transparent focus:shadow-none focus:outline-none focus:ring-0;
+  }
+
+  .data-inline-cell-input:focus,
+  .data-inline-cell-input:focus-visible {
+    box-shadow: none;
+    outline: none;
+  }
+
+  .data-inline-url-cell {
+    @apply flex w-full min-w-0 items-center gap-1;
+  }
+
+  .data-inline-url-cell .data-inline-cell-input {
+    @apply flex-1 min-w-0;
+  }
+
+  .data-inline-url-link {
+    @apply mr-1 grid size-6 shrink-0 place-items-center rounded-sm text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:bg-muted/60 focus-visible:text-foreground;
+  }
+
+  .data-inline-url-display {
+    @apply truncate text-sky-600 underline-offset-2 hover:underline dark:text-sky-400;
+  }
+
+  .data-inline-ai-cell {
+    @apply relative flex min-w-0 items-center gap-2;
+  }
+
+  .data-inline-ai-cell-error {
+    @apply inline-flex items-center gap-1 text-xs text-destructive;
+  }
+
+  .data-inline-ai-cell-pending {
+    @apply inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-xs text-primary dark:bg-primary/20;
+  }
+
+  .data-inline-ai-cell-empty {
+    @apply text-xs text-muted-foreground;
+  }
+
+  .data-inline-ai-cell-regenerate {
+    @apply inline-flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition hover:bg-muted hover:text-foreground group-hover:opacity-100;
+  }
+
+  .data-inline-ai-cell:hover .data-inline-ai-cell-regenerate {
+    @apply opacity-100;
+  }
+
+  .data-inline-attachment-cell {
+    @apply flex min-h-8 min-w-[220px] items-center gap-2 rounded-md border border-transparent bg-transparent px-1 py-1 outline-none transition-colors focus-within:border-ring focus-within:bg-background focus-within:ring-2 focus-within:ring-ring/20;
+  }
+
+  .data-inline-rating-cell {
+    @apply inline-flex items-center gap-0.5;
+  }
+
+  .data-inline-rating-step {
+    @apply inline-flex h-5 w-5 items-center justify-center rounded-sm text-muted-foreground hover:text-amber-500 disabled:cursor-default disabled:hover:text-muted-foreground/40;
+  }
+
+  .data-inline-button-cell {
+    @apply inline-flex h-7 items-center rounded-md border border-border bg-card px-2 text-xs font-medium text-foreground shadow-sm transition-colors hover:bg-muted dark:bg-background;
+  }
+
+  .data-inline-readonly-cell {
+    @apply inline-flex min-h-7 items-center truncate text-sm text-foreground;
+  }
+
+  .data-inline-user-chip {
+    @apply inline-flex h-6 items-center gap-1 rounded-full border border-border bg-muted/60 px-2 text-xs text-foreground;
+  }
+
+  .data-inline-link-chips,
+  .data-inline-user-chips {
+    @apply inline-flex flex-wrap items-center gap-1;
+  }
+
+  .data-inline-link-chip {
+    @apply inline-flex h-6 items-center gap-1 rounded-full border border-border bg-primary/10 px-2 text-xs text-foreground;
+  }
+
+  .data-inline-link-editor {
+    @apply flex flex-col gap-1 min-w-[220px];
+  }
+
+  .data-inline-link-chip-row {
+    @apply flex flex-wrap items-center gap-1;
+  }
+
+  .data-inline-link-chip-remove {
+    @apply inline-flex h-4 w-4 items-center justify-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive;
+  }
+
+  .data-inline-link-add {
+    @apply inline-flex h-6 w-6 items-center justify-center rounded-full border border-dashed border-border bg-transparent text-muted-foreground hover:border-ring hover:text-foreground;
+  }
+
+  .data-inline-link-picker {
+    @apply rounded-md border border-border bg-popover p-1 shadow-md;
+  }
+
+  .data-inline-link-picker-list {
+    @apply mt-1 flex max-h-48 flex-col overflow-y-auto;
+  }
+
+  .data-inline-link-picker-row {
+    @apply inline-flex items-center justify-between gap-2 rounded-sm px-2 py-1 text-left text-sm hover:bg-muted;
+  }
+
+  .data-inline-link-picker-row.is-selected {
+    @apply bg-primary/10 text-primary;
+  }
+
+  .data-inline-link-picker-empty {
+    @apply flex items-center justify-center px-2 py-3 text-xs text-muted-foreground;
+  }
+
+  .data-inline-attachment-cell.is-uploading {
+    @apply opacity-80;
+  }
+
+  .data-inline-attachment-list {
+    @apply flex min-w-0 flex-1 flex-wrap items-center gap-1;
+  }
+
+  .data-inline-attachment-chip {
+    @apply inline-flex h-7 max-w-[180px] items-center gap-1.5 rounded-md border border-border bg-card px-1.5 text-xs text-foreground shadow-sm dark:border-border dark:bg-background dark:text-foreground;
+  }
+
+  .data-inline-attachment-chip.is-previewable {
+    @apply cursor-zoom-in hover:border-primary/30 hover:bg-primary/10 focus:outline-none focus:ring-2 focus:ring-primary/20 dark:hover:border-primary/40 dark:hover:bg-primary/20;
+  }
+
+  .data-inline-attachment-thumb-button {
+    @apply grid size-5 shrink-0 place-items-center overflow-hidden rounded-sm border border-transparent;
+  }
+
+  .data-inline-attachment-thumb-button img {
+    @apply size-full object-cover;
+  }
+
+  .data-inline-attachment-chip > span {
+    @apply min-w-0 truncate;
+  }
+
+  .data-inline-attachment-remove {
+    @apply ml-0.5 grid size-4 shrink-0 place-items-center rounded-sm text-subtle-foreground hover:bg-muted hover:text-foreground dark:hover:bg-accent dark:hover:text-foreground;
+  }
+
+  .data-inline-attachment-empty {
+    @apply px-1 text-xs text-muted-foreground;
+  }
+
+  .data-inline-attachment-add {
+    @apply grid size-7 shrink-0 place-items-center rounded-md border border-border bg-card text-muted-foreground hover:border-primary/30 hover:text-primary disabled:cursor-not-allowed disabled:opacity-50 dark:border-border dark:bg-background dark:text-subtle-foreground dark:hover:border-primary/40 dark:hover:text-primary-foreground;
+  }
+
+  .data-inline-attachment-error {
+    @apply max-w-[160px] truncate text-xs text-rose-600 dark:text-rose-300;
+  }
+
+  .data-inline-state {
+    @apply flex h-full items-center justify-center gap-2 text-sm text-muted-foreground;
+  }
+
+  .data-inline-footer {
+    @apply flex h-9 shrink-0 items-center justify-between gap-3 text-xs text-muted-foreground dark:text-subtle-foreground;
+  }
+
+  .data-inline-aggregates {
+    @apply flex min-w-0 flex-1 items-center justify-center gap-2 overflow-hidden;
+  }
+
+  .data-inline-aggregates span {
+    @apply truncate rounded-md bg-muted px-2 py-1 text-muted-foreground dark:bg-muted dark:text-muted-foreground;
+  }
+
+  .data-inline-select-pill {
+    @apply inline-flex max-w-full items-center rounded-md px-2 py-0.5 text-xs font-medium;
+  }
+
+  .data-inline-multi-pills {
+    @apply flex flex-wrap gap-1;
+  }
+
+  .data-inline-choice-editor {
+    @apply grid gap-2 rounded-xl border border-border bg-secondary/70 p-3 dark:border-border dark:bg-muted/60;
+  }
+
+  .data-inline-choice-editor-head {
+    @apply flex items-center justify-between gap-3 text-sm;
+  }
+
+  .data-inline-choice-list {
+    @apply grid gap-2;
+  }
+
+  .data-inline-choice-row {
+    @apply grid grid-cols-[16px_28px_minmax(0,1fr)_28px] items-center gap-2;
+  }
+
+  .data-inline-kanban {
+    @apply grid min-h-0 flex-1 auto-cols-[280px] grid-flow-col gap-4 overflow-x-auto overflow-y-hidden py-4 pr-4;
+    scrollbar-width: thin;
+  }
+
+  .data-inline-kanban-column {
+    @apply flex min-h-0 flex-col rounded-xl border border-border bg-secondary/70 dark:border-border dark:bg-muted/70;
+  }
+
+  .data-inline-kanban-column.is-drop-target {
+    @apply border-primary/30 bg-primary/10 ring-2 ring-primary/15 dark:border-primary/40 dark:bg-primary/20 dark:ring-primary/20;
+  }
+
+  .data-inline-kanban-column header {
+    @apply flex h-11 shrink-0 items-center justify-between border-b border-border px-3 text-sm font-medium dark:border-border;
+  }
+
+  .data-inline-kanban-cards {
+    @apply flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-2;
+  }
+
+  .data-inline-kanban-card {
+    @apply cursor-pointer rounded-xl border border-border bg-card p-3 shadow-sm transition hover:border-primary/30 hover:shadow-md dark:border-border dark:bg-background dark:hover:border-primary/40;
+  }
+
+  .data-inline-kanban-card.is-draggable {
+    @apply cursor-grab active:cursor-grabbing;
+  }
+
+  .data-inline-kanban-card.is-dragging {
+    @apply opacity-60 ring-2 ring-primary/15 dark:ring-primary/20;
+  }
+
+  .data-inline-kanban-card.is-drag-over {
+    @apply border-primary/40 bg-primary/10 shadow-md ring-2 ring-primary/15 dark:border-primary/40 dark:bg-primary/20 dark:ring-primary/20;
+  }
+
+  .data-inline-kanban-card-head {
+    @apply flex min-w-0 items-start gap-2;
+  }
+
+  .data-inline-kanban-drag-handle {
+    @apply -ml-1 mt-0.5 shrink-0 active:cursor-grabbing;
+  }
+
+  .data-inline-kanban-card strong {
+    @apply block min-w-0 flex-1 truncate text-sm;
+  }
+
+  .data-inline-kanban-meta {
+    @apply mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground;
+  }
+
+  .data-inline-kanban-meta > span:first-child {
+    @apply shrink-0;
+  }
+
+  .data-inline-kanban-add.kui-button {
+    @apply justify-start;
+  }
+
+  .data-inline-calendar {
+    @apply min-h-0 flex-1 overflow-auto py-4;
+  }
+
+  .data-inline-calendar-head {
+    @apply mb-3 flex items-center justify-between rounded-xl border border-primary/20 bg-primary/10 px-4 py-3 dark:border-primary/30 dark:bg-primary/20;
+  }
+
+  .data-inline-calendar-head strong,
+  .data-inline-calendar-head span {
+    @apply block;
+  }
+
+  .data-inline-calendar-head span {
+    @apply mt-1 text-xs text-muted-foreground;
+  }
+
+  .data-inline-calendar-list {
+    @apply flex flex-col gap-2;
+  }
+
+  .data-inline-calendar-item {
+    @apply grid cursor-pointer grid-cols-[160px_minmax(0,1fr)] gap-3;
+  }
+
+  .data-inline-calendar-date {
+    @apply rounded-md border border-primary/20 bg-primary/10 px-3 py-3 text-sm font-medium text-primary dark:border-primary/30 dark:bg-primary/20 dark:text-primary;
+  }
+
+  .data-inline-calendar-card {
+    @apply rounded-md border border-border bg-card px-3 py-3 shadow-sm dark:border-border dark:bg-background;
+  }
+
+  .data-inline-calendar-card strong {
+    @apply mb-2 block truncate text-sm;
+  }
+
+  .data-inline-calendar-card > div {
+    @apply flex flex-wrap gap-2;
+  }
+
+  /* The record gallery: a Tessera Gallery of cards (its columns and gaps are the Gallery's). */
+  .data-inline-gallery {
+    @apply min-h-0 flex-1 content-start overflow-auto py-4;
+  }
+
+  /* A card with no picture: a tinted box with the gallery's icon. */
+  .data-inline-gallery-cover {
+    @apply grid aspect-video w-full place-items-center text-primary dark:text-primary;
+    background: linear-gradient(135deg, var(--tint-lavender) 0%, var(--tint-sky) 52%, var(--tint-mint) 100%);
+  }
+
+  /* A card with a picture: Tessera's cover part (button.kui-gallery-cover) fills the preview, which
+     keeps the cover's 16:9 box. */
+  .data-inline-gallery .kui-gallery-preview[data-cover] {
+    @apply aspect-video w-full bg-muted dark:bg-muted;
+  }
+
+  .data-inline-gallery .kui-gallery-body strong {
+    @apply block truncate text-sm;
+  }
+
+  .data-inline-gallery-meta {
+    @apply mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground;
+  }
+
+  /* The record drawer's body, in Tessera's Sheet. */
+  .data-inline-record-drawer {
+    @apply flex min-h-full flex-col gap-4;
+  }
+
+  .data-inline-record-drawer-bar {
+    @apply flex items-center justify-between gap-3 border-b pb-3;
+  }
+
+  .data-inline-record-drawer-id {
+    @apply text-xs text-muted-foreground;
+  }
+
+  .data-inline-ai-config-fields,
+  .data-inline-ai-config-form {
+    @apply flex flex-col gap-3;
+  }
+
+  .data-inline-ai-config-fields > label:not(.kui-checkbox),
+  .data-inline-ai-config-form > label:not(.kui-checkbox) {
+    @apply flex flex-col gap-1.5 text-sm;
+  }
+
+  .data-inline-ai-config-fields > label > span,
+  .data-inline-ai-config-form > label > span {
+    @apply text-sm font-medium text-foreground;
+  }
+
+  .data-inline-ai-config-hint {
+    @apply -mt-1 rounded-md border border-amber-200/70 bg-amber-50/80 px-3 py-2 text-xs leading-relaxed text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200;
+  }
+
+  .data-inline-ai-config-checkbox {
+    @apply text-sm;
+  }
+
+  .data-inline-record-fields {
+    @apply flex flex-col gap-3;
+  }
+
+  .data-inline-record-fields label {
+    @apply grid grid-cols-[110px_minmax(0,1fr)] items-center gap-3 text-sm;
+  }
+
+  .data-inline-record-fields label > span {
+    @apply truncate text-muted-foreground;
+  }
+
+  .data-inline-record-drawer-actions {
+    @apply flex items-center gap-1;
+  }
+
+  .data-inline-record-drawer-nav-count {
+    @apply mr-1 text-xs text-muted-foreground;
+  }
+
+  .data-inline-record-history-title {
+    @apply inline-flex items-center gap-2 font-medium;
+  }
+
+  .data-inline-record-history-empty {
+    @apply px-2 py-2 text-xs text-muted-foreground;
+  }
+
+  .data-inline-record-history-list {
+    @apply flex max-h-64 list-none flex-col gap-2 overflow-y-auto px-1 pb-1 text-xs;
+  }
+
+  .data-inline-record-history-item {
+    @apply rounded-md border border-border bg-surface-soft/40 px-2 py-1.5 dark:border-border dark:bg-muted/30;
+  }
+
+  .data-inline-record-history-meta {
+    @apply flex flex-wrap items-center gap-2;
+  }
+
+  .data-inline-record-history-action {
+    @apply rounded-sm bg-muted px-1.5 py-0.5 font-mono text-kui-2xs uppercase;
+  }
+
+  .data-inline-record-history-action--create {
+    @apply bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300;
+  }
+
+  .data-inline-record-history-action--update {
+    @apply bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300;
+  }
+
+  .data-inline-record-history-action--delete {
+    @apply bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300;
+  }
+
+  .data-inline-record-history-field {
+    @apply font-medium text-foreground;
+  }
+
+  .data-inline-record-history-time {
+    @apply ml-auto text-muted-foreground;
+  }
+
+  .data-inline-record-history-diff {
+    @apply mt-1 flex items-center gap-1.5 text-xs;
+  }
+
+  .data-inline-record-history-before {
+    @apply max-w-[40%] truncate text-rose-700 line-through opacity-80 dark:text-rose-300;
+  }
+
+  .data-inline-record-history-arrow {
+    @apply text-muted-foreground;
+  }
+
+  .data-inline-record-history-after {
+    @apply max-w-[40%] truncate text-emerald-700 dark:text-emerald-300;
+  }
+
+  .data-inline-formula-editor {
+    @apply overflow-hidden rounded-md border border-border bg-background text-sm;
+  }
+
+  .data-inline-longtext-cell {
+    @apply min-h-[80px] w-full resize-y rounded-md border border-border bg-background px-2 py-1.5 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-ring;
+  }
+
+  .disclosure-trigger {
+    @apply flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm font-medium text-foreground hover:bg-muted/60;
+  }
+
+  .disclosure-body {
+    @apply mt-2 space-y-2;
+  }
+}
+
+@media (max-width: 1024px) {
+
+  .data-inline-shell {
+    @apply flex-col;
+  }
+}

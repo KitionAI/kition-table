@@ -1,0 +1,20 @@
+format: 1
+id: table.collab.live/two-editors
+feature: table.collab.live
+intent: >-
+  In the editor, the replica is declared, a viewer's session refuses every write the table makes,
+  and records another replica of the document on its line of changes makes reach the table through
+  the data source once imported, its own do not. (Concurrent edits are not merged.)
+layer: gate
+source:
+  kind: synthetic
+  from: "co-editing cases"
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/collab.spec.ts]
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-11-16"

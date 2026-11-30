@@ -1,0 +1,20 @@
+{
+  "close": "Fermer",
+  "sheet": "Panneau latéral",
+  "confirm": "Confirmer",
+  "cancel": "Annuler",
+  "loading": "Chargement",
+  "noData": "Aucune donnée",
+  "clear": "Effacer",
+  "menuFilter": "Rechercher",
+  "noMatches": "Aucun résultat",
+  "menuSelectMixed": "Mixte",
+  "numberFieldMixed": "Mixte",
+  "listRename": "Renommer",
+  "listExpand": "Développer {label}",
+  "listCollapse": "Réduire {label}",
+  "galleryRemove": "Retirer {label}",
+  "dialogCollapse": "Réduire",
+  "dialogExpand": "Développer",
+  "tabClose": "Fermer {label}"
+}

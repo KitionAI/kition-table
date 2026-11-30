@@ -1,0 +1,20 @@
+{
+  "close": "关闭",
+  "sheet": "侧边面板",
+  "confirm": "确定",
+  "cancel": "取消",
+  "loading": "加载中",
+  "noData": "暂无数据",
+  "clear": "清除",
+  "menuFilter": "搜索",
+  "noMatches": "没有匹配项",
+  "menuSelectMixed": "混合",
+  "numberFieldMixed": "混合",
+  "listRename": "重命名",
+  "listExpand": "展开 {label}",
+  "listCollapse": "折叠 {label}",
+  "galleryRemove": "删除 {label}",
+  "dialogCollapse": "折叠",
+  "dialogExpand": "展开",
+  "tabClose": "关闭 {label}"
+}

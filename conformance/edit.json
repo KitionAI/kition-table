@@ -1,0 +1,14 @@
+{
+  "steps": [
+    {
+      "command": "record.add",
+      "params": {
+        "tableId": 1,
+        "values": {
+          "title": "Ship the plan",
+          "status": "In progress"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+format: 1
+id: table.editor.grid/edit-perf
+feature: table.editor.grid
+intent: >-
+  Editing the grid stays quick on a table of 100,000 records in 50 fields: on the development page,
+  at a device pixel ratio of 2, 50 cells edited one after another (a typed value, then Enter) are
+  each written and redrawn, from the Enter to the first frame that shows the value, within the
+  edit-to-redraw line (p95 50 ms in a headed run; the headless run relaxes it by the scroll lines'
+  factor); and a whole number column of the 100,000 records cleared with Delete, the clear undone
+  and redone with the page's Undo and Redo, then the column pasted (one line for each record) and
+  filled down from its first cell, is each time written and redrawn, every record holding what was
+  written (after the undo, what it held before the clear); last, a record appended, the column
+  cleared again and both undone (the clear's undo, then the append's, which the engine undoes across
+  the clear of every record) are each done and redrawn without the page's engine running out of
+  memory (case regressions/issue-kdm-mixed-undo-memory in kition-sdk).
+layer: corpus
+dimension: performance
+source:
+  kind: synthetic
+  from: bindings/wasm/examples/perf_fixture.rs at its fixed seed, web/tests/perfEdit.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/perfEdit.mjs, chromium]
+expected:
+  - actual: out:exit
+    compare: exit
+requires: [chromium]
+tags: [browser, large, slow]
+since: "2026-11-18"

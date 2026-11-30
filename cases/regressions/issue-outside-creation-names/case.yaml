@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-outside-creation-names
+feature: table.agent.premises
+intent: >-
+  Creating a table, a field or a field copy rests on the names its generated name depends on: after
+  a colleague's rename that makes the name collide the write is refused and the file stays as it
+  was, while after an unrelated change it goes through with the next free name; table.add with no
+  parameters does the same. A view or an attachment on a table or field a colleague deleted is
+  refused as deleted, naming the tool id the agent saw, and a receipt reports only edits the
+  published schema allows.
+layer: gate
+dimension: collab
+source: {kind: synthetic, from: outside-writer review of creation, license: Apache-2.0}
+input: []
+steps:
+  - cargo-test: {package: kition-table, test: outside, filter: table_creation}
+expected:
+  - {actual: out:exit, compare: exit, value: 0}
+since: "2026-11-16"

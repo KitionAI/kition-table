@@ -1,0 +1,20 @@
+{
+  "close": "Cerrar",
+  "sheet": "Panel lateral",
+  "confirm": "Confirmar",
+  "cancel": "Cancelar",
+  "loading": "Cargando",
+  "noData": "Sin datos",
+  "clear": "Borrar",
+  "menuFilter": "Buscar",
+  "noMatches": "Sin coincidencias",
+  "menuSelectMixed": "Mixto",
+  "numberFieldMixed": "Mixto",
+  "listRename": "Cambiar nombre",
+  "listExpand": "Expandir {label}",
+  "listCollapse": "Contraer {label}",
+  "galleryRemove": "Quitar {label}",
+  "dialogCollapse": "Contraer",
+  "dialogExpand": "Expandir",
+  "tabClose": "Cerrar {label}"
+}

@@ -1,0 +1,16 @@
+format: 1
+id: regressions/issue-assignment-footprints
+feature: table.agent.receipts
+intent: >-
+  The same text or number written into 200 records gives a receipt with one footprint entry that
+  names every record and the edit, and the receipt is never truncated; asked for all changes, the
+  receipt lists all 200 records.
+layer: gate
+dimension: collab
+source: {kind: synthetic, from: outside-writer review of the write guards, license: Apache-2.0}
+input: []
+steps:
+  - cargo-test: {package: kition-table, test: outside, filter: assignment_footprints}
+expected:
+  - {actual: out:exit, compare: exit, value: 0}
+since: "2026-11-16"

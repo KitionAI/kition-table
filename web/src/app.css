@@ -1,0 +1,252 @@
+/* The shell around Kition's table editor: the editor fills the body between the bar and the status bar. */
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+.table-kit-title {
+  font-size: var(--kui-font-size-md);
+}
+
+/* The document's tables and dashboards, under the frame's top bar. */
+.table-kit-tabs {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: 36px;
+  border-bottom: 1px solid var(--kit-border, #e5e5e5);
+}
+
+/* Tessera's Tabs (navigation) fill the bar: the tables and dashboards scroll, the bar's actions stay
+   at its end. A dashboard's icon stands before its name. */
+.table-kit-tab-strip.kui-tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 8px;
+}
+
+.table-kit-tab-strip .kui-tabs-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 24ch;
+}
+
+.table-kit-tab-strip .kui-tabs-tab > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.table-kit-tab-actions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.table-kit-body {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.table-kit-body > * {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* Tessera's controls inside the editor. Its stylesheet comes after the editor's, so the editor's
+   adjustments to them live here, after both. */
+
+/* The views' tabs (Tessera's Tabs): a view's icon before its name; the open view (its tab and its
+   menu button, one box) in the primary tint, as the toolbar's settings in use are. */
+.data-inline-view-tabs .kui-tabs-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 22ch;
+}
+
+.data-inline-view-tabs .kui-tabs-tab > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.data-inline-view-tabs[data-size] .kui-tabs-item.data-inline-view-tab.is-active {
+  border-color: color-mix(in srgb, var(--primary) 20%, transparent);
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  color: var(--primary);
+}
+
+.dark .data-inline-view-tabs[data-size] .kui-tabs-item.data-inline-view-tab.is-active {
+  border-color: color-mix(in srgb, var(--primary) 30%, transparent);
+  background: color-mix(in srgb, var(--primary) 20%, transparent);
+}
+
+.data-inline-view-tabs .kui-tabs-item.data-inline-view-tab.is-active > .kui-tabs-tab {
+  color: inherit;
+}
+
+/* The toolbar's panel buttons (ToolbarPopover) are Tessera ghost Buttons, at most 220 px wide (a
+   long filter label truncates). One whose setting is in use (a sort, a group, frozen columns) and
+   the gallery's cover button are drawn in the primary tint, over Tessera's ghost look. */
+.kui-button.data-inline-toolbar-group {
+  flex-shrink: 0;
+  max-width: 220px;
+}
+
+.kui-button.data-inline-toolbar-group:is(.data-inline-toolbar-group--sort, .data-inline-toolbar-group--group, .data-inline-toolbar-group--freeze).is-active,
+.kui-button.data-inline-toolbar-group.data-inline-toolbar-group--cover {
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  color: var(--primary);
+}
+
+.kui-button.data-inline-toolbar-group:is(.data-inline-toolbar-group--sort, .data-inline-toolbar-group--group, .data-inline-toolbar-group--freeze).is-active:hover:not(:disabled),
+.kui-button.data-inline-toolbar-group.data-inline-toolbar-group--cover:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--primary) 15%, transparent);
+}
+
+.dark .kui-button.data-inline-toolbar-group:is(.data-inline-toolbar-group--sort, .data-inline-toolbar-group--group, .data-inline-toolbar-group--freeze).is-active,
+.dark .kui-button.data-inline-toolbar-group.data-inline-toolbar-group--cover,
+.dark .kui-button.data-inline-toolbar-group:is(.data-inline-toolbar-group--sort, .data-inline-toolbar-group--group, .data-inline-toolbar-group--freeze).is-active:hover:not(:disabled),
+.dark .kui-button.data-inline-toolbar-group.data-inline-toolbar-group--cover:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--primary) 20%, transparent);
+}
+
+.kui-button.data-inline-toolbar-group.data-inline-toolbar-group--cover {
+  border-color: color-mix(in srgb, var(--primary) 20%, transparent);
+}
+
+.dark .kui-button.data-inline-toolbar-group.data-inline-toolbar-group--cover {
+  border-color: color-mix(in srgb, var(--primary) 30%, transparent);
+}
+
+/* In a narrow bar the buttons show their icons alone (editor.css), as compact as icon buttons. */
+@container (max-width: 880px) {
+  .kui-button.data-inline-toolbar-group {
+    padding: 0 8px;
+  }
+}
+
+/* The attachment preview: a Tessera Modal over the whole window, a dark viewer whatever the skin
+   (the pictures are content); its buttons are Tessera IconButtons drawn light on it. */
+.kui-modal.data-inline-attachment-preview {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: rgba(0, 0, 0, 0.6);
+  color: #ffffff;
+  box-shadow: none;
+  transform: none;
+  animation: kui-fade-in 0.15s ease-out;
+}
+
+.data-inline-attachment-preview-title {
+  max-width: 100%;
+  font-size: var(--kui-font-size-lg);
+  font-weight: 500;
+}
+
+.data-inline-attachment-preview .kui-icon-button {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.data-inline-attachment-preview .kui-icon-button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.data-inline-attachment-preview .kui-icon-button.data-inline-attachment-preview-step {
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.4);
+  color: #ffffff;
+}
+
+.data-inline-attachment-preview .kui-icon-button.data-inline-attachment-preview-step:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.data-inline-attachment-preview-toolbar {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+/* @kition/sdk/editor's styles.css (0.5.2-stage.41) still draws .kui-gallery and .kui-gallery-item
+   as its old ribbon gallery (a 60 px flex row, items 68 to 92 px wide on a bordered surface), after
+   and over Tessera's Gallery, which has the same class names. Table draws no ribbon gallery, so its
+   Galleries (the template catalog, the record gallery, the preview's thumbnails) take Tessera's
+   rules back here. */
+.kui-gallery {
+  display: grid;
+  height: auto;
+  overflow: visible;
+}
+
+.kui-gallery-item {
+  min-width: 0;
+  max-width: none;
+  padding: 2px;
+  border-color: transparent;
+  background: transparent;
+  white-space: normal;
+  text-align: inherit;
+}
+
+.kui-gallery-item:hover:not([data-selected]):not(:focus-visible) {
+  border-color: transparent;
+}
+
+.data-inline-attachment-preview-strip .kui-gallery-item {
+  padding: 0;
+  border-width: 2px;
+  border-radius: var(--kui-radius-md);
+  opacity: 0.6;
+}
+
+.data-inline-attachment-preview-strip .kui-gallery-item:hover:not(:disabled) {
+  background: transparent;
+  opacity: 1;
+}
+
+.data-inline-attachment-preview-strip .kui-gallery-item[data-selected] {
+  border-color: #ffffff;
+  background: transparent;
+  opacity: 1;
+}
+
+/* The From files dialog's drop zone: a Tessera secondary Button, tall and dashed. */
+.kui-button.data-inline-from-files-choose {
+  flex-direction: column;
+  gap: 4px;
+  height: auto;
+  min-height: 80px;
+  padding: 16px 12px;
+  border-style: dashed;
+  border-radius: var(--kit-radius-card);
+  color: var(--kit-text-muted);
+  white-space: normal;
+}
+
+/* A choice cell's drop-down reads as the cell until hovered. */
+.data-inline-grid .kui-select select {
+  min-width: 150px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.data-inline-grid .kui-select select:hover:not(:disabled) {
+  background: var(--muted);
+}

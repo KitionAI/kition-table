@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-filter-option-choices
+feature: table.editor.toolbar
+intent: >-
+  A filter on a single- or multiple-choice field lists the field's options. The engine stores a
+  select field's options as strings (`options.choices: ["To do", "Done"]`, tones in
+  `options.choice_tones`); the filter's value pickers read them as the grid and the field settings
+  do, each once with the colour the grid gives it, numbers and `{ name }` objects as their text.
+  Before, the pickers read only `{ name }` objects and showed "No options" for every real field, so
+  no option filter could be set by hand.
+layer: gate
+source:
+  kind: issue
+  from: Kition Table, Tessera convergence round U-4b T3 (filter pickers)
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/editor/table/filter/components/value/choices.spec.tsx]
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-11-29"

@@ -1,0 +1,20 @@
+{
+  "close": "Закрыть",
+  "sheet": "Боковая панель",
+  "confirm": "Подтвердить",
+  "cancel": "Отмена",
+  "loading": "Загрузка",
+  "noData": "Нет данных",
+  "clear": "Очистить",
+  "menuFilter": "Поиск",
+  "noMatches": "Нет совпадений",
+  "menuSelectMixed": "Смешанное",
+  "numberFieldMixed": "Смешанное",
+  "listRename": "Переименовать",
+  "listExpand": "Развернуть {label}",
+  "listCollapse": "Свернуть {label}",
+  "galleryRemove": "Удалить {label}",
+  "dialogCollapse": "Свернуть",
+  "dialogExpand": "Развернуть",
+  "tabClose": "Закрыть {label}"
+}

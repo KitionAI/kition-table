@@ -1,0 +1,13 @@
+format: 1
+id: regressions/issue-outside-premise-scopes
+feature: table.agent.premises
+intent: Source names, layout paths and link targets hold their table-scoped dependencies.
+layer: gate
+dimension: collab
+source: {kind: synthetic, from: outside-writer review of the write guards, license: Apache-2.0}
+input: []
+steps:
+  - cargo-test: {package: kition-table, test: outside, filter: premise_scopes}
+expected:
+  - {actual: out:exit, compare: exit, value: 0}
+since: "2026-11-16"
