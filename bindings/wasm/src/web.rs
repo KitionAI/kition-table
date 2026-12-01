@@ -1,6 +1,5 @@
-//! `addFont` (the picture's faces), and the extras on the exported `TableDocument` class, reached
-//! with `KitEngine.invoke(name, …)`:
-//! `call` (one data-document request), `takeImported`, `gridOpen`, `gridSync` and `gridStats`
+//! `addFont` (the picture's faces), `createBlankDocument` (a person's New table), and the extras
+//! on the exported `TableDocument` class, reached with `KitEngine.invoke(name, …)`: `call` (one data-document request), `takeImported`, `gridOpen`, `gridSync` and `gridStats`
 //! (the editor's arrangement, `grid.rs`), and engine contract 2's replica members
 //! (`openWithReplica`, `snapshot`, `undo`, `redo`, the object model's `modelDescribe` and
 //! `modelBatch`, a draft's `mergeChanges` and `compareChanges`, `restoreState`, `changesSince`,
@@ -34,6 +33,15 @@ pub fn add_font(bytes: Vec<u8>) -> Result<String, JsError> {
 #[wasm_bindgen(js_name = wantsFonts, wasm_bindgen = kition_kit::wasm_bindgen)]
 pub fn wants_fonts() -> bool {
     kition_table_fonts::take_wanted()
+}
+
+/// The blank document a person starts (a host's New table), as a `TableDocument`: the starter
+/// table that `TableDocument.create` makes, with 10 empty records to type into and none of its
+/// fields required (`TableDocument::create_blank`). `TableDocument.create` itself makes the
+/// starter table alone, for agents and scripts. Takes `create`'s arguments.
+#[wasm_bindgen(js_name = createBlankDocument, wasm_bindgen = kition_kit::wasm_bindgen)]
+pub fn create_blank_document(name: &str, _width: u32, _height: u32) -> Result<WebDocument, JsError> {
+    crate::TableDocument::create_blank(name).map(WebDocument).map_err(error)
 }
 
 #[wasm_bindgen(js_class = "TableDocument", wasm_bindgen = kition_kit::wasm_bindgen)]

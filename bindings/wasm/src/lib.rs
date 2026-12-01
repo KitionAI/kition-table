@@ -42,7 +42,7 @@ use kition_kit::KitCommand;
 /// The document contract used by this SDK, for native hosts without a separate SDK pin.
 pub use kition_kit::KitDocument;
 use kition_table_api::respond::{change_json, dashboards_of, tables_of};
-use kition_table_api::tables::{default_table_seed, seed_to_spec};
+use kition_table_api::tables::{add_table, blank_table_seed, default_table_seed};
 use kition_table_api::{DocRef, METHODS};
 use kition_table_file::{CreateOptions, TableChange, TableFile};
 use serde_json::{Value, json};
@@ -674,6 +674,25 @@ impl TableDocument {
         kition_kdm::tool_ids::ToolIds::show_reply(self.file.replica(), value)
     }
 
+    /// The blank document a person starts (Kition Desktop's New table, through the page module's
+    /// `createBlankDocument`): the starter table with its `BLANK_TABLE_RECORDS` empty records to type into
+    /// and none of its fields required. [`KitDocument::create`] makes the starter table alone.
+    pub fn create_blank(name: &str) -> Result<Self, String> {
+        Self::new_document(name, &blank_table_seed("Table"))
+    }
+
+    /// A new document named `name` (its title the name without `.ktable`) with the table `seed`
+    /// describes, written as the `system:create` origin.
+    fn new_document(name: &str, seed: &kition_table_api::tables::TableSeed) -> Result<Self, String> {
+        let base = name.rsplit('/').next().unwrap_or(name);
+        let title = base.strip_suffix(".ktable").unwrap_or(base).trim();
+        let options = CreateOptions { title: if title.is_empty() { "Untitled table".to_owned() } else { title.to_owned() }, ..Default::default() };
+        let mut file = TableFile::create_in_memory(&options).map_err(error)?;
+        file.set_origin(Origin::system("create"));
+        add_table(&mut file, seed).map_err(error)?;
+        Ok(Self::from_file(file, name))
+    }
+
     /// Runs a command ([`KitDocument::execute`]) as `origin` (a person, an agent, an extension)
     /// instead of the editor's person: the replica records the write as theirs.
     pub fn execute_as(&mut self, command: &str, params: Value, origin: &Origin) -> Result<Value, String> {
@@ -1105,15 +1124,10 @@ impl KitDocument for TableDocument {
         Ok(Self::from_file(file, name))
     }
 
-    /// A new document with one starter table, as Kition's runtime makes one.
+    /// A new document with one starter table, as Kition's runtime makes one: no records (the
+    /// headless `new`, agents, scripts). A person's New table is [`TableDocument::create_blank`].
     fn create(name: &str, _width: u32, _height: u32) -> Result<Self, String> {
-        let base = name.rsplit('/').next().unwrap_or(name);
-        let title = base.strip_suffix(".ktable").unwrap_or(base).trim();
-        let options = CreateOptions { title: if title.is_empty() { "Untitled table".to_owned() } else { title.to_owned() }, ..Default::default() };
-        let mut file = TableFile::create_in_memory(&options).map_err(error)?;
-        file.set_origin(Origin::system("create"));
-        file.create_table(&seed_to_spec(&default_table_seed("Table"))).map_err(error)?;
-        Ok(Self::from_file(file, name))
+        Self::new_document(name, &default_table_seed("Table"))
     }
 
     fn width(&self) -> u32 {

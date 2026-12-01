@@ -77,6 +77,9 @@ What a new document starts with:
   (long_text), one grid view `All`, and no records. A host that builds its own schema deletes it
   with `table.delete {tableId: 1, asOrigin: "system:<name>"}` (see
   [agent/guide.md](../agent/guide.md), New files).
+- A person's new document (the page module's `createBlankDocument`, a host's New table)
+  has the same starter table with none of its fields required and 10 empty records to type into
+  (`BLANK_TABLE_RECORDS`), made with the table as the `system:create` origin.
 
 What `table_inspect` reports for a new document made at that size (generated from the engine; lists shortened to 20 entries):
 

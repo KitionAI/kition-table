@@ -14,14 +14,13 @@ import {
   storeTemplateAttachments,
 } from './templateAssets'
 
-/** A blank table's fields and view, and the empty rows it starts with. */
+/** A blank table's fields and view; the engine gives it its empty records (`blank`). */
 export const BLANK_TABLE_FIELDS: DataFieldSeed[] = [
   { title: 'Title', type: 'text', primary: true, required: false },
   { title: 'Status', type: 'single_select', required: false, options: { choices: ['Not started', 'In progress', 'Done'] } },
   { title: 'Notes', type: 'long_text', required: false },
 ]
 export const BLANK_TABLE_VIEWS: DataViewSeed[] = [{ title: 'Grid view', type: 'grid' }]
-const BLANK_ROWS = 3
 
 /** `title`, or `title 2`, `title 3`… when the document already has a table of that title. */
 function unusedTitle(title: string, taken: Set<string>) {
@@ -131,14 +130,14 @@ async function seedRecords(source: TableDataSource, documentId: number, created:
 /**
  * Adds a starter table to the open document: the template's tables (their fields, views, AI field
  * configuration, and sample records, with the images stored in the file) and its dashboards, or,
- * without a template, a blank table with three empty rows. Answers the id of the table to show.
+ * without a template, a blank table, which the engine makes with its empty records ready to type
+ * into (`BLANK_TABLE_RECORDS`), in one step. Answers the id of the table to show.
  */
 export async function addTemplateToDocument(source: TableDataSource, document: DataDocument, template?: TableTemplateDefinition): Promise<number> {
   const documentId = document.id
   const titles = new Set((document.tables || []).map((table) => table.title))
   if (!template) {
-    const table = await source.tables.create({ documentId, title: unusedTitle('Table', titles), fields: BLANK_TABLE_FIELDS, views: BLANK_TABLE_VIEWS })
-    for (let row = 0; row < BLANK_ROWS; row += 1) await source.records.create({ documentId, tableId: table.id, values: {} })
+    const table = await source.tables.create({ documentId, title: unusedTitle('Table', titles), fields: BLANK_TABLE_FIELDS, views: BLANK_TABLE_VIEWS, blank: true })
     return table.id
   }
 

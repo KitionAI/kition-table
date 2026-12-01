@@ -1,0 +1,26 @@
+format: 1
+id: table.schema/blank-table-records
+feature: table.schema
+intent: >-
+  A blank table a person creates starts with 10 empty records to type into (BLANK_TABLE_RECORDS),
+  made in the same step as the table: the person's new document (createBlankDocument, Kition Desktop's
+  New table) and the editor's Add table, Blank table (table.add with blank), which one Undo takes
+  back whole. Their fields are not required, so the empty records check clean. The plain create
+  (headless new, agents, scripts), a table an agent adds and a template's table get no such
+  records, and a file imported into a blank table still in its default shape replaces the empty
+  records instead of following them.
+layer: gate
+source:
+  kind: probe
+  from: the maintainer's use of the editor in Kition Desktop (a new table showed only the add-row line)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-table-kit, test: blank_table }
+  - cargo-test: { package: kition-table-import, filter: run_into_a_blank_starter_table_replaces_its_empty_records }
+  - exec:
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/templates/addTemplate.spec.ts]
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-01"

@@ -1,4 +1,4 @@
-use kition_table_api::tables::{default_table_seed, seed_to_spec};
+use kition_table_api::tables::{BLANK_TABLE_RECORDS, add_table, blank_table_seed, default_table_seed, seed_to_spec};
 use kition_table_file::{CreateOptions, FieldSpec, TableSpec};
 use serde_json::json;
 
@@ -113,6 +113,22 @@ fn run_into_a_starter_table_replaces_its_default_schema() {
     assert_eq!(shape, [("Title", "text"), ("Points", "number")]);
     // The schema was replaced, so the records were too.
     assert_eq!(file.list_records(table.id).unwrap().len(), 2);
+}
+
+#[test]
+fn run_into_a_blank_starter_table_replaces_its_empty_records() {
+    let mut file = new_file();
+    // A blank table a person starts, with its empty records ready to type into.
+    let table = add_table(&mut file, &blank_table_seed("Table")).unwrap();
+    assert_eq!(file.list_records(table.id).unwrap().len(), BLANK_TABLE_RECORDS);
+    let params = run_params(json!({ "kind": "existing_table", "table_id": table.id }), "append", "auto", "Title,Points\nA,1\nB,2\n");
+    let result = run_as_import(&mut file, 1, "", &params).unwrap();
+    assert_eq!(result["rows_created"].as_i64(), Some(2));
+    // The imported rows, not the empty records followed by them.
+    let rows = file.list_records(table.id).unwrap();
+    let title = &file.get_table(table.id).unwrap().fields[0].name;
+    let titles: Vec<&Value> = rows.iter().map(|record| &record.values[title]).collect();
+    assert_eq!(titles, [&json!("A"), &json!("B")]);
 }
 
 fn scores_table(file: &mut TableFile) -> (i64, String, String) {

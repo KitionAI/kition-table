@@ -307,6 +307,8 @@ export type DataTableSeed = {
   description?: string
   fields?: DataFieldSeed[]
   views?: DataViewSeed[]
+  /** A blank table a person starts: the engine gives it its empty records to type into, in the same step. */
+  blank?: boolean
 }
 
 export type CreateDataDocumentPayload = {

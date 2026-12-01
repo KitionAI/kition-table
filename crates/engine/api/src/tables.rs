@@ -19,7 +19,16 @@ pub struct TableSeed {
     pub fields: Vec<FieldSeed>,
     #[serde(default, deserialize_with = "nullable")]
     pub views: Vec<ViewSeed>,
+    /// Only for the editor's Add table, Blank table: the table also gets 10 empty records for a
+    /// person to type into, in the same step. Leave it out (as an agent does): a table made by
+    /// command starts with no records.
+    #[serde(default, deserialize_with = "nullable")]
+    pub blank: bool,
 }
+
+/// How many empty records a blank table a person creates starts with, ready to type into: the
+/// table of a new document and the editor's blank table (`TableSeed::blank`).
+pub const BLANK_TABLE_RECORDS: usize = 10;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct FieldSeed {
@@ -73,6 +82,24 @@ pub fn default_table_seed(title: &str) -> TableSeed {
         views: vec![ViewSeed { title: "All".into(), view_type: "grid".into(), config: Value::Null }],
         ..TableSeed::default()
     }
+}
+
+/// The table of the blank document a person starts (Kition's New table): the default table with
+/// its `BLANK_TABLE_RECORDS` empty records, none of its fields required, so those records check
+/// clean.
+pub fn blank_table_seed(title: &str) -> TableSeed {
+    let mut seed = default_table_seed(title);
+    for field in &mut seed.fields {
+        field.required = false;
+    }
+    TableSeed { blank: true, ..seed }
+}
+
+/// Creates the table `seed` describes: a blank one (`blank`) with its `BLANK_TABLE_RECORDS` empty
+/// records, in the same step.
+pub fn add_table(file: &mut TableFile, seed: &TableSeed) -> kition_table_file::Result<kition_table_file::Table> {
+    let records = if seed.blank { BLANK_TABLE_RECORDS } else { 0 };
+    file.create_table_with_empty_records(&seed_to_spec(seed), records)
 }
 
 pub fn seed_to_spec(seed: &TableSeed) -> TableSpec {
@@ -154,7 +181,7 @@ pub fn list_tables(file: &TableFile, doc: &DocRef) -> ApiResult<Value> {
 
 /// `POST /tables`.
 pub fn create_table(file: &mut TableFile, doc: &DocRef, request: &TableSeed) -> ApiResult<Value> {
-    let table = file.create_table(&seed_to_spec(request)).map_err(refused("Failed to create table"))?;
+    let table = add_table(file, request).map_err(refused("Failed to create table"))?;
     Ok(respond::table(doc, &table, true))
 }
 

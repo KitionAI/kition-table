@@ -323,10 +323,24 @@ impl TableFile {
     }
 
     pub fn create_table(&mut self, spec: &TableSpec) -> Result<Table> {
+        self.create_table_with_empty_records(spec, 0)
+    }
+
+    /// Creates a table with `records` empty records, in the same transaction (one change row, one
+    /// undo step): a blank table a person starts typing into. Its required fields are not checked
+    /// for these records, so a blank table's fields should not be required.
+    pub fn create_table_with_empty_records(&mut self, spec: &TableSpec, records: usize) -> Result<Table> {
         self.writable()?;
         let base = self.require_base()?;
         let spec = TableSpec { fields: spec.fields.iter().map(|field| self.field_spec_in(field)).collect::<Result<Vec<_>>>()?, ..spec.clone() };
-        let (ids, _) = self.commit(|tx| model::create_table(tx, &base, &spec, None))?;
+        let created_by = self.actor();
+        let (ids, _) = self.commit(|tx| {
+            let ids = model::create_table(tx, &base, &spec, None)?;
+            if records > 0 {
+                model::create_records(tx, &ids.table, None, &vec![Map::new(); records], now_millis(), &created_by)?;
+            }
+            Ok(ids)
+        })?;
         let table_id = table_id_of(&self.conn, &ids.table)?;
         self.get_table(table_id)
     }

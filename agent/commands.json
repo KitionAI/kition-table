@@ -1589,6 +1589,11 @@
             },
             "default": []
           },
+          "blank": {
+            "type": "boolean",
+            "default": false,
+            "description": "Only for the editor's Add table, Blank table: the table also gets 10 empty records for a\nperson to type into, in the same step. Leave it out (as an agent does): a table made by\ncommand starts with no records."
+          },
           "asOrigin": {
             "type": "string",
             "description": "system:<name> writes as a host feature, outside the undo history. Agents leave it out."

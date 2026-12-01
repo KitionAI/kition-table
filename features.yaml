@@ -181,9 +181,9 @@ features:
     priority: P0
     status: has
     commands: [file.get, table.list, table.add, table.set, table.delete, field.list, field.add, field.set, field.delete, field.duplicate, field.linkCandidates]
-    paths: [bindings/wasm/examples/checks.rs, bindings/wasm/src/check.rs]
+    paths: [bindings/wasm/examples/checks.rs, bindings/wasm/src/check.rs, crates/engine/api/src/tables.rs, bindings/wasm/src/web.rs, bindings/wasm/tests/blank_table.rs, web/src/templates/addTemplate.ts, web/src/templates/addTemplate.spec.ts]
     gap: "table.delete and field.linkCandidates are covered by the command tests, not by the round trip in bindings/wasm/src/round_trip_tests.rs."
-    cases: [table.schema/save-reopen, regressions/issue-2, regressions/issue-9]
+    cases: [table.schema/save-reopen, regressions/issue-2, regressions/issue-9, table.schema/blank-table-records]
     since: "2026-11-16"
   - id: table.views
     title: "Views: filters, sorts, groups, field visibility and widths"
