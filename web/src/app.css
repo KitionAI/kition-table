@@ -6,37 +6,19 @@ body,
   margin: 0;
 }
 
-/* The frame's top bar: the document's name, then its tables and dashboards (the title slot, which
-   takes the bar's free width here), then the bar's actions and the frame's own. The frame's tab
-   strip is empty in this editor (no command tabs) and takes no width. */
-.kui-frame-top > .kui-frame-title:has(> .table-kit-top) {
+/* The frame's top bar: the document's tables and dashboards (the title slot, which takes the bar's
+   free width here; the host's tab names the document), then the bar's actions and the frame's own.
+   The frame's tab strip is empty in this editor (no command tabs) and takes no width. */
+.kui-frame-top > .kui-frame-title:has(> .table-kit-tab-strip) {
   flex: 1 1 auto;
   min-width: 0;
   max-width: none;
   font-weight: inherit;
 }
 
-.kui-frame-title:has(> .table-kit-top) ~ .kui-frame-tabs,
-.kui-frame-title:has(> .table-kit-top) ~ .kui-menu-nav {
+.kui-frame-title:has(> .table-kit-tab-strip) ~ .kui-frame-tabs,
+.kui-frame-title:has(> .table-kit-tab-strip) ~ .kui-menu-nav {
   flex: 0 1 auto;
-}
-
-.table-kit-top {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-/* The name keeps its ellipsis; the tables take what is left. */
-.table-kit-title {
-  flex: none;
-  max-width: min(240px, 22vw);
-  overflow: hidden;
-  font-size: var(--kui-font-size-md);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Tessera's Tabs (navigation): the tables and dashboards scroll in the space they have. A

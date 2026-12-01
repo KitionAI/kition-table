@@ -46,8 +46,8 @@ function useTableBar() {
 }
 
 /**
- * The tables bar's state, shared by its two halves in the frame's top bar: the tabs after the
- * document's name (`TableTabs`) and the actions before the frame's own (`TableActions`), and by
+ * The tables bar's state, shared by its two halves in the frame's top bar: the tabs first
+ * (`TableTabs`) and the actions before the frame's own (`TableActions`), and by
  * the dialogs they open (`TableBarDialogs`, drawn in the frame's body, so Focus keeps them).
  */
 export function TableBar({ children, tables, dashboards, shown, onSelect, source, readOnly, documentPath, fromFiles }: TableBarProps & { children: ReactNode }) {

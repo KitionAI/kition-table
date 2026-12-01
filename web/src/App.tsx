@@ -183,18 +183,12 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
           <TableHostProvider value={tableHost}>
             <KitEditorProvider editor={editor}>
               <TableBar tables={tables} dashboards={dashboards} shown={shown} onSelect={setChosen} source={source} readOnly={readOnly} documentPath={path} fromFiles={fromFiles}>
-              {/* The tables and dashboards are in the frame's top bar, after the name, and the bar's
-                  actions before the frame's own: Focus, which replaces the top bar, shows the table alone. */}
+              {/* The tables and dashboards come first in the frame's top bar (the host's tab names the
+                  document), and the bar's actions before the frame's own: Focus, which replaces the
+                  top bar, shows the table alone. */}
               <EditorFrame
                 tabs={NO_TABS}
-                title={
-                  <div className="table-kit-top">
-                    <span className="table-kit-title" data-testid="table-title" title={host.init.document.name}>
-                      {host.init.document.name}
-                    </span>
-                    {session.doc ? <TableTabs /> : null}
-                  </div>
-                }
+                title={session.doc ? <TableTabs /> : null}
                 actions={session.doc ? <TableActions /> : null}
                 hiddenCommands={editorKeys}
                 // The editor draws its own footer (the record count): the frame draws no status bar under it.

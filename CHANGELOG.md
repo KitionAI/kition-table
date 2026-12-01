@@ -9,8 +9,8 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
   `blank`, one undo step). `create`, agents and templates are unchanged.
 
 - The document's tables and dashboards, and the actions to export, add, import and make a table
-  from files, sit in the frame's top bar after the document's name: the editor spends no row of its
-  own on them.
+  from files, sit in the frame's top bar, the tables first: the editor spends no row of its own on
+  them and shows no file name (the host's tab names the document).
 
 ## 0.1.0
 

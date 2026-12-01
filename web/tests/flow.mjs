@@ -871,9 +871,10 @@ try {
     )
   })
 
-  // The tables bar is the frame's top bar: the document's name, its tables and dashboards, the
-  // bar's actions and then the frame's own, in that order (the Tab order too); the editor's views
-  // row starts right under it, with no row of the kit's own between. At 700 px the tables scroll
+  // The tables bar is the frame's top bar: the document's tables and dashboards first (no file
+  // name: the host's tab names the document), the bar's actions and then the frame's own, in that
+  // order (the Tab order too); the editor's views row starts right under it, with no row of the
+  // kit's own between. At 700 px the tables scroll
   // and the actions stay whole beside them.
   await test('the tables sit in the top bar', async () => {
     await open('Tasks.ktable', SMALL)
@@ -881,20 +882,24 @@ try {
       kit.locator('[data-testid="table-top-bar"]').evaluate((bar) => {
         const doc = bar.ownerDocument
         const box = (testId) => doc.querySelector(`[data-testid="${testId}"]`)?.getBoundingClientRect() ?? null
-        const inBar = ['table-title', 'table-tabs', 'table-export', 'table-add', 'table-import', 'table-from-files', 'table-save'].map((testId) => {
+        const inBar = ['table-tabs', 'table-export', 'table-add', 'table-import', 'table-from-files', 'table-save'].map((testId) => {
           const element = doc.querySelector(`[data-testid="${testId}"]`)
           return element && bar.contains(element) ? testId : `${testId} (missing)`
         })
-        const order = ['table-title', 'table-tabs', 'table-export', 'table-add', 'table-import', 'table-from-files', 'table-save'].map((testId) => doc.querySelector(`[data-testid="${testId}"]`))
+        const order = ['table-tabs', 'table-export', 'table-add', 'table-import', 'table-from-files', 'table-save'].map((testId) => doc.querySelector(`[data-testid="${testId}"]`))
         const inOrder = order.every((element, index) => element && (index === 0 || order[index - 1].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING))
         const top = bar.getBoundingClientRect()
         const tabs = box('table-tabs')
         const actions = box('table-actions')
         const body = box('table-body')
         const list = doc.querySelector('[data-testid="table-tabs"] .kui-tabs-list')
+        // The tables come first: nothing of the kit's (no name) before them in the bar.
+        const first = bar.querySelector('.kui-frame-title')?.firstElementChild === doc.querySelector('[data-testid="table-tabs"]')
         return {
           inBar,
           inOrder,
+          first,
+          names: doc.querySelectorAll('[data-testid="table-title"]').length,
           rows: doc.querySelectorAll('.table-kit-tabs').length,
           under: body ? Math.round(body.top - top.bottom) : null,
           apart: tabs && actions ? actions.left - tabs.right >= 0 : false,
@@ -903,7 +908,7 @@ try {
         }
       })
     const wide = await layout()
-    const placed = (seen) => seen.inBar.every((testId) => !testId.endsWith('(missing)')) && seen.inOrder && seen.rows === 0 && seen.under === 0 && seen.apart && seen.actionsWhole
+    const placed = (seen) => seen.inBar.every((testId) => !testId.endsWith('(missing)')) && seen.inOrder && seen.first && seen.names === 0 && seen.rows === 0 && seen.under === 0 && seen.apart && seen.actionsWhole
     step('the tables and their actions are in the top bar, the body right under it', placed(wide), JSON.stringify(wide))
     // Many tables at a narrow width: the tabs scroll, nothing overlaps, the actions stay.
     const before = (await tables()).length
