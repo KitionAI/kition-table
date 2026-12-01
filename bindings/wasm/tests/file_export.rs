@@ -1,7 +1,7 @@
 //! `file.export`: the editor's Export (CSV, Markdown) and the agent's `table_export` take one
 //! table's file from the engine as base64 and hand it to the host, which writes the new file (Kit
 //! UI protocol `host/write` mode `export`, KHP A41). The engine writes nothing, the document stays
-//! as it was, and `file.exportCsv` and `file.exportMarkdown` still answer their text.
+//! as it was. It is the kit's one export command (KitCommon CM-F1).
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 use base64::Engine as _;
@@ -39,9 +39,6 @@ fn answers_a_table_as_csv_bytes_without_changing_the_document() {
     assert_eq!(answer["bytes"], csv.len());
     assert_eq!(answer["tableId"], table);
     assert!(answer.get("path").is_none() && answer.get("result").is_none(), "the file is at the top level and the host names it: {answer}");
-    // The same text the agent's `file.exportCsv` answers.
-    let old = doc.execute("file.exportCsv", json!({ "tableId": table })).unwrap();
-    assert_eq!(old["result"]["content"].as_str(), Some(csv.as_str()));
     assert_eq!((doc.revision(), doc.dirty()), (revision, false));
     assert_eq!(doc.saved_bytes().unwrap(), saved);
 }
@@ -54,8 +51,6 @@ fn answers_a_table_as_markdown_and_the_first_table_by_default() {
     assert_eq!(answer["tableId"], table, "the first table");
     let markdown = text(&answer);
     assert!(markdown.starts_with('|') && markdown.contains("Grace \\| Hopper"), "{markdown}");
-    let old = doc.execute("file.exportMarkdown", json!({ "tableId": table })).unwrap();
-    assert_eq!(old["result"]["content"].as_str(), Some(markdown.as_str()));
     let other = doc.execute("file.export", json!({ "format": "csv", "tableId": second })).unwrap();
     assert_eq!((other["tableId"].as_i64(), other["name"].as_str()), (Some(second), Some("Second")));
     assert!(!doc.dirty());

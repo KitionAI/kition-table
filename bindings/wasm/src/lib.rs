@@ -52,6 +52,7 @@ mod address;
 pub mod agent;
 mod bands;
 mod check;
+pub mod common;
 mod context;
 mod dependencies;
 pub mod export;
@@ -134,8 +135,6 @@ pub const READ_METHODS: &[&str] = &[
     "record.list",
     "record.history",
     "recordLink.list",
-    "file.exportCsv",
-    "file.exportMarkdown",
     "history.state",
     "dashboard.list",
     "attachment.get",
@@ -894,8 +893,6 @@ fn title(method: &str) -> &'static str {
         "recordLink.replace" => "Set a record's links",
         "recordLink.delete" => "Remove a record's links",
         "file.importCsv" => "Import CSV text into a table",
-        "file.exportCsv" => "Export a table as CSV text",
-        "file.exportMarkdown" => "Export a table as a Markdown table",
         "edit.transact" => "Run record and field operations as one step",
         "history.undo" => "Undo a step",
         "history.redo" => "Redo a step",
@@ -987,8 +984,6 @@ fn describe(method: &str) -> &'static str {
         "file.importCsv" => {
             "Adds one record per row of CSV text to an existing table; the header row names fields by title or name, and other columns are left out."
         }
-        "file.exportCsv" => "Answers a table as CSV text with a file name, without changing anything.",
-        "file.exportMarkdown" => "Answers a table as a Markdown table, without changing anything.",
         "edit.transact" => {
             "Runs several record and field operations (set cells, create, delete or move records, move fields) as one atomic step that undoes together; a values key that names no field refuses the whole call."
         }
@@ -1021,6 +1016,13 @@ fn describe(method: &str) -> &'static str {
         "file.export" => {
             "Answers one table as a CSV or Markdown file's bytes (base64, in data) for the host to write as a new file, without changing anything."
         }
+        "file.inspect" => {
+            "Reads the whole file: its tables with their fields, views, record counts and first records, and its dashboards; changes nothing."
+        }
+        "file.properties" => {
+            "Reads the file's facts (how many tables, fields, records, views and dashboards it holds) as { facts, metadata }; a table file has no metadata to change. Changes nothing."
+        }
+        "file.import" => "Brings a CSV, TSV or XLSX file into the document as a new table, the fields' types read from the file, as one undo step.",
         "file.outline" => {
             "Lists the file's tables and dashboards as its outline, each with its id, its title, what it is and the place the editor opens the file at; changes nothing."
         }
@@ -1090,6 +1092,16 @@ impl TableDocument {
         }
         if command == outline::OUTLINE_COMMAND {
             return outline::outline(&self.file);
+        }
+        if command == common::INSPECT_COMMAND {
+            return self.inspect();
+        }
+        if command == common::PROPERTIES_COMMAND {
+            return common::properties(&self.file, &params);
+        }
+        if command == common::IMPORT_COMMAND {
+            let request = common::import_request(&params, self.doc.document_id)?;
+            return self.call("file.runImport", &request);
         }
         let method = match command {
             "edit.undo" => "history.undo",
@@ -1254,6 +1266,9 @@ impl KitDocument for TableDocument {
             Some("{format (csv or md), tableId?}: one table as CSV or Markdown, base64, for the host to write".into()),
             false,
         ));
+        commands.push(command(common::INSPECT_COMMAND, "Read the whole file", None, false));
+        commands.push(command(common::PROPERTIES_COMMAND, "Read the file's facts", None, false));
+        commands.push(command(common::IMPORT_COMMAND, "Import a CSV, TSV or XLSX file as a new table", None, true));
         kition_kit::files::declare(&mut commands, files::FILES);
         params::declare(&mut commands);
         commands

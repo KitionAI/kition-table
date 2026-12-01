@@ -135,7 +135,7 @@ fn scale_size_and_parts() {
     assert_eq!((whole.width, whole.height), (772, 276));
     let small = k.render(json!({ "scale": 2, "maxSize": 120 }));
     assert_eq!((small.width, small.height), (120, 43));
-    assert_eq!(k.render(json!({ "slide": 0 })).rgba, whole.rgba, "a host's part preview: the first table");
+    assert_eq!(k.render(json!({ "target": { "slide": 1 } })).rgba, whole.rgba, "a host's part preview: the first table");
     assert_eq!(k.render(json!({ "target": { "path": "tables/1" } })).rgba, whole.rgba);
 
     // A view: the records it keeps (one of the two is not done).
@@ -167,7 +167,7 @@ fn scale_size_and_parts() {
         (json!({ "target": { "path": "tables/1", "rows": [0, 2] } }), "rows"),
         (json!({ "target": { "path": "tables/1", "rows": [5, 3] } }), "rows"),
         (json!({ "target": { "path": "tables/1", "rows": [40, 50] } }), "rows"),
-        (json!({ "slide": 9 }), "slide"),
+        (json!({ "target": { "slide": 10 } }), "slide"),
     ] {
         let error = k.refused(bad.clone());
         assert!(error.contains(says), "{bad}: {error}");

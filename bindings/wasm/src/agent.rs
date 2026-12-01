@@ -247,6 +247,15 @@ fn raw_input_schema(command: &str) -> Option<Value> {
     if command == crate::outline::OUTLINE_COMMAND {
         return Some(crate::outline::input_schema());
     }
+    if command == crate::common::INSPECT_COMMAND {
+        return Some(crate::common::inspect_input_schema());
+    }
+    if command == crate::common::PROPERTIES_COMMAND {
+        return Some(crate::common::properties_input_schema());
+    }
+    if command == crate::common::IMPORT_COMMAND {
+        return Some(crate::common::import_input_schema());
+    }
     let method = command;
     let route = DOCUMENT_METHODS.iter().chain(METHODS).chain(ENGINE_METHODS).find(|(name, _)| *name == method).map(|(_, route)| *route)?;
     let mut params = Map::new();
@@ -1013,8 +1022,6 @@ fn result_spec(method: &str) -> Value {
         "recordLink.list" | "recordLink.replace" | "field.linkCandidates" => link_items(),
         "recordLink.delete" => shape("Done.", json!({ "ok": flag("Always true.") })),
         "file.importCsv" => shape("What was added.", json!({ "created": int("How many records were created.") })),
-        "file.exportCsv" => shape("The table as CSV.", json!({ "name": text("A file name, the table's title."), "content": text("The CSV text.") })),
-        "file.exportMarkdown" => shape("The table as Markdown.", json!({ "content": text("The Markdown table.") })),
         "edit.transact" => shape(
             "What the operations did.",
             json!({ "change": change_spec(), "created": list(text("The row key of a record the operations created.")) }),
@@ -1129,7 +1136,15 @@ pub fn output_schema(command: &str) -> Option<Value> {
         // The outline at the top level, where the host reads it (`outline.command`, K24).
         return Some(crate::outline::output_schema(error_spec()));
     }
+    if command == crate::common::INSPECT_COMMAND {
+        return Some(crate::common::inspect_output_schema(error_spec()));
+    }
+    if command == crate::common::PROPERTIES_COMMAND {
+        return Some(crate::common::properties_output_schema(error_spec()));
+    }
     let method = match command {
+        // What the import answers: `file.runImport`'s answer.
+        crate::common::IMPORT_COMMAND => "file.runImport",
         "edit.undo" => "history.undo",
         "edit.redo" => "history.redo",
         other if crate::known_method(other) => other,
@@ -1155,6 +1170,11 @@ pub fn to_json_schema(spec: &Value) -> Value {
     for (key, value) in map {
         match key.as_str() {
             "type" if value == "json" => {}
+            // A typed file (KHP A28) is its path or handle, a string, to a JSON Schema reader.
+            "type" if value == "file" => {
+                out.insert(key.clone(), json!("string"));
+            }
+            "access" | "accept" | "kind" if map.get("type") == Some(&json!("file")) => {}
             "required" if value.is_boolean() => {}
             "items" => {
                 out.insert(key.clone(), to_json_schema(value));

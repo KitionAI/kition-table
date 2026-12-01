@@ -240,8 +240,6 @@ fn real_answers_and_errors_of_every_command_match_their_schemas() {
     let _ = r.run("recordLink.delete", json!({ "tableId": table, "recordId": record_id, "field_id": primary, "target_row_keys": [] }));
 
     r.ok("file.importCsv", json!({ "tableId": table, "content": format!("{title}\nFrom CSV\n") }));
-    r.ok("file.exportCsv", json!({ "tableId": table }));
-    r.ok("file.exportMarkdown", json!({ "tableId": table }));
     r.ok("file.export", json!({ "format": "csv", "tableId": table }));
     r.ok("file.export", json!({ "format": "md" }));
     assert!(r.run("file.export", json!({ "format": "csv", "tableId": 999 })).is_err());
@@ -282,6 +280,12 @@ fn real_answers_and_errors_of_every_command_match_their_schemas() {
     assert!(r.run("file.read", json!({ "viewId": 999 })).is_err());
     r.ok("file.render", json!({ "target": { "path": format!("tables/{table}") }, "scale": 2 }));
     r.ok("file.outline", json!({}));
+    r.ok("file.inspect", json!({}));
+    r.ok("file.properties", json!({}));
+    r.ok("file.properties", json!({ "set": {} }));
+    assert!(r.run("file.properties", json!({ "set": { "title": "No" } })).is_err());
+    // No file is lent here: the import fails and leaves the file as it was.
+    assert!(r.run("file.import", json!({ "path": "people.csv" })).is_err());
     r.ok("preview.show", json!({ "tableId": table }));
     assert!(r.run("preview.show", json!({ "viewId": 999 })).is_err());
 

@@ -274,8 +274,9 @@ fn csv_export_answers_its_content() {
     let mut doc = new_document();
     add_record(&mut doc, "Ada");
     let (table_id, _) = first_table(&mut doc);
-    let exported = doc.call("file.exportCsv", &json!({ "tableId": table_id })).unwrap();
-    assert!(exported["result"]["content"].as_str().unwrap().contains("Ada"));
+    let exported = doc.execute("file.export", json!({ "format": "csv", "tableId": table_id })).unwrap();
+    let bytes = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, exported["data"].as_str().unwrap()).unwrap();
+    assert!(String::from_utf8(bytes).unwrap().contains("Ada"));
 }
 
 #[test]

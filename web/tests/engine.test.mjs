@@ -211,7 +211,6 @@ test('file.export answers the table as CSV or Markdown bytes, for the host to wr
   const csv = JSON.parse(doc.execute('file.export', JSON.stringify({ format: 'csv', tableId: table.id })))
   assert.deepEqual([csv.extension, csv.mime], ['csv', 'text/csv'])
   const text = Buffer.from(csv.data, 'base64').toString('utf8')
-  assert.equal(text, call(doc, 'file.exportCsv', { tableId: table.id }).result.content)
   assert.match(text, /"Ada, Countess"/)
   const md = JSON.parse(doc.execute('file.export', JSON.stringify({ format: 'md' })))
   assert.deepEqual([md.extension, md.mime, md.tableId], ['md', 'text/markdown', table.id])

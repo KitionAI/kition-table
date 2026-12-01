@@ -34,7 +34,6 @@ export const READS: ReadonlySet<string> = new Set([
   'tableView.listFields',
   'record.list',
   'record.history',
-  'file.exportCsv',
   'history.state',
   'dashboard.list',
   'attachment.get',

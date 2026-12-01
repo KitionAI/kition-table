@@ -9665,332 +9665,6 @@
       }
     },
     {
-      "command": "file.exportCsv",
-      "tool": "table_file_exportCsv",
-      "title": "Export a table as CSV text",
-      "description": "Answers a table as CSV text with a file name, without changing anything.",
-      "mutates": false,
-      "inputSchema": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "tableId": {
-            "description": "The table's id.",
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "string"
-              }
-            ]
-          }
-        },
-        "required": [
-          "tableId"
-        ]
-      },
-      "outputSchema": {
-        "type": "object",
-        "additionalProperties": false,
-        "description": "The request's own answer is in `result`, beside `change`: what the call changed in the document (null when nothing changed). A failed call answers `error` instead (A18).",
-        "properties": {
-          "result": {
-            "type": "object",
-            "additionalProperties": true,
-            "description": "The table as CSV.",
-            "properties": {
-              "name": {
-                "type": "string",
-                "description": "A file name, the table's title."
-              },
-              "content": {
-                "type": "string",
-                "description": "The CSV text."
-              }
-            }
-          },
-          "change": {
-            "oneOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "tables": {
-                    "type": "array",
-                    "items": {
-                      "type": "integer"
-                    },
-                    "description": "Tables whose own row changed: created, deleted, renamed, moved, or given a new primary\nfield."
-                  },
-                  "schema": {
-                    "type": "array",
-                    "items": {
-                      "type": "integer"
-                    },
-                    "description": "Tables whose fields were added, removed, updated, or reordered."
-                  },
-                  "views": {
-                    "type": "array",
-                    "items": {
-                      "type": "integer"
-                    },
-                    "description": "Views created, deleted, updated, or reordered, or whose column widths or visibility\nchanged."
-                  },
-                  "recordsUpserted": {
-                    "type": "array",
-                    "description": "[tableId, rowKey] pairs.",
-                    "items": {
-                      "type": "array",
-                      "items": {}
-                    }
-                  },
-                  "recordsDeleted": {
-                    "type": "array",
-                    "description": "[tableId, rowKey] pairs.",
-                    "items": {
-                      "type": "array",
-                      "items": {}
-                    }
-                  },
-                  "recordsReordered": {
-                    "type": "array",
-                    "items": {
-                      "type": "integer"
-                    },
-                    "description": "Tables whose records' positions changed."
-                  },
-                  "dashboards": {
-                    "type": "boolean",
-                    "description": "A dashboard, or the base's list of them, changed."
-                  },
-                  "documentId": {
-                    "type": "string"
-                  },
-                  "origin": {
-                    "type": "string",
-                    "description": "Who wrote it: kind:principal, or a system origin's label."
-                  }
-                },
-                "required": [
-                  "tables",
-                  "schema",
-                  "views",
-                  "recordsReordered",
-                  "dashboards"
-                ],
-                "additionalProperties": false,
-                "description": "What one projection changed in the relational tables, by integer id. Every list is sorted and\nholds no repeats."
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "What the call changed, or null."
-          },
-          "error": {
-            "type": "object",
-            "additionalProperties": false,
-            "description": "Why the call failed (A18); the file is as it was.",
-            "properties": {
-              "code": {
-                "type": "string",
-                "enum": [
-                  "invalid-params",
-                  "invalid-op",
-                  "invalid-value",
-                  "not-found",
-                  "read-only",
-                  "unknown-command",
-                  "command-failed",
-                  "not-open",
-                  "draft-required",
-                  "not-allowed",
-                  "unsupported",
-                  "unavailable",
-                  "failed"
-                ]
-              },
-              "message": {
-                "type": "string"
-              },
-              "index": {
-                "type": "integer",
-                "description": "The failing step or operation."
-              },
-              "retryable": {
-                "type": "boolean"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ]
-          }
-        }
-      }
-    },
-    {
-      "command": "file.exportMarkdown",
-      "tool": "table_file_exportMarkdown",
-      "title": "Export a table as a Markdown table",
-      "description": "Answers a table as a Markdown table, without changing anything.",
-      "mutates": false,
-      "inputSchema": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "tableId": {
-            "description": "The table's id.",
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "string"
-              }
-            ]
-          }
-        },
-        "required": [
-          "tableId"
-        ]
-      },
-      "outputSchema": {
-        "type": "object",
-        "additionalProperties": false,
-        "description": "The request's own answer is in `result`, beside `change`: what the call changed in the document (null when nothing changed). A failed call answers `error` instead (A18).",
-        "properties": {
-          "result": {
-            "type": "object",
-            "additionalProperties": true,
-            "description": "The table as Markdown.",
-            "properties": {
-              "content": {
-                "type": "string",
-                "description": "The Markdown table."
-              }
-            }
-          },
-          "change": {
-            "oneOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "tables": {
-                    "type": "array",
-                    "items": {
-                      "type": "integer"
-                    },
-                    "description": "Tables whose own row changed: created, deleted, renamed, moved, or given a new primary\nfield."
-                  },
-                  "schema": {
-                    "type": "array",
-                    "items": {
-                      "type": "integer"
-                    },
-                    "description": "Tables whose fields were added, removed, updated, or reordered."
-                  },
-                  "views": {
-                    "type": "array",
-                    "items": {
-                      "type": "integer"
-                    },
-                    "description": "Views created, deleted, updated, or reordered, or whose column widths or visibility\nchanged."
-                  },
-                  "recordsUpserted": {
-                    "type": "array",
-                    "description": "[tableId, rowKey] pairs.",
-                    "items": {
-                      "type": "array",
-                      "items": {}
-                    }
-                  },
-                  "recordsDeleted": {
-                    "type": "array",
-                    "description": "[tableId, rowKey] pairs.",
-                    "items": {
-                      "type": "array",
-                      "items": {}
-                    }
-                  },
-                  "recordsReordered": {
-                    "type": "array",
-                    "items": {
-                      "type": "integer"
-                    },
-                    "description": "Tables whose records' positions changed."
-                  },
-                  "dashboards": {
-                    "type": "boolean",
-                    "description": "A dashboard, or the base's list of them, changed."
-                  },
-                  "documentId": {
-                    "type": "string"
-                  },
-                  "origin": {
-                    "type": "string",
-                    "description": "Who wrote it: kind:principal, or a system origin's label."
-                  }
-                },
-                "required": [
-                  "tables",
-                  "schema",
-                  "views",
-                  "recordsReordered",
-                  "dashboards"
-                ],
-                "additionalProperties": false,
-                "description": "What one projection changed in the relational tables, by integer id. Every list is sorted and\nholds no repeats."
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "What the call changed, or null."
-          },
-          "error": {
-            "type": "object",
-            "additionalProperties": false,
-            "description": "Why the call failed (A18); the file is as it was.",
-            "properties": {
-              "code": {
-                "type": "string",
-                "enum": [
-                  "invalid-params",
-                  "invalid-op",
-                  "invalid-value",
-                  "not-found",
-                  "read-only",
-                  "unknown-command",
-                  "command-failed",
-                  "not-open",
-                  "draft-required",
-                  "not-allowed",
-                  "unsupported",
-                  "unavailable",
-                  "failed"
-                ]
-              },
-              "message": {
-                "type": "string"
-              },
-              "index": {
-                "type": "integer",
-                "description": "The failing step or operation."
-              },
-              "retryable": {
-                "type": "boolean"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ]
-          }
-        }
-      }
-    },
-    {
       "command": "edit.transact",
       "tool": "table_edit_transact",
       "title": "Run record and field operations as one step",
@@ -14227,7 +13901,7 @@
           "target": {
             "type": "object",
             "additionalProperties": false,
-            "description": "What to draw: a table or a view by id (table, view), or a diagnostic's target as the check answered it. table is a table's id (its first view), view a view's id (the records it shows, filtered and in its order). path is tables/<id> (the table as the editor opens it), tables/<id>/views/<id> (a view, the records it shows), tables/<id>/fields/<id>, tables/<id>/records/<id> or tables/<id>/records/<id>/fields/<id> (every field and record of the table, that one outlined and the picture framed around it), or dashboards/<id>; sheet, a table's title, when there is no path. rows [from, to] draws only the records at those positions of the table or view, counted from 1 as the grid numbers them. Default: the first table's first view, whatever the editor shows.",
+            "description": "What to draw: a table or a view by id (table, view), or a diagnostic's target as the check answered it. table is a table's id (its first view), view a view's id (the records it shows, filtered and in its order). path is tables/<id> (the table as the editor opens it), tables/<id>/views/<id> (a view, the records it shows), tables/<id>/fields/<id>, tables/<id>/records/<id> or tables/<id>/records/<id>/fields/<id> (every field and record of the table, that one outlined and the picture framed around it), or dashboards/<id>; sheet, a table's title, when there is no path. slide, alone, is a table by its position among the tables, counted from 1. rows [from, to] draws only the records at those positions of the table or view, counted from 1 as the grid numbers them. Default: the first table's first view, whatever the editor shows.",
             "properties": {
               "table": {
                 "type": "integer",
@@ -14251,12 +13925,12 @@
                   "type": "integer"
                 },
                 "description": "[from, to]: the records at these positions, counted from 1, both included."
+              },
+              "slide": {
+                "type": "integer",
+                "description": "Alone: the table at this position among the tables, counted from 1 (a host's part preview), as its first view shows it."
               }
             }
-          },
-          "slide": {
-            "type": "integer",
-            "description": "Without target: the table at this position among the tables, counted from 0 (a host's part preview)."
           },
           "scale": {
             "type": "number",
@@ -14502,6 +14176,398 @@
           "data": {
             "type": "string",
             "description": "The file's bytes, base64."
+          },
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Why the call failed (A18); the file is as it was.",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "invalid-params",
+                  "invalid-op",
+                  "invalid-value",
+                  "not-found",
+                  "read-only",
+                  "unknown-command",
+                  "command-failed",
+                  "not-open",
+                  "draft-required",
+                  "not-allowed",
+                  "unsupported",
+                  "unavailable",
+                  "failed"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "index": {
+                "type": "integer",
+                "description": "The failing step or operation."
+              },
+              "retryable": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "command": "file.inspect",
+      "tool": "table_file_inspect",
+      "title": "Read the whole file",
+      "description": "Reads the whole file: its tables with their fields, views, record counts and first records, and its dashboards; changes nothing.",
+      "mutates": false,
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tables": {
+            "type": "array",
+            "items": {},
+            "description": "Each table with its fields, views, record count and first records (the rest a page at a time with file.read)."
+          },
+          "dashboards": {
+            "type": "array",
+            "items": {},
+            "description": "Each dashboard with its id, title and number of widgets."
+          },
+          "canUndo": {
+            "type": "boolean"
+          },
+          "canRedo": {
+            "type": "boolean"
+          },
+          "readOnly": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the document is read-only, or null."
+          },
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Why the call failed (A18); the file is as it was.",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "invalid-params",
+                  "invalid-op",
+                  "invalid-value",
+                  "not-found",
+                  "read-only",
+                  "unknown-command",
+                  "command-failed",
+                  "not-open",
+                  "draft-required",
+                  "not-allowed",
+                  "unsupported",
+                  "unavailable",
+                  "failed"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "index": {
+                "type": "integer",
+                "description": "The failing step or operation."
+              },
+              "retryable": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "command": "file.properties",
+      "tool": "table_file_properties",
+      "title": "Read the file's facts",
+      "description": "Reads the file's facts (how many tables, fields, records, views and dashboards it holds) as { facts, metadata }; a table file has no metadata to change. Changes nothing.",
+      "mutates": false,
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "set": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Metadata to change, by key. A table file has none a person may change, so only an empty object is taken."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "facts": {
+            "type": "array",
+            "description": "The file's facts, in order: tables, fields, records, views, dashboards.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The metadata a person may change: none in a table file."
+          },
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Why the call failed (A18); the file is as it was.",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "invalid-params",
+                  "invalid-op",
+                  "invalid-value",
+                  "not-found",
+                  "read-only",
+                  "unknown-command",
+                  "command-failed",
+                  "not-open",
+                  "draft-required",
+                  "not-allowed",
+                  "unsupported",
+                  "unavailable",
+                  "failed"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "index": {
+                "type": "integer",
+                "description": "The failing step or operation."
+              },
+              "retryable": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "command": "file.import",
+      "tool": "table_file_import",
+      "title": "Import a CSV, TSV or XLSX file as a new table",
+      "description": "Brings a CSV, TSV or XLSX file into the document as a new table, the fields' types read from the file, as one undo step.",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The CSV, TSV or XLSX file to bring in as a new table."
+          },
+          "title": {
+            "type": "string",
+            "description": "The new table's title; default the file's name without its extension."
+          },
+          "sheet": {
+            "type": "string",
+            "description": "The sheet of an XLSX file; default its first."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The request's own answer is in `result`, beside `change`: what the call changed in the document (null when nothing changed). A failed call answers `error` instead (A18).",
+        "properties": {
+          "result": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "What the import did.",
+            "properties": {
+              "document_id": {
+                "type": "integer",
+                "description": "The document's id."
+              },
+              "table_id": {
+                "type": "integer",
+                "description": "The table written."
+              },
+              "path": {
+                "type": "string",
+                "description": "The document's path."
+              },
+              "rows_total": {
+                "type": "integer",
+                "description": "Rows read."
+              },
+              "rows_created": {
+                "type": "integer",
+                "description": "Records created."
+              },
+              "rows_updated": {
+                "type": "integer",
+                "description": "Records updated (upsert)."
+              },
+              "rows_skipped": {
+                "type": "integer",
+                "description": "Rows left out."
+              },
+              "fields_created": {
+                "type": "integer",
+                "description": "Fields created."
+              },
+              "fields_updated": {
+                "type": "integer",
+                "description": "Fields changed."
+              },
+              "warnings": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "description": "Something the import noticed.",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "A stable code."
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "What happened."
+                    },
+                    "severity": {
+                      "type": "string",
+                      "description": "info, warning or error."
+                    },
+                    "row": {
+                      "type": "integer",
+                      "description": "The row, from 1, when it is about one."
+                    },
+                    "column": {
+                      "type": "integer",
+                      "description": "The column, from 1, when it is about one."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "change": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "tables": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "description": "Tables whose own row changed: created, deleted, renamed, moved, or given a new primary\nfield."
+                  },
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "description": "Tables whose fields were added, removed, updated, or reordered."
+                  },
+                  "views": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "description": "Views created, deleted, updated, or reordered, or whose column widths or visibility\nchanged."
+                  },
+                  "recordsUpserted": {
+                    "type": "array",
+                    "description": "[tableId, rowKey] pairs.",
+                    "items": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "recordsDeleted": {
+                    "type": "array",
+                    "description": "[tableId, rowKey] pairs.",
+                    "items": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "recordsReordered": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "description": "Tables whose records' positions changed."
+                  },
+                  "dashboards": {
+                    "type": "boolean",
+                    "description": "A dashboard, or the base's list of them, changed."
+                  },
+                  "documentId": {
+                    "type": "string"
+                  },
+                  "origin": {
+                    "type": "string",
+                    "description": "Who wrote it: kind:principal, or a system origin's label."
+                  }
+                },
+                "required": [
+                  "tables",
+                  "schema",
+                  "views",
+                  "recordsReordered",
+                  "dashboards"
+                ],
+                "additionalProperties": false,
+                "description": "What one projection changed in the relational tables, by integer id. Every list is sorted and\nholds no repeats."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the call changed, or null."
           },
           "error": {
             "type": "object",

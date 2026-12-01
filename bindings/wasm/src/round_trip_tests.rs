@@ -167,12 +167,18 @@ fn csv_imports_survive_save_and_reopen() {
         "file.runImport",
         json!({ "fileName": "people.csv", "content": csv, "write_mode": "append", "schema_mode": "auto", "target": { "kind": "existing_table", "table_id": people } }),
     );
-    let exported = read(&mut doc, "file.exportCsv", json!({ "tableId": table }));
-    assert!(exported.to_string().contains("Quoted, with a comma"), "{exported}");
-    let people_csv = read(&mut doc, "file.exportCsv", json!({ "tableId": people }));
-    assert!(people_csv.to_string().contains("Grace"), "{people_csv}");
+    let exported = csv_of(&mut doc, table);
+    assert!(exported.contains("Quoted, with a comma"), "{exported}");
+    let people_csv = csv_of(&mut doc, people);
+    assert!(people_csv.contains("Grace"), "{people_csv}");
     let mut back = round_trip(&mut doc);
-    assert_eq!(read(&mut back, "file.exportCsv", json!({ "tableId": table })), exported);
+    assert_eq!(csv_of(&mut back, table), exported);
+}
+
+/// A table as the CSV text `file.export` answers.
+fn csv_of(doc: &mut TableDocument, table: i64) -> String {
+    let answer = doc.execute("file.export", json!({ "format": "csv", "tableId": table })).unwrap();
+    String::from_utf8(base64::engine::general_purpose::STANDARD.decode(answer["data"].as_str().unwrap()).unwrap()).unwrap()
 }
 
 #[test]

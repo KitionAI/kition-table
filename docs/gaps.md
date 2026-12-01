@@ -20,7 +20,7 @@ change closes a gap, then this list. The comparison with the target application 
 - `table.schema`: table.delete and field.linkCandidates are covered by the command tests, not by the round trip in bindings/wasm/src/round_trip_tests.rs.
 - `table.views`: tableView.delete is covered by the command tests, not by the round trip in bindings/wasm/src/round_trip_tests.rs.
 - `table.links`: recordLink.delete is covered by the command tests, not by the round trip in bindings/wasm/src/round_trip_tests.rs.
-- `table.import-export`: file.exportMarkdown and file.previewImport are covered by the command tests, not by the round trip in bindings/wasm/src/round_trip_tests.rs.
+- `table.import-export`: file.previewImport is covered by the command tests, not by the round trip in bindings/wasm/src/round_trip_tests.rs.
 - `table.from-files`: The model is scripted in every test; in the browser flow the host runs no models, so the dialog is tested with the plain design and no AI fill. The files' blobs stay in the file after a failed or canceled run, and after Undo: the engine stores blobs outside the document and cannot release one.
 
 ## Known engine gaps

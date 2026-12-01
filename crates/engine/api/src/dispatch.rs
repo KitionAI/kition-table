@@ -43,8 +43,6 @@ pub const METHODS: &[(&str, &str)] = &[
     ("recordLink.replace", "POST /tables/{tableId}/records/{recordId}/links"),
     ("recordLink.delete", "DELETE /tables/{tableId}/records/{recordId}/links"),
     ("file.importCsv", "POST /tables/{tableId}/import/csv"),
-    ("file.exportCsv", "GET /tables/{tableId}/export/csv"),
-    ("file.exportMarkdown", "GET /tables/{tableId}/export/markdown"),
     ("edit.transact", "POST /transact"),
     ("history.undo", "POST /undo"),
     ("history.redo", "POST /redo"),
@@ -61,7 +59,6 @@ pub const METHODS: &[(&str, &str)] = &[
 /// ids (`tableId`, `fieldId`, `viewId`, `recordId`, `dashboardId`; numbers or decimal strings),
 /// its query values (`limit`, `offset`, `field_id`, `q`), and its body's fields.
 ///
-/// `file.exportCsv` answers `{ "name", "content" }`, what the route sends as a file download.
 /// `attachment.add` takes the file's bytes as `data` (base64) next to `name` and `mimeType`,
 /// where the route takes a multipart upload; `attachment.get` answers the blob with its bytes
 /// as `data` (base64), where the route sends them as the response body.
@@ -200,11 +197,6 @@ pub fn handle(file: &mut TableFile, doc: &DocRef, method: &str, params: &Value) 
             let rows = records::parse_csv(&request.content.unwrap_or_default())?;
             records::import_csv(file, p.id("tableId")?, &rows)
         }
-        "file.exportCsv" => {
-            let (name, content) = records::export_csv(file, p.id("tableId")?)?;
-            Ok(serde_json::json!({ "name": name, "content": content }))
-        }
-        "file.exportMarkdown" => records::export_markdown(file, p.id("tableId")?),
         "edit.transact" => {
             let request = p.body::<transact::TransactRequest>()?.check()?;
             Ok(transact::transact(file, doc, &request)?.0)

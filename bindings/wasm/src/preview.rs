@@ -121,8 +121,8 @@ fn area_of(picture: &Picture) -> (f64, f64, f64, f64) {
     }
 }
 
-/// `file.render`: `{ target?, slide?, scale?, maxSize? }` answers the picture of `target`
-/// ([`target_of`]), else of the table at position `slide` (counted from 0, a host's part
+/// `file.render`: `{ target?, scale?, maxSize? }` answers the picture of `target`
+/// ([`target_of`]; `{ slide }` alone is the table at that position, counted from 1, a host's part
 /// preview), else what the editor opens (the first table's first view), never what the
 /// document's picture shows (`preview.show`, editor state), at `scale` device pixels per document pixel (default 1, up to
 /// 2), shrunk so its longer side is at most `maxSize` (default and at most 4096), as
@@ -143,18 +143,23 @@ pub fn render(file: &TableFile, params: &Value) -> Result<Value, String> {
             .filter(|size| (1..=MAX_SIZE).contains(size))
             .ok_or("invalid params: maxSize is an integer from 1 to 4096")?,
     };
-    let (shown, focus) = match (params.get("target"), params.get("slide")) {
-        (Some(target), _) if target.is_object() => target_of(file, target)?,
-        (Some(target), _) if !target.is_null() => return Err("invalid params: target is an object, such as {\"path\": \"tables/1\"}".into()),
-        (_, Some(slide)) if !slide.is_null() => {
+    let (shown, focus) = match params.get("target") {
+        Some(target) if target.get("slide").is_some_and(|slide| !slide.is_null()) => {
+            if let Some(other) =
+                target.as_object().and_then(|members| members.iter().find(|(key, value)| key.as_str() != "slide" && !value.is_null()))
+            {
+                return Err(format!("invalid params: target.slide names a table by its position alone, without target.{}", other.0));
+            }
+            let slide = &target["slide"];
             let tables = file.list_tables().map_err(|error| error.to_string())?;
-            let table = slide
-                .as_u64()
-                .and_then(|at| usize::try_from(at).ok())
-                .and_then(|at| tables.get(at))
-                .ok_or_else(|| format!("invalid params: slide {slide} is no table's position (counted from 0, {} tables)", tables.len()))?;
+            let table =
+                slide.as_u64().and_then(|at| at.checked_sub(1)).and_then(|at| usize::try_from(at).ok()).and_then(|at| tables.get(at)).ok_or_else(
+                    || format!("invalid params: target.slide {slide} is no table's position (counted from 1, {} tables)", tables.len()),
+                )?;
             (Shown { table: Some(table.id), ..Shown::default() }, None)
         }
+        Some(target) if target.is_object() => target_of(file, target)?,
+        Some(target) if !target.is_null() => return Err("invalid params: target is an object, such as {\"path\": \"tables/1\"}".into()),
         _ => (Shown::default(), None),
     };
     let picture = kition_table_picture::draw(file, &shown, focus)?;
@@ -181,16 +186,16 @@ pub fn input_schema() -> Value {
         "target": {
             "type": "object",
             "additionalProperties": false,
-            "description": "What to draw: a table or a view by id (table, view), or a diagnostic's target as the check answered it. table is a table's id (its first view), view a view's id (the records it shows, filtered and in its order). path is tables/<id> (the table as the editor opens it), tables/<id>/views/<id> (a view, the records it shows), tables/<id>/fields/<id>, tables/<id>/records/<id> or tables/<id>/records/<id>/fields/<id> (every field and record of the table, that one outlined and the picture framed around it), or dashboards/<id>; sheet, a table's title, when there is no path. rows [from, to] draws only the records at those positions of the table or view, counted from 1 as the grid numbers them. Default: the first table's first view, whatever the editor shows.",
+            "description": "What to draw: a table or a view by id (table, view), or a diagnostic's target as the check answered it. table is a table's id (its first view), view a view's id (the records it shows, filtered and in its order). path is tables/<id> (the table as the editor opens it), tables/<id>/views/<id> (a view, the records it shows), tables/<id>/fields/<id>, tables/<id>/records/<id> or tables/<id>/records/<id>/fields/<id> (every field and record of the table, that one outlined and the picture framed around it), or dashboards/<id>; sheet, a table's title, when there is no path. slide, alone, is a table by its position among the tables, counted from 1. rows [from, to] draws only the records at those positions of the table or view, counted from 1 as the grid numbers them. Default: the first table's first view, whatever the editor shows.",
             "properties": {
                 "table": { "type": "integer", "description": "A table's id, as table_inspect lists it: the table as its first view shows it." },
                 "view": { "type": "integer", "description": "A view's id, as table_inspect lists it: the records it shows, in its order." },
                 "path": { "type": "string", "description": "tables/<id>[/views/<id> | /fields/<id> | /records/<id>[/fields/<id>]] or dashboards/<id>, with the ids table_inspect answers." },
                 "sheet": { "type": "string", "description": "A table's title (a diagnostic gives it beside path)." },
                 "rows": { "type": "array", "items": { "type": "integer" }, "description": "[from, to]: the records at these positions, counted from 1, both included." },
+                "slide": { "type": "integer", "description": "Alone: the table at this position among the tables, counted from 1 (a host's part preview), as its first view shows it." },
             },
         },
-        "slide": { "type": "integer", "description": "Without target: the table at this position among the tables, counted from 0 (a host's part preview)." },
         "scale": { "type": "number", "description": "Device pixels per document pixel, above 0 and up to 2; default 1." },
         "maxSize": { "type": "integer", "description": "The longest side in pixels, 1 to 4096; default 4096." },
     })

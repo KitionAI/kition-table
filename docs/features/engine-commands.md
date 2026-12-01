@@ -200,6 +200,20 @@ by its name; `view` is the place as the editor takes it in `document.view` and `
 nothing else to list a table file's parts: it does not read `table.list` or
 `dashboard.list` for that.
 
+## `file.inspect`, `file.properties`, `file.import`
+
+The commands every kit answers with the same id and parameters (KitCommon 1.0, section 3,
+`bindings/wasm/src/common.rs`). `file.inspect` takes no parameters and answers what `inspect()`
+answers (above), at the top level, with `canUndo`, `canRedo` and `readOnly`. `file.properties`
+answers the file's facts as `{ "facts": [{ "label", "value" }], "metadata": {} }`: how many tables,
+fields, records, views and dashboards it holds; a table file has no metadata a person may change,
+so `set` takes only an empty object. Both read only. `file.import` takes `path`, a typed file (KHP
+A28: a host lends it, by its handle or its path), and `title?`, `sheet?`: it brings a CSV, TSV or
+XLSX file into the document as a new table, the fields' types read from the file, as one undo step
+through `file.runImport`, and answers what it answers. A lent path names its format by its
+extension; a handle's bytes do (a ZIP is XLSX; a first line with tabs and no commas, TSV; else CSV).
+The headless kit keeps it from agents, as it does every command with a file parameter.
+
 ## `file.render`
 
 The agent's preview (KHP A39), and the manifest's `agent.render` (Kition platform K21): the
@@ -217,15 +231,15 @@ header rows, add rows), laid out by `crates/view/grid` as a display list and ras
 them at build time (`kition-table-fonts` feature `embed`, from `KITION_FONTS_DIR`). Without them
 the picture has no text.
 
-Params: `{ "target"?, "slide"?, "scale"?: 1, "maxSize"?: 4096 }`. `target` is a diagnostic's target
+Params: `{ "target"?, "scale"?: 1, "maxSize"?: 4096 }`. `target` is a diagnostic's target
 as `table_check` answered it, or a part: `path` `tables/<id>` (the table as the editor opens it),
 `tables/<id>/views/<id>` (a view, the records it shows), `tables/<id>/fields/<id>`,
 `tables/<id>/records/<id>` or `tables/<id>/records/<id>/fields/<id>` (every field and record of the
 table, in order, the field, record or cell outlined and the picture framed around it), or
 `dashboards/<id>`; or `sheet`, a table's title, without `path`; with `rows: [from, to]`, only the
 records at those positions (counted from 1, as the grid numbers them; the footer says
-`3–5 of 12 records`). Without `target`, `slide` is the table at that position (counted from 0), a
-host's part preview; without either, what `preview.show` picked. `scale` is above 0 and up to 2;
+`3–5 of 12 records`); or `slide` alone, the table at that position (counted from 1), a host's part
+preview. Without `target`, what `preview.show` picked. `scale` is above 0 and up to 2;
 the picture shrinks so its longer side is at most `maxSize` (1 to 4096).
 
 Answer: `{ "png": "<base64>", "mimeType": "image/png", "width", "height", "scale", "tableId",

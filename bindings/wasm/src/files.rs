@@ -4,8 +4,10 @@
 
 use kition_kit::files::FileParam;
 
+use crate::common::{IMPORT_COMMAND, IMPORT_EXTENSIONS};
+
 /// Every file or folder parameter of the kit's commands.
-pub const FILES: &[FileParam] = &[];
+pub const FILES: &[FileParam] = &[FileParam::read(IMPORT_COMMAND, "path", IMPORT_EXTENSIONS)];
 
 #[cfg(test)]
 mod file_param_tests {

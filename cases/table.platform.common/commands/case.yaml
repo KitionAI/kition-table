@@ -1,0 +1,24 @@
+format: 1
+id: table.platform.common/commands
+feature: table.platform.common
+intent: >-
+  The common commands of KitCommon 1.0 (section 3, CM-F1, CM-S10): file.inspect reads the whole
+  file as inspect() does; file.properties answers its facts (tables, fields, records, views,
+  dashboards) and no metadata, and refuses a `set` that names a key; file.import brings a CSV file
+  the host lends (by its handle, or by a lent path whose extension names the format) in as a new
+  table in one undo step and refuses another format; file.render takes a table by its position as
+  `target.slide`, counted from 1. Only the import changes the document.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "KitCommon 1.0 adoption"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-kit, test: common_commands }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-01"
