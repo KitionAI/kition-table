@@ -1,4 +1,4 @@
-/* The shell around Kition's table editor: the editor fills the body between the bar and the status bar. */
+/* The shell around Kition's table editor: the editor fills the body under the frame's top bar. */
 html,
 body,
 #root {
@@ -6,25 +6,48 @@ body,
   margin: 0;
 }
 
-.table-kit-title {
-  font-size: var(--kui-font-size-md);
+/* The frame's top bar: the document's name, then its tables and dashboards (the title slot, which
+   takes the bar's free width here), then the bar's actions and the frame's own. The frame's tab
+   strip is empty in this editor (no command tabs) and takes no width. */
+.kui-frame-top > .kui-frame-title:has(> .table-kit-top) {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+  font-weight: inherit;
 }
 
-/* The document's tables and dashboards, under the frame's top bar. */
-.table-kit-tabs {
+.kui-frame-title:has(> .table-kit-top) ~ .kui-frame-tabs,
+.kui-frame-title:has(> .table-kit-top) ~ .kui-menu-nav {
+  flex: 0 1 auto;
+}
+
+.table-kit-top {
   display: flex;
-  flex: none;
   align-items: center;
-  min-height: 36px;
-  border-bottom: 1px solid var(--kit-border, #e5e5e5);
+  gap: 12px;
+  min-width: 0;
 }
 
-/* Tessera's Tabs (navigation) fill the bar: the tables and dashboards scroll, the bar's actions stay
-   at its end. A dashboard's icon stands before its name. */
+/* The name keeps its ellipsis; the tables take what is left. */
+.table-kit-title {
+  flex: none;
+  max-width: min(240px, 22vw);
+  overflow: hidden;
+  font-size: var(--kui-font-size-md);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Tessera's Tabs (navigation): the tables and dashboards scroll in the space they have. A
+   dashboard's icon stands before its name. */
 .table-kit-tab-strip.kui-tabs {
   flex: 1 1 auto;
   min-width: 0;
-  padding: 0 8px;
+}
+
+.table-kit-tab-strip .kui-tabs-list > * {
+  flex: none;
 }
 
 .table-kit-tab-strip .kui-tabs-tab {

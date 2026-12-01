@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { I18nextProvider } from 'react-i18next'
 import type { i18n } from 'i18next'
 import { StringsProvider } from '@kition/tessera/ui'
-import { ConfirmProvider, EditorFrame, FrameChrome, ICON_STROKE, KitEditorProvider, TesseraIcons, createKitStrings, listCheckpoints, readCheckpoint, useKitEditor, useKitEditorState, useKitSession, type HostConnection } from '@kition/sdk/editor'
+import { ConfirmProvider, EditorFrame, ICON_STROKE, KitEditorProvider, TesseraIcons, createKitStrings, listCheckpoints, readCheckpoint, useKitEditor, useKitEditorState, useKitSession, type HostConnection } from '@kition/sdk/editor'
 import { TableDataSourceProvider, TableHostProvider } from './editor'
 import { TableEditor } from './editor/TableEditor'
 import { DashboardEditor } from './editor/DashboardEditor'
@@ -15,13 +15,16 @@ import type { FromFilesRun } from './TableFromFilesDialog'
 import { CATALOGS } from './strings'
 import { aiUnavailable, kitTableHost, type HostMessages } from './tableHost'
 import { exportTableThroughHost, type TableExportFormat } from './exportFile'
-import { TableTabs } from './TableTabs'
+import { TableActions, TableBar, TableBarDialogs, TableTabs } from './TableTabs'
 import { resolveShown, shownOfView, type Shown } from './shown'
 
 /** Undo and Redo keys belong to the table editor, which applies what they change; the shell's buttons still run them. */
 const editorKeys = (command: string) => command === 'edit.undo' || command === 'edit.redo'
 
-/** The frame has no command tabs: the table editor draws its own toolbar, and the bar under the frame's top lists the tables and dashboards. */
+/**
+ * The frame has no command tabs: the table editor draws its own toolbar, and the frame's top bar
+ * lists the document's tables and dashboards after its name, with the bar's actions at its end.
+ */
 const NO_TABS = [] as const
 
 /**
@@ -179,25 +182,26 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
         <TableDataSourceProvider value={source}>
           <TableHostProvider value={tableHost}>
             <KitEditorProvider editor={editor}>
+              <TableBar tables={tables} dashboards={dashboards} shown={shown} onSelect={setChosen} source={source} readOnly={readOnly} documentPath={path} fromFiles={fromFiles}>
+              {/* The tables and dashboards are in the frame's top bar, after the name, and the bar's
+                  actions before the frame's own: Focus, which replaces the top bar, shows the table alone. */}
               <EditorFrame
                 tabs={NO_TABS}
                 title={
-                  <span className="table-kit-title" data-testid="table-title">
-                    {host.init.document.name}
-                  </span>
+                  <div className="table-kit-top">
+                    <span className="table-kit-title" data-testid="table-title" title={host.init.document.name}>
+                      {host.init.document.name}
+                    </span>
+                    {session.doc ? <TableTabs /> : null}
+                  </div>
                 }
+                actions={session.doc ? <TableActions /> : null}
                 hiddenCommands={editorKeys}
                 // The editor draws its own footer (the record count): the frame draws no status bar under it.
                 statusBar={false}
               >
-                {/* The tables and dashboards bar is the kit's own: Focus shows the table alone. */}
-                {session.doc ? (
-                  <FrameChrome>
-                    <div className="table-kit-tabs">
-                      <TableTabs tables={tables} dashboards={dashboards} shown={shown} onSelect={setChosen} source={source} readOnly={readOnly} documentPath={path} fromFiles={fromFiles} />
-                    </div>
-                  </FrameChrome>
-                ) : null}
+                {/* The bar's dialogs, in the body: entering Focus does not close them. */}
+                {session.doc ? <TableBarDialogs /> : null}
                 <div className="table-kit-body" data-testid="table-body">
                   {session.doc && shown?.kind === 'dashboard' ? (
                     <DashboardEditor key={shown.id} dashboardId={shown.id} documentPath={path} topbarEnd={<DocumentState />} />
@@ -212,6 +216,7 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
                   )}
                 </div>
               </EditorFrame>
+              </TableBar>
             </KitEditorProvider>
           </TableHostProvider>
         </TableDataSourceProvider>

@@ -721,7 +721,7 @@ try {
   await test('imports a CSV file as a new table', async () => {
     const before = await tables()
     const from = await mark()
-    await kit.locator('[data-testid="table-tabs"] input[type="file"]').setInputFiles({ name: 'People.csv', mimeType: 'text/csv', buffer: Buffer.from('Name,Points\nAda,10\nGrace,12\n') })
+    await kit.getByTestId('table-import-input').setInputFiles({ name: 'People.csv', mimeType: 'text/csv', buffer: Buffer.from('Name,Points\nAda,10\nGrace,12\n') })
     const title = kit.getByTestId('table-import-new-title')
     await title.waitFor({ timeout: 10000 })
     await title.fill('People')
@@ -869,6 +869,52 @@ try {
       drawn && near(svg, [40, 170, 60, 255]) && near(gif, [40, 170, 60, 255]) && near(gifLater, [40, 170, 60, 255]) && near(heic[0], [220, 30, 30, 255]) && near(heic[1], [30, 30, 220, 255]),
       JSON.stringify({ drawn, svg, gif, gifLater, heic, sizes }),
     )
+  })
+
+  // The tables bar is the frame's top bar: the document's name, its tables and dashboards, the
+  // bar's actions and then the frame's own, in that order (the Tab order too); the editor's views
+  // row starts right under it, with no row of the kit's own between. At 700 px the tables scroll
+  // and the actions stay whole beside them.
+  await test('the tables sit in the top bar', async () => {
+    await open('Tasks.ktable', SMALL)
+    const layout = () =>
+      kit.locator('[data-testid="table-top-bar"]').evaluate((bar) => {
+        const doc = bar.ownerDocument
+        const box = (testId) => doc.querySelector(`[data-testid="${testId}"]`)?.getBoundingClientRect() ?? null
+        const inBar = ['table-title', 'table-tabs', 'table-export', 'table-add', 'table-import', 'table-from-files', 'table-save'].map((testId) => {
+          const element = doc.querySelector(`[data-testid="${testId}"]`)
+          return element && bar.contains(element) ? testId : `${testId} (missing)`
+        })
+        const order = ['table-title', 'table-tabs', 'table-export', 'table-add', 'table-import', 'table-from-files', 'table-save'].map((testId) => doc.querySelector(`[data-testid="${testId}"]`))
+        const inOrder = order.every((element, index) => element && (index === 0 || order[index - 1].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING))
+        const top = bar.getBoundingClientRect()
+        const tabs = box('table-tabs')
+        const actions = box('table-actions')
+        const body = box('table-body')
+        const list = doc.querySelector('[data-testid="table-tabs"] .kui-tabs-list')
+        return {
+          inBar,
+          inOrder,
+          rows: doc.querySelectorAll('.table-kit-tabs').length,
+          under: body ? Math.round(body.top - top.bottom) : null,
+          apart: tabs && actions ? actions.left - tabs.right >= 0 : false,
+          actionsWhole: actions ? actions.left >= top.left && actions.right <= top.right && actions.width >= 4 * 24 : false,
+          scrolls: list ? list.scrollWidth > list.clientWidth + 1 : null,
+        }
+      })
+    const wide = await layout()
+    const placed = (seen) => seen.inBar.every((testId) => !testId.endsWith('(missing)')) && seen.inOrder && seen.rows === 0 && seen.under === 0 && seen.apart && seen.actionsWhole
+    step('the tables and their actions are in the top bar, the body right under it', placed(wide), JSON.stringify(wide))
+    // Many tables at a narrow width: the tabs scroll, nothing overlaps, the actions stay.
+    const before = (await tables()).length
+    await run(Array.from({ length: 8 }, (_, index) => ({ command: 'table.add', params: { title: `A long table name ${index + 1}` } })))
+    await until(async () => (await kit.locator('[data-testid^="table-tab-"]').count()) >= before + 8)
+    const size = page.viewportSize()
+    await page.setViewportSize({ width: 700, height: size.height })
+    await page.waitForTimeout(300)
+    const narrow = await layout()
+    await page.setViewportSize(size)
+    step('at 700 px the tables scroll and the actions stay whole', placed(narrow) && narrow.scrolls === true, JSON.stringify(narrow))
   })
 
   // Display modes: the editor draws its own footer, so the frame draws no status bar under it, and
