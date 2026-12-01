@@ -706,6 +706,10 @@ impl TableDocument {
     /// (`(object id, fact)`), for the comparison with the independent reading of the handlers.
     #[doc(hidden)]
     pub fn covered_facts(&self, command: &str, params: &Value) -> Result<Vec<(String, String)>, String> {
+        if command == common::IMPORT_COMMAND {
+            let Some(run) = self.commands().into_iter().find(|c| c.id == "file.runImport") else { return Ok(Vec::new()) };
+            return place::facts(&self.file, &run, &common::import_declared(params, self.doc.document_id));
+        }
         let Some(command) = self.commands().into_iter().find(|c| c.id == command) else { return Ok(Vec::new()) };
         place::facts(&self.file, &command, params)
     }
@@ -1200,6 +1204,11 @@ impl KitDocument for TableDocument {
         if command == place::RAW_CELL {
             return place::raw_cell(&self.file, params).map(Some);
         }
+        // The import rests on what the `file.runImport` it makes rests on.
+        if command == common::IMPORT_COMMAND {
+            let Some(run) = self.commands().into_iter().find(|c| c.id == "file.runImport") else { return Ok(None) };
+            return place::under(&self.file, &run, &common::import_declared(params, self.doc.document_id));
+        }
         let Some(command) = self.commands().into_iter().find(|c| c.id == command) else { return Ok(None) };
         place::under(&self.file, &command, params)
     }
@@ -1209,6 +1218,10 @@ impl KitDocument for TableDocument {
     }
 
     fn covered(&self, command: &str, params: &Value, objects: &[kition_kit::CoveredAsk]) -> Result<Option<kition_kit::CoveredAt>, String> {
+        if command == common::IMPORT_COMMAND {
+            let Some(run) = self.commands().into_iter().find(|c| c.id == "file.runImport") else { return Ok(None) };
+            return place::covered(&self.file, &run, &common::import_declared(params, self.doc.document_id), objects);
+        }
         let Some(command) = self.commands().into_iter().find(|c| c.id == command) else { return Ok(None) };
         place::covered(&self.file, &command, params, objects)
     }

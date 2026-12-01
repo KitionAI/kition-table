@@ -560,6 +560,8 @@ pub fn places(command: &str) -> &'static [&'static str] {
     match command {
         "table.add" => &["title", "name"],
         "file.runImport" => &["target.table_title"],
+        // The new table's title: the `title`, else the lent file's name.
+        "file.import" => &["path", "title"],
         "record.set" => &["order", "values"],
         "record.add" => &["values"],
         "field.add" => &["order"],

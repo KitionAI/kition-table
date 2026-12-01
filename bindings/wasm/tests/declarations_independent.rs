@@ -71,6 +71,11 @@ struct Role {
 /// - the choices of `$Status` (`$ToDo`, `$InProgress`, `$Done`) and of `$Tags` (`$TagA`,
 ///   `$TagB`), and the long texts of `$R1`'s and `$R2`'s notes (`$N1`, `$N2`).
 fn fixture() -> (TableDocument, Vec<Role>) {
+    // The file `file.import` reads, lent from a folder as a headless host lends a document's files.
+    let lent = std::env::temp_dir().join(format!("kition-table-declarations-{}", std::process::id()));
+    std::fs::create_dir_all(&lent).unwrap();
+    std::fs::write(lent.join("Imported.csv"), "title,notes\nA,B\n").unwrap();
+    kition_kit::host::set_root(Some(lent));
     let mut doc = TableDocument::create("Read.ktable", 0, 0).unwrap();
     let p = run(&mut doc, "table.add", json!({"title":"People","fields":[{"title":"Name","type":"text","primary":true}]}));
     let pid = int(&p);
@@ -729,6 +734,9 @@ const ROWS: &[Row] = &[
         r#"{"fileName":"a.csv","content":"dGl0bGUsbm90ZXMKQSxCCg==","write_mode":"append","schema_mode":"auto","target":{"kind":"new_table","table_title":"Imported"}}"#,
         &[("$Base", "~tableNames:imported", "-")],
     ),
+    // file.import: a lent CSV file as a new table, through file.runImport (its new-table row above);
+    // the table's title is the file's name, generated among the table names.
+    r("file.import", r#"{"path":"Imported.csv"}"#, &[("$Base", "~tableNames:imported", "-")]),
     // ai.apply: the AI field's settings, its source field (by id or name: its name, title, type)
     // and the source cell the result was generated from; the AI cell is replaced.
     // pinned: the source's `title` (in the prompt), `~names`, `~owner`, and `@R1`'s window (integer rule).

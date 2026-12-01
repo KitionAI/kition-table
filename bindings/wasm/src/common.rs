@@ -139,7 +139,7 @@ pub fn import_request(params: &Value, document_id: i64) -> Result<Value, String>
     let bytes = kition_kit::host::read(path)?;
     let extension = extension.unwrap_or_else(|| sniff(&bytes).to_owned());
     let stem = named.map(|name| name.rsplit_once('.').map_or(name, |(stem, _)| stem));
-    let title = params.get("title").and_then(Value::as_str).map(str::trim).filter(|title| !title.is_empty()).or(stem).unwrap_or("Imported table");
+    let title = params.get("title").and_then(Value::as_str).map(str::trim).filter(|title| !title.is_empty()).or(stem).unwrap_or(DEFAULT_TITLE);
     let file_name = named.map_or_else(|| format!("{title}.{extension}"), str::to_owned);
     let mut request = json!({
         "fileName": file_name,
@@ -153,6 +153,25 @@ pub fn import_request(params: &Value, document_id: i64) -> Result<Value, String>
     }
     Ok(request)
 }
+
+/// What `file.import` rests on, as the `file.runImport` call it makes declares it: a new table,
+/// titled as the import titles it (the `title`, else the lent file's name, else the default), so
+/// what it reads (the table names its new table's name is generated among) is known without the
+/// file's bytes.
+pub fn import_declared(params: &Value, document_id: i64) -> Value {
+    let path = params.get("path").and_then(Value::as_str).unwrap_or_default();
+    let named = (!path.is_empty() && !kition_kit::host::is_handle(path)).then(|| path.rsplit(['/', '\\']).next().unwrap_or(path));
+    let stem = named.map(|name| name.rsplit_once('.').map_or(name, |(stem, _)| stem));
+    let title = params.get("title").and_then(Value::as_str).map(str::trim).filter(|title| !title.is_empty()).or(stem).unwrap_or(DEFAULT_TITLE);
+    json!({
+        "target": { "kind": "new_table", "document_id": document_id, "table_title": title },
+        "write_mode": "append",
+        "schema_mode": "auto",
+    })
+}
+
+/// The title of a table imported from a granted file without a `title`: its handle names nothing.
+const DEFAULT_TITLE: &str = "Imported table";
 
 /// The format of a granted file's bytes: `xlsx` for a ZIP, `tsv` for a first line with tabs and no
 /// commas, else `csv`.

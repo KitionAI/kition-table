@@ -182,6 +182,6 @@ fn the_agents_commands_say_what_on_fills_and_read_no_editor_state() {
     assert_eq!(params("tableView.set")["properties"]["viewId"]["x-khp-role"], "object", "a view is an explicit object, not what on names");
     let mut view = params("file.render")["properties"]["target"]["properties"].as_object().unwrap().keys().cloned().collect::<Vec<_>>();
     view.sort();
-    assert_eq!(view, ["path", "rows", "sheet", "table", "view"]);
+    assert_eq!(view, ["path", "rows", "sheet", "slide", "table", "view"]);
     let _ = std::fs::remove_dir_all(root);
 }
