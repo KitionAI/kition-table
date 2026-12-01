@@ -1,0 +1,26 @@
+format: 1
+id: table.platform.common/editor
+feature: table.platform.common
+intent: >-
+  kition-sdk's shared editor test of KitCommon 1.0 on the table's sample, through the development
+  host: the frame's status bar; the export button in the top bar, and Mod+Shift+E opening the
+  export dialog with the two formats of `exports` and Cancel before Export; the File menu's rows in
+  the order of CM-S1 (Import…, Export…, Properties…); Mod+Shift+P opening the command palette; and
+  Properties… opening the shared properties dialog with the table's facts.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: web/tests/common.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/common.mjs, chromium]
+  - exec:
+      cmd: [node, web/tests/common.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-01"
+timeout_s: 300
+requires: [chromium, webkit]

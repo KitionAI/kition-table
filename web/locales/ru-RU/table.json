@@ -84,14 +84,12 @@
     "imageCopied": "Изображение скопировано",
     "imageCopyFailed": "Не удалось скопировать изображение",
     "showHistory": "Показать историю",
-    "addComment": "Добавить комментарий",
     "addToChat": "Добавить в чат",
     "createDesign": "Создать дизайн из записи",
     "designTitle": "Дизайн {{id}}",
     "regenerateAiFields": "Перегенерировать ИИ-поля",
     "deleteRecord": "Удалить запись",
-    "historyUnavailable": "История недоступна",
-    "commentsHint": "Комментарии скоро появятся"
+    "historyUnavailable": "История недоступна"
   },
   "toolbar": {
     "moreActions": "Другие действия",
@@ -600,8 +598,6 @@
     "tableDuplicated": "Таблица продублирована",
     "viewDuplicated": "Представление продублировано",
     "viewDeleted": "Представление удалено",
-    "exported": "Экспортировано: {{path}}",
-    "exportFailed": "Не удалось экспортировать таблицу",
     "tableDeleted": "Таблица удалена",
     "historyUnavailable": "История для таблиц пока недоступна",
     "fieldDuplicated": "Поле продублировано",
@@ -686,9 +682,8 @@
     },
     "designFailed": "Не удалось создать дизайн",
     "workflowFailed": "Не удалось запустить рабочий процесс",
-    "export": "Экспортировать таблицу",
-    "exportCsv": "Экспорт в CSV",
-    "exportMarkdown": "Экспорт в Markdown",
+    "exportThisTable": "Эта таблица",
+    "exportAllTables": "Все таблицы",
     "aiUnavailable": "ИИ не настроен",
     "aiSetUp": "Настроить ИИ",
     "settingsFailed": "Не удалось открыть настройки"

@@ -84,14 +84,12 @@
     "imageCopied": "图片已复制",
     "imageCopyFailed": "无法复制图片",
     "showHistory": "查看历史",
-    "addComment": "添加评论",
     "addToChat": "添加到对话",
     "createDesign": "从记录创建设计",
     "designTitle": "设计 {{id}}",
     "regenerateAiFields": "重新生成 AI 字段",
     "deleteRecord": "删除记录",
-    "historyUnavailable": "历史记录不可用",
-    "commentsHint": "评论功能即将推出"
+    "historyUnavailable": "历史记录不可用"
   },
   "toolbar": {
     "moreActions": "更多操作",
@@ -600,8 +598,6 @@
     "tableDuplicated": "表格已复制",
     "viewDuplicated": "视图已复制",
     "viewDeleted": "视图已删除",
-    "exported": "已导出 {{path}}",
-    "exportFailed": "无法导出表格",
     "tableDeleted": "表格已删除",
     "historyUnavailable": "表格暂不支持历史记录",
     "fieldDuplicated": "字段已复制",
@@ -674,9 +670,8 @@
     },
     "designFailed": "无法创建设计",
     "workflowFailed": "无法运行工作流",
-    "export": "导出表格",
-    "exportCsv": "导出为 CSV",
-    "exportMarkdown": "导出为 Markdown",
+    "exportThisTable": "当前表",
+    "exportAllTables": "全部表",
     "aiUnavailable": "AI 尚未设置",
     "aiSetUp": "设置 AI",
     "settingsFailed": "无法打开设置"

@@ -1,9 +1,9 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { DownloadIcon as Download, FilesIcon as Files, FileUpIcon as FileUp, LayoutDashboardIcon as LayoutDashboard, PlusIcon as Plus } from '@kition/tessera/icons/react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { FilesIcon as Files, FileUpIcon as FileUp, LayoutDashboardIcon as LayoutDashboard, PlusIcon as Plus } from '@kition/tessera/icons/react'
 import { useTranslation } from 'react-i18next'
-import { IconButton, MenuButton, MenuItem } from '@kition/sdk/editor'
+import { Button, CommandItem, IconButton, MenuButton, MenuSeparator, fileMenu, useKitEditor } from '@kition/sdk/editor'
 import { FileButton, Tabs } from '@kition/tessera/ui'
-import { DATA_TABLE_ACTION_EVENT, type DataImportResult, type TableAction, type TableActionEventDetail } from './editor'
+import type { DataImportResult } from './editor'
 import { TableFileImportDialog } from './editor/TableFileImportDialog'
 import type { EngineTableDataSource } from './dataSource'
 import { addTemplateToDocument } from './templates/addTemplate'
@@ -48,7 +48,7 @@ function useTableBar() {
 /**
  * The tables bar's state, shared by its two halves in the frame's top bar: the tabs first
  * (`TableTabs`) and the actions before the frame's own (`TableActions`), and by
- * the dialogs they open (`TableBarDialogs`, drawn in the frame's body, so Focus keeps them).
+ * the dialogs they open (`TableBarDialogs`, drawn in the frame's body).
  */
 export function TableBar({ children, tables, dashboards, shown, onSelect, source, readOnly, documentPath, fromFiles }: TableBarProps & { children: ReactNode }) {
   const [libraryOpen, setLibraryOpen] = useState(false)
@@ -138,30 +138,37 @@ export function TableTabs() {
 }
 
 /**
- * The bar's actions: exporting the table shown (CSV, Markdown: the table editor writes it beside
- * the document through the host); and, unless the document is read-only, adding a table (blank or
- * from a template), importing a file as a new table, and making a table from files (one record a
- * file, `fromFiles`).
+ * The bar's actions: the File menu (KitCommon CM-S1: Import…, Export…, Properties…, the SDK's rows
+ * and labels; the frame draws Export… as the top bar's export button too), and, unless the document
+ * is read-only, adding a table (blank or from a template), importing a file as a new table, and
+ * making a table from files (one record a file, `fromFiles`). File ▸ Import… (`file.import` run
+ * without parameters) opens the same file chooser as the import button, then the import's preview.
  */
 export function TableActions() {
   const { t } = useTranslation('table')
-  const { shown, readOnly, documentPath, fromFiles, setLibraryOpen, chooseImport, setFromFilesOpen } = useTableBar()
-
-  /** Asks the table editor showing the table to export it. */
-  function exportShown(action: TableAction) {
-    window.dispatchEvent(new CustomEvent<TableActionEventDetail>(DATA_TABLE_ACTION_EVENT, { detail: { documentPath, action } }))
-  }
+  const editor = useKitEditor()
+  const { readOnly, fromFiles, setLibraryOpen, chooseImport, setFromFilesOpen } = useTableBar()
+  const importInput = useRef<HTMLInputElement>(null)
+  const { opens } = editor
+  useEffect(() => (readOnly ? undefined : opens('file.import', () => importInput.current?.click())), [opens, readOnly])
+  const { byId, host, t: shared } = editor
+  const fileRows = useMemo(() => fileMenu({ byId, host, t: shared }), [byId, host, shared])
 
   return (
     <span className="table-kit-tab-actions" data-testid="table-actions">
-      {shown?.kind === 'table' ? (
+      {fileRows.length ? (
         <MenuButton
+          label={shared('commonFile')}
+          menuTestId="table-file-menu"
           trigger={({ open, toggle }) => (
-            <IconButton icon={Download} label={t('kit.export')} size="xs" aria-haspopup="menu" aria-expanded={open} onClick={toggle} data-testid="table-export" />
+            <Button variant="ghost" size="xs" aria-haspopup="menu" aria-expanded={open} onClick={toggle} data-kit-ui-id="menu:File" data-testid="table-file">
+              {shared('commonFile')}
+            </Button>
           )}
         >
-          <MenuItem label={t('kit.exportCsv')} onSelect={() => exportShown('export_csv')} testId="table-export-csv" />
-          <MenuItem label={t('kit.exportMarkdown')} onSelect={() => exportShown('export_markdown')} testId="table-export-md" />
+          {fileRows.map((row, index) =>
+            row.command === '---' ? <MenuSeparator key={`separator-${index}`} /> : <CommandItem key={row.command} command={row.command} label={row.label} shortcut={row.shortcut ?? null} path={row.path} />,
+          )}
         </MenuButton>
       ) : null}
       {readOnly ? null : (
@@ -177,6 +184,7 @@ export function TableActions() {
             accept={IMPORT_ACCEPT}
             onFiles={([file]) => void chooseImport(file ?? null)}
             inputTestId="table-import-input"
+            inputRef={importInput}
             data-testid="table-import"
           >
             <FileUp size={16} aria-hidden />

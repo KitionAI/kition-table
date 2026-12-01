@@ -2,12 +2,11 @@ format: 1
 id: regressions/issue-focus-shows-bars
 feature: table.editor.display-modes
 intent: >-
-  Focus shows the records alone: the tables bar, the views bar, the toolbar, and the footer are
-  the editor's own bars and leave with the rest of the chrome (they stayed, and the Focus bar sat
-  on the "N records" footer). Outside Focus the frame draws no empty status bar under the
-  editor's footer, which shows the document's state (unsaved, edited by the agent) instead.
-  Escape that closes a menu (a column's, a record's, a toolbar popover, the attachment preview)
-  is the menu's alone: in Focus it no longer leaves Focus as well.
+  One bar at the bottom, not two: the editor's footer (the "N records" count) is the status text of
+  the frame's status bar (KitCommon CM-S3), which shows the document's state (unsaved, edited by the
+  agent) beside it. Escape that closes a menu (a column's, a record's, a toolbar popover, the
+  attachment preview) is the menu's alone. (The display modes Focus and Single line left the SDK
+  on 2026-12-01, and the steps about Focus with them.)
 layer: gate
 source:
   kind: probe
@@ -15,7 +14,7 @@ source:
   license: Apache-2.0
 input: []
 steps:
-  - flow: { spec: web/tests/flow.mjs, scenario: "Focus shows the records alone", browsers: [chromium, webkit] }
+  - flow: { spec: web/tests/flow.mjs, scenario: "the status bar holds the footer", browsers: [chromium, webkit] }
 expected:
   - actual: out:exit
     compare: exit

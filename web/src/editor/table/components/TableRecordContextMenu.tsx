@@ -101,11 +101,6 @@ export function TableRecordContextMenu({
         onClose()
         onStatus(t('recordMenu.historyUnavailable'))
       }}
-      onComment={() => {
-        onClose()
-        onOpenRecord(record)
-        onStatus(t('recordMenu.commentsHint'))
-      }}
       onAddToChat={() => closeAndRun(() => onCopyRecordForChat(record))}
       onCreateDesign={requestDesignFromRecord ? () =>
         closeAndRun(() =>

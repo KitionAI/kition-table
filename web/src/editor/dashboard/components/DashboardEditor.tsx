@@ -22,7 +22,7 @@ import type {
   DataRecord,
   DataTable,
 } from '../../types/dataDocument'
-import { Button, FrameChrome } from '@kition/sdk/editor'
+import { Button } from '@kition/sdk/editor'
 
 const ResponsiveDashboardGrid = WidthProvider(Responsive)
 type DashboardBreakpoint = 'lg' | 'md' | 'sm' | 'xs' | 'xxs'
@@ -187,8 +187,6 @@ export function DashboardEditor({
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-muted/30" data-testid="dashboard-editor-pane">
-      {/* The dashboard's own bar: Focus (@kition/sdk/editor's display modes) shows the widgets alone. */}
-      <FrameChrome>
       <header className="dashboard-editor-topbar flex min-h-14 shrink-0 items-center gap-3 border-b border-border bg-background px-5 py-3">
         <div className="dashboard-editor-topbar__icon flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
           <LayoutDashboard className="size-4" />
@@ -216,7 +214,6 @@ export function DashboardEditor({
           {layoutEditing ? t('dashboard.finishLayout') : t('dashboard.customizeLayout')}
         </Button>
       </header>
-      </FrameChrome>
       {error ? (
         <div className="border-b border-destructive-border bg-destructive-background px-5 py-2 text-xs text-destructive-strong">
           {error}

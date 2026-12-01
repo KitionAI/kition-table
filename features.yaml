@@ -216,9 +216,9 @@ features:
     dimension: [conversion, function]
     priority: P1
     status: has
-    commands: [file.importCsv, file.exportCsv, file.exportMarkdown, file.export, file.previewImport, file.runImport]
-    paths: [apps/kition-table/src/main.rs, bindings/wasm/src/export.rs, web/src/exportFile.ts]
-    gap: "file.exportMarkdown and file.previewImport are covered by the command tests, not by the round trip in bindings/wasm/src/round_trip_tests.rs."
+    commands: [file.importCsv, file.import, file.export, file.previewImport, file.runImport]
+    paths: [apps/kition-table/src/main.rs, bindings/wasm/src/export.rs, bindings/wasm/src/common.rs, web/src/exportFile.ts]
+    gap: "file.previewImport is covered by the command tests, not by the round trip in bindings/wasm/src/round_trip_tests.rs."
     cases: [table.import-export/save-reopen, regressions/issue-6, regressions/issue-export-bytes, regressions/issue-export-through-host]
     since: "2026-11-16"
   - id: table.from-files
@@ -284,8 +284,17 @@ features:
     paths: [bindings/wasm/src/lib.rs, bindings/wasm/src/agent.rs]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-16"
+  - id: table.platform.common
+    title: "The table conforms to KitCommon 1.0: the common commands (file.inspect, file.render with target.slide, file.export, file.properties, file.import), the SDK's export dialog (this table or all tables), File menu, properties and status bar"
+    dimension: [function, platform]
+    priority: P1
+    status: has
+    commands: [file.inspect, file.render, file.export, file.properties, file.import]
+    paths: [kit.json, bindings/wasm/src/common.rs, bindings/wasm/src/preview.rs, bindings/wasm/tests/common_commands.rs, web/src/main.tsx, web/src/App.tsx, web/src/TableTabs.tsx, web/src/exportFile.ts, web/tests/common.mjs, web/tests/export.mjs]
+    cases: [table.platform.common/commands, table.platform.common/editor]
+    since: "2026-12-01"
   - id: table.editor.display-modes
-    title: "The editor's frame: the tables, dashboards and their actions in its top bar; Focus (an editor without frame tabs offers only Focus) shows the records alone"
+    title: "The editor's frame: the tables, dashboards and their actions in its top bar; its status bar holds the editor's footer; no command tabs, so it shows Menus"
     dimension: [function]
     priority: P1
     status: has

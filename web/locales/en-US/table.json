@@ -85,14 +85,12 @@
     "imageCopied": "Image copied",
     "imageCopyFailed": "Couldn't copy image",
     "showHistory": "Show history",
-    "addComment": "Add comment",
     "addToChat": "Add to chat",
     "createDesign": "Create design from record",
     "designTitle": "Design {{id}}",
     "regenerateAiFields": "Regenerate AI fields",
     "deleteRecord": "Delete record",
-    "historyUnavailable": "History is unavailable",
-    "commentsHint": "Comments coming soon"
+    "historyUnavailable": "History is unavailable"
   },
   "toolbar": {
     "moreActions": "More actions",
@@ -602,8 +600,6 @@
     "tableDuplicated": "Table duplicated",
     "viewDuplicated": "View duplicated",
     "viewDeleted": "View deleted",
-    "exported": "Exported {{path}}",
-    "exportFailed": "The table could not be exported",
     "tableDeleted": "Table deleted",
     "historyUnavailable": "History is not available for tables yet",
     "fieldDuplicated": "Field duplicated",
@@ -680,9 +676,8 @@
     },
     "designFailed": "The design could not be made",
     "workflowFailed": "The workflow could not run",
-    "export": "Export the table",
-    "exportCsv": "Export as CSV",
-    "exportMarkdown": "Export as Markdown",
+    "exportThisTable": "This table",
+    "exportAllTables": "All tables",
     "aiUnavailable": "AI is not set up",
     "aiSetUp": "Set up AI",
     "settingsFailed": "Settings could not open"

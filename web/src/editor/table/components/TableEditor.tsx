@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { FrameChrome } from '@kition/sdk/editor'
 import { openFileChooser } from '@kition/tessera/ui'
 import type {
   DataField,
@@ -52,7 +52,7 @@ function TableEditorBody({
   documentPath,
   markerContent,
   pinnedTableId,
-  footerEnd,
+  statusSlot,
   onOpenDocument,
   onAgentContextChange,
   onAgentOpenChange,
@@ -80,8 +80,8 @@ function TableEditorBody({
   documentPath: string
   markerContent: string
   pinnedTableId?: number
-  /** Drawn at the footer's end: the host's document state (unsaved, edited by the agent) when it draws no status bar. */
-  footerEnd?: ReactNode
+  /** Where the footer is drawn: the frame's status bar's slot for the kit's status text; in the editor without one. */
+  statusSlot?: HTMLElement | null
   onOpenDocument?: (path: string) => void
   onAgentContextChange?: (context: {
     documentPath: string
@@ -583,6 +583,8 @@ function TableEditorBody({
     )
   }
 
+  const footer = <TableEditorFooter shownCount={shownCount} numericSummaries={numericSummaries} selectedRecordCount={selectedRecordIds.size} />
+
   return (
     <div className="data-inline-shell" data-testid="ktable-editor" data-read-only={readOnly ? 'true' : undefined}>
       <TableFileImportDialog
@@ -602,8 +604,6 @@ function TableEditorBody({
         }}
       />
       <div className="data-inline-editor">
-        {/* The views bar and the toolbar, and the footer, are the editor's own bars: Focus (@kition/sdk/editor's display modes) shows the records alone. */}
-        <FrameChrome>
         <TableEditorToolbar
           tableViews={tableViews}
           activeViewId={activeView?.id ?? null}
@@ -663,7 +663,6 @@ function TableEditorBody({
           onQueryChange={setQuery}
           onAddRecord={viewOnly(() => void addRecord())}
         />
-        </FrameChrome>
 
         <TableEditorContent
           tableId={activeTable.id}
@@ -774,14 +773,8 @@ function TableEditorBody({
           onHideField={viewOnly(columnActions.hideField)}
           onDeleteField={viewOnly(removeField)}
         />
-        <FrameChrome>
-          <TableEditorFooter
-            shownCount={shownCount}
-            numericSummaries={numericSummaries}
-            selectedRecordCount={selectedRecordIds.size}
-            end={footerEnd}
-          />
-        </FrameChrome>
+        {/* The footer is the status text of the frame's status bar when the app gives its slot. */}
+        {statusSlot ? createPortal(footer, statusSlot) : footer}
       </div>
 
       {editingField ? (

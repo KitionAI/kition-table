@@ -2,10 +2,10 @@ format: 1
 id: regressions/issue-export-through-host
 feature: table.import-export
 intent: >-
-  The table editor's Export as CSV and Export as Markdown write a new file beside the document
-  through the host (Kit UI protocol `host/write` mode `export`): the engine answers the bytes
-  (`file.export`), the editor says it exported only when the host answers and names the file
-  the host wrote, and shows the host's error when it refuses. Before, the CSV download asked for a
+  The table editor's export (the shared export dialog, CSV or Markdown) writes a new file beside
+  the document through the host (Kit UI protocol `host/write` mode `export`): the engine answers the
+  bytes (`file.export`), the editor says it exported only when the host answers and names the file
+  the host wrote, and shows the host's error in the dialog when it refuses. Before, the CSV download asked for a
   save dialog the kit's host does not offer, and no file was written in the desktop app.
 layer: gate
 source:

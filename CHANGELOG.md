@@ -4,6 +4,15 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- The kit follows KitCommon 1.0, on `@kitionstage/sdk` 0.1.1-stage.12 and kition-sdk `c04eb12`:
+  export is the shared export dialog (File ▸ Export…, the top bar's export button, Mod+Shift+E;
+  CSV or Markdown, this table or all tables, one file a table), not a drop-down of the kit's own;
+  a File menu (Import…, Export…, Properties…) leads the bar's actions; the frame's status bar holds
+  the record count. New engine commands: `file.inspect`, `file.properties`, `file.import`;
+  `file.render` takes a table by its position as `target.slide`; `file.exportCsv` and
+  `file.exportMarkdown` are gone (`file.export` writes both). The record menu's "Add comment", which
+  only said comments were coming, is gone until record comments arrive.
+
 - A blank table a person creates starts with 10 empty records to type into: the engine's
   `createBlankDocument` (a host's New table) and the editor's Add table, Blank table (`table.add` with
   `blank`, one undo step). `create`, agents and templates are unchanged.

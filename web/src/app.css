@@ -52,6 +52,20 @@ body,
   gap: 4px;
 }
 
+/* The frame's status bar: the editor's footer (the record count, the sums, the selection or a hint)
+   is its status text and takes the bar's free width, before the frame's document state. */
+.table-kit-status {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.table-kit-status > .data-inline-footer {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: auto;
+}
+
 .table-kit-body {
   position: relative;
   display: flex;

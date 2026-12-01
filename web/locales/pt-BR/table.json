@@ -86,14 +86,12 @@
     "imageCopied": "Imagem copiada",
     "imageCopyFailed": "Não foi possível copiar a imagem",
     "showHistory": "Mostrar histórico",
-    "addComment": "Adicionar comentário",
     "addToChat": "Adicionar ao chat",
     "createDesign": "Criar design a partir do registro",
     "designTitle": "Design {{id}}",
     "regenerateAiFields": "Regenerar campos de IA",
     "deleteRecord": "Excluir registro",
-    "historyUnavailable": "Histórico indisponível",
-    "commentsHint": "Comentários em breve"
+    "historyUnavailable": "Histórico indisponível"
   },
   "toolbar": {
     "moreActions": "Mais ações",
@@ -603,8 +601,6 @@
     "tableDuplicated": "Tabela duplicada",
     "viewDuplicated": "Visualização duplicada",
     "viewDeleted": "Visualização excluída",
-    "exported": "{{path}} exportado",
-    "exportFailed": "Não foi possível exportar a tabela",
     "tableDeleted": "Tabela excluída",
     "historyUnavailable": "O histórico ainda não está disponível para tabelas",
     "fieldDuplicated": "Campo duplicado",
@@ -681,9 +677,8 @@
     },
     "designFailed": "Não foi possível criar o design",
     "workflowFailed": "Não foi possível executar o fluxo de trabalho",
-    "export": "Exportar a tabela",
-    "exportCsv": "Exportar como CSV",
-    "exportMarkdown": "Exportar como Markdown",
+    "exportThisTable": "Esta tabela",
+    "exportAllTables": "Todas as tabelas",
     "aiUnavailable": "A IA não está configurada",
     "aiSetUp": "Configurar a IA",
     "settingsFailed": "Não foi possível abrir as configurações"

@@ -102,12 +102,6 @@ export interface TableHost {
    */
   uploadAttachment?(params: { documentId: number; tableId: number; file: File }): Promise<DataAttachment>
   copyImageToClipboard?(url: string): Promise<unknown>
-  /**
-   * Writes one table as a new CSV or Markdown file beside the document, through the host (Kit UI
-   * protocol `host/write` mode `export`); answers the path the host wrote, and throws the host's
-   * or the engine's error. Without it, the editor offers no export.
-   */
-  exportTable?(format: 'csv' | 'md', table: { id: number; title: string }): Promise<string>
   notify?: TableNotifier
   fileImport?: TableFileImporter
   ai?: TableAIHost

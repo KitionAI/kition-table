@@ -1,6 +1,6 @@
 import { useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowDownIcon as ArrowDown, ArrowUpIcon as ArrowUp, CopyIcon as Copy, RotateCcwClockIcon as History, ImageIcon, LayoutTemplateIcon as LayoutTemplate, Link2Icon as Link2, MessageSquareIcon as MessageSquare, SendIcon as Send, SparklesIcon as Sparkles, TrashIcon as Trash2 } from '@kition/tessera/icons/react'
+import { ArrowDownIcon as ArrowDown, ArrowUpIcon as ArrowUp, CopyIcon as Copy, RotateCcwClockIcon as History, ImageIcon, LayoutTemplateIcon as LayoutTemplate, Link2Icon as Link2, SendIcon as Send, SparklesIcon as Sparkles, TrashIcon as Trash2 } from '@kition/tessera/icons/react'
 import type { DataRecord } from '../../types/dataDocument'
 import { cn } from '../../../lib/cn'
 import { Button, ContextMenu, MenuItem, MenuSeparator } from '@kition/sdk/editor'
@@ -94,7 +94,6 @@ export function DataRecordContextMenu({
   onCopyURL,
   onCopyImage,
   onHistory,
-  onComment,
   onAddToChat,
   onCreateDesign,
   onRegenerateAI,
@@ -113,7 +112,6 @@ export function DataRecordContextMenu({
   onCreateDesign?: () => void
   onCopyImage?: () => void
   onHistory: () => void
-  onComment: () => void
   onAddToChat: () => void
   onRegenerateAI: () => void
   onDelete: () => void
@@ -134,7 +132,6 @@ export function DataRecordContextMenu({
       {onCopyImage ? <MenuItem icon={ImageIcon} label={t('recordMenu.copyImage')} disabled={busy} onSelect={onCopyImage} /> : null}
       <MenuSeparator />
       <MenuItem icon={History} label={t('recordMenu.showHistory')} disabled={busy} onSelect={onHistory} />
-      <MenuItem icon={MessageSquare} label={t('recordMenu.addComment')} disabled={busy} onSelect={onComment} />
       <MenuItem icon={Send} label={t('recordMenu.addToChat')} disabled={busy} onSelect={onAddToChat} />
       {onCreateDesign ? <MenuItem icon={LayoutTemplate} label={t('recordMenu.createDesign')} disabled={busy} onSelect={onCreateDesign} /> : null}
       {canRegenerateAI ? <MenuItem icon={Sparkles} label={t('recordMenu.regenerateAiFields')} disabled={busy} onSelect={onRegenerateAI} /> : null}

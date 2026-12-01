@@ -1,8 +1,10 @@
 // Export in a real browser, through the development host: node tests/export.mjs [chromium|webkit]
-// The engine answers the table's file (`file.export`, base64) and the host writes it as a new
-// file beside the document (`host/write` mode `export`): the editor says it exported only when the
-// host answers, names the file the host wrote, and shows the host's error when it refuses. The
-// agent's export command answers the same bytes. Build the engine first (pnpm engine).
+// The frame's export dialog (KitCommon CM-F: the top bar's export button, File ▸ Export…) asks the
+// engine for each table's file (`file.export`, base64) and the host writes it as a new file beside
+// the document (`host/write` mode `export`): the editor says it exported only when the host
+// answers, names the file the host wrote, and shows the host's error in the dialog when it refuses.
+// "All tables" writes one file a table. The agent's export command answers the same bytes. Build
+// the engine first (pnpm engine).
 import fs from 'node:fs'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
@@ -80,38 +82,49 @@ async function open(name, bytes) {
   await kit.locator('.data-inline-footer').filter({ hasText: /\d+ records/ }).waitFor({ timeout: 30000 })
 }
 
-// The file the next export adds to the workspace.
-async function exported(menuItem, extension) {
-  const before = new Set(await names())
+const dialog = kit.getByTestId('table-export-dialog')
+
+/** Opens the export dialog from the top bar's export button and chooses `format` (and `scope`). */
+async function choose(format, scope) {
   await kit.getByTestId('table-export').click()
-  await kit.getByTestId(menuItem).click()
-  let added = null
+  await dialog.waitFor({ timeout: 10000 })
+  await kit.getByTestId(`table-export-dialog-format-${format}`).click()
+  if (scope) await kit.getByTestId(`table-export-dialog-scope-${scope}`).click()
+}
+
+// The files the next export adds to the workspace: Export in the dialog, then what the host wrote.
+async function exportedAll(format, scope, count = 1) {
+  const before = new Set(await names())
+  await choose(format, scope)
+  await kit.getByTestId('table-export-dialog-export').click()
+  let added = []
   await until(async () => {
-    added = (await names()).find((name) => !before.has(name) && name.endsWith(`.${extension}`)) ?? null
-    return added != null || (await toasts('error')) !== ''
+    added = (await names()).filter((name) => !before.has(name) && name.endsWith(`.${format}`))
+    return added.length >= count || (await kit.getByTestId('table-export-dialog-error').count()) > 0
   })
   return added
 }
+const exported = async (format, scope) => (await exportedAll(format, scope))[0] ?? null
 
 try {
   await page.goto(`${origin}/dev.html?locale=en-US`)
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 60000 })
   await open('Team.ktable', TEAM.bytes)
 
-  step('the bar offers the table\'s export', (await kit.getByTestId('table-export').count()) === 1)
+  step('the top bar offers the export', (await kit.getByTestId('table-export').count()) === 1)
 
-  const csv = await exported('table-export-csv', 'csv')
+  const csv = await exported('csv', 'table')
   const csvText = csv ? await text(csv) : null
   step('Export as CSV writes Team.csv through the host', csv === 'Team.csv' && csvText?.includes('"Ada, Countess"') && csvText.includes('Grace'), `${csv}: ${csvText} ${await toasts('error')}`)
   await until(async () => (await toasts('success')).includes('Team.csv'))
   step('says it exported, naming the file the host wrote', (await toasts('success')).includes('Team.csv'), await toasts('success'))
 
-  const md = await exported('table-export-md', 'md')
+  const md = await exported('md', 'table')
   const mdText = md ? await text(md) : null
   step('Export as Markdown writes Team.md through the host', md === 'Team.md' && mdText?.startsWith('|') && mdText.includes('Ada, Countess'), `${md}: ${mdText}`)
 
   // A second CSV: the host never replaces a file, and the editor names the one it chose.
-  const again = await exported('table-export-csv', 'csv')
+  const again = await exported('csv', 'table')
   await until(async () => (await toasts('success')).includes('Team 2.csv'))
   step('a second export is the new file the host names', again === 'Team 2.csv' && (await toasts('success')).includes('Team 2.csv'), `${again} ${await toasts('success')}`)
 
@@ -123,11 +136,14 @@ try {
   })
   const before = (await names()).length
   const successes = (await toasts('success')).split(' | ').filter((toast) => toast.startsWith('Exported')).length
-  await kit.getByTestId('table-export').click()
-  await kit.getByTestId('table-export-csv').click()
-  await until(async () => (await toasts('error')).includes('the workspace disk is full'))
-  step('the host\'s refusal shows as the export\'s error', (await toasts('error')).includes('the workspace disk is full'), await toasts('error'))
+  await choose('csv', 'table')
+  await kit.getByTestId('table-export-dialog-export').click()
+  const refusal = kit.getByTestId('table-export-dialog-error')
+  await until(async () => ((await refusal.count()) ? (await refusal.textContent()).includes('the workspace disk is full') : false))
+  const said = (await refusal.count()) ? await refusal.textContent() : ''
+  step('the host\'s refusal shows as the export\'s error, in the dialog', said.includes('the workspace disk is full'), said)
   step('and no file is written, nor success claimed', (await names()).length === before && (await toasts('success')).split(' | ').filter((toast) => toast.startsWith('Exported')).length <= successes)
+  await kit.getByTestId('table-export-dialog-cancel').click()
   await page.evaluate(() => {
     delete window.devHost.files.set
   })
@@ -144,9 +160,16 @@ try {
   await open('Atlas.ktable', ATLAS.bytes)
   await kit.getByTestId(`table-tab-${ATLAS.places}`).click()
   await kit.locator('.data-inline-footer').filter({ hasText: /1 record/ }).waitFor({ timeout: 30000 })
-  const places = await exported('table-export-csv', 'csv')
+  const places = await exported('csv', 'table')
   const placesText = places ? await text(places) : null
   step('one table of several is named in the new file', places === 'Atlas - Places.csv' && placesText?.includes('Paris') && !placesText.includes('Grace'), `${places}: ${placesText}`)
+
+  // All tables: one file a table, each named after the document and the table, and one notice.
+  const all = (await exportedAll('md', 'all', 2)).sort()
+  const people = all.includes('Atlas - People.md') ? await text('Atlas - People.md') : null
+  await until(async () => (await toasts('success')).includes('Exported 2 files'))
+  step('All tables writes one file a table', JSON.stringify(all) === JSON.stringify(['Atlas - People.md', 'Atlas - Places.md']) && people?.includes('Grace') && !people.includes('Paris'), `${JSON.stringify(all)}: ${people}`)
+  step('and says how many it wrote', (await toasts('success')).includes('Exported 2 files'), await toasts('success'))
 
   step('no page errors', errors.length === 0, errors.join(' | '))
 } catch (error) {

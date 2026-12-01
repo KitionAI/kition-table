@@ -1,7 +1,7 @@
-// Export: the engine's bytes go to the host, which writes the new file; success only when the
-// host answers, and the host's error otherwise.
+// Export: the engine's bytes for each table, named after the document (and the table, in a document
+// of several), for the editor frame to write beside the document through the host.
 import { describe, expect, it } from 'vitest'
-import { decodeBase64, exportPath, exportTableThroughHost, parseAnswer } from './exportFile'
+import { decodeBase64, exportPath, exportTables, parseAnswer } from './exportFile'
 
 const CSV = btoa('Name,Score\r\nAda,10\r\n')
 
@@ -29,35 +29,25 @@ describe('exportFile', () => {
     expect(parseAnswer(JSON.stringify({ extension: 'csv', data: CSV }), 'csv').data).toBe(CSV)
   })
 
-  it('hands the bytes to the host and answers the path the host wrote', async () => {
+  it('runs file.export once per table and names each file after the document and the table', async () => {
     const calls: Array<[string, Record<string, unknown>]> = []
-    const writes: Array<[string, Uint8Array]> = []
-    const host = {
-      init: { document: { path: 'Team/People.ktable', name: 'People.ktable' } },
-      exportFile: async (path: string, bytes: Uint8Array) => (writes.push([path, bytes]), `${path} (host)`),
-    }
-    expect(await exportTableThroughHost(engine(calls), host, 'csv', { id: 3, title: 'Staff' }, 2)).toBe('Team/People - Staff.csv (host)')
+    const document = { path: 'Team/People.ktable', name: 'People.ktable' }
+    const [one] = await exportTables(engine(calls), document, 'csv', [{ id: 3, title: 'Staff' }], 2)
     expect(calls[0]).toEqual(['file.export', { format: 'csv', tableId: 3 }])
-    expect(new TextDecoder().decode(writes[0][1])).toBe('Name,Score\r\nAda,10\r\n')
-    await exportTableThroughHost(engine(calls), host, 'md', { id: 1, title: 'Staff' }, 1)
+    expect(one.name).toBe('People - Staff.csv')
+    expect(new TextDecoder().decode(one.bytes)).toBe('Name,Score\r\nAda,10\r\n')
+    const [alone] = await exportTables(engine(calls), document, 'md', [{ id: 1, title: 'Staff' }], 1)
     expect(calls[1]).toEqual(['file.export', { format: 'md', tableId: 1 }])
-    expect(writes[1][0]).toBe('Team/People.md')
+    expect(alone.name).toBe('People.md')
+    const all = await exportTables(engine(calls), document, 'csv', [{ id: 1, title: 'Staff' }, { id: 2, title: 'Places' }], 2)
+    expect(all.map((file) => file.name)).toEqual(['People - Staff.csv', 'People - Places.csv'])
+    expect(calls.slice(2)).toEqual([['file.export', { format: 'csv', tableId: 1 }], ['file.export', { format: 'csv', tableId: 2 }]])
   })
 
-  it("the host's refusal and the engine's error reach the caller", async () => {
-    const host = {
-      init: { document: { path: 'P.ktable', name: 'P.ktable' } },
-      exportFile: async (): Promise<string> => {
-        throw new Error('the disk is full')
-      },
-    }
-    await expect(exportTableThroughHost(engine([]), host, 'csv', { id: 1, title: 'T' }, 1)).rejects.toThrow(/the disk is full/)
-    let wrote = false
+  it("the engine's error reaches the caller, and no file is answered", async () => {
     const failing = async (): Promise<string> => {
       throw new Error('Table not found')
     }
-    const writing = { ...host, exportFile: async () => ((wrote = true), '') }
-    await expect(exportTableThroughHost(failing, writing, 'md', { id: 9, title: 'T' }, 1)).rejects.toThrow(/Table not found/)
-    expect(wrote).toBe(false)
+    await expect(exportTables(failing, { path: 'P.ktable', name: 'P.ktable' }, 'md', [{ id: 9, title: 'T' }], 1)).rejects.toThrow(/Table not found/)
   })
 })

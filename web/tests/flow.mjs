@@ -872,8 +872,8 @@ try {
   })
 
   // The tables bar is the frame's top bar: the document's tables and dashboards first (no file
-  // name: the host's tab names the document), the bar's actions and then the frame's own, in that
-  // order (the Tab order too); the editor's views row starts right under it, with no row of the
+  // name: the host's tab names the document), the bar's actions (the File menu first) and then the
+  // frame's own (Export…, Save), in that order (the Tab order too); the editor's views row starts right under it, with no row of the
   // kit's own between. At 700 px the tables scroll
   // and the actions stay whole beside them.
   await test('the tables sit in the top bar', async () => {
@@ -882,11 +882,11 @@ try {
       kit.locator('[data-testid="table-top-bar"]').evaluate((bar) => {
         const doc = bar.ownerDocument
         const box = (testId) => doc.querySelector(`[data-testid="${testId}"]`)?.getBoundingClientRect() ?? null
-        const inBar = ['table-tabs', 'table-export', 'table-add', 'table-import', 'table-from-files', 'table-save'].map((testId) => {
+        const inBar = ['table-tabs', 'table-file', 'table-add', 'table-import', 'table-from-files', 'table-export', 'table-save'].map((testId) => {
           const element = doc.querySelector(`[data-testid="${testId}"]`)
           return element && bar.contains(element) ? testId : `${testId} (missing)`
         })
-        const order = ['table-tabs', 'table-export', 'table-add', 'table-import', 'table-from-files', 'table-save'].map((testId) => doc.querySelector(`[data-testid="${testId}"]`))
+        const order = ['table-tabs', 'table-file', 'table-add', 'table-import', 'table-from-files', 'table-export', 'table-save'].map((testId) => doc.querySelector(`[data-testid="${testId}"]`))
         const inOrder = order.every((element, index) => element && (index === 0 || order[index - 1].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING))
         const top = bar.getBoundingClientRect()
         const tabs = box('table-tabs')
@@ -922,39 +922,23 @@ try {
     step('at 700 px the tables scroll and the actions stay whole', placed(narrow) && narrow.scrolls === true, JSON.stringify(narrow))
   })
 
-  // Display modes: the editor draws its own footer, so the frame draws no status bar under it, and
-  // the footer says the document is unsaved; Focus shows the records alone (no tables bar, views
-  // bar, toolbar, or footer), and Escape leaves it.
-  await test('Focus shows the records alone', async () => {
+  // The frame's status bar holds the editor's footer (the record count) as its status text, and
+  // the document's state (unsaved, edited by the agent) beside it (KitCommon CM-S3). Escape that
+  // closes a menu of the records (a column's) is the menu's alone.
+  await test('the status bar holds the footer', async () => {
     await open('Tasks.ktable', SMALL)
-    const app = kit.locator('.kui-app')
-    step('draws no frame status bar under the footer', (await kit.locator('.kui-status-bar').count()) === 0)
+    const bar = kit.locator('.kui-status-bar')
+    step('the frame draws its status bar, the footer in it', (await bar.count()) === 1 && (await kit.locator('.kui-status-bar .data-inline-footer').count()) === 1 && (await kit.locator('.data-inline-footer').count()) === 1)
     await engine('record.add', { tableId: (await tables())[0].id, values: { title: 'Unsaved row' } })
-    const shown = await until(async () => (await kit.locator('.data-inline-footer [data-testid="table-unsaved"], .data-inline-footer [data-testid="table-agent-edited"]').count()) > 0)
-    step('the footer shows the document state the status bar showed', shown)
-    await app.focus()
-    await page.keyboard.press('ControlOrMeta+Backslash')
-    await until(async () => (await app.getAttribute('data-mode')) === 'focus')
-    const bars = {
-      tables: await kit.getByTestId('table-tabs').count(),
-      views: await kit.locator('.data-inline-view-tabs').count(),
-      toolbar: await kit.getByTestId('ktable-toolbar-search').count(),
-      footer: await kit.locator('.data-inline-footer').count(),
-      grid: await stage().count(),
-    }
-    step('Focus shows the records alone', (await app.getAttribute('data-mode')) === 'focus' && JSON.stringify(bars) === JSON.stringify({ tables: 0, views: 0, toolbar: 0, footer: 0, grid: 1 }), JSON.stringify(bars))
-    // Escape that closes a menu of the records (the Score column's) is the menu's: Focus stays.
+    const shown = await until(async () => (await kit.locator('.kui-status-bar [data-testid="table-unsaved"], .kui-status-bar [data-testid="table-agent-edited"]').count()) > 0)
+    step('the status bar shows the document state', shown)
     const box = await stage().boundingBox()
     await page.mouse.click(box.x + 458, box.y + 16)
     const menu = kit.getByTestId('ktable-column-header-menu')
     const opened = await until(async () => (await menu.count()) === 1)
     await page.keyboard.press('Escape')
     const closed = await until(async () => (await menu.count()) === 0)
-    step('Escape closes a column menu in Focus and stays in Focus', opened && closed && (await app.getAttribute('data-mode')) === 'focus', JSON.stringify({ opened, closed, mode: await app.getAttribute('data-mode') }))
-    await app.focus()
-    await page.keyboard.press('Escape')
-    await until(async () => (await app.getAttribute('data-mode')) !== 'focus')
-    step('Escape leaves Focus and the bars come back', (await kit.getByTestId('table-tabs').count()) === 1 && (await kit.locator('.data-inline-footer').count()) === 1)
+    step('Escape closes a column menu', opened && closed && (await kit.getByTestId('table-tabs').count()) === 1 && (await kit.locator('.data-inline-footer').count()) === 1, JSON.stringify({ opened, closed }))
   })
 
   // A viewer loads a table: a read-only session runs the editor's reads, which the command ids put

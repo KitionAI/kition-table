@@ -44,17 +44,14 @@ export function aiUnavailable(services: Pick<HostServices, 'acts' | 'action'>, m
  * through the engine. What needs the host is offered only when the host lists it (Kit UI protocol
  * section 7j): AI field runs with `generate`, design from a record with `action:design.fromRecord`,
  * and a button's workflow with `action:workflow.run`. Without them the editor hides those controls.
- * Export writes a new file beside the document through the host (`exportTable`).
  */
 export function kitTableHost(
   locale: string,
   source: EngineTableDataSource,
   services: HostServices,
   messages: HostMessages,
-  exportTable: NonNullable<TableHost['exportTable']>,
 ): TableHost {
   return {
-    exportTable,
     resolveFileURL: (url) => (SELF_CONTAINED_URL.test(url) ? url : ''),
     notify: {
       success: (message, options) => toast('success', message, options?.description),

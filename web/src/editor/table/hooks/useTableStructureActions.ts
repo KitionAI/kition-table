@@ -1,7 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useTableDataSource } from '../ports/TableDataSource'
-import { useTableHost } from '../ports/TableHost'
 import type {
   DataDocument,
   DataField,
@@ -70,7 +69,6 @@ export function useTableStructureActions({
 }: UseTableStructureActionsArgs) {
   const confirm = useConfirm()
   const dataSource = useTableDataSource()
-  const { exportTable, notify } = useTableHost()
   const { t } = useTranslation('table')
 
   function makeDuplicateFieldSeed(field: DataField): DataFieldSeed {
@@ -144,24 +142,6 @@ export function useTableStructureActions({
     }
   }
 
-  /**
-   * Writes the table as a new file beside the document through the host: says it exported, naming
-   * the file the host wrote, only when the host answers, and shows the host's (or the engine's)
-   * error otherwise.
-   */
-  async function exportActiveTable(format: 'csv' | 'md') {
-    if (!activeTable || !exportTable) return
-    setBusy(true)
-    try {
-      const written = await exportTable(format, { id: activeTable.id, title: activeTable.title })
-      setStatus(t('feedback.exported', { path: written }))
-    } catch (requestError) {
-      notify?.error(t('feedback.exportFailed'), { description: requestError instanceof Error ? requestError.message : String(requestError) })
-    } finally {
-      setBusy(false)
-    }
-  }
-
   async function deleteActiveTable() {
     if (!document || !activeTable) return
     if (!(await confirm({ message: t('feedback.deleteTableConfirm', { title: activeTable.title }), variant: 'danger' }))) return
@@ -190,10 +170,6 @@ export function useTableStructureActions({
     }
     if (action === 'duplicate') {
       void duplicateActiveTable()
-      return
-    }
-    if (action === 'export_csv' || action === 'export_markdown') {
-      void exportActiveTable(action === 'export_csv' ? 'csv' : 'md')
       return
     }
     if (action === 'import_csv') {

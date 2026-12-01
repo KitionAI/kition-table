@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { I18nextProvider } from 'react-i18next'
 import type { i18n } from 'i18next'
 import { StringsProvider } from '@kition/tessera/ui'
-import { ConfirmProvider, EditorFrame, ICON_STROKE, KitEditorProvider, TesseraIcons, createKitStrings, listCheckpoints, readCheckpoint, useKitEditor, useKitEditorState, useKitSession, type HostConnection } from '@kition/sdk/editor'
+import { ConfirmProvider, EditorFrame, KitEditorProvider, createKitStrings, listCheckpoints, readCheckpoint, useKitEditorState, useKitSession, type ExportOptions, type HostConnection } from '@kition/sdk/editor'
 import { TableDataSourceProvider, TableHostProvider } from './editor'
 import { TableEditor } from './editor/TableEditor'
 import { DashboardEditor } from './editor/DashboardEditor'
@@ -14,7 +14,7 @@ import { tableFromFiles, type FromFilesTitles } from './fromFiles'
 import type { FromFilesRun } from './TableFromFilesDialog'
 import { CATALOGS } from './strings'
 import { aiUnavailable, kitTableHost, type HostMessages } from './tableHost'
-import { exportTableThroughHost, type TableExportFormat } from './exportFile'
+import { exportTables, type TableExportFormat } from './exportFile'
 import { TableActions, TableBar, TableBarDialogs, TableTabs } from './TableTabs'
 import { resolveShown, shownOfView, type Shown } from './shown'
 
@@ -23,7 +23,7 @@ const editorKeys = (command: string) => command === 'edit.undo' || command === '
 
 /**
  * The frame has no command tabs: the table editor draws its own toolbar, and the frame's top bar
- * lists the document's tables and dashboards after its name, with the bar's actions at its end.
+ * lists the document's tables and dashboards, with the bar's actions (the File menu first) at its end.
  */
 const NO_TABS = [] as const
 
@@ -114,22 +114,6 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
   useEffect(() => {
     if (revision != null) source.observe(revision)
   }, [source, revision])
-  // Export: the engine answers the file's bytes, the host writes them as a new file.
-  const exportTable = useMemo(
-    () => (format: TableExportFormat, table: { id: number; title: string }) =>
-      exportTableThroughHost(
-        async (command, params) => {
-          const answer = await latest.current.run(command, params, null, { refresh: 'none' })
-          if (answer == null) throw new Error('The table is not open.')
-          return answer
-        },
-        host,
-        format,
-        table,
-        latest.current.state?.tables?.length ?? 1,
-      ),
-    [host],
-  )
   // The host's messages, in the person's language.
   const messages = useMemo<HostMessages>(() => {
     const strings = i18n.getFixedT(null, 'table')
@@ -142,8 +126,8 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
     }
   }, [i18n])
   const tableHost = useMemo(
-    () => kitTableHost(host.init.locale, source, hostServices(host), messages, exportTable),
-    [host, messages, source, exportTable],
+    () => kitTableHost(host.init.locale, source, hostServices(host), messages),
+    [host, messages, source],
   )
 
   // A table from files: the engine's commands, and the host's model for the design and the AI
@@ -172,6 +156,38 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
   )
   const shown = resolveShown(chosen, tables, dashboards)
 
+  // Export (KitCommon CM-F): the frame's export dialog (File ▸ Export…, the top bar's export
+  // button, Mod+Shift+E) with the formats of kit.json `exports`, for the table shown or every
+  // table; the engine answers each table's file (`file.export`), named after the document (and the
+  // table, in a document of several), and the frame writes the files beside the document through
+  // the host and says what it wrote.
+  const shownTable = shown?.kind === 'table' ? tables.find((table) => table.id === shown.id) : undefined
+  const exportOptions = useMemo<ExportOptions>(() => {
+    const strings = i18n.getFixedT(null, 'table')
+    const run = async (command: string, params: Record<string, unknown>) => {
+      const answer = await latest.current.run(command, params, null, { refresh: 'none' })
+      if (answer == null) throw new Error('The table is not open.')
+      return answer
+    }
+    return {
+      scopes: [
+        { id: 'table', label: strings('kit.exportThisTable'), disabled: !shownTable },
+        { id: 'all', label: strings('kit.exportAllTables'), disabled: Boolean(shownTable) && tables.length < 2, params: () => ({ ids: tables.map((table) => String(table.id)) }) },
+      ],
+      defaultScope: shownTable ? 'table' : 'all',
+      // The table comes from the scope, not from a field.
+      fields: { tableId: null },
+      run: (params) => {
+        const ids = Array.isArray(params.ids) ? params.ids.map(Number) : null
+        const chosen = ids ? tables.filter((table) => ids.includes(table.id)) : shownTable ? [shownTable] : []
+        return exportTables(run, host.init.document, params.format as TableExportFormat, chosen, tables.length)
+      },
+    }
+  }, [host, i18n, shownTable, tables])
+  // The frame's status bar holds the editor's footer (the record count, sums, the selection), before
+  // the document's state the frame shows (unsaved, edited by the agent).
+  const [statusSlot, setStatusSlot] = useState<HTMLSpanElement | null>(null)
+
   return (
     <I18nextProvider i18n={i18n}>
       {/* The editor's providers wrap the shell too: the bar's tabs import and add tables. The
@@ -184,23 +200,22 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
             <KitEditorProvider editor={editor}>
               <TableBar tables={tables} dashboards={dashboards} shown={shown} onSelect={setChosen} source={source} readOnly={readOnly} documentPath={path} fromFiles={fromFiles}>
               {/* The tables and dashboards come first in the frame's top bar (the host's tab names the
-                  document), and the bar's actions before the frame's own: Focus, which replaces the
-                  top bar, shows the table alone. */}
+                  document), and the bar's actions (the File menu first) before the frame's own. */}
               <EditorFrame
                 tabs={NO_TABS}
                 title={session.doc ? <TableTabs /> : null}
                 actions={session.doc ? <TableActions /> : null}
                 hiddenCommands={editorKeys}
-                // The editor draws its own footer (the record count): the frame draws no status bar under it.
-                statusBar={false}
+                exportOptions={exportOptions}
+                status={<span ref={setStatusSlot} className="table-kit-status" data-testid="table-status" />}
               >
-                {/* The bar's dialogs, in the body: entering Focus does not close them. */}
+                {/* The bar's dialogs, in the body. */}
                 {session.doc ? <TableBarDialogs /> : null}
                 <div className="table-kit-body" data-testid="table-body">
                   {session.doc && shown?.kind === 'dashboard' ? (
-                    <DashboardEditor key={shown.id} dashboardId={shown.id} documentPath={path} topbarEnd={<DocumentState />} />
+                    <DashboardEditor key={shown.id} dashboardId={shown.id} documentPath={path} />
                   ) : session.doc ? (
-                    <TableEditor documentPath={path} markerContent="" pinnedTableId={shown?.kind === 'table' ? shown.id : undefined} readOnly={readOnly} footerEnd={<DocumentState />} />
+                    <TableEditor documentPath={path} markerContent="" pinnedTableId={shown?.kind === 'table' ? shown.id : undefined} readOnly={readOnly} statusSlot={statusSlot} />
                   ) : session.failure ? (
                     <div className="kui-message" data-testid="table-failed">
                       {t('openFailed')}: {session.failure}
@@ -217,29 +232,5 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
       </ConfirmProvider>
       </StringsProvider>
     </I18nextProvider>
-  )
-}
-
-/**
- * What the frame's status bar shows of the document (unsaved, edited by the agent or by the app),
- * in the editor's own footer: the frame draws no status bar under it.
- */
-function DocumentState() {
-  const { session, t, testId } = useKitEditor()
-  return (
-    <>
-      {session.dirty ? <span data-testid={`${testId}-unsaved`}>{t('unsaved')}</span> : null}
-      {session.editedBy?.by === 'agent' ? (
-        <span className="kui-agent-edited" data-testid={`${testId}-agent-edited`}>
-          <TesseraIcons.SparklesIcon size={12} strokeWidth={ICON_STROKE} aria-hidden="true" />
-          {t('agentEdited')}
-        </span>
-      ) : session.editedBy?.by === 'system' ? (
-        // The host's own change (Kit UI protocol 2.7): the app, named by its feature on hover.
-        <span className="kui-host-edited" data-testid={`${testId}-host-edited`} title={session.editedBy.originLabel}>
-          {t('hostEdited')}
-        </span>
-      ) : null}
-    </>
   )
 }

@@ -86,14 +86,12 @@
     "imageCopied": "Image copiée",
     "imageCopyFailed": "Impossible de copier l'image",
     "showHistory": "Afficher l'historique",
-    "addComment": "Ajouter un commentaire",
     "addToChat": "Ajouter à la discussion",
     "createDesign": "Créer un design à partir de l'enregistrement",
     "designTitle": "Design {{id}}",
     "regenerateAiFields": "Régénérer les champs IA",
     "deleteRecord": "Supprimer l'enregistrement",
-    "historyUnavailable": "L'historique n'est pas disponible",
-    "commentsHint": "Commentaires bientôt disponibles"
+    "historyUnavailable": "L'historique n'est pas disponible"
   },
   "toolbar": {
     "moreActions": "Plus d'actions",
@@ -603,8 +601,6 @@
     "tableDuplicated": "Table dupliquée",
     "viewDuplicated": "Vue dupliquée",
     "viewDeleted": "Vue supprimée",
-    "exported": "{{path}} exporté",
-    "exportFailed": "Impossible d'exporter la table",
     "tableDeleted": "Table supprimée",
     "historyUnavailable": "L'historique n'est pas encore disponible pour les tables",
     "fieldDuplicated": "Champ dupliqué",
@@ -681,9 +677,8 @@
     },
     "designFailed": "Impossible de créer le design",
     "workflowFailed": "Impossible d'exécuter le workflow",
-    "export": "Exporter la table",
-    "exportCsv": "Exporter en CSV",
-    "exportMarkdown": "Exporter en Markdown",
+    "exportThisTable": "Cette table",
+    "exportAllTables": "Toutes les tables",
     "aiUnavailable": "L'IA n'est pas configurée",
     "aiSetUp": "Configurer l’IA",
     "settingsFailed": "Impossible d’ouvrir les réglages"

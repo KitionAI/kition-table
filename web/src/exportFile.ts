@@ -1,9 +1,8 @@
 /**
- * Export (CSV, Markdown): the engine answers one table's file as base64 (`file.export`) and
- * the host writes it as a new file beside the document (`host/write` mode `export`, Kit UI
- * protocol). The editor runs in the host's page, where it cannot write files itself; only the
- * host's answer says the file was written, and the path it answers is the one the host chose (it
- * never replaces a file).
+ * Export (CSV, Markdown; KitCommon CM-F): the editor frame's export dialog (File ▸ Export…, the top
+ * bar's export button, Mod+Shift+E) runs `exportTables`, which asks the engine for each table's file
+ * as base64 (`file.export`); the frame writes the files beside the document through the host
+ * (`host/write` mode `export`, Kit UI protocol), which never replaces a file, and names what it wrote.
  */
 
 /** The formats `kit.json` `exports` declares. */
@@ -13,12 +12,6 @@ export const EXPORT_COMMAND = 'file.export'
 
 /** What `file.export` answers. */
 export type ExportAnswer = { format: string; extension: string; mime: string; name: string; tableId: number; bytes: number; data: string }
-
-/** What the export needs of the host connection. */
-export type ExportHost = {
-  init: { document: { path: string; name: string } }
-  exportFile: (path: string, bytes: Uint8Array) => Promise<string>
-}
 
 /** Runs an engine command and answers its JSON, or throws the engine's error. */
 export type RunCommand = (command: string, params: Record<string, unknown>) => Promise<string>
@@ -53,19 +46,27 @@ export function parseAnswer(text: string | null, format: TableExportFormat): Exp
   return answer as ExportAnswer
 }
 
+/** One file an export made, as the editor frame's export writes it beside the document. */
+export type TableExportFile = { name: string; bytes: Uint8Array; mime: string }
+
 /**
- * Exports one table: the engine's bytes (`run`, which throws the engine's error), written by the
- * host (which throws the host's). `tables` is how many tables the document has: with more than
- * one, the file names the table. Answers the path the host wrote.
+ * Exports tables, one file each (the export dialog's "This table" or "All tables"): runs
+ * `file.export` once per table (`run`, which throws the engine's error) and answers the files,
+ * named after the document; a document of several tables names the table in each file's name.
+ * The editor frame writes them beside the document through the host and says what it wrote.
  */
-export async function exportTableThroughHost(
+export async function exportTables(
   run: RunCommand,
-  host: ExportHost,
+  document: { path: string; name: string },
   format: TableExportFormat,
-  table: { id: number; title: string },
-  tables: number,
-): Promise<string> {
-  const answer = parseAnswer(await run(EXPORT_COMMAND, { format, tableId: table.id }), format)
-  const { path, name } = host.init.document
-  return host.exportFile(exportPath(path, name, answer.extension, tables > 1 ? table.title : null), decodeBase64(answer.data))
+  tables: ReadonlyArray<{ id: number; title: string }>,
+  documentTables: number,
+): Promise<TableExportFile[]> {
+  const files: TableExportFile[] = []
+  for (const table of tables) {
+    const answer = parseAnswer(await run(EXPORT_COMMAND, { format, tableId: table.id }), format)
+    const path = exportPath(document.path, document.name, answer.extension, documentTables > 1 ? table.title : null)
+    files.push({ name: path.slice(path.lastIndexOf('/') + 1), bytes: decodeBase64(answer.data), mime: answer.mime })
+  }
+  return files
 }

@@ -34,7 +34,7 @@ function setup(served: string[]) {
   })
   const action = vi.fn(async () => ({ done: true }))
   const services = { generates: true, acts: (id: string) => served.includes(id), generate, action } as unknown as HostServices
-  const host = kitTableHost('en-US', source, services, messages, vi.fn())
+  const host = kitTableHost('en-US', source, services, messages)
   return { host, action }
 }
 

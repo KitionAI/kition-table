@@ -10,6 +10,7 @@
   "capabilities": [
     "kdm"
   ],
+  "common": "1.0",
   "engine": {
     "runtime": "rust-wasm",
     "module": "kition_table_kit",
@@ -184,6 +185,7 @@
     "mode": "embedded",
     "entry": "ui/index.html",
     "menus": [
+      "File",
       "Edit"
     ],
     "layout": "canvas",

@@ -19,7 +19,16 @@ const alone = window.setTimeout(() => {
   root.render(<div className="kui-alone">{t('noHost')}</div>)
 }, 3000)
 
-void connectHost({ id: 'kit.table', version: manifest.version, capabilities: CAPABILITIES, brand: manifest.ui.brand }).then(async (host) => {
+// The manifest's `exports` give the frame its export button and dialog (KitCommon CM-F); the engine
+// answers each file's bytes in `agent.export.data`.
+void connectHost({
+  id: manifest.id,
+  version: manifest.version,
+  capabilities: CAPABILITIES,
+  brand: manifest.ui.brand,
+  exports: manifest.exports,
+  exportData: manifest.agent.export.data,
+}).then(async (host) => {
   window.clearTimeout(alone)
   const i18n = await createTableI18n(host.init.locale)
   // No StrictMode: its doubled effects would open the document twice, in two engine workers.
