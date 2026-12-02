@@ -5,6 +5,14 @@ import { launch, nodeEngine, startServer } from './gridPage.mjs'
 const { server, origin } = await startServer()
 const browser = await launch(process.argv[2])
 const page = await browser.newPage()
+await page.addInitScript(() => {
+  const post = MessagePort.prototype.postMessage
+  window.replicaChanges = 0
+  MessagePort.prototype.postMessage = function (message, ...args) {
+    if (message?.method === 'replica/changed') window.replicaChanges++
+    return post.call(this, message, ...args)
+  }
+})
 try {
   await page.goto(origin + '/dev.html?locale=en-US&replica=1&live=1&leases=1&presence=1')
   const kit = page.frameLocator('#kit')
@@ -44,6 +52,19 @@ try {
   const peer = { principal:'peer-1', name:'Ada', color:'#bd4776' }
   // The selection's scope is the lease on that cell under its table.
   const held = { scope:shared.selection[0], holder:{principalId:peer.principal, name:peer.name, color:peer.color, self:false} }
+  const output = () => page.evaluate(async () => {
+    const ai = window.devHost.connection().ai
+    const exports = []
+    for (const format of ['csv', 'md']) {
+      const answer = await ai.run([{command:'file.export',params:{format}}], false)
+      const result = answer.completed[0].result
+      exports.push((typeof result === 'string' ? JSON.parse(result) : result).data)
+    }
+    exports.push((await ai.preview(256)).png)
+    return exports
+  })
+  const clean = await output()
+  assert.ok(clean.every(bytes => typeof bytes === 'string' && bytes.length > 0))
   for (const scheme of ['light','dark']) {
     await page.evaluate(s => window.devHost.setScheme(s), scheme)
     for (const kind of ['caret','selection','lease']) {
@@ -73,6 +94,7 @@ try {
       }, screenshot.toString('base64'))
       assert.ok(pixels >= 4, scheme + ' ' + kind + ' paints the assigned colour')
     }
+    assert.deepEqual(await output(), clean, 'peer marks leave CSV, Markdown and thumbnail bytes alone')
     await page.emulateMedia({media:'print'})
     assert.ok(await kit.locator('[data-mark="lease"]').first().isHidden())
     await page.emulateMedia({media:'screen'})
@@ -86,6 +108,24 @@ try {
   assert.equal(await page.locator('#status').locator('[style]').first().evaluate(el => getComputedStyle(el).color), 'rgb(189, 71, 118)')
   await grid.dblclick({position:{x:145,y:88}})
   await page.waitForFunction(() => window.devHost.presences.at(-1)?.caret?.object !== undefined && document.querySelector('#kit').contentDocument.querySelector('textarea[data-ktable-grid-input]').style.pointerEvents === 'auto')
+  // Finish a local edit so the notification counter and saved-pair check have a positive control.
+  await input.fill('Neighbour edited')
+  await input.press('Enter')
+  await page.waitForFunction(() => document.querySelector('#kit').contentWindow.replicaChanges > 0)
+  await page.waitForFunction(async () => (await window.devHost.connection().live.export()).changes.byteLength > 0)
+  await page.evaluate(async () => {
+    const connection = window.devHost.connection()
+    const batch = await connection.live.export()
+    await connection.live.accept(2, batch.changes)
+    await connection.save()
+  })
+  const savedVersion = await version()
+  await page.evaluate(() => window.devHost.reload())
+  await grid.waitFor()
+  assert.deepEqual(await version(), savedVersion)
+  assert.equal(await input.evaluate(() => window.replicaChanges), 0)
+  await page.evaluate(() => window.devHost.connection().live.start(2))
+  assert.equal(await page.evaluate(async () => (await window.devHost.connection().live.export()).changes.byteLength), 0)
   remote.free()
 } finally {
   await browser.close()
