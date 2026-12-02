@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FilesIcon as Files, FileUpIcon as FileUp, LayoutDashboardIcon as LayoutDashboard, PlusIcon as Plus } from '@kition/tessera/icons/react'
 import { useTranslation } from 'react-i18next'
-import { Button, CommandItem, IconButton, MenuButton, MenuSeparator, fileMenu, useKitEditor } from '@kition/sdk/editor'
+import { IconButton, useKitEditor } from '@kition/sdk/editor'
 import { FileButton, Tabs } from '@kition/tessera/ui'
 import type { DataImportResult } from './editor'
 import { TableFileImportDialog } from './editor/TableFileImportDialog'
@@ -138,11 +138,8 @@ export function TableTabs() {
 }
 
 /**
- * The bar's actions: the File menu (KitCommon CM-S1: Import…, Export…, Properties…, the SDK's rows
- * and labels; the frame draws Export… as the top bar's export button too), and, unless the document
- * is read-only, adding a table (blank or from a template), importing a file as a new table, and
- * making a table from files (one record a file, `fromFiles`). File ▸ Import… (`file.import` run
- * without parameters) opens the same file chooser as the import button, then the import's preview.
+ * Adds a table, imports a file as a table, or makes a table from files. File ▸ Import…
+ * opens the same file chooser as the import button, followed by the import preview.
  */
 export function TableActions() {
   const { t } = useTranslation('table')
@@ -151,26 +148,9 @@ export function TableActions() {
   const importInput = useRef<HTMLInputElement>(null)
   const { opens } = editor
   useEffect(() => (readOnly ? undefined : opens('file.import', () => importInput.current?.click())), [opens, readOnly])
-  const { byId, host, t: shared } = editor
-  const fileRows = useMemo(() => fileMenu({ byId, host, t: shared }), [byId, host, shared])
 
   return (
     <span className="table-kit-tab-actions" data-testid="table-actions">
-      {fileRows.length ? (
-        <MenuButton
-          label={shared('commonFile')}
-          menuTestId="table-file-menu"
-          trigger={({ open, toggle }) => (
-            <Button variant="ghost" size="xs" aria-haspopup="menu" aria-expanded={open} onClick={toggle} data-kit-ui-id="menu:File" data-testid="table-file">
-              {shared('commonFile')}
-            </Button>
-          )}
-        >
-          {fileRows.map((row, index) =>
-            row.command === '---' ? <MenuSeparator key={`separator-${index}`} /> : <CommandItem key={row.command} command={row.command} label={row.label} shortcut={row.shortcut ?? null} path={row.path} />,
-          )}
-        </MenuButton>
-      ) : null}
       {readOnly ? null : (
         <>
           <IconButton icon={Plus} label={t('kit.addTable')} size="xs" onClick={() => setLibraryOpen(true)} data-testid="table-add" />

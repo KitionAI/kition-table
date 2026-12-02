@@ -182,10 +182,6 @@ export function useTableStructureActions({
       }
       return
     }
-    if (action === 'history') {
-      setStatus(t('feedback.historyUnavailable'))
-      return
-    }
     if (action === 'share') {
       const shareText = document?.path || documentPath
       void copyTextToClipboard(shareText, t('feedback.tableLinkCopied'))

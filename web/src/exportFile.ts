@@ -61,10 +61,14 @@ export async function exportTables(
   format: TableExportFormat,
   tables: ReadonlyArray<{ id: number; title: string }>,
   documentTables: number,
+  signal?: AbortSignal,
 ): Promise<TableExportFile[]> {
   const files: TableExportFile[] = []
   for (const table of tables) {
-    const answer = parseAnswer(await run(EXPORT_COMMAND, { format, tableId: table.id }), format)
+    signal?.throwIfAborted()
+    const result = await run(EXPORT_COMMAND, { format, tableId: table.id })
+    signal?.throwIfAborted()
+    const answer = parseAnswer(result, format)
     const path = exportPath(document.path, document.name, answer.extension, documentTables > 1 ? table.title : null)
     files.push({ name: path.slice(path.lastIndexOf('/') + 1), bytes: decodeBase64(answer.data), mime: answer.mime })
   }

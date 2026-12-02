@@ -4,6 +4,10 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- The frame provides Table’s File menu on SDK stage.14 and Tessera stage.23. Show history in a
+  record’s menu opens its saved edits in the detail drawer. Stopping a multi-table export also
+  stops the remaining tables from being read.
+
 - The kit follows KitCommon 1.0, on `@kitionstage/sdk` 0.1.1-stage.12 and kition-sdk `c04eb12`:
   export is the shared export dialog (File ▸ Export…, the top bar's export button, Mod+Shift+E;
   CSV or Markdown, this table or all tables, one file a table), not a drop-down of the kit's own;

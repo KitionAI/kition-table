@@ -882,11 +882,11 @@ try {
       kit.locator('[data-testid="table-top-bar"]').evaluate((bar) => {
         const doc = bar.ownerDocument
         const box = (testId) => doc.querySelector(`[data-testid="${testId}"]`)?.getBoundingClientRect() ?? null
-        const inBar = ['table-tabs', 'table-file', 'table-add', 'table-import', 'table-from-files', 'table-export', 'table-save'].map((testId) => {
+        const inBar = ['table-tabs', 'table-menu-File', 'table-add', 'table-import', 'table-from-files', 'table-export', 'table-save'].map((testId) => {
           const element = doc.querySelector(`[data-testid="${testId}"]`)
           return element && bar.contains(element) ? testId : `${testId} (missing)`
         })
-        const order = ['table-tabs', 'table-file', 'table-add', 'table-import', 'table-from-files', 'table-export', 'table-save'].map((testId) => doc.querySelector(`[data-testid="${testId}"]`))
+        const order = ['table-tabs', 'table-menu-File', 'table-add', 'table-import', 'table-from-files', 'table-export', 'table-save'].map((testId) => doc.querySelector(`[data-testid="${testId}"]`))
         const inOrder = order.every((element, index) => element && (index === 0 || order[index - 1].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING))
         const top = bar.getBoundingClientRect()
         const tabs = box('table-tabs')
@@ -1066,6 +1066,14 @@ try {
       recorded.every((checkpoint) => checkpoint?.author && checkpoint.time > 0) && recorded[0].time !== recorded[1].time && JSON.stringify(shown) === JSON.stringify(expected),
       JSON.stringify({ shown, expected }),
     )
+
+    // The record menu opens the same history directly, including the saved edits.
+    await kit.getByTestId('ktable-record-drawer-close').click()
+    await stage().click({ button: 'right', position: { x: 145, y: 48 } })
+    await kit.getByTestId('ktable-record-menu').getByRole('menuitem', { name: 'Show history' }).click()
+    await items.first().waitFor()
+    step('Show history opens the clicked record with its history expanded',
+      (await toggle.getAttribute('aria-expanded')) === 'true' && (await items.first().textContent()).includes('History kept'))
   })
 } catch (error) {
   failures += 1

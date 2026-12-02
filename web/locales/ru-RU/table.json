@@ -88,8 +88,7 @@
     "createDesign": "Создать дизайн из записи",
     "designTitle": "Дизайн {{id}}",
     "regenerateAiFields": "Перегенерировать ИИ-поля",
-    "deleteRecord": "Удалить запись",
-    "historyUnavailable": "История недоступна"
+    "deleteRecord": "Удалить запись"
   },
   "toolbar": {
     "moreActions": "Другие действия",
@@ -599,7 +598,6 @@
     "viewDuplicated": "Представление продублировано",
     "viewDeleted": "Представление удалено",
     "tableDeleted": "Таблица удалена",
-    "historyUnavailable": "История для таблиц пока недоступна",
     "fieldDuplicated": "Поле продублировано",
     "noFilesToDownload": "В этом столбце нет файлов для скачивания",
     "selectRecordsToGenerate": "Выберите записи для генерации",

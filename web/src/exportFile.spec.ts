@@ -44,6 +44,20 @@ describe('exportFile', () => {
     expect(calls.slice(2)).toEqual([['file.export', { format: 'csv', tableId: 1 }], ['file.export', { format: 'csv', tableId: 2 }]])
   })
 
+  it('stops before reading another table when the frame cancels the export', async () => {
+    const controller = new AbortController()
+    const calls: Array<[string, Record<string, unknown>]> = []
+    const run = async (command: string, params: Record<string, unknown>) => {
+      const answer = await engine(calls)(command, params)
+      controller.abort()
+      return answer
+    }
+    const tables = [{ id: 1, title: 'Staff' }, { id: 2, title: 'Places' }]
+    await expect(exportTables(run, { path: 'P.ktable', name: 'P.ktable' }, 'csv', tables, 2, controller.signal))
+      .rejects.toMatchObject({ name: 'AbortError' })
+    expect(calls).toEqual([['file.export', { format: 'csv', tableId: 1 }]])
+  })
+
   it("the engine's error reaches the caller, and no file is answered", async () => {
     const failing = async (): Promise<string> => {
       throw new Error('Table not found')

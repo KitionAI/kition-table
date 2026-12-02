@@ -5,7 +5,6 @@ export type TableAction =
   | 'duplicate'
   | 'import_csv'
   | 'copy_api'
-  | 'history'
   | 'share'
   | 'delete'
 

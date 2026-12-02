@@ -90,8 +90,7 @@
     "createDesign": "Criar design a partir do registro",
     "designTitle": "Design {{id}}",
     "regenerateAiFields": "Regenerar campos de IA",
-    "deleteRecord": "Excluir registro",
-    "historyUnavailable": "Histórico indisponível"
+    "deleteRecord": "Excluir registro"
   },
   "toolbar": {
     "moreActions": "Mais ações",
@@ -602,7 +601,6 @@
     "viewDuplicated": "Visualização duplicada",
     "viewDeleted": "Visualização excluída",
     "tableDeleted": "Tabela excluída",
-    "historyUnavailable": "O histórico ainda não está disponível para tabelas",
     "fieldDuplicated": "Campo duplicado",
     "noFilesToDownload": "Nenhum arquivo para baixar nesta coluna",
     "selectRecordsToGenerate": "Selecione registros para gerar",

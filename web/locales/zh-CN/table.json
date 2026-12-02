@@ -88,8 +88,7 @@
     "createDesign": "从记录创建设计",
     "designTitle": "设计 {{id}}",
     "regenerateAiFields": "重新生成 AI 字段",
-    "deleteRecord": "删除记录",
-    "historyUnavailable": "历史记录不可用"
+    "deleteRecord": "删除记录"
   },
   "toolbar": {
     "moreActions": "更多操作",
@@ -599,7 +598,6 @@
     "viewDuplicated": "视图已复制",
     "viewDeleted": "视图已删除",
     "tableDeleted": "表格已删除",
-    "historyUnavailable": "表格暂不支持历史记录",
     "fieldDuplicated": "字段已复制",
     "noFilesToDownload": "此列没有可下载的文件",
     "selectRecordsToGenerate": "请选择要生成的记录",

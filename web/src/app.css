@@ -7,8 +7,7 @@ body,
 }
 
 /* The frame's top bar: the document's tables and dashboards (the title slot, which takes the bar's
-   free width here; the host's tab names the document), then the bar's actions and the frame's own.
-   The frame's tab strip is empty in this editor (no command tabs) and takes no width. */
+   free width here; the host's tab names the document), then the frame's File menu and the actions. */
 .kui-frame-top > .kui-frame-title:has(> .table-kit-tab-strip) {
   flex: 1 1 auto;
   min-width: 0;
@@ -16,9 +15,8 @@ body,
   font-weight: inherit;
 }
 
-.kui-frame-title:has(> .table-kit-tab-strip) ~ .kui-frame-tabs,
 .kui-frame-title:has(> .table-kit-tab-strip) ~ .kui-menu-nav {
-  flex: 0 1 auto;
+  flex: none;
 }
 
 /* Tessera's Tabs (navigation): the tables and dashboards scroll in the space they have. A
@@ -49,7 +47,7 @@ body,
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
 }
 
 /* The frame's status bar: the editor's footer (the record count, the sums, the selection or a hint)

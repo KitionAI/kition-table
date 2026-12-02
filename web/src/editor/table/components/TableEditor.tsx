@@ -152,6 +152,12 @@ function TableEditorBody({
     pinnedTableId,
     onRecordsLoaded: resetSelectedRecordIds,
   })
+  const [historyOpen, setHistoryOpen] = useState(false)
+  function openRecord(record: DataRecord, showHistory = false) {
+    setSelectedRecord(record)
+    setHistoryOpen(showHistory)
+  }
+
   // The editor's settings of the shown view, as it holds them (saved or not).
   const [busy, setBusy] = useState(false)
   const [query, setQuery] = useState('')
@@ -686,7 +692,7 @@ function TableEditorBody({
             void moveKanbanRecord(recordId, group, targetRecordId)
           )}
           onAddRecord={viewOnly((initialValues) => void addRecord(initialValues))}
-          onOpenRecord={setSelectedRecord}
+          onOpenRecord={openRecord}
           onOpenDocument={onOpenDocument}
           onPreviewAttachments={openAttachmentPreview}
           onRegenerate={host.ai ? viewOnly((record, field) => void runAIField(record, field)) : undefined}
@@ -705,7 +711,7 @@ function TableEditorBody({
             onFrozenColumnCount: viewOnly(setFrozenColumnCount),
             onSelectCell: setSelectedGridCell,
             onCheckRecords: (ids) => setSelectedRecordIds((current) => (ids.length === current.size && ids.every((id) => current.has(id)) ? current : new Set(ids))),
-            onOpenRecord: (recordId) => void gridRecord(recordId).then((record) => record && setSelectedRecord(record)),
+            onOpenRecord: (recordId) => void gridRecord(recordId).then((record) => record && openRecord(record)),
             onOpenRecordContextMenu: (recordId, at) =>
               void gridRecord(recordId).then((record) => record && openRecordContextMenu(record, { ...at, preventDefault: () => undefined, stopPropagation: () => undefined })),
             onOpenColumnHeaderMenu: openColumnHeaderMenu,
@@ -741,7 +747,7 @@ function TableEditorBody({
           )}
           onDuplicateRecord={viewOnly(duplicateRecord)}
           onCopyRecordURL={copyRecordURL}
-          onOpenRecord={setSelectedRecord}
+          onShowHistory={(record) => openRecord(record, true)}
           onCopyRecordForChat={copyRecordValuesForChat}
           onDeleteRecord={viewOnly(removeRecord)}
           onRegenerateAIField={viewOnly((record, field) => void runAIField(record, field))}
@@ -796,6 +802,8 @@ function TableEditorBody({
         const moveTo = (recordId: number) => void gridRecord(recordId).then((record) => record && setSelectedRecord(record))
         return (
           <RecordDetailDrawer
+            historyOpen={historyOpen}
+            onHistoryOpenChange={setHistoryOpen}
             record={
               records.find((record) => record.id === selectedRecord.id) ||
               selectedRecord

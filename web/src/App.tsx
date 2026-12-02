@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { I18nextProvider } from 'react-i18next'
 import type { i18n } from 'i18next'
 import { StringsProvider } from '@kition/tessera/ui'
-import { ConfirmProvider, EditorFrame, KitEditorProvider, createKitStrings, listCheckpoints, readCheckpoint, useKitEditorState, useKitSession, type ExportOptions, type HostConnection } from '@kition/sdk/editor'
+import { ConfirmProvider, EditorFrame, KitEditorProvider, createKitStrings, fileTab, listCheckpoints, readCheckpoint, useKitEditorState, useKitSession, type ExportOptions, type HostConnection } from '@kition/sdk/editor'
 import { TableDataSourceProvider, TableHostProvider } from './editor'
 import { TableEditor } from './editor/TableEditor'
 import { DashboardEditor } from './editor/DashboardEditor'
@@ -15,17 +15,12 @@ import type { FromFilesRun } from './TableFromFilesDialog'
 import { CATALOGS } from './strings'
 import { aiUnavailable, kitTableHost, type HostMessages } from './tableHost'
 import { exportTables, type TableExportFormat } from './exportFile'
+import manifest from '../../kit.json'
 import { TableActions, TableBar, TableBarDialogs, TableTabs } from './TableTabs'
 import { resolveShown, shownOfView, type Shown } from './shown'
 
 /** Undo and Redo keys belong to the table editor, which applies what they change; the shell's buttons still run them. */
 const editorKeys = (command: string) => command === 'edit.undo' || command === 'edit.redo'
-
-/**
- * The frame has no command tabs: the table editor draws its own toolbar, and the frame's top bar
- * lists the document's tables and dashboards, with the bar's actions (the File menu first) at its end.
- */
-const NO_TABS = [] as const
 
 /**
  * How many of the newest checkpoints a record's history reads (the engine reads as many,
@@ -49,8 +44,8 @@ function useDarkClass() {
 export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
   useDarkClass()
   const t = useMemo(() => createKitStrings(CATALOGS, host.init.locale), [host])
-  const manifest = useMemo(engineManifest, [])
-  const session = useKitSession(host, manifest, describe)
+  const engine = useMemo(engineManifest, [])
+  const session = useKitSession(host, engine, describe)
   const editor = useKitEditorState(session, host, t, 'table')
   const path = host.init.document.path
   const readOnly = host.readOnly === true || session.state?.readOnly != null
@@ -177,10 +172,10 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
       defaultScope: shownTable ? 'table' : 'all',
       // The table comes from the scope, not from a field.
       fields: { tableId: null },
-      run: (params) => {
+      run: (params, { signal }) => {
         const ids = Array.isArray(params.ids) ? params.ids.map(Number) : null
         const chosen = ids ? tables.filter((table) => ids.includes(table.id)) : shownTable ? [shownTable] : []
-        return exportTables(run, host.init.document, params.format as TableExportFormat, chosen, tables.length)
+        return exportTables(run, host.init.document, params.format as TableExportFormat, chosen, tables.length, signal)
       },
     }
   }, [host, i18n, shownTable, tables])
@@ -202,7 +197,8 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
               {/* The tables and dashboards come first in the frame's top bar (the host's tab names the
                   document), and the bar's actions (the File menu first) before the frame's own. */}
               <EditorFrame
-                tabs={NO_TABS}
+                tabs={[fileTab(editor, { own: [] })]}
+                ownKeys={manifest.ui.keys}
                 title={session.doc ? <TableTabs /> : null}
                 actions={session.doc ? <TableActions /> : null}
                 hiddenCommands={editorKeys}

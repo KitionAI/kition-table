@@ -90,8 +90,7 @@
     "createDesign": "Crear diseño desde el registro",
     "designTitle": "Diseño {{id}}",
     "regenerateAiFields": "Regenerar campos de IA",
-    "deleteRecord": "Eliminar registro",
-    "historyUnavailable": "El historial no está disponible"
+    "deleteRecord": "Eliminar registro"
   },
   "toolbar": {
     "moreActions": "Más acciones",
@@ -602,7 +601,6 @@
     "viewDuplicated": "Vista duplicada",
     "viewDeleted": "Vista eliminada",
     "tableDeleted": "Tabla eliminada",
-    "historyUnavailable": "El historial aún no está disponible para las tablas",
     "fieldDuplicated": "Campo duplicado",
     "noFilesToDownload": "No hay archivos para descargar en esta columna",
     "selectRecordsToGenerate": "Selecciona registros para generar",

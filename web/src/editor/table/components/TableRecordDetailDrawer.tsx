@@ -18,6 +18,8 @@ export function RecordDetailDrawer({
   primaryField,
   documentId,
   tableId,
+  historyOpen,
+  onHistoryOpenChange,
   navIndex,
   navTotal,
   canNavigatePrev,
@@ -36,6 +38,8 @@ export function RecordDetailDrawer({
   primaryField: DataField | null
   documentId: number
   tableId: number
+  historyOpen: boolean
+  onHistoryOpenChange: (open: boolean) => void
   navIndex?: number
   navTotal?: number
   canNavigatePrev?: boolean
@@ -50,7 +54,6 @@ export function RecordDetailDrawer({
   onNavigateNext?: () => void
 }) {
   const { t } = useTranslation('table')
-  const [historyOpen, setHistoryOpen] = useState(false)
   const [copied, setCopied] = useState(false)
 
   const handleCopyLink = useCallback(async () => {
@@ -68,6 +71,9 @@ export function RecordDetailDrawer({
   // The Sheet takes Escape (Tessera's layer stack) and closes; the editor around it must not take
   // the same Escape too (in Focus it would leave Focus as well).
   const sheetRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (historyOpen) sheetRef.current?.querySelector('.data-inline-record-history')?.scrollIntoView({ block: 'nearest' })
+  }, [historyOpen, record.id])
   useEffect(() => {
     const sheet = sheetRef.current?.closest('.kui-sheet')
     if (!sheet) return undefined
@@ -156,7 +162,7 @@ export function RecordDetailDrawer({
             </span>
           }
           open={historyOpen}
-          onOpenChange={setHistoryOpen}
+          onOpenChange={onHistoryOpenChange}
         >
           <RecordHistoryPanel
             documentId={documentId}

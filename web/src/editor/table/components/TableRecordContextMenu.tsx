@@ -20,7 +20,7 @@ export function TableRecordContextMenu({
   onInsertRecords,
   onDuplicateRecord,
   onCopyRecordURL,
-  onOpenRecord,
+  onShowHistory,
   onCopyRecordForChat,
   onDeleteRecord,
   onRegenerateAIField,
@@ -40,7 +40,7 @@ export function TableRecordContextMenu({
   ) => void | Promise<void>
   onDuplicateRecord: (record: DataRecord) => void | Promise<void>
   onCopyRecordURL: (record: DataRecord) => void | Promise<void>
-  onOpenRecord: (record: DataRecord) => void
+  onShowHistory: (record: DataRecord) => void
   onCopyRecordForChat: (record: DataRecord) => void | Promise<void>
   onDeleteRecord: (recordId: number) => void | Promise<void>
   onRegenerateAIField: (record: DataRecord, field: DataField) => void
@@ -97,10 +97,7 @@ export function TableRecordContextMenu({
       onDuplicate={() => closeAndRun(() => onDuplicateRecord(record))}
       onCopyURL={() => closeAndRun(() => onCopyRecordURL(record))}
       onCopyImage={selectedImage && copyImageToClipboard ? () => closeAndRun(copySelectedImage) : undefined}
-      onHistory={() => {
-        onClose()
-        onStatus(t('recordMenu.historyUnavailable'))
-      }}
+      onHistory={() => closeAndRun(() => onShowHistory(record))}
       onAddToChat={() => closeAndRun(() => onCopyRecordForChat(record))}
       onCreateDesign={requestDesignFromRecord ? () =>
         closeAndRun(() =>

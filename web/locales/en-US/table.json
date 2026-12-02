@@ -89,8 +89,7 @@
     "createDesign": "Create design from record",
     "designTitle": "Design {{id}}",
     "regenerateAiFields": "Regenerate AI fields",
-    "deleteRecord": "Delete record",
-    "historyUnavailable": "History is unavailable"
+    "deleteRecord": "Delete record"
   },
   "toolbar": {
     "moreActions": "More actions",
@@ -601,7 +600,6 @@
     "viewDuplicated": "View duplicated",
     "viewDeleted": "View deleted",
     "tableDeleted": "Table deleted",
-    "historyUnavailable": "History is not available for tables yet",
     "fieldDuplicated": "Field duplicated",
     "noFilesToDownload": "No files to download in this column",
     "selectRecordsToGenerate": "Select records to generate",

@@ -1,6 +1,6 @@
 // The editor in each display mode (@kition/sdk/editor's EditorFrame), through the development host:
-// node tests/modes.mjs [chromium|webkit]. The editor has no frame tabs (its File menu is in the top
-// bar's actions), so Menus and Classic draw the same, as Menus, and there is no mode button.
+// node tests/modes.mjs [chromium|webkit]. File is the only frame tab, so the frame shows Menus
+// with no command area or mode button.
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
 import { runModeSmoke } from '@kition/sdk/dev-host/mode-smoke'
