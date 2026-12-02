@@ -4,6 +4,9 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- The shared export dialog on SDK stage.18 and Tessera stage.24 lets you name a CSV or Markdown
+  export. When you export all tables, each file keeps its table name after the stem you enter.
+
 - The frame provides Table’s File menu on SDK stage.14 and Tessera stage.23. Show history in a
   record’s menu opens its saved edits in the detail drawer. Stopping a multi-table export also
   stops the remaining tables from being read.

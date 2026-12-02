@@ -93,9 +93,10 @@ async function choose(format, scope) {
 }
 
 // The files the next export adds to the workspace: Export in the dialog, then what the host wrote.
-async function exportedAll(format, scope, count = 1) {
+async function exportedAll(format, scope, count = 1, stem) {
   const before = new Set(await names())
   await choose(format, scope)
+  if (stem !== undefined) await dialog.getByRole('textbox', { name: 'File name' }).fill(stem)
   await kit.getByTestId('table-export-dialog-export').click()
   let added = []
   await until(async () => {
@@ -170,6 +171,22 @@ try {
   await until(async () => (await toasts('success')).includes('Exported 2 files'))
   step('All tables writes one file a table', JSON.stringify(all) === JSON.stringify(['Atlas - People.md', 'Atlas - Places.md']) && people?.includes('Grace') && !people.includes('Paris'), `${JSON.stringify(all)}: ${people}`)
   step('and says how many it wrote', (await toasts('success')).includes('Exported 2 files'), await toasts('success'))
+
+  const named = await exportedAll('csv', 'table', 1, 'Travel.v2')
+  step('the typed name replaces the whole suggested name for one table',
+    named.length === 1 && named[0] === 'Travel.v2.csv' && await text(named[0]) === placesText, JSON.stringify(named))
+
+  const renamed = (await exportedAll('md', 'all', 2, 'Directory')).sort()
+  const requested = await page.evaluate(() => window.devHost.exportNames.slice(-2).sort())
+  const expected = ['Directory - People.md', 'Directory - Places.md']
+  step('the host receives the typed stem and both table suffixes',
+    JSON.stringify(requested) === JSON.stringify(expected) && JSON.stringify(renamed) === JSON.stringify(expected), JSON.stringify({ requested, renamed }))
+  step('each renamed file holds its own table',
+    await text(expected[0]) === people && (await text(expected[1]))?.includes('Paris'))
+
+  await open('Team/People.ktable', TEAM.bytes)
+  const nested = await exported('md', 'table')
+  step('the host writes the Markdown bytes beside a nested document', nested === 'Team/People.md' && await text(nested) === mdText, nested)
 
   step('no page errors', errors.length === 0, errors.join(' | '))
 } catch (error) {

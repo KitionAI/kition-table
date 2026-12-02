@@ -16,17 +16,19 @@ export type ExportAnswer = { format: string; extension: string; mime: string; na
 /** Runs an engine command and answers its JSON, or throws the engine's error. */
 export type RunCommand = (command: string, params: Record<string, unknown>) => Promise<string>
 
-/**
- * The new file's workspace path: in the document's folder, named after the document; one table of
- * a document of several says which.
- */
-export function exportPath(documentPath: string, documentName: string, extension: string, table: string | null = null): string {
-  const folder = documentPath.includes('/') ? documentPath.slice(0, documentPath.lastIndexOf('/') + 1) : ''
+/** The suggested stem for the dialog and its output files. */
+export function exportBaseName(documentPath: string, documentName: string, table?: string | null): string {
   const own = documentName || documentPath.slice(documentPath.lastIndexOf('/') + 1)
   const clean = (text: string) => text.replace(/[\\/:*?"<>|]/g, '_').trim()
   const stem = clean(own.replace(/\.[^.]+$/, '')) || 'Table'
   const part = table ? clean(table) : ''
-  return `${folder}${part ? `${stem} - ${part}` : stem}.${extension}`
+  return part ? `${stem} - ${part}` : stem
+}
+
+/** The suggested output path beside the document. */
+export function exportPath(documentPath: string, documentName: string, extension: string, table?: string | null): string {
+  const folder = documentPath.slice(0, documentPath.lastIndexOf('/') + 1)
+  return `${folder}${exportBaseName(documentPath, documentName, table)}.${extension}`
 }
 
 /** The file's bytes from the engine's base64. */

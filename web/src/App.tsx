@@ -15,7 +15,7 @@ import { tableFromFiles, type FromFilesTitles } from './fromFiles'
 import type { FromFilesRun } from './TableFromFilesDialog'
 import { CATALOGS } from './strings'
 import { aiUnavailable, kitTableHost, type HostMessages } from './tableHost'
-import { exportTables, type TableExportFormat } from './exportFile'
+import { exportBaseName, exportTables, type TableExportFormat } from './exportFile'
 import manifest from '../../kit.json'
 import { TableActions, TableBar, TableBarDialogs, TableTabs } from './TableTabs'
 import { resolveShown, shownOfView, type Shown } from './shown'
@@ -175,15 +175,15 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
     }
     return {
       scopes: [
-        { id: 'table', label: strings('kit.exportThisTable'), disabled: !shownTable },
-        { id: 'all', label: strings('kit.exportAllTables'), disabled: Boolean(shownTable) && tables.length < 2, params: () => ({ ids: tables.map((table) => String(table.id)) }) },
+        { id: 'table', label: strings('kit.exportThisTable'), disabled: !shownTable, params: () => ({ tableId: shownTable?.id }) },
+        { id: 'all', label: strings('kit.exportAllTables'), disabled: Boolean(shownTable) && tables.length < 2 },
       ],
       defaultScope: shownTable ? 'table' : 'all',
+      baseName: (_, scope) => exportBaseName(host.init.document.path, host.init.document.name, scope === 'table' && tables.length > 1 ? shownTable?.title : null),
       // The table comes from the scope, not from a field.
       fields: { tableId: null },
       run: (params, { signal }) => {
-        const ids = Array.isArray(params.ids) ? params.ids.map(Number) : null
-        const chosen = ids ? tables.filter((table) => ids.includes(table.id)) : shownTable ? [shownTable] : []
+        const chosen = 'tableId' in params ? tables.filter((table) => table.id === params.tableId) : tables
         return exportTables(run, host.init.document, params.format as TableExportFormat, chosen, tables.length, signal)
       },
     }
