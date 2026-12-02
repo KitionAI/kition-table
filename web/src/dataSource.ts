@@ -1,3 +1,4 @@
+import type { TableCollaboration } from './collaboration'
 import {
   normalizeAIConfig,
   type AnyAIConfig,
@@ -18,6 +19,7 @@ type Answer<T> = { result: T; change: unknown }
 /** The session calls the data source makes (`useKitSession`'s `run`, and the open engine). */
 export type TableEngineAccess = {
   /** Runs an engine command; `refresh: 'none'` for reads, which change nothing the shell shows. */
+  collaboration?: TableCollaboration
   run(command: string, params: Record<string, unknown>, refresh: 'all' | 'none'): Promise<string | null>
   /** Calls one of the engine's extras (`KitEngine.invoke`). */
   invoke<T>(name: string, ...args: unknown[]): Promise<T>
@@ -147,7 +149,8 @@ export function createWorkerTableDataSource(engine: TableEngineAccess, path: str
 
   async function call<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
     const read = READS.has(method)
-    const answer = await engine.run(method, params, read ? 'none' : 'all').catch((error: unknown) => {
+    const run = () => engine.run(method, params, read ? 'none' : 'all')
+    const answer = await (read || !engine.collaboration ? run() : engine.collaboration.run(method, params, run)).catch((error: unknown) => {
       throw refusalMessage(error)
     })
     if (answer == null) throw new Error('The table is not open.')
@@ -177,6 +180,7 @@ export function createWorkerTableDataSource(engine: TableEngineAccess, path: str
   }
 
   const source: EngineTableDataSource = {
+    collaboration: engine.collaboration,
     documents: {
       get: () => document(),
       open: () => document(),
@@ -278,7 +282,8 @@ export function createWorkerTableDataSource(engine: TableEngineAccess, path: str
       records: async (params) => JSON.parse(await engine.invoke<string>('gridRecords', JSON.stringify(params))) as GridRecordRead[],
       clear: async ({ ids, ...params }) => {
         if (!ids.length) return
-        await engine.invoke<string>('gridClear', JSON.stringify(params), Float64Array.from(ids)).catch((error: unknown) => {
+        const clear = () => engine.invoke<string>('gridClear', JSON.stringify(params), Float64Array.from(ids))
+        await (engine.collaboration ? engine.collaboration.run('grid.clear', { ...params, ids }, clear) : clear()).catch((error: unknown) => {
           throw refusalMessage(error)
         })
         // The engine wrote outside a command: a read through the session brings its state (the

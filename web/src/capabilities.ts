@@ -9,4 +9,4 @@
  * - `checkpoints`: it lists the host's checkpoints (section 7m) to tell a record's history before
  *   this session between them.
  */
-export const CAPABILITIES = ['ai', 'replica', 'checkpoints']
+export const CAPABILITIES = ['ai', 'replica', 'checkpoints', 'presence', 'lease', 'history-authors']

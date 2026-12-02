@@ -1,3 +1,4 @@
+import { TableCollaboration } from './collaboration'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { I18nextProvider } from 'react-i18next'
 import type { i18n } from 'i18next'
@@ -60,6 +61,11 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
     () =>
       createWorkerTableDataSource(
         {
+          collaboration: new TableCollaboration(host, async params => {
+            const raw = await latest.current.doc?.invoke<string>('collaborationIds', JSON.stringify(params))
+            if (!raw) throw new Error('The table is not open.')
+            return JSON.parse(raw)
+          }),
           run: (command, params, refresh) => latest.current.run(command, params, null, { refresh }),
           invoke: async <T,>(method: string, ...args: unknown[]) => {
             const open = latest.current.doc

@@ -53,3 +53,35 @@ and the headless kit fit together. How to build and test it is in [development.m
   prompts and apply results in the engine, and the model call is the host's (`host/generate`);
   buttons that run host features ask the host (`host/action`). Without those capabilities the
   editor hides the controls.
+
+### Ordered editing
+
+The editor negotiates `live-editing` with a host that offers replica storage and ordered
+submission. The SDK's document macro serves start, export, receive, accept and batch object
+inspection through Table's replica port. The host sends one ordered batch at a time, supplies
+blobs before receiving it, and acknowledges the exact submitted bytes. Personal undo and redo
+are edits on the same line. A matching file and snapshot reopen on the saved version.
+
+The grid projects durable objects into local SQL row numbers. The editor resolves those numbers
+before it sends a lease or selection. Table uses the protocol's container/object lock class.
+In the following table, `page(P)` is the JSON string `{"type":"page","page":"P"}`, and
+`object(P,I)` is `{"type":"object","page":"P","id":"I"}`. T, R, F and V are table, record,
+field and view UUIDs.
+
+| Operation | Requested scopes | Duration |
+| --- | --- | --- |
+| Edit an ordinary cell | `object(T,cell:R:F)`, `object(R,record-cell:R:F)`, `object(F,field-cell:R:F)` | From entry until commit or cancellation. A transaction takes every affected cell before writing. |
+| Edit long text | None for character edits in `CellText.text` | Text edits follow the ordered text rules. |
+| Add or copy a record | None | New records receive fresh IDs. |
+| Delete a record | `page(R)` and `object(T,R)` | Through the delete. |
+| Change or delete a field definition | `page(F)` and `object(T,F)` | Through the change. |
+| Add, duplicate or move a field | `object(T,field-order:T)` | Through the write to `Table.fields`. |
+| Configure a view, including sorting, grouping, hiding fields or setting widths | `object(T,V)` | Through the view write. |
+| Manually reorder records | `object(T,record-order:T)` | Through the write to `Table.records`. |
+| Change or delete the table | `page(T)` | Through the table command. |
+
+A cell's three memberships allow a host to exclude its table, record or field independently.
+Moving a record leaves its identity intact. A view sort and filter only change the arrangement,
+so an editor keeps its cell grant. Table emits no axis moves. Hosts relay peer selection and
+caret data and lease holder names and colours. The SDK overlay uses grid geometry for peer marks
+and history authors. The document, export and thumbnail engines never receive the marks.

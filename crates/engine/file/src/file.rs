@@ -68,6 +68,7 @@ pub struct TableFile {
     /// The file's identity right after this handle's open or last own write.
     pub(crate) identity: Option<FileIdentity>,
     pub(crate) last_change: Option<TableChange>,
+    pub(crate) ordered: bool,
     /// A failed write could not reload the replica; the next write reloads it first.
     pub(crate) stale: bool,
     /// Why this handle refuses writes, when it does.
@@ -308,6 +309,7 @@ impl TableFile {
             head: std::cell::RefCell::new(head),
             base,
             last_change: None,
+            ordered: false,
             stale: false,
             read_only: None,
             passed: 0,
@@ -547,7 +549,7 @@ pub(crate) fn schema_version(conn: &Connection) -> Result<i64> {
 }
 
 /// Gives a new file every table (KDM tables included) at the current version.
-fn create_schema(conn: &mut Connection) -> Result<()> {
+pub(crate) fn create_schema(conn: &mut Connection) -> Result<()> {
     let tx = conn.transaction()?;
     for (_, create, _) in TABLES {
         tx.execute_batch(&create.replacen("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS ", 1))?;

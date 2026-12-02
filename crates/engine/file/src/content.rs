@@ -29,7 +29,48 @@ impl TableFile {
     /// that did not change since saves the same bytes.
     pub fn content_bytes(&self) -> Result<Vec<u8>> {
         let content = self.replica.content_snapshot()?;
+        if self.ordered {
+            return self.ordered_content(&content);
+        }
         self.file_with_content(&content)
+    }
+
+    /// Projection row ids, update times and SQLite page allocation depend on
+    /// delivery order. Build the saved projection in document order on a fresh
+    /// database. The editor keeps its current projection ids and personal history.
+    fn ordered_content(&self, content: &[u8]) -> Result<Vec<u8>> {
+        let mut conn = Connection::open_in_memory()?;
+        conn.execute_batch("PRAGMA foreign_keys = ON;")?;
+        file::create_schema(&mut conn)?;
+        let tx = conn.transaction()?;
+        let created = self.base.as_ref().and_then(|id| uuid::Uuid::parse_str(id.as_str()).ok()).and_then(|id| id.get_timestamp()).map_or(0, |t| {
+            let (seconds, nanos) = t.to_unix();
+            i64::try_from(seconds.saturating_mul(1000) + u64::from(nanos / 1_000_000)).unwrap_or(0)
+        });
+        file::set_meta(&tx, "document_id", &self.replica.doc_id().to_string())?;
+        file::set_meta(&tx, "created_at", &created.to_string())?;
+        file::set_meta(&tx, "updated_at", &created.to_string())?;
+        store::save_initial(&tx, &self.replica, created)?;
+        crate::kdm::project::rebuild(&tx, &self.replica, created)?;
+        store::write_content(&tx, content)?;
+        let hashes = self.blob_hashes()?;
+        if !hashes.is_empty() {
+            tx.execute_batch(crate::blobs::CREATE_TABLE)?;
+            for hash in hashes {
+                if let Some(blob) = self.blob(&hash)? {
+                    tx.execute(
+                        "INSERT INTO kition_blobs (hash,mime,name,size,bytes,created_at) VALUES (?1,?2,'',?3,?4,?5)",
+                        rusqlite::params![hash, crate::blobs::sniff_mime(&blob.bytes), blob.bytes.len(), blob.bytes, created],
+                    )?;
+                }
+            }
+            drop_unnamed_blobs(&tx)?;
+        }
+        tx.commit()?;
+        conn.execute_batch("VACUUM")?;
+        let mut bytes = file::database_bytes(&conn)?;
+        settle_header(&mut bytes);
+        Ok(bytes)
     }
 
     /// The stored snapshot and the number of change rows after it: a saved file holds its content

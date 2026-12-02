@@ -83,7 +83,7 @@ try {
   await page.waitForFunction(() => document.querySelector('#status').textContent.includes('Ada'))
   assert.equal(await input.evaluate(el => el.style.pointerEvents), 'none')
   assert.deepEqual(await version(), beforeRefusal)
-  assert.equal(await page.locator('#status').locator('[style]').first().evaluate(el => el.style.backgroundColor), 'rgb(189, 71, 118)')
+  assert.equal(await page.locator('#status').locator('[style]').first().evaluate(el => getComputedStyle(el).color), 'rgb(189, 71, 118)')
   await grid.dblclick({position:{x:145,y:88}})
   await page.waitForFunction(() => window.devHost.presences.at(-1)?.caret?.object !== undefined && document.querySelector('#kit').contentDocument.querySelector('textarea[data-ktable-grid-input]').style.pointerEvents === 'auto')
   remote.free()

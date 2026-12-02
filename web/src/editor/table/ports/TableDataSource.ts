@@ -1,3 +1,4 @@
+import type { TableCollaboration } from '../../../collaboration'
 import { createContext, useContext } from 'react'
 import type {
   DataDocumentsTransactHistoryStateResponse,
@@ -111,6 +112,7 @@ export type GridFieldSummary = { field: string; count: number; sum: number }
  * not make through this source (replica imports), since the editor applies its own writes.
  */
 export interface TableDataSource {
+  collaboration?: TableCollaboration
   documents: {
     get(params: DocumentParams): Promise<DataDocument>
     open(params: { path: string; workspace_root?: string }): Promise<DataDocument>

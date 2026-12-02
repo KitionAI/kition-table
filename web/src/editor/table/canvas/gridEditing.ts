@@ -66,6 +66,8 @@ export type CellPopup = {
 /** What editing hands to the editor that holds the grid. Every handler is optional. */
 export type EditingHandlers = {
   /** A popup editor opens, moves or closes (null). */
+  holdCell?(recordId: number, fieldId: number, edit: () => Promise<void>): Promise<void>
+  onRemoved?(): void
   onPopup?(popup: CellPopup | null): void
   /** A click on an attachment: the cell's attachments and which one. */
   onPreviewAttachments?(event: { recordId: number; fieldId: number; items: DataAttachment[]; index: number }): void
@@ -168,6 +170,8 @@ export class GridEditing {
   readonly input: HTMLTextAreaElement
   private session: Session | null = null
   private composing = false
+  private pending: { record: number; field: number; text: string | null } | null = null
+  private release?: () => void
   private copy: { key: string; text: string } | null = null
   /** A copy key was just handled: a copy event the same key press still makes is that copy's. */
   private keyCopy = false
@@ -315,6 +319,8 @@ export class GridEditing {
   }
 
   destroy() {
+    this.pending = null
+    this.release?.()
     cancelAnimationFrame(this.spinFrame)
     window.clearTimeout(this.copyTimer)
     for (const undo of this.cleanup) undo()
@@ -341,6 +347,16 @@ export class GridEditing {
     const grid = this.grid
     if (!grid) return
     const session = this.session
+    if (session && grid.rows && grid.view.currentAxes) {
+      const row = grid.rows.rowOf(session.recordId)
+      const col = grid.view.currentAxes.columns.findIndex(c => c.fieldId === session.field.id)
+      if (row < 0 || col < 0) {
+        this.close()
+        this.handlers.onRemoved?.()
+        return
+      }
+      session.cell = { row, col }
+    }
     const cell = session?.cell ?? grid.active
     const area = cell ? grid.cellScreenArea(cell) : null
     const style = this.input.style
@@ -458,11 +474,36 @@ export class GridEditing {
   }
 
   /** Enter, F2, a double click (`text` null) or a typed character on a cell. */
-  edit(cell: CellRef, text: string | null) {
+  edit(cell: CellRef, text: string | null, keep = false) {
     if (this.session || this.options.readOnly) return
     const at = this.cellOf(cell)
     if (!at || !writable(at.field)) return
     const { recordId, field } = at
+    if (this.handlers.holdCell && field.type !== 'long_text' && (TEXT_TYPES.has(field.type) || ['date', 'datetime', 'single_select', 'multi_select'].includes(field.type))) {
+      if (this.pending?.record === recordId && this.pending.field === field.id) {
+        if (text != null) this.pending.text = (this.pending.text ?? '') + text
+        return
+      }
+      const request = { record: recordId, field: field.id, text }
+      this.pending = request
+      void this.handlers.holdCell(recordId, field.id, async () => {
+        const active = this.grid?.active
+        const now = active && this.cellOf(active)
+        if (this.pending !== request || now?.recordId !== recordId || now.field.id !== field.id) return
+        this.pending = null
+        await new Promise<void>(resolve => {
+          this.release = resolve
+          this.openCell(active, recordId, field, request.text, keep)
+        })
+      }).catch(error => this.handlers.onError?.(error)).finally(() => {
+        if (this.pending === request) { this.pending = null; this.input.value = '' }
+      })
+      return
+    }
+    this.openCell(cell, recordId, field, text, keep)
+  }
+
+  private openCell(cell: CellRef, recordId: number, field: DataField, text: string | null, keep: boolean) {
     switch (field.type) {
       case 'checkbox':
         if (text === null) void this.toggle(recordId, field)
@@ -481,7 +522,7 @@ export class GridEditing {
         return
     }
     if (!TEXT_TYPES.has(field.type)) return
-    this.openText(cell, recordId, field, text)
+    this.openText(cell, recordId, field, text, keep)
   }
 
   /** Typing reached the textarea while no editor was open (an input method, a dead key). */
@@ -498,7 +539,7 @@ export class GridEditing {
     }
     if (TEXT_TYPES.has(at.field.type)) {
       // The composition (or the text) stays in the textarea, which becomes the editor.
-      this.openText(active, at.recordId, at.field, composing ? null : text, true)
+      this.edit(active, composing ? null : text, true)
       return
     }
     if (!composing) {
@@ -604,20 +645,22 @@ export class GridEditing {
     }
     const typed = this.input.value
     const { recordId, field, original, loading, before } = session
+    const release = this.release
+    this.release = undefined
     this.close()
     if (loading) {
       // Committed before the cell's value arrived: what was typed goes after it once it does.
-      void loading.then((value) => this.store(recordId, field, value, value + typed), () => {})
+      void loading.then((value) => this.store(recordId, field, value, value + typed), () => {}).finally(release)
       return
     }
-    this.store(recordId, field, original, before != null ? before + typed : typed)
+    void this.store(recordId, field, original, before != null ? before + typed : typed).finally(release)
   }
 
   /** Writes `text` to a text cell that held `original`, when it changed. */
-  private store(recordId: number, field: DataField, original: string, text: string) {
+  private async store(recordId: number, field: DataField, original: string, text: string) {
     if (text === original) return
     const value = coerceValue(field, text)
-    void this.write(() => this.data.update(recordId, { [field.name]: value }), cells([recordId]))
+    await this.write(() => this.data.update(recordId, { [field.name]: value }), cells([recordId]))
   }
 
   /** A popup's value: written when it changed. */
@@ -625,14 +668,19 @@ export class GridEditing {
     const session = this.session
     if (!session) return
     const { recordId, field, original } = session
+    const release = this.release
+    this.release = undefined
     this.close()
     const stored = field.type === 'date' || field.type === 'datetime' ? (value === '' ? null : value) : value
-    if (JSON.stringify(stored ?? null) === original) return
-    void this.write(() => this.data.update(recordId, { [field.name]: stored }), cells([recordId]))
+    if (JSON.stringify(stored ?? null) === original) return release?.()
+    void this.write(() => this.data.update(recordId, { [field.name]: stored }), cells([recordId])).finally(release)
   }
 
   /** Closes the open editor without writing. */
   close() {
+    this.pending = null
+    this.release?.()
+    this.release = undefined
     const session = this.session
     if (!session) return
     this.session = null
@@ -649,6 +697,7 @@ export class GridEditing {
     const session = this.session
     if (event.isComposing || this.composing || event.keyCode === 229) return
     if (!session) {
+      if (this.pending && event.key === 'Escape') { this.close(); event.preventDefault(); return }
       const action = this.clipboardKey(event)
       if (action && this.copyByKey(action === 'cut')) {
         event.preventDefault()

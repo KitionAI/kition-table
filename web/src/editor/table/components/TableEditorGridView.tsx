@@ -1,3 +1,5 @@
+import { GridCollaboration } from '../../../GridCollaboration'
+import { LeaseRefused } from '../../../collaboration'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { isMac } from '@kition/sdk/editor'
@@ -77,6 +79,7 @@ export function GridView(props: GridViewProps) {
   services.current = { host, notify }
   const element = useRef<HTMLDivElement | null>(null)
   const mounted = useRef<Mounted | null>(null)
+  const [overlay, setOverlay] = useState<Mounted | null>(null)
   const [popup, setPopup] = useState<CellPopup | null>(null)
   const configKey = JSON.stringify(props.config)
   const fieldsKey = useMemo(() => JSON.stringify(props.fields.map((field) => [field.id, field.name, field.type, field.order, field.readonly, field.options ?? null, field.ai_config ?? null])), [props.fields])
@@ -113,6 +116,11 @@ export function GridView(props: GridViewProps) {
       data,
       {
         onPopup: setPopup,
+        holdCell: dataSource.collaboration?.coordinated ? async (record, field, edit) => {
+          const collab = dataSource.collaboration
+          await collab.withScopes(await collab.cell(tableId,record,field), edit)
+        } : undefined,
+        onRemoved: () => services.current.notify.error('The edited cell is no longer in this view. Your draft was closed.'),
         onPreviewAttachments: ({ items, index }) => at().onPreviewAttachments(items, index),
         onButton: ({ recordId, fieldId }) => {
           const target = field(fieldId)
@@ -129,7 +137,7 @@ export function GridView(props: GridViewProps) {
             }
           : undefined,
         onWritten: (written) => followWrite(written),
-        onError: (error) => services.current.notify.error(error instanceof Error ? error.message : String(error)),
+        onError: error => { if (!(error instanceof LeaseRefused)) services.current.notify.error(error instanceof Error ? error.message : String(error)) },
         resolveFileURL: (url) => resolveTableFileURL(services.current.host, url),
       },
       { readOnly, mac: isMac() },
@@ -160,6 +168,7 @@ export function GridView(props: GridViewProps) {
     const search = new SearchHighlight(interaction, (params) => dataSource.grid.hits(params))
     mount.current = { view, source, interaction, editing, search }
     mounted.current = mount.current
+    setOverlay(mount.current)
 
     // A write of the grid's own: its records' bands are fetched again (a new axis, if the write
     // moved a record, comes through the editor's arrangement); a write to the columns lays out again.
@@ -211,6 +220,7 @@ export function GridView(props: GridViewProps) {
       view.destroy()
       view.element.remove()
       mounted.current = null
+      setOverlay(null)
       setPopup(null)
     }
   }, [dataSource, documentId, tableId, viewId, readOnly])
@@ -235,6 +245,7 @@ export function GridView(props: GridViewProps) {
   return (
     <div className="data-inline-grid-canvas relative flex-1 min-h-0">
       <div ref={element} className="absolute inset-0" data-testid="table-grid" />
+      {overlay && dataSource.collaboration && <GridCollaboration session={dataSource.collaboration} tableId={tableId} viewId={viewId} grid={overlay.interaction} editing={overlay.editing} />}
       <GridCellPopup popup={popup} locale={i18n.language} />
     </div>
   )

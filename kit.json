@@ -179,6 +179,13 @@
       ],
       "returns": "string",
       "description": "The numbers of some fields over the editor's arrangement ({fields}): [{field, count, sum}] as JSON, for the footer's sums and averages."
+    },
+    "collaborationIds": {
+      "params": [
+        "paramsJson"
+      ],
+      "returns": "string",
+      "description": "Resolve local table, record, field and view addresses to durable identities, or durable identities to the objects shown by the grid."
     }
   },
   "ui": {
@@ -280,11 +287,15 @@
     "schemaVersion": 1
   },
   "collaboration": {
-    "merge": [
-      "database",
-      "binary"
+    "leases": [
+      "cell",
+      "record",
+      "field",
+      "view",
+      "order",
+      "table",
+      "dashboard"
     ],
-    "leases": [],
     "serverValidation": false
   },
   "objectModel": {

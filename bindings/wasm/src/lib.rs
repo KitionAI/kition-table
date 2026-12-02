@@ -52,6 +52,7 @@ mod address;
 pub mod agent;
 mod bands;
 mod check;
+mod collaboration;
 pub mod common;
 mod context;
 mod dependencies;

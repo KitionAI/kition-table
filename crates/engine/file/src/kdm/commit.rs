@@ -210,13 +210,18 @@ impl TableFile {
         if replica.doc_id() != self.replica.doc_id() {
             return Err(TableFileError::invalid("the replica is of another document"));
         }
+        let same = self.replica.same_state(&replica);
         let changed = replica.take_changed();
-        repair::run(&mut replica, &changed)?;
+        if !same {
+            repair::run(&mut replica, &changed)?;
+        }
         replica.take_changed();
         let now = now_millis();
         let tx = Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?;
         store::compact(&tx, &replica, now)?;
-        project::rebuild(&tx, &replica, now)?;
+        if !same {
+            project::rebuild(&tx, &replica, now)?;
+        }
         let change = everything(&tx)?;
         store::set_projected_position(&tx, store::stored_position(&tx)?)?;
         let head = store::head(&tx)?;
@@ -557,14 +562,21 @@ impl TableFile {
     /// change). Changes of another document are refused ([`TableFileError::Kdm`]).
     pub fn import_replica_changes(&mut self, changes: &[u8]) -> Result<ReplicaImport> {
         self.writable()?;
+        let live = kition_kdm::live_port::LiveRequest::from_import(changes);
+        let ordered = live.is_some();
         let import = Origin::new(OriginKind::Import, IMPORT_PRINCIPAL);
         let previous = std::mem::replace(&mut self.origin, import.clone());
-        let written = self.write(&import.encode(), true, no_step, |replica| {
-            replica.import_changes(changes)?;
+        let written = self.write(&import.encode(), !ordered, no_step, |replica| {
+            if let Some(request) = live {
+                request.apply(replica, repair_merged)?;
+            } else {
+                replica.import_changes(changes)?;
+            }
             Ok(())
         });
         self.origin = previous;
         let ((), change, repaired) = written?;
+        self.ordered |= ordered;
         Ok(ReplicaImport { change, repaired })
     }
 }

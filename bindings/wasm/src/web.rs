@@ -215,6 +215,13 @@ impl WebDocument {
         Ok(self.0.model_reply(&value).to_string())
     }
 
+    /// Persistent identities for leases and presence, and projection addresses for peer marks.
+    #[wasm_bindgen(js_name = collaborationIds)]
+    pub fn collaboration_ids(&self, request: &str) -> Result<String, JsError> {
+        let request = kition_kit::parse_params(request).map_err(error)?;
+        self.0.collaboration_ids(&request).map(|answer| answer.to_string()).map_err(error)
+    }
+
     /// The file holds its replica: there always is one.
     #[wasm_bindgen(getter, js_name = hasReplica)]
     pub fn has_replica(&self) -> bool {
