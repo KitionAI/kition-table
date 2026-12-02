@@ -267,3 +267,84 @@ test('gridClear clears many records from their ids in one undo step', () => {
   assert.deepEqual(values().slice(0, 3), [0, 1, 2])
   doc.free()
 })
+
+test('ordered writers keep separate cells, undo a multi-record change and join a byte-identical checkpoint', () => {
+  const name = 'Shared.ktable'
+  const a = TableDocument.create(name, 0, 0)
+  const sessions = [a]
+  const peers = []
+  let seq = 0n
+  const invoke = (doc, method, params) => {
+    const reply = call(doc, method, params)
+    assert.ok(!reply.error, JSON.stringify(reply))
+    return reply.result
+  }
+  const fork = () => {
+    const doc = TableDocument.openWithReplica(name, a.save(), a.snapshot(), a.blobs())
+    peers.push(doc)
+    assert.deepEqual(doc.version(), a.version(), 'matching file and snapshot preserve the agreed version')
+    assert.deepEqual(doc.snapshot(), a.snapshot(), 'opening must not write')
+    assert.equal(doc.dirty, false)
+    doc.startLive(seq)
+    assert.equal(doc.exportLive().length, 0)
+    return doc
+  }
+  const submit = (writer) => {
+    const bytes = writer.exportLive()
+    assert.ok(bytes.length > 0)
+    seq += 1n
+    for (const doc of sessions) {
+      if (doc === writer) doc.acceptLive(seq, bytes)
+      else doc.receiveLive(seq, bytes)
+    }
+  }
+  try {
+    for (const title of ['one', 'two', 'three']) add(a, title)
+    a.markSaved()
+    const table = firstTable(a)
+    const primary = table.fields.find(f => f.is_primary).name
+    const rows = invoke(a, 'record.list', {tableId:table.id}).items
+    const set = (doc, edits) => invoke(doc, 'edit.transact', {ops:[{
+      op:'cells.set', tableId:table.id, records:edits.map(([index, value]) => ({
+        rowKey:rows[index].row_key, values:{[primary]:value},
+      })),
+    }]})
+    const b = fork()
+    a.startLive(seq)
+    sessions.push(b)
+    set(a, [[0, 'A'], [1, 'AA']])
+    set(b, [[2, 'B']])
+    submit(a)
+    submit(b)
+    assert.deepEqual(titles(a), ['A', 'AA', 'B'])
+    assert.deepEqual(b.snapshot(), a.snapshot())
+    assert.equal(JSON.parse(a.undo()).done, true)
+    submit(a)
+    for (const doc of sessions) assert.deepEqual(titles(doc), ['one', 'two', 'B'])
+    const c = fork()
+    sessions.push(c)
+    set(c, [[0, 'late']])
+    const touched = JSON.parse(a.touchedObjects([c.exportLive()]))
+    assert.ok(touched[0].includes(rows[0].row_key))
+    submit(c)
+    let seed = 9721
+    const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0)
+    for (let round = 0; round < 32; round++) {
+      for (const [i, doc] of sessions.entries()) {
+        set(doc, [[i, String(random())]])
+        if (random() % 3 === 0) invoke(doc, 'record.add', {tableId:table.id, values:{[primary]:String(random())}})
+      }
+      const first = random() % 3
+      for (let offset = 0; offset < 3; offset++) submit(sessions[(first + offset) % 3])
+    }
+    const cold = fork()
+    for (const doc of [...sessions, cold]) {
+      assert.deepEqual(doc.snapshot(), a.snapshot())
+      assert.deepEqual(doc.version(), a.version())
+      assert.deepEqual(doc.save(), a.save())
+      assert.equal(doc.exportLive().length, 0)
+    }
+  } finally {
+    for (const doc of [a, ...peers]) doc.free()
+  }
+})

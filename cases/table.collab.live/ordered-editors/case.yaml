@@ -1,0 +1,14 @@
+format: 1
+id: table.collab.live/ordered-editors
+feature: table.collab.live
+intent: Concurrent record edits converge, undo belongs to its author, a checkpoint opens without a write, and the editor shows collaborators and refuses a held cell.
+layer: gate
+source: { kind: synthetic, from: ordered co-editing protocol, license: owned }
+input: []
+steps:
+  - exec: { cmd: [pnpm, --dir, web, test] }
+  - exec: { cmd: [pnpm, --dir, web, 'test:live'] }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-02"
