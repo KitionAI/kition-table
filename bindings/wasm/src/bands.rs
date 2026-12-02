@@ -100,6 +100,7 @@ enum Row {
 
 /// An arrangement laid out: what `gridAxes` answered, kept for the bands.
 struct Layout {
+    read_only: bool,
     epoch: u32,
     table_id: i64,
     theme: Theme,
@@ -472,7 +473,8 @@ impl Bands {
         let record_height = row_height(setting("row_height", config, view).and_then(Value::as_str));
         // The editor freezes the first column unless the view says otherwise.
         let frozen = setting("frozen_column_count", config, view).and_then(Value::as_u64).map_or(1, |count| count as usize).min(columns.len());
-        let reorderable = arrangement.sorts.is_empty() && arrangement.groups.is_empty();
+        let read_only = params["readOnly"] == true;
+        let reorderable = !read_only && arrangement.sorts.is_empty() && arrangement.groups.is_empty();
         let row_head = if reorderable { 3.0 } else { 2.0 } * ROW_CONTROL;
         let mut lefts = Vec::with_capacity(columns.len());
         let mut x = row_head;
@@ -483,7 +485,10 @@ impl Bands {
         let columns_right = x;
         let frozen_right = row_head + columns.iter().take(frozen).map(|column| column.width).sum::<f32>();
         let group_fields: Vec<Field> = arrangement.groups.iter().map(|(field, _)| field.clone()).collect();
-        let rows = linear_rows(&axis, group_fields.len());
+        let mut rows = linear_rows(&axis, group_fields.len());
+        if read_only {
+            rows.retain(|row| *row != Row::Append);
+        }
         let mut tops = Vec::with_capacity(rows.len() + 1);
         let mut y = 0.0f32;
         let mut runs: Vec<(f32, u32)> = Vec::new();
@@ -508,7 +513,12 @@ impl Bands {
             .enumerate()
             .map(|(index, (column, left))| json!({ "x": left, "width": column.width, "frozen": index < frozen, "fieldId": column.field.id }))
             .collect();
-        answer_columns.push(json!({ "x": columns_right, "width": APPEND_COLUMN, "frozen": false, "fieldId": null }));
+        let width = if read_only {
+            columns_right
+        } else {
+            answer_columns.push(json!({ "x": columns_right, "width": APPEND_COLUMN, "frozen": false, "fieldId": null }));
+            columns_right + APPEND_COLUMN
+        };
         let (overlay, overlay_icons) = self.overlay_style(&theme);
         // The group headers' ids (the editor keeps collapsed groups by them), in the arrangement's order.
         let groups: Vec<Value> =
@@ -526,6 +536,7 @@ impl Bands {
             "groups": groups,
         });
         self.layout = Some(Layout {
+            read_only,
             epoch: axis.epoch,
             table_id,
             theme,
@@ -534,7 +545,7 @@ impl Bands {
             row_head,
             frozen_right,
             columns_right,
-            width: columns_right + APPEND_COLUMN,
+            width,
             columns,
             group_fields,
             groups: axis.groups,
@@ -652,6 +663,9 @@ impl Bands {
             Layer::Header | Layer::HeaderFrozen => header(&mut out, layout, key.layer, area),
             _ => rows(&mut out, layout, records, key, area),
         }
+        if layout.read_only && matches!(key.layer, Layer::Frozen | Layer::Body) {
+            out.list.hits.retain(|hit| !matches!(hit.kind, HitKind::Checkbox | HitKind::Rating));
+        }
         out.list.push(Op::Unclip);
         list.header.resources = resources.version;
         Ok(Some(list))
@@ -709,7 +723,9 @@ fn header(out: &mut Out<'_>, layout: &Layout, layer: Layer, area: Area) {
         let caret = Area { x: left + column.width - 8.0 - 12.0, y: middle - 6.0, w: 12.0, h: 12.0 };
         out.icon("chevron-down", caret.x, caret.y, 12.0, theme.muted, false);
         out.hit(HitKind::ColumnMenu, 0, col, u32::MAX, caret);
-        out.hit(HitKind::ColumnEdge, 0, col, u32::MAX, Area { x: left + column.width - 3.0, y: 0.0, w: 5.0, h: HEADER });
+        if !layout.read_only {
+            out.hit(HitKind::ColumnEdge, 0, col, u32::MAX, Area { x: left + column.width - 3.0, y: 0.0, w: 5.0, h: HEADER });
+        }
     }
     if layer == Layer::Header && layout.columns_right < area.right() {
         let add = Area { x: layout.columns_right, y: 0.0, w: APPEND_COLUMN, h: HEADER };
@@ -799,6 +815,15 @@ fn rows(out: &mut Out<'_>, layout: &Layout, records: &HashMap<i64, Record>, key:
                 for index in &columns {
                     let column = &layout.columns[*index];
                     let cell_area = Area { x: layout.lefts[*index], y, w: column.width, h: height };
+                    if layout.read_only && column.field.field_type == "button" {
+                        let options = &column.field.options;
+                        let action = options.get("action").unwrap_or(&Value::Null);
+                        if action["kind"] == "run_workflow" || action["url"].as_str().is_none_or(str::is_empty) {
+                            let label = options.get("label").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or(&column.field.title);
+                            out.text(label, cell_area.x + cell_area.w / 2.0, middle, Align::Center, BODY, REGULAR, theme.text, cell_area.w - 16.0);
+                            continue;
+                        }
+                    }
                     cell(out, &column.field, record.values.get(&column.field.name), cell_area, u16::try_from(*index).unwrap_or(u16::MAX), id);
                 }
             }

@@ -244,6 +244,15 @@ fn a_host_skin_paints_the_grid() {
 #[test]
 fn viewer_grid_controls() {
     let (mut doc, table_id, grid, grouped) = document();
+    for (name, kind, options) in [
+        ("Done", "checkbox", json!({})),
+        ("Score", "rating", json!({})),
+        ("Workflow", "button", json!({"action":{"kind":"run_workflow","workflow_id":7}})),
+        ("Unset", "button", json!({})),
+        ("Website", "button", json!({"action":{"kind":"open_url","url":"https://example.org/"}})),
+    ] {
+        call(&mut doc, "field.add", json!({ "tableId": table_id, "title": name, "type": kind, "options": options }));
+    }
     for view in [grid, grouped] {
         let (axis, axes) = open(&mut doc, table_id, view, json!({ "readOnly": true }));
         let (epoch, linear) = rows(&doc.grid_rows().unwrap());
@@ -253,6 +262,13 @@ fn viewer_grid_controls() {
         let head = band(&mut doc, epoch, Layer::RowHead as u32);
         assert!(head.hits.iter().any(|hit| hit.kind == HitKind::Expand));
         assert!(head.hits.iter().all(|hit| hit.kind != HitKind::DragHandle));
+        let body = band(&mut doc, epoch, Layer::Body as u32);
+        assert!(body.hits.iter().all(|hit| !matches!(hit.kind, HitKind::Checkbox | HitKind::Rating)));
+        let link_column = axes["columns"].as_array().unwrap().len() - 1;
+        let buttons: Vec<_> = body.hits.iter().filter(|hit| hit.kind == HitKind::Button).collect();
+        assert_eq!(buttons.len(), axis.ids.len());
+        assert!(buttons.iter().all(|hit| usize::from(hit.col) == link_column));
+        assert!(body.ops.iter().any(|op| matches!(op, Op::Text { text, .. } if body.text(*text) == "Workflow")));
         for layer in [Layer::Header, Layer::HeaderFrozen] {
             let header = band(&mut doc, epoch, layer as u32);
             assert!(header.hits.iter().all(|hit| !matches!(hit.kind, HitKind::AppendColumn | HitKind::ColumnEdge)));

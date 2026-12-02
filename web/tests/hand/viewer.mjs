@@ -19,6 +19,7 @@ call('tableView.set', { tableId, viewId: table.views[0].id, title: 'Register' })
 for (const [title, type] of [['Files', 'attachment'], ['Done', 'checkbox'], ['Stars', 'rating'], ['Stage', 'single_select']]) {
   call('field.add', { tableId, title, type, ...(type === 'single_select' ? { options: { choices: ['Ready'] } } : {}) })
 }
+call('field.add', { tableId, title: 'Website', type: 'button', options: { label: 'Visit', action: { kind: 'open_url', url: 'https://example.org/' } } })
 for (const type of ['kanban', 'calendar', 'gallery']) call('tableView.add', { tableId, type, title: type })
 const picture = call('attachment.add', { tableId, name: 'proof.svg', mimeType: 'image/svg+xml', data: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16"/></svg>').toString('base64') })
 call('record.add', { tableId, values: { title: 'First delivery', files: [picture], done: true, stars: 3, stage: 'Ready' } })
@@ -118,12 +119,14 @@ async function surface() {
   await menu.getByText('Show history').click()
   const drawer = frame.getByTestId('ktable-record-drawer')
   await drawer.waitFor()
-  assert.match(await drawer.innerText(), /First delivery/)
+  for (const value of ['First delivery', 'Checked', '3 / 5', 'Ready']) {
+    await drawer.locator('.data-inline-record-fields').getByText(value, { exact: true }).waitFor()
+  }
   await absent(drawer.locator('input, textarea, select, [contenteditable=true], .data-inline-rating-step, .data-inline-ai-cell-regenerate'))
   await absent(drawer.getByRole('button', { name: 'Delete record' }))
   await drawer.getByRole('button', { name: 'Next record' }).click()
   await drawer.getByText('Second delivery', { exact: true }).first().waitFor()
-  await page.keyboard.press('Escape')
+  await frame.getByTestId('ktable-record-drawer-close').click()
   for (const type of ['kanban', 'calendar', 'gallery']) {
     await frame.getByRole('button', { name: type, exact: true }).click()
     const view = frame.locator('.data-inline-' + type)
@@ -150,19 +153,35 @@ async function grid() {
     const copied = transfer.getData('text/plain')
     transfer.setData('text/plain', 'Forbidden')
     input.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: transfer }))
-    input.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }))
+    transfer.items.add(new File(['unused'], 'dropped.txt'))
+    const drop = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer })
+    document.querySelector('[data-ktable-grid-stage]').dispatchEvent(drop)
+    if (!drop.defaultPrevented) throw new Error('dropping a file would navigate the viewer')
     return copied
   })
   assert.equal(nativeCut, '')
   await page.keyboard.press(mod + '+c')
   await frame.waitForFunction(() => window.clipboardWrites.length > 0)
   assert.deepEqual(await frame.evaluate(() => window.clipboardWrites), ['First delivery'])
+  // The first cell's bottom-right corner, its column edge, and its header are selection surfaces.
+  const box = await stage(frame).boundingBox()
+  for (const [x, y, targetX, targetY] of [[248, 72, 248, 110], [247, 16, 310, 16], [150, 16, 520, 16]]) {
+    await page.mouse.move(box.x + x, box.y + y)
+    assert.doesNotMatch(await stage(frame).evaluate(el => el.style.cursor), /crosshair|resize|grab/)
+    await page.mouse.down()
+    await page.mouse.move(box.x + targetX, box.y + targetY, { steps: 5 })
+    await page.mouse.up()
+  }
   for (const x of [548, 748, 948]) {
     await cell(frame, x, 52)
     await page.keyboard.press('Enter')
     assert.equal(await editorField(frame).evaluate(input => input.style.pointerEvents), 'none')
     await absent(frame.locator('[role="listbox"], [role="dialog"], [data-ktable-grid-files]'))
   }
+  await frame.evaluate(() => { window.open = url => { window.openedUrl = url; return null } })
+  await cell(frame, 1148, 52)
+  assert.equal(await frame.evaluate(() => window.openedUrl), 'https://example.org/')
+  await page.keyboard.press(mod + '+s')
   await clean(before)
 }
 
@@ -186,7 +205,18 @@ async function downloads() {
     await frame.getByTestId('attachment-preview-toolbar').waitFor()
     assert.equal(await frame.getByTestId('attachment-preview-download').count(), Number(allowed))
     assert.ok(await frame.getByTestId('attachment-preview-zoom-in').isEnabled())
-    if (mode === 'edit') assert.equal(await drawer.getByRole('button', { name: 'Delete record' }).count(), 1)
+    if (mode === 'edit') {
+      await frame.getByTestId('attachment-preview-close').click()
+      assert.ok(await drawer.getByRole('button', { name: 'Delete record' }).isEnabled())
+      await frame.getByTestId('ktable-record-drawer-close').click()
+      await stage(frame).dblclick({ position: { x: head + 100, y: 52 } })
+      await frame.waitForFunction(() => document.querySelector('[data-ktable-grid-input]').style.pointerEvents === 'auto')
+      await frame.waitForFunction(() => document.querySelector('[data-ktable-grid-input]').value === 'First delivery')
+      await editorField(frame).fill('Edited delivery')
+      await page.keyboard.press('Enter')
+      await frame.waitForFunction(() => window.drawn.has('Edited delivery'))
+      assert.equal((await inspect()).details.tables[0].records.rows[0].cells[0], 'Edited delivery')
+    }
   }
 }
 try {

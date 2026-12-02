@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import { isOpenableUrl } from '@kition/sdk/editor'
 import { openFileChooser } from '@kition/tessera/ui'
 import type {
   DataField,
@@ -506,8 +507,8 @@ function TableEditorBody({
   /** A button cell: its link opens, or its workflow runs in the host (without one, nothing happens). */
   function runButton(recordId: number, field: DataField) {
     const { action } = buttonConfig(field, '')
-    if (action.kind === 'open_url' && action.url) window.open(action.url, '_blank', 'noopener,noreferrer')
-    else if (action.kind === 'run_workflow' && action.workflow_id != null) void host.runWorkflow?.({ workflowId: action.workflow_id, tableId: field.table_id, recordId })
+    if (action.kind === 'open_url' && action.url && (!readOnly || isOpenableUrl(action.url))) window.open(action.url, '_blank', 'noopener,noreferrer')
+    else if (!readOnly && action.kind === 'run_workflow' && action.workflow_id != null) void host.runWorkflow?.({ workflowId: action.workflow_id, tableId: field.table_id, recordId })
   }
 
   /** A document link cell opens its document in the host. */
@@ -604,7 +605,16 @@ function TableEditorBody({
   const footer = <TableEditorFooter readOnly={readOnly} shownCount={shownCount} numericSummaries={numericSummaries} selectedRecordCount={selectedRecordIds.size} />
 
   return (
-    <div className="data-inline-shell" data-testid="ktable-editor" data-read-only={readOnly ? 'true' : undefined}>
+    <div
+      className="data-inline-shell"
+      data-testid="ktable-editor"
+      data-read-only={readOnly ? 'true' : undefined}
+      onDragOver={readOnly ? (event) => {
+        event.preventDefault()
+        event.dataTransfer.dropEffect = 'none'
+      } : undefined}
+      onDrop={readOnly ? (event) => event.preventDefault() : undefined}
+    >
       <TableFileImportDialog
         open={Boolean(importFile)}
         file={importFile}
@@ -732,7 +742,7 @@ function TableEditorBody({
             onOpenFieldCreator: viewOnly(() => void addDefaultField()),
             onPreviewAttachments: openAttachmentPreview,
             onRegenerate: host.ai && !readOnly ? (recordId, field) => void gridRecord(recordId).then((record) => record && runAIField(record, field)) : undefined,
-            onRunButton: viewOnly(runButton),
+            onRunButton: runButton,
             onOpenLink: (recordId, field) => void openLink(recordId, field),
             onUndo: viewOnly(() => void undo()),
             onRedo: viewOnly(() => void redo()),

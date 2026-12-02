@@ -204,6 +204,7 @@ export class GridEditing {
     input.setAttribute('autocomplete', 'off')
     input.setAttribute('autocapitalize', 'off')
     input.setAttribute('autocorrect', 'off')
+    input.readOnly = options.readOnly === true
     input.spellcheck = false
     input.rows = 1
     this.input = input
@@ -837,6 +838,7 @@ export class GridEditing {
    * event (`onCopy`) then carries the text.
    */
   private copyByKey(cut: boolean): boolean {
+    if (cut && this.options.readOnly) return true
     const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : undefined
     const selection = this.interaction.selection
     if (!clipboard || selection.kind === 'none') return false
@@ -855,7 +857,7 @@ export class GridEditing {
   private onCopy(event: ClipboardEvent, cut: boolean) {
     if (this.session) return
     // The key press that made this event wrote the clipboard already (`copyByKey`).
-    if (this.keyCopy) {
+    if (this.keyCopy || (cut && this.options.readOnly)) {
       event.preventDefault()
       return
     }

@@ -91,7 +91,7 @@ export function GridView(props: GridViewProps) {
     if (!host) return
     const at = () => latest.current
     let ownWrites = 0
-    const source = arrangedSource(dataSource, documentId, { axis: null, tableId, viewId, config: {}, zone: timeZoneChanges(), theme: 'light', brand: null, palette: null })
+    const source = arrangedSource(dataSource, documentId, { axis: null, tableId, viewId, readOnly, config: {}, zone: timeZoneChanges(), theme: 'light', brand: null, palette: null })
     const view = new GridCanvas(host, source, { fontsBase: new URL('fonts/', document.baseURI).href })
     const data = editorData({
       dataSource,
@@ -100,7 +100,7 @@ export function GridView(props: GridViewProps) {
       viewId,
       fields: () => at().fields,
       setFrozen: (count) => at().onFrozenColumnCount(count),
-      upload: services.current.host.uploadAttachment ? (file) => services.current.host.uploadAttachment!({ documentId, tableId, file }) : undefined,
+      upload: !readOnly && services.current.host.uploadAttachment ? (file) => services.current.host.uploadAttachment!({ documentId, tableId, file }) : undefined,
       writing: async (write) => {
         ownWrites += 1
         try {

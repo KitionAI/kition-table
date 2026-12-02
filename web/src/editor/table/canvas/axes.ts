@@ -135,7 +135,7 @@ export class Axes {
   }
 
   get colBands(): number {
-    return Math.max(1, Math.ceil((this.width - this.bodyLeft) / this.bandWidth))
+    return Math.ceil((this.width - this.bodyLeft) / this.bandWidth)
   }
 
   /** The document rectangle a band covers. */

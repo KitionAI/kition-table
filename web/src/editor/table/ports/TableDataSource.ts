@@ -79,6 +79,7 @@ export type GridOpenParams = {
  * zone, in a theme and a brand color (`#rrggbb`, or null for the kit's own).
  */
 export type GridLayoutParams = {
+  readOnly?: boolean
   axis: Uint8Array
   tableId: number
   viewId: number | null
