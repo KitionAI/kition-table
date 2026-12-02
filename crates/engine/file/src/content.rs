@@ -59,8 +59,8 @@ impl TableFile {
             for hash in hashes {
                 if let Some(blob) = self.blob(&hash)? {
                     tx.execute(
-                        "INSERT INTO kition_blobs (hash,mime,name,size,bytes,created_at) VALUES (?1,?2,'',?3,?4,?5)",
-                        rusqlite::params![hash, crate::blobs::sniff_mime(&blob.bytes), blob.bytes.len(), blob.bytes, created],
+                        "INSERT INTO kition_blobs (hash,mime,name,size,bytes,created_at) VALUES (?1,?2,'',length(?3),?3,?4)",
+                        rusqlite::params![hash, crate::blobs::sniff_mime(&blob.bytes), blob.bytes, created],
                     )?;
                 }
             }

@@ -130,3 +130,62 @@ describe('co-editing a table', () => {
     doc.free()
   })
 })
+
+it('guards complete writes on the two replicas by record, field and table identity', async () => {
+  const { TableCollaboration, LeaseRefused } = await import('./collaboration')
+  const { kitLeases } = await import('@kition/sdk/editor')
+  const a = TableDocument.create('Shared.ktable', 0, 0)
+  const run = (doc: Doc, method: string, params: Record<string,unknown> = {}) => JSON.parse(doc.execute(method,JSON.stringify(params))).result
+  const row = run(a,'record.add',{tableId:1,values:{title:'one'}})
+  const other = run(a,'record.add',{tableId:1,values:{title:'two'}})
+  const table = run(a,'file.get').tables[0]
+  const field = table.fields.find(f => f.name === 'title')
+  const b = TableDocument.openWithReplica('Shared.ktable',a.save(),a.snapshot(),a.blobs())
+  const notices = []
+  let broadcast
+  const host = {
+    init:{capabilities:['lease'],document:{}},
+    notify:n => notices.push(n),
+    peer:{on:(_key,fn) => { broadcast = fn }, request:async (method,params) => method === 'host/leases' ? {leases:[]} : {lease:{scope:params.scope,holder:{principalId:'self',name:'Self',self:true}}}},
+  } as any
+  const session = new TableCollaboration(host, params => JSON.parse((b as any).collaborationIds(JSON.stringify(params))))
+  kitLeases(host)
+  const local = {tableId:1, recordId:row.id, values:{title:'mine'}}
+  const cell = await session.cell(1,row.id,field.id)
+  const holder = {principalId:'peer',name:'Ada',color:'#bd4776',self:false}
+  const held = scopes => broadcast({leases:scopes.map(scope => ({scope, holder}))})
+  async function refused(method,params) {
+    const version = b.version()
+    const undo = run(b,'history.state')
+    const edit = vi.fn(async () => run(b,method,params))
+    await expect(session.run(method,params,edit)).rejects.toBeInstanceOf(LeaseRefused)
+    expect(edit).not.toHaveBeenCalled()
+    expect(b.version()).toEqual(version)
+    expect(run(b,'history.state')).toEqual(undo)
+    expect(notices.at(-1)).toMatchObject({title:expect.stringContaining('Ada'),color:holder.color})
+  }
+  try {
+    held(cell)
+    await refused('record.set',local)
+    await refused('record.delete',local)
+    await refused('field.set',{tableId:1,fieldId:field.id,title:'rename'})
+    await refused('table.delete',{tableId:1})
+    await refused('edit.transact',{ops:[{op:'cells.set',tableId:1,records:[{rowKey:other.row_key,values:{title:'partial'}},{rowKey:row.row_key,values:{title:'held'}}]}]})
+    for (const [method,params] of [
+      ['record.set',{...local,recordId:other.id}],
+      ['record.set',{...local,values:{status:'Done'}}],
+      ['record.add',{tableId:1,values:{title:'new'}}],
+      ['tableView.setSorts',{tableId:1,viewId:table.views[0].id,items:[]}],
+      ['edit.transact',{ops:[{op:'records.move',tableId:1,rowKeys:[other.row_key],before:row.row_key}]}],
+    ] as const) {
+      const edit = vi.fn(async () => run(b,method,params))
+      await session.run(method,params,edit)
+      expect(edit).toHaveBeenCalledOnce()
+    }
+    for (const [method,params] of [['record.delete',local],['field.delete',{tableId:1,fieldId:field.id}],['table.set',{tableId:1}]] as const) {
+      held(await session.scopes(method,params))
+      await refused('record.set',local)
+    }
+    expect(await session.scopes('record.set',{...local,values:{notes:'long text'}})).toEqual([])
+  } finally { a.free(); b.free() }
+})
