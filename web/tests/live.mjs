@@ -9,6 +9,9 @@ await page.addInitScript(() => {
   const post = MessagePort.prototype.postMessage
   window.replicaChanges = 0
   MessagePort.prototype.postMessage = function (message, ...args) {
+    // The SDK dev host starts every mount at zero. Supply the cursor saved by this test's transport.
+    if (message?.method === 'replica/liveStart' && window.checkpointSequence && message.params.seq === 0)
+      message = {...message, params:{seq:window.checkpointSequence}}
     if (message?.method === 'replica/changed') window.replicaChanges++
     return post.call(this, message, ...args)
   }
@@ -45,6 +48,7 @@ try {
   })
   read('record.set', {tableId:table.id, recordId:records[1].id, values:{[primary.name]:'ordered peer edit'}})
   const batch = remote.exportLive()
+  remote.acceptLive(1n, batch)
   await page.evaluate(bytes => window.devHost.connection().live.receive(1, Uint8Array.from(bytes).buffer, new ArrayBuffer(0)), [...batch])
   assert.deepEqual(await input.evaluate(el => [el.value, el.selectionStart, el.selectionEnd, el === document.activeElement]), [...before, true])
   await input.evaluate(el => el.dispatchEvent(new CompositionEvent('compositionend', {bubbles:true})))
@@ -97,6 +101,12 @@ try {
     assert.deepEqual(await output(), clean, 'peer marks leave CSV, Markdown and thumbnail bytes alone')
     await page.emulateMedia({media:'print'})
     assert.ok(await kit.locator('[data-mark="lease"]').first().isHidden())
+    const paper = kit.locator('.data-inline-grid-canvas')
+    const printed = await paper.screenshot()
+    await page.evaluate(() => window.devHost.setPeers([], []))
+    await kit.locator('[data-mark="lease"]').waitFor({state:'detached'})
+    assert.deepEqual(await paper.screenshot(), printed, scheme + ' printed grid bytes')
+    await page.evaluate(({peer, held}) => window.devHost.setPeers([peer],[held]), {peer, held})
     await page.emulateMedia({media:'screen'})
   }
   const version = () => page.evaluate(async () => [...new Uint8Array(await window.devHost.connection().replica.version())])
@@ -113,18 +123,53 @@ try {
   await input.press('Enter')
   await page.waitForFunction(() => document.querySelector('#kit').contentWindow.replicaChanges > 0)
   await page.waitForFunction(async () => (await window.devHost.connection().live.export()).changes.byteLength > 0)
-  await page.evaluate(async () => {
+  const localBatch = await page.evaluate(async () => {
     const connection = window.devHost.connection()
     const batch = await connection.live.export()
     await connection.live.accept(2, batch.changes)
     await connection.save()
+    return [...new Uint8Array(batch.changes)]
   })
+  remote.receiveLive(2n, Uint8Array.from(localBatch))
   const savedVersion = await version()
-  await page.evaluate(() => window.devHost.reload())
+  await page.evaluate(() => { window.checkpointSequence = 2; return window.devHost.reload() })
   await grid.waitFor()
   assert.deepEqual(await version(), savedVersion)
   assert.equal(await input.evaluate(() => window.replicaChanges), 0)
   await page.evaluate(() => window.devHost.connection().live.start(2))
+  assert.equal(await page.evaluate(async () => (await window.devHost.connection().live.export()).changes.byteLength), 0)
+  await page.evaluate(() => window.devHost.setPeers([], []))
+  const sendRemote = async seq => {
+    const changes = remote.exportLive()
+    assert.ok(changes.length > 0)
+    await page.evaluate(({seq, bytes}) => window.devHost.connection().live.receive(seq, Uint8Array.from(bytes).buffer, new ArrayBuffer(0)), {seq, bytes:[...changes]})
+    remote.acceptLive(BigInt(seq), changes)
+  }
+  const box = await grid.boundingBox()
+  await page.mouse.move(box.x + 145, box.y + 48)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 145, box.y + 88, {steps:4})
+  await page.waitForFunction(() => window.devHost.presences.at(-1)?.selection.length === 2)
+  const selected = () => page.evaluate(() => window.devHost.presences.at(-1).selection)
+  const dragging = await selected()
+  const viewport = () => grid.evaluate(el => [el.scrollLeft, el.scrollTop, window.visualViewport.scale])
+  const beforeLayout = await viewport()
+  read('edit.transact', {ops:[{op:'records.create', tableId:table.id, at:{before:records[0].row_key}, records:[{[primary.name]:'Ahead of drag'}]}]})
+  await sendRemote(3)
+  await kit.locator('.data-inline-footer').filter({hasText:/4 records/}).waitFor()
+  assert.deepEqual(await selected(), dragging)
+  assert.deepEqual(await viewport(), beforeLayout)
+  await page.mouse.up()
+  await grid.dblclick({position:{x:145,y:88}})
+  await page.waitForFunction(() => document.querySelector('#kit').contentDocument.querySelector('textarea[data-ktable-grid-input]').style.pointerEvents === 'auto')
+  const erased = (await selected())[0]
+  assert.ok(erased.includes(records[0].row_key))
+  await input.fill('Uncommitted draft')
+  read('record.delete', {tableId:table.id,recordId:records[0].id})
+  await sendRemote(4)
+  await kit.getByText('The edited cell is no longer in this view. Your draft was closed.').first().waitFor()
+  assert.equal(await input.evaluate(el => el.style.pointerEvents), 'none')
+  await page.waitForFunction(() => window.devHost.presences.at(-1)?.selection.length === 0)
   assert.equal(await page.evaluate(async () => (await window.devHost.connection().live.export()).changes.byteLength), 0)
   remote.free()
 } finally {

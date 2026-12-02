@@ -337,6 +337,13 @@ test('ordered writers keep separate cells, undo a multi-record change and join a
       const first = random() % 3
       for (let offset = 0; offset < 3; offset++) submit(sessions[(first + offset) % 3])
     }
+    const checkpoint = a.save()
+    const justOpened = TableDocument.openWithReplica(name, checkpoint, a.snapshot(), a.blobs())
+    try {
+      assert.deepEqual(justOpened.save(), checkpoint, 'cold save before liveStart is identical')
+      assert.deepEqual(justOpened.snapshot(), a.snapshot())
+      assert.deepEqual(justOpened.blobs(), a.blobs())
+    } finally { justOpened.free() }
     const cold = fork()
     for (const doc of [...sessions, cold]) {
       assert.deepEqual(doc.snapshot(), a.snapshot())
@@ -347,4 +354,39 @@ test('ordered writers keep separate cells, undo a multi-record change and join a
   } finally {
     for (const doc of [a, ...peers]) doc.free()
   }
+})
+
+test('ordered checkpoint preserves referenced attachments and ignores a local unused upload', () => {
+  const a = TableDocument.create('Files.ktable', 0, 0)
+  const row = add(a, 'Photo').result
+  const field = call(a, 'field.add', {tableId: 1, title: 'Files', type: 'attachment'}).result
+  const b = TableDocument.openWithReplica('Files.ktable', a.save(), a.snapshot(), a.blobs())
+  try {
+    a.startLive(0n)
+    b.startLive(0n)
+    const put = name => call(a, 'attachment.add', {
+      tableId: 1, name, mimeType: 'text/plain', data: Buffer.from(name).toString('base64'),
+    }).result
+    put('unreferenced.txt')
+    assert.equal(Buffer.compare(a.save(), b.save()), 0, 'a local unused blob cannot change the agreed file')
+    const attachment = put('notes.txt')
+    call(a, 'record.set', {tableId: 1, recordId: row.id, values: {[field.name]: [attachment]}})
+    const batch = a.exportLive()
+    b.addBlobs(a.blobs())
+    b.receiveLive(1n, batch)
+    a.acceptLive(1n, batch)
+    const file = a.save()
+    assert.deepEqual(b.save(), file)
+    const cold = TableDocument.openWithReplica('Files.ktable', file, a.snapshot(), a.blobs())
+    try {
+      const blob = call(cold, 'attachment.get', {hash: attachment.sha256}).result
+      assert.equal(blob.name, 'notes.txt')
+      assert.equal(blob.mimeType, 'text/plain')
+      assert.equal(Buffer.from(blob.data, 'base64').toString(), 'notes.txt')
+      assert.deepEqual(cold.save(), file)
+      cold.startLive(1n)
+      assert.equal(cold.exportLive().length, 0)
+      assert.deepEqual(cold.save(), file)
+    } finally { cold.free() }
+  } finally { b.free(); a.free() }
 })

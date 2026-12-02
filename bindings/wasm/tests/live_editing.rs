@@ -42,3 +42,23 @@ fn live_editing_long_text_and_undo_preserve_concurrent_first_typing() {
         assert_eq!(a.snapshot().unwrap(), b.snapshot().unwrap());
     }
 }
+
+#[test]
+fn live_editing_open_draft_keeps_intervening_characters() {
+    let mut a = TableDocument::create("Draft.ktable", 0, 0).unwrap();
+    let row = a.call("record.add", &json!({"tableId":1,"values":{"title":"draft","notes":"abcd"}})).unwrap()["result"]["id"].clone();
+    let mut b = TableDocument::open_with_replica("Draft.ktable", &a.saved_bytes().unwrap(), &a.snapshot().unwrap(), &[]).unwrap();
+    for doc in [&mut a, &mut b] {
+        apply(doc, LiveRequest::Start(0));
+    }
+    b.call("record.set", &json!({"tableId":1,"recordId":row,"values":{"notes":"!ab中cd?"}})).unwrap();
+    submit(&mut b, &mut a, 1);
+    // The textarea stayed in composition, replacing the original b and c.
+    a.execute("record.set", json!({"tableId":1,"recordId":row,"textBase":{"notes":"abcd"},"values":{"notes":"a🙂d"}})).unwrap();
+    assert_eq!(notes(&mut a), json!("!a🙂中d?"));
+    submit(&mut a, &mut b, 2);
+    assert_eq!(notes(&mut a), notes(&mut b));
+    a.call("history.undo", &json!({})).unwrap();
+    submit(&mut a, &mut b, 3);
+    assert_eq!(notes(&mut b), json!("!ab中cd?"));
+}
