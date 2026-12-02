@@ -16,13 +16,13 @@
 //! A file opens like any `.ktable` ([`TableFile::open_bytes`]): its replica holds the document's
 //! id and its objects' ids, on a new line of changes.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use rusqlite::Connection;
 
 use crate::blobs::blob_hash_candidates;
 use crate::kdm::store;
-use crate::{Result, TableFile, file};
+use crate::{Result, TableFile, TableFileError, file};
 
 impl TableFile {
     /// The file's bytes as a person's file holds them (see the module documentation). A document
@@ -53,24 +53,50 @@ impl TableFile {
         store::save_initial(&tx, &self.replica, created)?;
         crate::kdm::project::rebuild(&tx, &self.replica, created)?;
         store::write_content(&tx, content)?;
-        let hashes = self.blob_hashes()?;
-        if !hashes.is_empty() {
-            tx.execute_batch(crate::blobs::CREATE_TABLE)?;
-            for hash in hashes {
-                if let Some(blob) = self.blob(&hash)? {
-                    tx.execute(
-                        "INSERT INTO kition_blobs (hash,mime,name,size,bytes,created_at) VALUES (?1,?2,'',length(?3),?3,?4)",
-                        rusqlite::params![hash, crate::blobs::sniff_mime(&blob.bytes), blob.bytes, created],
-                    )?;
-                }
-            }
-            drop_unnamed_blobs(&tx)?;
-        }
+        self.copy_ordered_blobs(&tx, created)?;
         tx.commit()?;
         conn.execute_batch("VACUUM")?;
         let mut bytes = file::database_bytes(&conn)?;
         settle_header(&mut bytes);
         Ok(bytes)
+    }
+
+    fn copy_ordered_blobs(&self, tx: &Connection, created: i64) -> Result<()> {
+        if !self.has_blob_table()? {
+            return Ok(());
+        }
+        // The wire carries a hash and bytes. The attachment value in the agreed row
+        // carries the filename and MIME type. An upload without a reference is local.
+        let mut attachments = BTreeMap::new();
+        let mut records = tx.prepare("SELECT values_json FROM kition_records ORDER BY id")?;
+        let mut rows = records.query([])?;
+        while let Some(row) = rows.next()? {
+            let json = row.get_ref(0)?.as_bytes().map_err(|e| TableFileError::invalid(e.to_string()))?;
+            for hash in blob_hash_candidates(json) {
+                attachments.entry(hash).or_insert(None);
+            }
+            let cells: serde_json::Map<String, serde_json::Value> = serde_json::from_slice(json)?;
+            for item in cells.values().filter_map(|cell| cell.as_array()).flatten() {
+                if let Some(hash) = item["url"].as_str().and_then(crate::blobs::blob_hash_of_url)
+                    && let Some(metadata @ None) = attachments.get_mut(hash)
+                {
+                    *metadata =
+                        Some((item["name"].as_str().unwrap_or_default().to_owned(), item["mimeType"].as_str().unwrap_or_default().to_owned()));
+                }
+            }
+        }
+        for (hash, metadata) in attachments {
+            if let Some(blob) = self.blob(&hash)? {
+                let (name, mime) = metadata.unwrap_or_default();
+                let mime = if mime.is_empty() { crate::blobs::sniff_mime(&blob.bytes) } else { &mime };
+                tx.execute_batch(crate::blobs::CREATE_TABLE)?;
+                tx.execute(
+                    "INSERT INTO kition_blobs (hash,mime,name,size,bytes,created_at) VALUES (?1,?2,?3,length(?4),?4,?5)",
+                    rusqlite::params![hash, mime, name, blob.bytes, created],
+                )?;
+            }
+        }
+        Ok(())
     }
 
     /// The stored snapshot and the number of change rows after it: a saved file holds its content

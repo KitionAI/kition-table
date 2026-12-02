@@ -557,7 +557,12 @@ impl Bands {
         }
         for id in ids {
             if !self.records.contains_key(id) {
-                let record = source.file.get_record(table_id, *id).map_err(|error| error.to_string())?;
+                let record = match source.file.get_record(table_id, *id) {
+                    Ok(record) => record,
+                    // A peer can delete the row while a band for the previous layout is queued.
+                    Err(kition_table_file::TableFileError::NotFound) => continue,
+                    Err(error) => return Err(error.to_string()),
+                };
                 self.records.insert(*id, record);
                 self.read_order.push_back(*id);
             }

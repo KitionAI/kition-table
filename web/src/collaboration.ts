@@ -80,7 +80,11 @@ export class TableCollaboration {
     if (method === 'records.delete' || method === 'record.bulkDelete') return ((p.rowKeys ?? p.row_keys) as string[]).flatMap(id => definition(table,id))
     if (method === 'records.move') return [object(table,'record-order:' + table)]
     if (method === 'fields.move' || method === 'field.add' || method === 'field.duplicate') return [object(table,'field-order:' + table)]
-    if (method.startsWith('field.') && field) return definition(table,field[1])
+    if (method.startsWith('field.') && field) {
+      const scopes = definition(table,field[1])
+      if (p.order != null) scopes.push(object(table,'field-order:' + table))
+      return scopes
+    }
     if (method.startsWith('tableView.')) {
       const view = new Map(ids.views).get(Number(p.viewId))
       return [object(table,view ?? 'views:' + table)]
@@ -103,6 +107,10 @@ export class TableCollaboration {
 
   private async acquire(key: string): Promise<() => Promise<void>> {
     let grant = this.grants.get(key)
+    if (grant?.users === 0) {
+      await grant.done
+      return this.acquire(key)
+    }
     if (!grant) {
       const ready = deferred<boolean>()
       const hold = deferred<void>()

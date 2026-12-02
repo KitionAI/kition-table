@@ -267,3 +267,17 @@ body,
 .data-inline-grid .kui-select select:hover:not(:disabled) {
   background: var(--muted);
 }
+
+@media print {
+  .kui-collaboration-overlay { display: none; }
+}
+
+.table-record-surface {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}

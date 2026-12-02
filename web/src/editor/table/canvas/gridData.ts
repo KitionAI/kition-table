@@ -33,7 +33,7 @@ export type GridData = {
   /** One engine transaction: one undo step. */
   transact(ops: TableOp[]): Promise<void>
   /** One cell edit (`record.set`). */
-  update(recordId: number, values: Record<string, DataRecordValue>): Promise<void>
+  update(recordId: number, values: Record<string, DataRecordValue>, textBase?: Record<string, string>): Promise<void>
   /** Saves a column's width in the view (`tableView.setField`). */
   patchFieldWidth(fieldId: number, width: number): Promise<void>
   /** Saves how many columns the view freezes (`tableView.setConfig`). */
@@ -105,8 +105,8 @@ export async function engineData(
     async transact(ops) {
       if (ops.length) await call('edit.transact', { ops })
     },
-    async update(recordId, values) {
-      await call('record.set', { tableId, recordId, values })
+    async update(recordId, values, textBase) {
+      await call('record.set', { tableId, recordId, values, ...(textBase && {textBase}) })
     },
     async patchFieldWidth(fieldId, width) {
       if (viewId != null) await call('tableView.setField', { tableId, viewId, fieldId, width })

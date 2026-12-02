@@ -46,8 +46,8 @@ describe('useTableViewState', () => {
   let update: ReturnType<typeof vi.fn>
   let state: State
 
-  function mount(config: DataView['config']) {
-    const source = { views: { update } } as unknown as TableDataSource
+  function mount(config: DataView['config'], collaboration?: TableDataSource['collaboration']) {
+    const source = { views: { update }, collaboration } as unknown as TableDataSource
     act(() => {
       root.render(createElement(TableDataSourceProvider, { value: source }, createElement(Harness, { initial: documentWith(view(config)), onState: (next) => (state = next) })))
     })
@@ -101,6 +101,18 @@ describe('useTableViewState', () => {
     ['a config with settings', { hidden_field_names: ['notes'], sorts: [{ id: 'sort_1', field_name: 'name', direction: 'desc' }], row_height: 'tall', frozen_column_count: 2 }],
   ])('opening a view with %s writes nothing', async (_name, config) => {
     mount(config as DataView['config'])
+    await settle()
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('a refused live view change leaves the displayed row height alone', async () => {
+    const { LeaseRefused } = await import('../../../collaboration')
+    const run = vi.fn(async () => { throw new LeaseRefused() })
+    mount({}, { coordinated: true, run } as unknown as TableDataSource['collaboration'])
+    await settle()
+    await act(async () => state.setRowHeightKey('tall'))
+    expect(state.rowHeightKey).toBe('medium')
+    expect(run).toHaveBeenCalledOnce()
     await settle()
     expect(update).not.toHaveBeenCalled()
   })

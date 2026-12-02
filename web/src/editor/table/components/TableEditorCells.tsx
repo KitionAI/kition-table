@@ -1,3 +1,4 @@
+import { LeaseRefused, type TableCollaboration } from '../../../collaboration'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CheckIcon as Check, ExternalLinkIcon as ExternalLink, FileTextIcon as FileText, HeartIcon as Heart, LoaderCircleIcon as LoaderCircle, PlusIcon as Plus, RefreshCcwIcon as RefreshCcw, StarIcon as Star, ThumbsUpIcon as ThumbsUp, UploadIcon as Upload, UserIcon, XIcon as X } from '@kition/tessera/icons/react'
@@ -252,7 +253,7 @@ function editableDraftValue(field: DataField, value: DataRecordValue): string {
 }
 
 export function DataInlineCell({
-  field,
+  field, collaboration,
   value,
   documentId,
   tableId,
@@ -269,7 +270,8 @@ export function DataInlineCell({
   recordId?: number
   onPreviewAttachments?: (items: DataAttachment[], index: number) => void
   onOpenDocument?: (path: string) => void
-  onCommit: (value: DataRecordValue) => void
+  collaboration?: TableCollaboration
+  onCommit: (value: DataRecordValue, originalText?: string) => unknown
 }) {
   const { t } = useTranslation('table')
   const host = useTableHost()
@@ -279,9 +281,45 @@ export function DataInlineCell({
   const [localError, setLocalError] = useState('')
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
+  const editing = useRef<{original: string; granted: boolean; finish: (write?: Promise<unknown>) => void} | null>(null)
   useEffect(() => {
-    setDraft(editableDraftValue(field, value))
+    if (!editing.current) setDraft(editableDraftValue(field, value))
   }, [field.type, value])
+  useEffect(() => () => { editing.current?.finish(); editing.current = null }, [recordId, field.id])
+
+  function begin(event: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) {
+    if (!collaboration?.coordinated || field.readonly || editing.current) return
+    const input = event.currentTarget
+    let finish: () => void
+    const completed = new Promise<void>(resolve => { finish = resolve })
+    const state = {original:input.value, granted:field.type === 'long_text', finish:(write?: Promise<unknown>) => {
+      if (write) void write.then(finish, finish)
+      else finish()
+    }}
+    editing.current = state
+    if (state.granted) return
+    input.readOnly = true
+    void collaboration.cell(tableId, recordId, field.id).then(scopes => collaboration.withScopes(scopes, async () => {
+      if (editing.current !== state) return
+      state.granted = true
+      input.readOnly = false
+      await completed
+    })).catch(error => {
+      if (editing.current === state) {
+        input.blur()
+        setDraft(editableDraftValue(field,value))
+      }
+      if (!(error instanceof LeaseRefused)) setLocalError(String(error))
+    }).finally(() => { if (input.isConnected && !editing.current) input.readOnly = !!field.readonly })
+  }
+
+  function commitDraft(next: DataRecordValue) {
+    const state = editing.current
+    editing.current = null
+    if (!state) { onCommit(next); return }
+    if (!state.granted || draft === state.original) { state.finish(); return }
+    state.finish(Promise.resolve(onCommit(next, field.type === 'long_text' ? state.original : undefined)))
+  }
 
   async function appendFiles(files: File[]) {
     if (!documentId || !tableId || field.readonly || !files.length || !uploadAttachment) return
@@ -430,7 +468,7 @@ export function DataInlineCell({
         value={draft}
         readOnly={field.readonly}
         onChange={(event) => setDraft(event.target.value)}
-        onBlur={() => onCommit(draft)}
+        onFocus={begin} onBlur={() => commitDraft(draft)}
         placeholder={values.length ? values.join(', ') : ''}
       />
     )
@@ -446,7 +484,7 @@ export function DataInlineCell({
           value={draft}
           readOnly={field.readonly}
           onChange={(event) => setDraft(event.target.value)}
-          onBlur={() => onCommit(draft)}
+          onFocus={begin} onBlur={() => commitDraft(draft)}
           onKeyDown={(event) => {
             if (event.key === 'Enter') {
               event.currentTarget.blur()
@@ -479,7 +517,7 @@ export function DataInlineCell({
           value={draft}
           readOnly={field.readonly}
           onChange={(event) => setDraft(event.target.value)}
-          onBlur={() => onCommit(draft)}
+          onFocus={begin} onBlur={() => commitDraft(draft)}
           onKeyDown={(event) => {
             if (event.key === 'Enter') event.currentTarget.blur()
           }}
@@ -565,7 +603,7 @@ export function DataInlineCell({
         value={draft}
         readOnly={field.readonly}
         onChange={(event) => setDraft(event.target.value)}
-        onBlur={() => onCommit(draft)}
+        onFocus={begin} onBlur={() => commitDraft(draft)}
         rows={4}
       />
     )
@@ -580,7 +618,7 @@ export function DataInlineCell({
       value={draft}
       readOnly={field.readonly}
       onChange={(event) => setDraft(event.target.value)}
-      onBlur={() => onCommit(
+      onFocus={begin} onBlur={() => commitDraft(
         field.type === 'date'
           ? fromDateInputValue('date', draft)
           : field.type === 'datetime'

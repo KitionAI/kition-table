@@ -1,3 +1,4 @@
+import { RecordSurface } from '../../../RecordCollaboration'
 import type { ApiTimestamp } from '../../types/base'
 import { toEpochMs } from '../../lib/timestamps'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -48,12 +49,13 @@ export function RecordDetailDrawer({
   onOpenDocument?: (path: string) => void
   onClose: () => void
   onDelete: () => void
-  onUpdate: (field: DataField, value: DataRecordValue) => void
+  onUpdate: (field: DataField, value: DataRecordValue, originalText?: string) => unknown
   onReplaceLinks?: (field: DataField, rowKeys: string[]) => Promise<LinkRef[] | null>
   onNavigatePrev?: () => void
   onNavigateNext?: () => void
 }) {
   const { t } = useTranslation('table')
+  const source = useTableDataSource()
   const [copied, setCopied] = useState(false)
 
   const handleCopyLink = useCallback(async () => {
@@ -96,7 +98,7 @@ export function RecordDetailDrawer({
         <Trash2 className="size-4" />{t('drawer.deleteRecord')}
       </Button>
     }>
-      <div ref={sheetRef} className="data-inline-record-drawer">
+      <RecordSurface tableId={tableId} recordId={record.id}><div ref={sheetRef} className="data-inline-record-drawer">
         <div className="data-inline-record-drawer-bar">
           <span className="data-inline-record-drawer-id">{t('drawer.recordId', { id: record.id })}</span>
           <div className="data-inline-record-drawer-actions">
@@ -127,7 +129,7 @@ export function RecordDetailDrawer({
         </div>
         <div className="data-inline-record-fields">
           {fields.map((field) => (
-            <label key={field.id}>
+            <label key={record.row_key + field.id} data-live-field={field.id}>
               <span>{field.title}</span>
               {field.type === 'link_to_record' && onReplaceLinks ? (
                 <LinkFieldEditor
@@ -139,6 +141,7 @@ export function RecordDetailDrawer({
                 />
               ) : (
                 <DataInlineCell
+                  collaboration={source.collaboration}
                   field={field}
                   value={record.values?.[field.name] ?? null}
                   documentId={documentId}
@@ -146,7 +149,7 @@ export function RecordDetailDrawer({
                   recordId={record.id}
                   onPreviewAttachments={onPreviewAttachments}
                   onOpenDocument={onOpenDocument}
-                  onCommit={(value) => onUpdate(field, value)}
+                  onCommit={(value, originalText) => onUpdate(field, value, originalText)}
                 />
               )}
             </label>
@@ -171,7 +174,7 @@ export function RecordDetailDrawer({
             fields={fields}
           />
         </Disclosure>
-      </div>
+      </div></RecordSurface>
     </Sheet>
   )
 }

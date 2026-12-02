@@ -38,6 +38,7 @@ import {
   isRowSelected,
   moveCell,
   NO_SELECTION,
+  normalizeRanges,
   sameCell,
   sameSelection,
   selectAllCells,
@@ -138,7 +139,7 @@ export class GridInteraction {
   private lastToggled: number | null = null
   private scrollFrame = 0
   private scrollAt = 0
-  private activeIds: { record: number | null; field: number | null } = { record: null, field: null }
+  private selectedLayout: { rows: GridRows; axes: Axes } | null = null
   private readonly gestures: GridGesture[] = []
   private readonly painters: Array<{ paint: OverlayPainter; order: number }> = []
   private readonly changeListeners = new Set<(state: InteractionState) => void>()
@@ -224,7 +225,7 @@ export class GridInteraction {
   setSelection(selection: GridSelection, active: CellRef | null = this.state.active) {
     if (sameSelection(selection, this.state.selection) && sameCell(active, this.state.active)) return
     this.state = { selection, active: active ? { ...active } : null }
-    this.rememberActive()
+    this.rememberLayout()
     this.view.redrawOverlay()
     for (const listener of this.changeListeners) listener(this.state)
   }
@@ -399,33 +400,51 @@ export class GridInteraction {
 
   // ---- new axes ---------------------------------------------------------------------------
 
-  private rememberActive() {
-    const active = this.state.active
+  private rememberLayout() {
+    const rows = this.rows
     const axes = this.view.currentAxes
-    this.activeIds = {
-      record: active ? (this.rows?.recordId(active.row) ?? null) : null,
-      field: active ? (axes?.columns[active.col]?.fieldId ?? null) : null,
-    }
+    this.selectedLayout = rows && axes ? { rows, axes } : null
   }
 
-  /** A new arrangement: the active cell follows its record and field; checked rows follow their records. */
+  /** Follow the same records and fields across a layout, including both ends of a drag. */
   private onAxes() {
     const rows = this.rows
     const axes = this.view.currentAxes
+    const previous = this.selectedLayout
     this.hovered = null
     if (!rows || !axes) return
-    const columns = fieldColumnCount(axes)
-    const { record, field } = this.activeIds
-    let active: CellRef | null = null
-    if (record != null) {
-      const row = rows.rowOf(record)
-      const col = axes.columns.findIndex((column) => column.fieldId === field)
-      if (row >= 0 && col >= 0 && col < columns) active = { row, col }
+    const column = (index: number) => {
+      const id = previous?.axes.columns[index]?.fieldId
+      return id == null ? -1 : axes.columns.findIndex(c => c.fieldId === id)
     }
+    const cell = (old: CellRef | null): CellRef | null => {
+      const id = old && previous?.rows.recordId(old.row)
+      if (id == null) return null
+      const row = rows.rowOf(id)
+      const col = column(old.col)
+      return row < 0 || col < 0 ? null : { row, col }
+    }
+    const active = cell(this.state.active)
+    const old = this.state.selection
     let selection: GridSelection = active ? cellSelection(active) : NO_SELECTION
-    if (this.state.selection.kind === 'columns') selection = { kind: 'columns', anchor: Math.min(this.state.selection.anchor, columns - 1), focus: Math.min(this.state.selection.focus, columns - 1) }
+    if (old.kind === 'cells') {
+      const anchor = cell(old.anchor)
+      const focus = cell(old.focus)
+      if (anchor && focus) selection = cellSelection(anchor, focus)
+    } else if (old.kind === 'columns') {
+      const anchor = column(old.anchor)
+      const focus = column(old.focus)
+      if (anchor >= 0 && focus >= 0) selection = { kind: 'columns', anchor, focus }
+    } else if (old.kind === 'rows' && previous) {
+      const ranges: Array<[number, number]> = []
+      for (const id of selectedRecordIds(old, previous.rows)) {
+        const row = rows.rowOf(id)
+        if (row >= 0) ranges.push([row, row])
+      }
+      selection = ranges.length ? { kind: 'rows', ranges: normalizeRanges(ranges) } : NO_SELECTION
+    }
     this.state = { selection, active }
-    this.rememberActive()
+    this.rememberLayout()
     for (const listener of this.changeListeners) listener(this.state)
     for (const listener of this.geometryListeners) listener()
   }

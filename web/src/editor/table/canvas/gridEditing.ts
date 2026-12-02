@@ -660,7 +660,8 @@ export class GridEditing {
   private async store(recordId: number, field: DataField, original: string, text: string) {
     if (text === original) return
     const value = coerceValue(field, text)
-    await this.write(() => this.data.update(recordId, { [field.name]: value }), cells([recordId]))
+    const textBase = field.type === 'long_text' ? { [field.name]: original } : undefined
+    await this.write(() => this.data.update(recordId, { [field.name]: value }, textBase), cells([recordId]))
   }
 
   /** A popup's value: written when it changed. */

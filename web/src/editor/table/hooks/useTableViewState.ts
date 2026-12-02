@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { LeaseRefused } from '../../../collaboration'
 import { useTableDataSource } from '../ports/TableDataSource'
 import type { DataDocument, DataTable, DataView } from '../../types/dataDocument'
 import { parseFilterTree } from '../filter'
@@ -14,7 +15,7 @@ import {
 
 /** The view settings the editor holds as state, and persists as the view's config. */
 export type TableViewSettings = {
-  hiddenFieldNames: ReadonlySet<string>
+  hiddenFieldNames: Set<string>
   filterTree: DataInlineFilterGroup | null
   sortItems: DataInlineSortItem[]
   groupItems: DataInlineGroupItem[]
@@ -188,6 +189,36 @@ export function useTableViewState({
     sortItems,
   ])
 
+  // In a shared session each control changes one setting under the view grant.
+  // Read the current view after acquisition so a peer's other settings survive.
+  const viewWrites = useRef(Promise.resolve())
+  function coordinatedSetting<K extends keyof TableViewSettings>(key: K, standalone: Dispatch<SetStateAction<TableViewSettings[K]>>) {
+    const session = dataSource.collaboration
+    if (!session?.coordinated || !activeTable || !activeView || !document) return standalone
+    const params = { documentId: document.id, tableId: activeTable.id, viewId: activeView.id }
+    return (action: SetStateAction<TableViewSettings[K]>) => {
+      const write = () => session.run('tableView.set', params, async () => {
+        const latest = await dataSource.documents.get({ documentId: params.documentId })
+        const view = latest.tables.find(t => t.id === params.tableId)?.views.find(v => v.id === params.viewId)
+        if (!view) return
+        const settings = viewSettingsOf(view)
+        settings[key] = typeof action === 'function' ? action(settings[key]) : action
+        const config = viewConfigOf(settings)
+        if (viewConfigUnchanged(view, config)) return
+        const updated = await dataSource.views.update({ ...params, config: { ...readViewConfig(view), ...config, sorts: config.sorts ?? [], groups: config.groups ?? [] } })
+        setDocument(current => current && ({
+          ...current,
+          tables: current.tables.map(table => table.id === params.tableId
+            ? { ...table, views: table.views.map(v => v.id === updated.id ? updated : v) }
+            : table),
+        }))
+      })
+      viewWrites.current = viewWrites.current.then(write).catch(error => {
+        if (!(error instanceof LeaseRefused)) session.host.notify({ level: 'error', title: String(error) })
+      })
+    }
+  }
+
   return {
     coverFieldName,
     filterTree,
@@ -195,13 +226,13 @@ export function useTableViewState({
     groupItems,
     hiddenFieldNames,
     rowHeightKey,
-    setCoverFieldName,
-    setFilterTree,
-    setFrozenColumnCount,
-    setGroupItems,
-    setHiddenFieldNames,
-    setRowHeightKey,
-    setSortItems,
+    setCoverFieldName: coordinatedSetting('coverFieldName', setCoverFieldName),
+    setFilterTree: coordinatedSetting('filterTree', setFilterTree),
+    setFrozenColumnCount: coordinatedSetting('frozenColumnCount', setFrozenColumnCount),
+    setGroupItems: coordinatedSetting('groupItems', setGroupItems),
+    setHiddenFieldNames: coordinatedSetting('hiddenFieldNames', setHiddenFieldNames),
+    setRowHeightKey: coordinatedSetting('rowHeightKey', setRowHeightKey),
+    setSortItems: coordinatedSetting('sortItems', setSortItems),
     sortItems,
     viewMode,
   }

@@ -35,9 +35,9 @@ export function writable(field: DataField | undefined): field is DataField {
 }
 
 /** The records (in display order) and shown columns a selection covers. */
-export function coveredCells(selection: GridSelection, rows: GridRows, columnCount: number): { recordIds: number[]; cols: number[] } {
+export function coveredCells(selection: GridSelection, rows: GridRows, columnCount: number, limit = Infinity): { recordIds: number[]; cols: number[] } {
   const records = (from: number, to: number, out: number[]) => {
-    for (let row = Math.max(0, from); row <= Math.min(rows.count - 1, to); row += 1) {
+    for (let row = Math.max(0, from); out.length < limit && row <= Math.min(rows.count - 1, to); row += 1) {
       const id = rows.recordId(row)
       if (id != null) out.push(id)
     }

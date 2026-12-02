@@ -254,32 +254,20 @@ export function useTableRecordActions({
     record: DataRecord,
     field: DataField,
     raw: DataRecordValue,
+    originalText?: string,
   ) {
     if (!document || !activeTable || field.readonly) return false
     const nextValue = coerceValue(field, raw)
-    const updatedRecord = {
-      ...record,
-      values: { ...record.values, [field.name]: nextValue },
-    }
-    setRecords((items) =>
-      items.map((item) =>
-        item.id === record.id
-          ? updatedRecord
-          : item,
-      ),
-    )
-    setSelectedRecord((current) =>
-      current?.id === record.id
-        ? updatedRecord
-        : current,
-    )
     try {
-      await dataSource.records.update({
+      const updatedRecord = await dataSource.records.update({
         documentId: document.id,
         tableId: activeTable.id,
         recordId: record.id,
         values: { [field.name]: nextValue },
+        ...(originalText !== undefined && {textBase: { [field.name]: originalText }}),
       })
+      setRecords(items => items.map(item => item.id === record.id ? updatedRecord : item))
+      setSelectedRecord(current => current?.id === record.id ? updatedRecord : current)
       window.dispatchEvent(new CustomEvent('kition:data-document:record:upsert', {
         detail: { vaultPath: document.path, tableId: activeTable.id, recordIds: [record.id] },
       }))
@@ -479,6 +467,7 @@ export function useTableRecordActions({
     try {
       await dataSource.records.delete({ documentId: document.id, tableId: activeTable.id, recordId })
       setRecords((items) => items.filter((item) => item.id !== recordId))
+      setSelectedRecord(current => current?.id === recordId ? null : current)
       setSelectedRecordIds((current) => {
         const next = new Set(current)
         next.delete(recordId)
@@ -618,7 +607,6 @@ export function useTableRecordActions({
       }
     }
 
-    setRecords(nextRecords)
     const movedIndex = nextRecords.findIndex((item) => item.id === recordId)
     const beforeRowKey = nextRecords[movedIndex + 1]?.row_key ?? null
     try {
@@ -635,6 +623,7 @@ export function useTableRecordActions({
           before: beforeRowKey,
         },
       ] })
+      setRecords(nextRecords)
       refreshHistoryState?.()
     } catch (requestError) {
       setError(

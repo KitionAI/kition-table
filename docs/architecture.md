@@ -85,3 +85,17 @@ Moving a record leaves its identity intact. A view sort and filter only change t
 so an editor keeps its cell grant. Table emits no axis moves. Hosts relay peer selection and
 caret data and lease holder names and colours. The SDK overlay uses grid geometry for peer marks
 and history authors. The document, export and thumbnail engines never receive the marks.
+
+A first edit of an empty long-text cell gives it a text object identified by the record and
+field. Two first writers therefore insert into the same text. Allocation and typing commit
+together, with allocation outside personal undo. An editor finishing a draft after a remote
+edit supplies the text it started from so intervening characters survive.
+
+A remote arrangement change follows the selected record and field IDs. Removing the edited
+cell from the view closes its editor, discards its draft and reports the removal. Record cards
+and the detail drawer expose their visible records and fields to the same SDK overlay.
+Coordinated view controls read the current configuration under the grant before writing.
+
+An ordered checkpoint rebuilds the SQLite projection in document order and includes the blobs
+referenced by its records. Attachment names and MIME types come from the agreed attachment
+values. A local upload waiting for a cell assignment has no effect on checkpoint bytes.

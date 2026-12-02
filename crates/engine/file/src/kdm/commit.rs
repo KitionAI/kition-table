@@ -81,6 +81,25 @@ impl TableFile {
         self.write(&label, false, no_step, |replica| model::transact(replica, origin, f)).map(|(value, change, _)| (value, change))
     }
 
+    /// In a live session two writers can be first to type into a sparse long-text
+    /// cell. Give both the same text object, outside either person's undo step.
+    /// Publish the allocation and the actual edit in the same SQLite transaction.
+    pub(crate) fn commit_cells<R>(
+        &mut self,
+        prepare: impl FnOnce(&mut Tx<'_>) -> Result<()>,
+        edit: impl FnOnce(&mut Tx<'_>) -> Result<R>,
+    ) -> Result<(R, TableChange)> {
+        if !self.ordered {
+            return self.commit(edit);
+        }
+        let origin = self.origin.clone();
+        self.write(&origin.encode(), false, no_step, |replica| {
+            model::transact(replica, &Origin::system("cell-text"), prepare)?;
+            model::transact(replica, &origin, edit)
+        })
+        .map(|(value, change, _)| (value, change))
+    }
+
     /// The history label of this handle's writes: the principal, or nothing for `system` writes
     /// (as the legacy writers left it).
     pub fn actor(&self) -> String {
@@ -314,35 +333,47 @@ impl TableFile {
         let resolved = ops.iter().map(|op| self.resolve_op(op)).collect::<Result<Vec<_>>>()?;
         let now = now_millis();
         let created_by = self.actor();
-        self.commit(|tx| {
-            let mut created = Vec::new();
-            for op in &resolved {
-                match op {
-                    Resolved::Cells(table, edits, links, texts) => {
-                        model::set_cells_known(tx, table, edits, texts)?;
-                        let records: Vec<ObjectId> = edits.iter().map(|(record, _)| record.clone()).collect();
-                        link_records(tx, &records, links)?;
-                    }
-                    Resolved::Create(table, at, rows, links) => {
-                        let ids = model::create_records(tx, table, at.as_ref(), rows, now, &created_by)?;
-                        link_records(tx, &ids, links)?;
-                        for id in ids {
-                            created.push(id.to_string());
+        self.commit_cells(
+            |tx| {
+                for op in &resolved {
+                    if let Resolved::Cells(_, edits, _, _) = op {
+                        for (record, values) in edits {
+                            super::cells::prepare_live_texts(tx, record, values)?;
                         }
                     }
-                    Resolved::Delete(table, records) => {
-                        model::delete_records(tx, table, records)?;
-                    }
-                    Resolved::Move(table, records, before) => {
-                        model::move_records(tx, table, records, before.as_ref())?;
-                    }
-                    Resolved::MoveFields(table, fields, to_index) => {
-                        model::move_fields(tx, table, fields, *to_index)?;
+                }
+                Ok(())
+            },
+            |tx| {
+                let mut created = Vec::new();
+                for op in &resolved {
+                    match op {
+                        Resolved::Cells(table, edits, links, texts) => {
+                            model::set_cells_known(tx, table, edits, texts)?;
+                            let records: Vec<ObjectId> = edits.iter().map(|(record, _)| record.clone()).collect();
+                            link_records(tx, &records, links)?;
+                        }
+                        Resolved::Create(table, at, rows, links) => {
+                            let ids = model::create_records(tx, table, at.as_ref(), rows, now, &created_by)?;
+                            link_records(tx, &ids, links)?;
+                            for id in ids {
+                                created.push(id.to_string());
+                            }
+                        }
+                        Resolved::Delete(table, records) => {
+                            model::delete_records(tx, table, records)?;
+                        }
+                        Resolved::Move(table, records, before) => {
+                            model::move_records(tx, table, records, before.as_ref())?;
+                        }
+                        Resolved::MoveFields(table, fields, to_index) => {
+                            model::move_fields(tx, table, fields, *to_index)?;
+                        }
                     }
                 }
-            }
-            Ok(created)
-        })
+                Ok(created)
+            },
+        )
     }
 
     fn resolve_op(&self, op: &TableOp) -> Result<Resolved> {

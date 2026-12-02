@@ -38,8 +38,8 @@ export function editorData(options: EditorDataOptions): GridData {
     async transact(ops) {
       if (ops.length) await writing(() => dataSource.transact({ documentId, ops }))
     },
-    async update(recordId, values) {
-      await writing(() => dataSource.records.update({ documentId, tableId, recordId, values }))
+    async update(recordId, values, textBase) {
+      await writing(() => dataSource.records.update({ documentId, tableId, recordId, values, ...(textBase && {textBase}) }))
     },
     async patchFieldWidth(fieldId, width) {
       if (viewId != null) await writing(() => dataSource.views.patchField({ documentId, tableId, viewId, fieldId, width }))

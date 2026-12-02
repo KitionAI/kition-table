@@ -97,7 +97,7 @@ export function KanbanView({
           <div className="data-inline-kanban-cards">
             {records.map((record) => (
               <article
-                key={record.id}
+                key={record.id} data-live-record={record.id}
                 className={cn('data-inline-kanban-card', draggingRecordId === record.id && 'is-dragging', dragOverRecordId === record.id && 'is-drag-over', canMoveCards && 'is-draggable')}
                 draggable={canMoveCards}
                 onDragStart={(event) => startCardDrag(event, record.id)}
@@ -146,10 +146,10 @@ export function KanbanView({
                       onDragEnd()
                     }}
                   />
-                  <strong>{primaryField ? displayValue(record.values?.[primaryField.name] ?? null) || t('views.untitled') : t('views.untitled')}</strong>
+                  <strong data-live-field={primaryField?.id}>{primaryField ? displayValue(record.values?.[primaryField.name] ?? null) || t('views.untitled') : t('views.untitled')}</strong>
                 </div>
                 {previewFields.map((field) => (
-                  <div key={field.id} className="data-inline-kanban-meta">
+                  <div key={field.id} data-live-field={field.id} className="data-inline-kanban-meta">
                     <span>{field.title}</span>
                     <DataCellDisplay
                       field={field}
@@ -210,10 +210,10 @@ export function CalendarView({
       </div>
       <div className="data-inline-calendar-list">
         {records.map((record) => (
-          <article key={record.id} className="data-inline-calendar-item" onClick={() => onOpenRecord(record)}>
+          <article key={record.id} data-live-record={record.id} className="data-inline-calendar-item" onClick={() => onOpenRecord(record)}>
             <div className="data-inline-calendar-date">{dateField ? displayValue(record.values?.[dateField.name] ?? null) || t('views.noDate') : t('views.noDate')}</div>
             <div className="data-inline-calendar-card">
-              <strong>{primaryField ? displayValue(record.values?.[primaryField.name] ?? null) || t('views.untitled') : t('views.untitled')}</strong>
+              <strong data-live-field={primaryField?.id}>{primaryField ? displayValue(record.values?.[primaryField.name] ?? null) || t('views.untitled') : t('views.untitled')}</strong>
               <div>
                 {previewFields.map((field) => (
                   <DataCellDisplay
@@ -307,7 +307,7 @@ export function GalleryView({
           ),
           body: (
             <>
-              <strong>{titleOf(record, t('views.untitled'))}</strong>
+              <strong data-live-field={primaryField?.id}>{titleOf(record, t('views.untitled'))}</strong>
               {coverField ? (
                 <div className="data-inline-gallery-meta">
                   <span>{t('views.cover')}</span>
@@ -315,7 +315,7 @@ export function GalleryView({
                 </div>
               ) : null}
               {previewFields.map((field) => (
-                <div key={field.id} className="data-inline-gallery-meta">
+                <div key={field.id} data-live-field={field.id} className="data-inline-gallery-meta">
                   <span>{field.title}</span>
                   <DataCellDisplay
                     field={field}

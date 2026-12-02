@@ -140,7 +140,7 @@ export interface TableDataSource {
   records: {
     list(params: TableParams & ListWindow): Promise<DataListResponse<DataRecord>>
     create(params: TableParams & { values: Record<string, DataRecordValue> }): Promise<DataRecord>
-    update(params: RecordParams & { values: Record<string, DataRecordValue> }): Promise<DataRecord>
+    update(params: RecordParams & { values: Record<string, DataRecordValue>; textBase?: Record<string, string> }): Promise<DataRecord>
     delete(params: RecordParams): Promise<unknown>
     history(params: RecordParams & ListWindow): Promise<RecordHistoryResponse>
     bulkDelete(params: TableParams & BulkDeleteRecordsPayload): Promise<BulkDeleteRecordsResult>

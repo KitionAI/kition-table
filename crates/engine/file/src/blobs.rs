@@ -187,7 +187,7 @@ pub fn sniff_mime(bytes: &[u8]) -> &'static str {
 }
 
 impl TableFile {
-    fn has_blob_table(&self) -> Result<bool> {
+    pub(crate) fn has_blob_table(&self) -> Result<bool> {
         Ok(self.conn.query_row("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'kition_blobs'", [], |_| Ok(())).optional()?.is_some())
     }
 

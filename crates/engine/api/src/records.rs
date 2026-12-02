@@ -35,6 +35,52 @@ pub struct RecordRequest {
     pub order: Option<i64>,
 }
 
+/// A draft text editor can span remote submissions while composing. The edit
+/// carries its original text so the worker can fit it to the current cell.
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+pub struct RecordUpdate {
+    #[serde(flatten)]
+    pub record: RecordRequest,
+    #[serde(default, rename = "textBase")]
+    pub text_base: std::collections::BTreeMap<String, String>,
+}
+
+fn fit_draft(base: &str, agreed: &str, draft: &str) -> String {
+    if base == agreed {
+        return draft.to_owned();
+    }
+    // Compare Unicode scalars. Each surviving base character has one slot,
+    // with agreed then local insertions at the gap immediately before it.
+    let base: Vec<char> = base.chars().collect();
+    let mut retained = vec![true; base.len()];
+    let mut insertions = std::collections::BTreeMap::<usize, String>::new();
+    for text in [agreed, draft] {
+        let after: Vec<char> = text.chars().collect();
+        for op in similar::capture_diff_slices(similar::Algorithm::Myers, &base, &after) {
+            if op.tag() != similar::DiffTag::Equal {
+                let before = op.old_range();
+                if let Some(added) = after.get(op.new_range()).filter(|added| !added.is_empty()) {
+                    insertions.entry(before.start).or_default().extend(added);
+                }
+                retained[before].fill(false);
+            }
+        }
+    }
+    let mut result = String::new();
+    for (index, character) in base.into_iter().enumerate() {
+        if let Some(text) = insertions.remove(&index) {
+            result.push_str(&text);
+        }
+        if retained[index] {
+            result.push(character);
+        }
+    }
+    if let Some(tail) = insertions.remove(&retained.len()) {
+        result.push_str(&tail);
+    }
+    result
+}
+
 /// `POST /records`: the new record (answered with [`respond::record`]).
 pub fn create(file: &mut TableFile, table_id: i64, request: RecordRequest) -> ApiResult<Record> {
     file.create_record(table_id, &request.values.unwrap_or_default()).map_err(bad)
@@ -45,9 +91,21 @@ pub type Previous = Option<(Map<String, Value>, i64)>;
 
 /// `PATCH /records/{recordId}`: the updated record and its values and order before the update,
 /// when it could be read.
-pub fn update(file: &mut TableFile, table_id: i64, record_id: i64, request: RecordRequest) -> ApiResult<(Record, Previous)> {
+pub fn update(file: &mut TableFile, table_id: i64, record_id: i64, request: RecordUpdate) -> ApiResult<(Record, Previous)> {
     let previous = file.get_record(table_id, record_id).ok().map(|r| (r.values, r.order));
-    let record = file.update_record(table_id, record_id, &request.values.unwrap_or_default(), request.order).map_err(bad)?;
+    let mut values = request.record.values.unwrap_or_default();
+    if !request.text_base.is_empty() {
+        let fields = file.list_fields(table_id).map_err(bad)?;
+        for (key, base) in request.text_base {
+            if !fields.iter().any(|field| field.name == key && field.field_type == "long_text") {
+                return Err(ApiError::bad_request("The edited long-text field has changed."));
+            }
+            let draft = values.get(&key).and_then(Value::as_str).ok_or_else(|| ApiError::bad_request("A text draft needs a string value."))?;
+            let agreed = previous.as_ref().and_then(|(cells, _)| cells.get(&key)).and_then(Value::as_str).unwrap_or_default();
+            values.insert(key, Value::String(fit_draft(&base, agreed, draft)));
+        }
+    }
+    let record = file.update_record(table_id, record_id, &values, request.record.order).map_err(bad)?;
     Ok((record, previous))
 }
 

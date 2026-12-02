@@ -444,6 +444,35 @@ impl Encoder {
     }
 }
 
+/// Allocate storage only for a real edit to an as-yet unmaterialized text.
+pub(crate) fn prepare_live_texts(tx: &mut Tx<'_>, record: &ObjectId, values: &Map<String, Value>) -> Result<()> {
+    for (key, value) in values {
+        if value.as_str().is_none_or(str::is_empty) {
+            continue;
+        }
+        let field = ObjectId::from_string(key);
+        if tx.get(&field, "type")? != "long_text" {
+            continue;
+        }
+        let current = tx.map_get(record, "cells", key)?;
+        if own_text(tx, record, &field, &current).is_some() {
+            continue;
+        }
+        use sha2::{Digest, Sha256};
+        let digest =
+            Sha256::new().chain_update(b"kit.table/cell-text/").chain_update(record.as_str()).chain_update(b"/").chain_update(key).finalize();
+        let mut bytes = [0; 16];
+        bytes.copy_from_slice(&digest[..16]);
+        let id = ObjectId::from_string(uuid::Builder::from_custom_bytes(bytes).into_uuid().to_string());
+        let mut fields = Map::new();
+        fields.insert("record".into(), json!(record.as_str()));
+        fields.insert("field".into(), json!(key));
+        tx.create_with_id(CELL_TEXT, &id, fields)?;
+        tx.map_set(record, "cells", key, json!(id.as_str()))?;
+    }
+    Ok(())
+}
+
 /// The `CellText` a stored cell names when it is this record's text of this field.
 fn own_text(tx: &Tx<'_>, record: &ObjectId, field: &ObjectId, current: &Value) -> Option<ObjectId> {
     let id = current.as_str().map(ObjectId::from_string)?;

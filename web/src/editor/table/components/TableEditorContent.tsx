@@ -1,3 +1,4 @@
+import { RecordSurface } from '../../../RecordCollaboration'
 import type {
   DataAttachment,
   DataField,
@@ -77,6 +78,7 @@ export function TableEditorContent({
 }: TableEditorContentProps) {
   if (viewMode === 'kanban') {
     return (
+      <RecordSurface tableId={tableId} viewId={grid.viewId}>
       <KanbanView
         fields={visibleFields}
         groupField={groupField}
@@ -104,11 +106,13 @@ export function TableEditorContent({
         tableId={tableId}
         onRegenerate={onRegenerate}
       />
+      </RecordSurface>
     )
   }
 
   if (viewMode === 'calendar') {
     return (
+      <RecordSurface tableId={tableId} viewId={grid.viewId}>
       <CalendarView
         records={sortedAndFilteredRecords}
         fields={visibleFields}
@@ -121,11 +125,13 @@ export function TableEditorContent({
         tableId={tableId}
         onRegenerate={onRegenerate}
       />
+      </RecordSurface>
     )
   }
 
   if (viewMode === 'gallery') {
     return (
+      <RecordSurface tableId={tableId} viewId={grid.viewId}>
       <GalleryView
         documentId={grid.documentId}
         records={sortedAndFilteredRecords}
@@ -138,6 +144,7 @@ export function TableEditorContent({
         tableId={tableId}
         onRegenerate={onRegenerate}
       />
+      </RecordSurface>
     )
   }
 

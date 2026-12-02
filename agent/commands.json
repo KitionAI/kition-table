@@ -7861,6 +7861,11 @@
           "order": {
             "type": "integer"
           },
+          "textBase": {
+            "type": "object",
+            "additionalProperties": true,
+            "default": {}
+          },
           "asOrigin": {
             "type": "string",
             "description": "system:<name> writes as a host feature, outside the undo history. Agents leave it out."

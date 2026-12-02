@@ -673,14 +673,17 @@ impl TableFile {
             None => None,
         };
         let texts = Texts::of_records(&self.replica, [&record_object]);
-        self.commit(|tx| {
-            model::set_cells_known(tx, &table_object, &[(record_object.clone(), cells.clone())], &texts)?;
-            link_records(tx, std::slice::from_ref(&record_object), std::slice::from_ref(&links))?;
-            if let Some(before) = &moved {
-                model::move_records(tx, &table_object, std::slice::from_ref(&record_object), before.as_ref())?;
-            }
-            Ok(())
-        })?;
+        self.commit_cells(
+            |tx| crate::kdm::cells::prepare_live_texts(tx, &record_object, &cells),
+            |tx| {
+                model::set_cells_known(tx, &table_object, &[(record_object.clone(), cells.clone())], &texts)?;
+                link_records(tx, std::slice::from_ref(&record_object), std::slice::from_ref(&links))?;
+                if let Some(before) = &moved {
+                    model::move_records(tx, &table_object, std::slice::from_ref(&record_object), before.as_ref())?;
+                }
+                Ok(())
+            },
+        )?;
         self.get_record(table_id, record_id)
     }
 

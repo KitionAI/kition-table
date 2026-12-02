@@ -361,13 +361,23 @@ function TableEditorBody({
     onApplyChange: onApplyHistoryChange,
   })
 
-  useTableLiveChanges(documentId, buildTableLiveChangeHandlers({
+  const liveChanges = buildTableLiveChangeHandlers({
     activeTableId: activeTable?.id ?? activeTableId,
     activeViewId: activeView?.id ?? activeViewId,
     loadRecords: () => void loadRecords(),
     refreshDocument: () => void refreshDocument(activeTable?.id ?? activeTableId, activeView?.id ?? activeViewId),
     refreshHistoryState,
-  }))
+  })
+  useTableLiveChanges(documentId, {
+    ...liveChanges,
+    onRecords(upserted, deleted) {
+      if (selectedRecord && deleted.some(([table, key]) => table === activeTable?.id && key === selectedRecord.row_key)) {
+        setSelectedRecord(null)
+        notify.error('The open record was deleted.')
+      }
+      liveChanges.onRecords(upserted, deleted)
+    },
+  })
 
   useEffect(() => {
     onAgentContextChange?.({
@@ -821,12 +831,9 @@ function TableEditorBody({
             onPreviewAttachments={openAttachmentPreview}
             onOpenDocument={onOpenDocument}
             onClose={() => setSelectedRecord(null)}
-            onDelete={viewOnly(() => {
-              void removeRecord(selectedRecord.id)
-              setSelectedRecord(null)
-            })}
-            onUpdate={viewOnly((field, value) =>
-              void updateCell(selectedRecord, field, value)
+            onDelete={viewOnly(() => void removeRecord(selectedRecord.id))}
+            onUpdate={viewOnly((field, value, textBase?: string) =>
+              updateCell(selectedRecord, field, value, textBase)
             )}
             onReplaceLinks={viewOnly(async (field: DataField, rowKeys: string[]): Promise<LinkRef[] | null> => {
               try {
