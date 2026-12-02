@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-viewer-grid
+feature: table.editor.viewer
+intent: "The viewer's grid shows the records and their expand controls without add or drag handles. A selected value can be copied. Editing, cutting, pasting and dropping leave the cells and the document revision alone."
+layer: gate
+source:
+  kind: probe
+  from: web/tests/hand/viewer.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/hand/viewer.mjs, chromium, grid]
+  - cargo-test: { package: kition-table-kit, test: grid_interaction, filter: viewer_grid_controls, features: [headless] }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+requires: [chromium]
+since: "2026-12-02"

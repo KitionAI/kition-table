@@ -240,3 +240,22 @@ fn a_host_skin_paints_the_grid() {
     let (_, axes) = open(&mut doc, table_id, grid, json!({ "theme": "light" }));
     assert_eq!(axes["skeleton"], json!({ "background": "#ffffff", "line": "#e6e3e0" }));
 }
+
+#[test]
+fn viewer_grid_controls() {
+    let (mut doc, table_id, grid, grouped) = document();
+    for view in [grid, grouped] {
+        let (axis, axes) = open(&mut doc, table_id, view, json!({ "readOnly": true }));
+        let (epoch, linear) = rows(&doc.grid_rows().unwrap());
+        assert_eq!(linear.iter().filter(|(kind, _)| *kind == 0).count(), axis.ids.len());
+        assert!(linear.iter().all(|(kind, _)| *kind != 2), "no add row, including after a group");
+        assert!(axes["columns"].as_array().unwrap().iter().all(|column| column["fieldId"].is_number()));
+        let head = band(&mut doc, epoch, Layer::RowHead as u32);
+        assert!(head.hits.iter().any(|hit| hit.kind == HitKind::Expand));
+        assert!(head.hits.iter().all(|hit| hit.kind != HitKind::DragHandle));
+        for layer in [Layer::Header, Layer::HeaderFrozen] {
+            let header = band(&mut doc, epoch, layer as u32);
+            assert!(header.hits.iter().all(|hit| !matches!(hit.kind, HitKind::AppendColumn | HitKind::ColumnEdge)));
+        }
+    }
+}

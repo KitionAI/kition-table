@@ -15,6 +15,7 @@
     "test": "node scripts/sample.mjs && node --test tests/*.test.mjs",
     "test:unit": "vitest run",
     "test:live": "node scripts/sample.mjs && node tests/live.mjs chromium && node tests/live.mjs webkit",
+    "test:viewer": "node tests/hand/viewer.mjs chromium && node tests/hand/viewer.mjs webkit",
     "test:flow": "node scripts/sample.mjs && node tests/flow.mjs chromium && node tests/flow.mjs webkit",
     "test:modes": "node scripts/sample.mjs && node tests/modes.mjs chromium && node tests/modes.mjs webkit",
     "test:common": "node scripts/sample.mjs && node tests/common.mjs chromium && node tests/common.mjs webkit",

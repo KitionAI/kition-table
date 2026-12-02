@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-viewer-downloads
+feature: table.editor.viewer
+intent: "The document's download permission governs the attachment preview and the column's download action in both edit and view mode."
+layer: gate
+source:
+  kind: probe
+  from: web/tests/hand/viewer.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/hand/viewer.mjs, chromium, downloads]
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+requires: [chromium]
+since: "2026-12-02"

@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-viewer-surface
+feature: table.editor.viewer
+intent: "A viewer opens quietly, searches, switches views, and reads records and history. Editing actions are absent and neither the person nor the agent writes."
+layer: gate
+source:
+  kind: probe
+  from: web/tests/hand/viewer.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/hand/viewer.mjs, chromium, surface]
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+requires: [chromium]
+since: "2026-12-02"
