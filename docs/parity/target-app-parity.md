@@ -20,7 +20,7 @@ measured. Each feature records its status against what the feature promises.
 | `table.file.content-only` A saved .ktable holds the table's content, not its history (content.json, the KDM content encoding, DEFLATE-compressed in the kition_kdm row; no version, change log, record history, deleted rows or free pages) | P0 | has | — | — |
 | `table.collab.drafts` The engine merges and compares drafts, restores a checkpoint's state, answers receipts and the object model itself (engine contract 2, rule K3a) | P1 | has | — | — |
 | `table.collab.live` Two or more people edit one table at the same time, live | P1 | partial | — | See [gaps.md](../gaps.md) |
-| `table.editor.toolbar` The grid toolbar (add record, fields, filter, sort, group, row height, freeze, search) | P1 | has | — | — |
+| `table.editor.toolbar` The grid toolbar (add record, fields, filter, sort, group, row height, freeze, search), in one row with the views | P1 | has | — | — |
 | `table.records` Records: list, create, update, delete, copy in bulk, and their history | P0 | has | — | — |
 | `table.records.history-kept` A record's history survives closing the document: told between the host's checkpoints (their snapshots), each stretch at its checkpoint's time and by its author (nothing stored in the file) | P1 | partial | — | See [gaps.md](../gaps.md) |
 | `table.schema` Tables and fields: create, update, delete, duplicate, link candidates | P0 | has | — | See [gaps.md](../gaps.md) |

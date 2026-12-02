@@ -1,0 +1,21 @@
+format: 1
+id: table.editor.toolbar/one-row
+feature: table.editor.toolbar
+intent: >-
+  The table's views and the view's tools (add record, fields, filter, sort, group, row height,
+  freeze, search) share one row, no taller than a toolbar (44 px), with the grid right under it, so
+  the grid gets the rest of the height: the views on the left, the tools on the right. At 480 px
+  the row stays one row, the views keep their room, the search stays in view, and every tool, its
+  icon alone in a strip that scrolls sideways, is still reached and opens its panel.
+layer: gate
+source:
+  kind: probe
+  from: the maintainer's use of the editor in Kition Desktop (the chrome above the grid took two rows)
+  license: Apache-2.0
+input: []
+steps:
+  - flow: { spec: web/tests/flow.mjs, scenario: "the views and the tools share one row", browsers: [chromium, webkit] }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-02"

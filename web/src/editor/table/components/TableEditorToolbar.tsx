@@ -108,8 +108,11 @@ export function TableEditorToolbar({
   onQueryChange: (value: string) => void
   onAddRecord: () => void
 }) {
+  // One row above the view, as tall as a toolbar: the views on the left (they scroll when there are
+  // many) and the view's tools on the right (icons in a narrow row, then a strip that scrolls),
+  // so the view below gets the rest of the editor's height.
   return (
-    <>
+    <div className="data-inline-topbar" data-testid="ktable-view-bar">
       <TableEditorToolbarHeader
         tableViews={tableViews}
         activeViewId={activeViewId}
@@ -162,6 +165,6 @@ export function TableEditorToolbar({
         onQueryChange={onQueryChange}
         onAddRecord={onAddRecord}
       />
-    </>
+    </div>
   )
 }

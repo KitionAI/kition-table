@@ -4,7 +4,7 @@ feature: table.editor.display-modes
 intent: >-
   The document's tables and dashboards come first in the frame's top bar, with no file name (the
   host's tab names the document), and the bar's actions (the File menu, add table, import, table from files) at its end before the
-  frame's own (Export…, Save), in that order for the keyboard too; the editor's views row starts right under the top bar, so
+  frame's own (Export…, Save), in that order for the keyboard too; the editor's one row of views and tools starts right under the top bar, so
   no row is spent on a bar of the kit's own. At 700 px with many tables the tabs scroll, nothing
   overlaps, and the actions stay whole.
 layer: gate

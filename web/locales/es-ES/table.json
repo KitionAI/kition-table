@@ -171,7 +171,9 @@
     "addRecord": "Añadir registro",
     "duplicateCount": "Duplicar {{count}}",
     "deleteCount": "Eliminar {{count}}",
-    "searchRecords": "Buscar registros"
+    "searchRecords": "Buscar registros",
+    "scrollToolsStart": "Desplazar las herramientas a la izquierda",
+    "scrollToolsEnd": "Desplazar las herramientas a la derecha"
   },
   "views": {
     "dragCard": "Arrastrar tarjeta",

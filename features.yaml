@@ -1,6 +1,6 @@
 format: 1
 kit: table
-updated: "2026-12-01"
+updated: "2026-12-02"
 gate_budget_s: 600
 protected: []
 features:
@@ -140,12 +140,12 @@ features:
     cases: [table.collab.live/two-editors]
     since: "2026-11-16"
   - id: table.editor.toolbar
-    title: The grid toolbar (add record, fields, filter, sort, group, row height, freeze, search)
+    title: The grid toolbar (add record, fields, filter, sort, group, row height, freeze, search), in one row with the views
     dimension: [function]
     priority: P1
     status: has
-    paths: [web/src/editor/table/components/TableEditorToolbarPropertyBar.tsx, web/src/editor/table/components/TableEditorOverlays.tsx, web/src/editor/table/filter/components/value/choices.ts, web/src/styles/editor.css]
-    cases: [regressions/issue-property-bar-narrow, regressions/issue-filter-option-choices]
+    paths: [web/src/editor/table/components/TableEditorToolbar.tsx, web/src/editor/table/components/TableEditorToolbarHeader.tsx, web/src/editor/table/components/TableEditorToolbarPropertyBar.tsx, web/src/editor/table/components/TableEditorOverlays.tsx, web/src/editor/table/filter/components/value/choices.ts, web/src/styles/editor.css, web/src/app.css, web/tests/flow.mjs]
+    cases: [regressions/issue-property-bar-narrow, regressions/issue-filter-option-choices, table.editor.toolbar/one-row]
     since: "2026-11-16"
   - id: table.records
     title: "Records: list, create, update, delete, copy in bulk, and their history"

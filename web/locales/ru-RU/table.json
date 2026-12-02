@@ -169,7 +169,9 @@
     "addRecord": "Добавить запись",
     "duplicateCount": "Дублировать {{count}}",
     "deleteCount": "Удалить {{count}}",
-    "searchRecords": "Поиск записей"
+    "searchRecords": "Поиск записей",
+    "scrollToolsStart": "Прокрутить инструменты влево",
+    "scrollToolsEnd": "Прокрутить инструменты вправо"
   },
   "views": {
     "dragCard": "Перетащить карточку",

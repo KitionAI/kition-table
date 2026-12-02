@@ -20,6 +20,7 @@ import {
   TableEditorRowHeightControl,
 } from './TableEditorToolbarControls'
 import { Button, TextInput } from '@kition/sdk/editor'
+import { OverflowStrip } from '@kition/tessera/ui'
 
 export function TableEditorToolbarPropertyBar({
   busy,
@@ -99,115 +100,125 @@ export function TableEditorToolbarPropertyBar({
   onAddRecord: () => void
 }) {
   const { t } = useTranslation('table')
+  // The right part of the editor's one row (TableEditorToolbar): the view's tools, then the search.
+  // In a narrow row the tools show as icons (editor.css); narrower still, they scroll sideways in a
+  // Tessera OverflowStrip (its edge buttons scroll them) while the search stays in view beside it.
+  // Their panels draw at the end of the page, so the strip does not clip them.
   return (
-    <div className="data-inline-property-bar">
-      <Button
-        size="sm"
-        variant="primary"
-        className="data-inline-add-record-button"
-        onClick={onAddRecord}
-        disabled={busy}
+    <>
+      <OverflowStrip
+        className="data-inline-property-bar"
+        panelClassName="data-inline-property-tools"
+        labels={{ start: t('propertyBar.scrollToolsStart'), end: t('propertyBar.scrollToolsEnd') }}
+        testId="ktable-toolbar-scroll"
+        resetKey={`${viewMode}:${selectedRecordCount > 0}`}
       >
-        <Plus className="size-4" />
-        {t('propertyBar.addRecord')}
-      </Button>
-      <span className="data-inline-toolbar-divider" aria-hidden="true" />
-      <TableEditorFieldConfigControl
-        fields={fields}
-        hiddenFieldNames={hiddenFieldNames}
-        open={toolbarPanel === 'hidden'}
-        onOpenChange={(open) => onToolbarPanelChange(open ? 'hidden' : null)}
-        onResetHiddenFields={onResetHiddenFields}
-        onToggleFieldVisibility={onToggleFieldVisibility}
-        busy={busy}
-        onEditField={onEditField}
-        onDuplicateField={onDuplicateField}
-        onDeleteField={onDeleteField}
-        onOpenAddField={onAddDefaultField}
-      />
-      <FilterPopover
-        open={toolbarPanel === 'filter'}
-        onOpenChange={(o) => onToolbarPanelChange(o ? 'filter' : null)}
-        fields={fields}
-        value={filterTree}
-        onChange={onFilterTreeChange}
-      />
-      <TableEditorMultiSortControl
-        fields={fields}
-        sortItems={sortItems}
-        open={toolbarPanel === 'sort'}
-        onOpenChange={(open) => onToolbarPanelChange(open ? 'sort' : null)}
-        onSortItemsChange={onSortItemsChange}
-      />
-      <TableEditorMultiGroupControl
-        groupableFields={groupableFields}
-        groupItems={groupItems}
-        open={toolbarPanel === 'group'}
-        onOpenChange={(open) => onToolbarPanelChange(open ? 'group' : null)}
-        onGroupItemsChange={onGroupItemsChange}
-      />
-
-      {viewMode === 'gallery' ? (
-        <TableEditorCoverControl
-          coverField={coverField}
-          coverFieldName={coverFieldName}
-          coverFields={coverFields}
-          open={toolbarPanel === 'cover'}
-          onOpenChange={(open) => onToolbarPanelChange(open ? 'cover' : null)}
-          onCoverFieldNameChange={onCoverFieldNameChange}
-          onResetCoverField={onResetCoverField}
+        <Button
+          size="sm"
+          variant="primary"
+          className="data-inline-add-record-button"
+          onClick={onAddRecord}
+          disabled={busy}
+        >
+          <Plus className="size-4" />
+          {t('propertyBar.addRecord')}
+        </Button>
+        <span className="data-inline-toolbar-divider" aria-hidden="true" />
+        <TableEditorFieldConfigControl
+          fields={fields}
+          hiddenFieldNames={hiddenFieldNames}
+          open={toolbarPanel === 'hidden'}
+          onOpenChange={(open) => onToolbarPanelChange(open ? 'hidden' : null)}
+          onResetHiddenFields={onResetHiddenFields}
+          onToggleFieldVisibility={onToggleFieldVisibility}
+          busy={busy}
+          onEditField={onEditField}
+          onDuplicateField={onDuplicateField}
+          onDeleteField={onDeleteField}
+          onOpenAddField={onAddDefaultField}
         />
-      ) : null}
+        <FilterPopover
+          open={toolbarPanel === 'filter'}
+          onOpenChange={(o) => onToolbarPanelChange(o ? 'filter' : null)}
+          fields={fields}
+          value={filterTree}
+          onChange={onFilterTreeChange}
+        />
+        <TableEditorMultiSortControl
+          fields={fields}
+          sortItems={sortItems}
+          open={toolbarPanel === 'sort'}
+          onOpenChange={(open) => onToolbarPanelChange(open ? 'sort' : null)}
+          onSortItemsChange={onSortItemsChange}
+        />
+        <TableEditorMultiGroupControl
+          groupableFields={groupableFields}
+          groupItems={groupItems}
+          open={toolbarPanel === 'group'}
+          onOpenChange={(open) => onToolbarPanelChange(open ? 'group' : null)}
+          onGroupItemsChange={onGroupItemsChange}
+        />
 
-      {viewMode === 'grid' ? (
-        <>
-          <TableEditorRowHeightControl
-            rowHeightKey={rowHeightKey}
-            open={toolbarPanel === 'rowHeight'}
-            onOpenChange={(open) =>
-              onToolbarPanelChange(open ? 'rowHeight' : null)
-            }
-            onRowHeightKeyChange={onRowHeightKeyChange}
+        {viewMode === 'gallery' ? (
+          <TableEditorCoverControl
+            coverField={coverField}
+            coverFieldName={coverFieldName}
+            coverFields={coverFields}
+            open={toolbarPanel === 'cover'}
+            onOpenChange={(open) => onToolbarPanelChange(open ? 'cover' : null)}
+            onCoverFieldNameChange={onCoverFieldNameChange}
+            onResetCoverField={onResetCoverField}
           />
-          <TableEditorFreezeControl
-            fields={fields}
-            frozenColumnCount={frozenColumnCount}
-            open={toolbarPanel === 'freeze'}
-            onOpenChange={(open) =>
-              onToolbarPanelChange(open ? 'freeze' : null)
-            }
-            onFrozenColumnCountChange={onFrozenColumnCountChange}
-          />
-        </>
-      ) : null}
+        ) : null}
 
-      {selectedRecordCount ? (
-        <>
-          <span className="data-inline-property-divider" />
-          <Button
-            size="sm"
-            variant="secondary"
-            className="data-inline-add-record-button"
-            onClick={onDuplicateSelectedRecords}
-            disabled={busy}
-          >
-            <Copy className="size-4" />
-            {t('propertyBar.duplicateCount', { count: selectedRecordCount })}
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="data-inline-danger-button"
-            onClick={onRemoveSelectedRecords}
-            disabled={busy}
-          >
-            <Trash2 className="size-4" />
-            {t('propertyBar.deleteCount', { count: selectedRecordCount })}
-          </Button>
-        </>
-      ) : null}
+        {viewMode === 'grid' ? (
+          <>
+            <TableEditorRowHeightControl
+              rowHeightKey={rowHeightKey}
+              open={toolbarPanel === 'rowHeight'}
+              onOpenChange={(open) =>
+                onToolbarPanelChange(open ? 'rowHeight' : null)
+              }
+              onRowHeightKeyChange={onRowHeightKeyChange}
+            />
+            <TableEditorFreezeControl
+              fields={fields}
+              frozenColumnCount={frozenColumnCount}
+              open={toolbarPanel === 'freeze'}
+              onOpenChange={(open) =>
+                onToolbarPanelChange(open ? 'freeze' : null)
+              }
+              onFrozenColumnCountChange={onFrozenColumnCountChange}
+            />
+          </>
+        ) : null}
 
-      <span className="data-inline-toolbar-spacer" />
+        {selectedRecordCount ? (
+          <>
+            <span className="data-inline-property-divider" />
+            <Button
+              size="sm"
+              variant="secondary"
+              className="data-inline-add-record-button"
+              onClick={onDuplicateSelectedRecords}
+              disabled={busy}
+            >
+              <Copy className="size-4" />
+              {t('propertyBar.duplicateCount', { count: selectedRecordCount })}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="data-inline-danger-button"
+              onClick={onRemoveSelectedRecords}
+              disabled={busy}
+            >
+              <Trash2 className="size-4" />
+              {t('propertyBar.deleteCount', { count: selectedRecordCount })}
+            </Button>
+          </>
+        ) : null}
+      </OverflowStrip>
       <TextInput
         size="xs"
         wrapperClassName="data-inline-search"
@@ -218,6 +229,6 @@ export function TableEditorToolbarPropertyBar({
         aria-label={t('propertyBar.searchRecords')}
         data-testid="ktable-toolbar-search"
       />
-    </div>
+    </>
   )
 }

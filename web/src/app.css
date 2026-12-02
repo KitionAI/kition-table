@@ -145,8 +145,8 @@ body,
   border-color: color-mix(in srgb, var(--primary) 30%, transparent);
 }
 
-/* In a narrow bar the buttons show their icons alone (editor.css), as compact as icon buttons. */
-@container (max-width: 880px) {
+/* In a narrow row the buttons show their icons alone (editor.css), as compact as icon buttons. */
+@container (max-width: 1100px) {
   .kui-button.data-inline-toolbar-group {
     padding: 0 8px;
   }

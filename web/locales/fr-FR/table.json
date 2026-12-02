@@ -171,7 +171,9 @@
     "addRecord": "Ajouter un enregistrement",
     "duplicateCount": "Dupliquer {{count}}",
     "deleteCount": "Supprimer {{count}}",
-    "searchRecords": "Rechercher des enregistrements"
+    "searchRecords": "Rechercher des enregistrements",
+    "scrollToolsStart": "Faire défiler les outils vers la gauche",
+    "scrollToolsEnd": "Faire défiler les outils vers la droite"
   },
   "views": {
     "dragCard": "Faire glisser la carte",

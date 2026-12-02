@@ -626,8 +626,8 @@ try {
     await page.setViewportSize({ width: 1440, height: 900 })
   })
 
-  // 8b. At 768 px (the kit's width in a 1024 px Kition window, beside its sidebar) the property
-  // bar keeps "Search records" in view, and Undo and Redo are the editor frame's alone (the bar
+  // 8b. At 768 px (the kit's width in a 1024 px Kition window, beside its sidebar) the row of the
+  // views and the tools keeps "Search records" in view, and Undo and Redo are the editor frame's alone (the bar
   // had a second pair beside them).
   await test('keeps search in view at 768 and shows one Undo and Redo', async () => {
     await page.setViewportSize({ width: 768, height: 768 })
@@ -641,6 +641,68 @@ try {
     const redo = { frame: await kit.getByTestId('table-redo').count(), bar: await kit.getByTestId('ktable-toolbar-redo').count() }
     step('one Undo and one Redo, the frame\'s', undo.frame === 1 && undo.bar === 0 && redo.frame === 1 && redo.bar === 0, JSON.stringify({ undo, redo }))
     await page.setViewportSize({ width: 1440, height: 900 })
+  })
+
+  // 8c. The views and the view's tools share one row, no taller than a toolbar (44 px), with the
+  // grid right under it: the views on the left, the tools and the search on the right. At 480 px
+  // the tools scroll in their strip, and each one is still reached and opens its panel.
+  await test('the views and the tools share one row', async () => {
+    await open('Tasks.ktable', SMALL)
+    const layout = () =>
+      kit.getByTestId('ktable-view-bar').evaluate((row) => {
+        const doc = row.ownerDocument
+        const box = (element) => element?.getBoundingClientRect() ?? null
+        const bar = box(row)
+        const parts = {
+          views: doc.querySelector('[data-testid="ktable-view-tabs"]'),
+          tabs: doc.querySelector('.data-inline-view-tabs'),
+          tools: doc.querySelector('.data-inline-property-bar'),
+          addRecord: doc.querySelector('.data-inline-add-record-button'),
+          filter: doc.querySelector('[data-testid="ktable-toolbar-filter"]'),
+          search: doc.querySelector('[data-testid="ktable-toolbar-search"]'),
+        }
+        // Every part is in the row and inside its box (its top and bottom within the row's).
+        const inRow = Object.entries(parts)
+          .filter(([, element]) => {
+            const seen = box(element)
+            return !(element && row.contains(element) && seen.height > 0 && seen.top >= bar.top - 0.5 && seen.bottom <= bar.bottom + 0.5)
+          })
+          .map(([name]) => name)
+        const views = box(parts.views)
+        const tools = box(parts.tools)
+        const search = box(parts.search)
+        const grid = box(doc.querySelector('.data-inline-grid-canvas'))
+        const strip = doc.querySelector('.data-inline-property-tools')
+        return {
+          height: bar.height,
+          rows: doc.querySelectorAll('.data-inline-topbar').length,
+          outside: inRow,
+          // One row: the views' part and the tools' part have the same middle.
+          sameMiddle: views && tools ? Math.abs(views.top + views.height / 2 - (tools.top + tools.height / 2)) <= 1 : false,
+          viewsFirst: views && tools ? tools.left >= views.right - 0.5 : false,
+          viewsWidth: views ? Math.round(views.width) : 0,
+          searchInView: search ? search.left >= 0 && search.right <= doc.documentElement.clientWidth && search.width >= 60 : false,
+          gridUnder: grid ? Math.round(grid.top - bar.bottom) : null,
+          scrolls: strip ? strip.scrollWidth > strip.clientWidth + 1 : null,
+        }
+      })
+    const placed = (seen) => seen.height <= 44.5 && seen.rows === 1 && seen.outside.length === 0 && seen.sameMiddle && seen.viewsFirst && seen.viewsWidth >= 100 && seen.searchInView && seen.gridUnder === 0
+    const wide = await layout()
+    step('one row holds the views and the tools, a toolbar high, the grid right under it', placed(wide) && wide.scrolls === false, JSON.stringify(wide))
+    const size = page.viewportSize()
+    await page.setViewportSize({ width: 480, height: size.height })
+    await page.waitForTimeout(300)
+    const narrow = await layout()
+    const reached = []
+    for (const marker of ['filter', 'sort', 'group', 'row-height', 'freeze']) {
+      await kit.getByTestId(`ktable-toolbar-${marker}`).click({ timeout: 5000 })
+      const opened = await until(() => kit.getByTestId(`ktable-toolbar-${marker}-menu`).isVisible())
+      await page.keyboard.press('Escape')
+      const closed = await until(async () => (await kit.getByTestId(`ktable-toolbar-${marker}-menu`).count()) === 0)
+      if (!(opened && closed)) reached.push(marker)
+    }
+    await page.setViewportSize(size)
+    step('at 480 px the row stays one row and every tool is reached and opens', placed(narrow) && narrow.scrolls === true && reached.length === 0, JSON.stringify({ narrow, notReached: reached }))
   })
 
   // 2. The grid reads no records: the engine arranges every record of the table (the axis holds
@@ -873,7 +935,7 @@ try {
 
   // The tables bar is the frame's top bar: the document's tables and dashboards first (no file
   // name: the host's tab names the document), the bar's actions (the File menu first) and then the
-  // frame's own (Export…, Save), in that order (the Tab order too); the editor's views row starts right under it, with no row of the
+  // frame's own (Export…, Save), in that order (the Tab order too); the editor's one row of views and tools starts right under it, with no row of the
   // kit's own between. At 700 px the tables scroll
   // and the actions stay whole beside them.
   await test('the tables sit in the top bar', async () => {

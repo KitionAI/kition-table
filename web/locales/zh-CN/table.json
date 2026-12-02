@@ -169,7 +169,9 @@
     "addRecord": "添加记录",
     "duplicateCount": "复制 {{count}}",
     "deleteCount": "删除 {{count}}",
-    "searchRecords": "搜索记录"
+    "searchRecords": "搜索记录",
+    "scrollToolsStart": "向左滚动工具",
+    "scrollToolsEnd": "向右滚动工具"
   },
   "views": {
     "dragCard": "拖动卡片",

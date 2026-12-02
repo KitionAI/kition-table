@@ -170,7 +170,9 @@
     "addRecord": "Add record",
     "duplicateCount": "Duplicate {{count}}",
     "deleteCount": "Delete {{count}}",
-    "searchRecords": "Search records"
+    "searchRecords": "Search records",
+    "scrollToolsStart": "Scroll the tools left",
+    "scrollToolsEnd": "Scroll the tools right"
   },
   "views": {
     "dragCard": "Drag card",
