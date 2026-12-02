@@ -32,7 +32,7 @@
     "@codemirror/search": "^6.7.0",
     "@codemirror/state": "^6.6.0",
     "@codemirror/view": "^6.43.0",
-    "@kition/sdk": "npm:@kitionstage/sdk@0.1.1-stage.14",
+    "@kition/sdk": "npm:@kitionstage/sdk@0.1.1-stage.15",
     "@kition/tessera": "npm:@kitionstage/tessera@0.1.0-stage.23",
     "clsx": "^2.1.1",
     "i18next": "^26.3.1",

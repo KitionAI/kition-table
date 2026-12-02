@@ -29,8 +29,8 @@ importers:
         specifier: ^6.43.0
         version: 6.43.14
       '@kition/sdk':
-        specifier: npm:@kitionstage/sdk@0.1.1-stage.14
-        version: '@kitionstage/sdk@0.1.1-stage.14(@kitionstage/tessera@0.1.0-stage.23(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)'
+        specifier: npm:@kitionstage/sdk@0.1.1-stage.15
+        version: '@kitionstage/sdk@0.1.1-stage.15(@kitionstage/tessera@0.1.0-stage.23(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)'
       '@kition/tessera':
         specifier: npm:@kitionstage/tessera@0.1.0-stage.23
         version: '@kitionstage/tessera@0.1.0-stage.23(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)'
@@ -225,8 +225,8 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@kitionstage/sdk@0.1.1-stage.14':
-    resolution: {integrity: sha512-LrKL1zg+fG9QhUiXbxudkVdG5qoXlnynXV1XBMhnhHsJrj+0jBvnq7P4WRoN7wTxCCB4PO9/zBnlU990InbfDA==}
+  '@kitionstage/sdk@0.1.1-stage.15':
+    resolution: {integrity: sha512-rpscEJnS22pcCLDCa+MRFukwTynLCqeGI7IdbVHq1ElPILQhnty5Jk1noc8cNXr9d0OwM0nEwzHdNK3X5yvjaw==}
     hasBin: true
     peerDependencies:
       '@kition/tessera': 0.1.0-stage.23
@@ -2294,7 +2294,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@kitionstage/sdk@0.1.1-stage.14(@kitionstage/tessera@0.1.0-stage.23(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@kitionstage/sdk@0.1.1-stage.15(@kitionstage/tessera@0.1.0-stage.23(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     optionalDependencies:
       '@kition/tessera': '@kitionstage/tessera@0.1.0-stage.23(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)'
       react: 19.3.1
