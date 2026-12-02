@@ -238,14 +238,14 @@ export function AttachmentPreviewModal({
       >
         <div className="flex h-full w-full flex-col" data-testid="attachment-preview-dialog">
           <header className="relative flex h-14 shrink-0 items-center justify-center px-16">
-            <IconButton
+            {host.canDownload !== false && <IconButton
               icon={Download}
               label={t('attachment.download')}
               size="md"
               className="absolute left-4"
               data-testid="attachment-preview-download"
               onClick={handleDownload}
-            />
+            />}
             <ModalTitle className="data-inline-attachment-preview-title truncate" data-testid="attachment-preview-title" title={title}>
               {title}
             </ModalTitle>

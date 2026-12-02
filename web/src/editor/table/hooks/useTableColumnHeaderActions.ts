@@ -195,7 +195,7 @@ export function useTableColumnHeaderActions({
     addFilterForField,
     addSortForField,
     copyColumnValuesForChat,
-    downloadAllFiles,
+    downloadAllFiles: host.canDownload === false ? undefined : downloadAllFiles,
     duplicateField,
     freezeUpToField,
     hideField,

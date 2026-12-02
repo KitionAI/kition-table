@@ -127,7 +127,10 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
     }
   }, [i18n])
   const tableHost = useMemo(
-    () => kitTableHost(host.init.locale, source, hostServices(host), messages),
+    () => ({
+      ...kitTableHost(host.init.locale, source, hostServices(host), messages),
+      canDownload: host.permissions.download,
+    }),
     [host, messages, source],
   )
 

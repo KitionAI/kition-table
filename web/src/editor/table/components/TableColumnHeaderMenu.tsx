@@ -31,7 +31,7 @@ export function TableColumnHeaderMenu({
   onDuplicateField: (field: DataField) => void
   /** Runs the AI field over its records; without it (no model in the app), no run shows. */
   onRunAIBatch?: (field: DataField) => void
-  onDownloadAllFiles: (field: DataField) => void
+  onDownloadAllFiles?: (field: DataField) => void
   onAddColumnToChat: (field: DataField) => void
   onInsertField: (side: 'before' | 'after', anchor: DataField) => void
   onAddFilterForField: (field: DataField) => void
@@ -55,11 +55,11 @@ export function TableColumnHeaderMenu({
     <ContextMenu at={menu} onClose={onClose} label={field.title} testId="ktable-column-header-menu" closeOnViewChange>
       <MenuItem icon={Pencil} label={t('columnMenu.editField')} disabled={busy} onSelect={() => onEditField(field)} />
       <MenuItem icon={Copy} label={t('columnMenu.duplicateField')} disabled={busy} onSelect={() => onDuplicateField(field)} />
-      {aiEnabled || isAttachment ? <MenuSeparator /> : null}
+      {aiEnabled || (isAttachment && onDownloadAllFiles) ? <MenuSeparator /> : null}
       {aiEnabled && onRunAIBatch ? (
         <MenuItem icon={Sparkles} label={t('columnMenu.generate')} disabled={busy} onSelect={() => onRunAIBatch(field)} />
       ) : null}
-      {isAttachment ? (
+      {isAttachment && onDownloadAllFiles ? (
         <MenuItem icon={Download} label={t('columnMenu.downloadAllFiles')} disabled={busy} onSelect={() => onDownloadAllFiles(field)} />
       ) : null}
       {aiEnabled ? (

@@ -85,6 +85,8 @@ export type TableWorkflowRequest = { workflowId: number; tableId: number; record
  * export, file import, AI fields, design from a record, workflows) or does without (toasts).
  */
 export interface TableHost {
+  /** Whether the document permits direct attachment downloads. Defaults to allowed. */
+  canDownload?: boolean
   /**
    * A URL the page can load for an attachment's stored `url` (a workspace path, a bundled
    * asset, or a URL). Without it, only `http(s):`, `data:`, and `blob:` URLs are shown.
