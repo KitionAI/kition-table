@@ -1,7 +1,7 @@
 import { kitLeases, withObjectLease, type HostConnection } from '@kition/sdk/editor'
 
 type Params = Record<string, unknown>
-export type LocalPlace = { record?: number; field?: number; table?: number; view?: number }
+export type LocalPlace = { record?: number; field?: number; table?: number; view?: number; document?: boolean; dashboard?: string; widget?: string }
 export type Ids = {
   table: string | null
   fields: [number, string, string, string][]

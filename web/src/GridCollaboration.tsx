@@ -29,6 +29,7 @@ export function textRect(area: PresenceRect, value: string, start: number, end: 
 function parts(key: string) {
   const scope = scopeOf(key)
   const id = scope?.type === 'object' ? scope.id : scope?.page ?? key
+  if (scope?.page.startsWith('dashboard:')) return { object: scope.page.slice('dashboard:'.length) }
   const [kind, record, field] = id.split(':')
   if (kind === 'cell' || kind === 'field-cell' || kind === 'record-cell') return { record, field }
   return { object:id.startsWith('record-order:') || id.startsWith('field-order:') || id.startsWith('views:') ? record : id }
@@ -84,7 +85,7 @@ export function GridCollaboration({ session, tableId, viewId, grid, editing }: P
     const input = editing.input
     const publish = async () => {
       const token = ++generation
-      if (document.activeElement?.closest('[data-table-peer-surface]')) return
+      if (!session.host.init.capabilities.includes('presence') || document.activeElement?.closest('[data-table-peer-surface]')) return
       const axes = grid.view.currentAxes
       const rows = grid.rows
       const active = grid.active
@@ -150,6 +151,8 @@ export function GridCollaboration({ session, tableId, viewId, grid, editing }: P
     const rows = grid.rows
     if (!p || !axes || !rows) return null
     const {width,height} = grid.view.viewport
+    if (p.dashboard != null) return null
+    if (p.document) return {x:0,y:0,width,height}
     if (p.table != null || p.view != null)
       return p.table === tableId || p.view === viewId ? {x:0,y:0,width,height} : null
     const row = p.record == null ? rows.firstRecord : rows.rowOf(p.record)

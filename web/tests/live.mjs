@@ -172,6 +172,20 @@ try {
   await page.waitForFunction(() => window.devHost.presences.at(-1)?.selection.length === 0)
   assert.equal(await page.evaluate(async () => (await window.devHost.connection().live.export()).changes.byteLength), 0)
   remote.free()
+
+  await page.goto(origin + '/dev.html?locale=en-US&role=viewer&replica=1&presence=1')
+  await grid.waitFor()
+  await grid.click({position:{x:145,y:48}})
+  await page.waitForFunction(() => window.devHost.presences.at(-1)?.selection?.length === 1)
+  const viewerCell = await selected()
+  assert.deepEqual(viewerCell, shared.selection, 'a viewer shares the selected durable cell')
+  await page.evaluate(({peer, object}) => window.devHost.connection().historyAuthors.show([{author:peer,objects:[object]}]),
+    {peer, object:records[0].row_key})
+  const outline = kit.locator('[data-mark="history"]').first()
+  await outline.waitFor({state:'visible'})
+  assert.equal(await outline.evaluate(el => getComputedStyle(el).outlineColor), 'rgb(189, 71, 118)')
+  await page.evaluate(() => window.devHost.connection().historyAuthors.clear())
+  await outline.waitFor({state:'detached'})
 } finally {
   await browser.close()
   await server.close()

@@ -390,3 +390,22 @@ test('ordered checkpoint preserves referenced attachments and ignores a local un
     } finally { cold.free() }
   } finally { b.free(); a.free() }
 })
+
+test('live history resolves field choices, view rules and dashboard widgets to their displayed owners', () => {
+  const doc = TableDocument.create('History.ktable', 0, 0)
+  try {
+    const table = firstTable(doc)
+    const view = table.views[0]
+    const status = table.fields.find(field => field.type === 'single_select')
+    call(doc, 'tableView.setSorts', {tableId:table.id, viewId:view.id, items:[{field_id:status.id,direction:'asc'}]})
+    call(doc, 'dashboard.set', {dashboardId:'summary', title:'Summary', source_table_id:table.id, layout:[], widgets:[{id:'total',type:'metric',title:'Total'}]})
+    const {objects} = JSON.parse(new TextDecoder().decode(doc.snapshot()))
+    const byType = kind => Object.keys(objects).find(id => objects[id].$type === kind)
+    const ids = ['Base','Choice','Sort','Dashboard','Widget'].map(byType)
+    assert.ok(ids.every(Boolean))
+    const places = new Map(JSON.parse(doc.collaborationIds(JSON.stringify({tableId:table.id, objects:ids}))).objects)
+    assert.deepEqual(ids.map(id => places.get(id)), [
+      {document:true}, {field:status.id}, {view:view.id}, {dashboard:'summary'}, {dashboard:'summary', widget:'total'},
+    ])
+  } finally { doc.free() }
+})

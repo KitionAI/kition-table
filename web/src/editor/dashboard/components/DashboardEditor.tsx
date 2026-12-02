@@ -11,6 +11,7 @@ import {
   type ResponsiveLayouts,
 } from 'react-grid-layout/legacy'
 
+import { RecordSurface } from '../../../RecordCollaboration'
 import { DashboardWidgetCard } from './DashboardWidgetCard'
 import { executeDashboardWidgetQuery } from '../lib/dashboardQuery'
 import { useTableDataSource } from '../../table/ports/TableDataSource'
@@ -186,7 +187,7 @@ export function DashboardEditor({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-muted/30" data-testid="dashboard-editor-pane">
+    <RecordSurface tableId={sourceTable.id} dashboardId={dashboard.id}><div className="flex h-full min-h-0 flex-col bg-muted/30" data-testid="dashboard-editor-pane">
       <header className="dashboard-editor-topbar flex min-h-14 shrink-0 items-center gap-3 border-b border-border bg-background px-5 py-3">
         <div className="dashboard-editor-topbar__icon flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
           <LayoutDashboard className="size-4" />
@@ -241,14 +242,14 @@ export function DashboardEditor({
             const result = widget ? widgetResults.get(widget.id) : undefined
             if (!widget || !result) return null
             return (
-              <div key={widget.id} data-grid={toGridItem(item)}>
+              <div data-live-widget={widget.id} key={widget.id} data-grid={toGridItem(item)}>
                 <DashboardWidgetCard editing={layoutEditing} result={result} widget={widget} />
               </div>
             )
           })}
         </ResponsiveDashboardGrid>
       </div>
-    </div>
+    </div></RecordSurface>
   )
 }
 

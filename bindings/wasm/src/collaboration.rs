@@ -21,7 +21,32 @@ impl TableDocument {
             let replica = file.replica();
             let Ok(ty) = replica.object_type(&object) else { continue };
             let local = |ty, value: &Value| address::local(file, ty, value).ok();
+            if !replica.exists(&object) {
+                continue;
+            }
+            let owner = |kind: &str, list: &str| {
+                replica.objects_of_type(kind).into_iter().find(|item| replica.list(item, list).is_ok_and(|children| children.contains(&object)))
+            };
             let target = match ty.as_str() {
+                "Base" => json!({"document":true}),
+                "Dashboard" => json!({"dashboard":id}),
+                "Widget" => {
+                    let Some(dashboard) = owner("Dashboard", "widgets") else { continue };
+                    json!({"dashboard":dashboard.as_str(), "widget":replica.get(&object, "key").map_err(|e| e.to_string())?})
+                }
+                "Choice" => {
+                    let Some(field) = owner("Field", "choices") else { continue };
+                    json!({"field":local("Field", &json!(field.as_str()))})
+                }
+                "Filter" | "Sort" | "Group" => {
+                    let list = match ty.as_str() {
+                        "Sort" => "sorts",
+                        "Group" => "groups",
+                        _ => "filters",
+                    };
+                    let Some(view) = owner("View", list) else { continue };
+                    json!({"view":local("View", &json!(view.as_str()))})
+                }
                 "CellText" | "Link" => {
                     let record = replica.get(&object, if ty == "Link" { "from" } else { "record" }).map_err(|e| e.to_string())?;
                     let field = replica.get(&object, "field").map_err(|e| e.to_string())?;
