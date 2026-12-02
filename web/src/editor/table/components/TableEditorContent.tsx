@@ -80,6 +80,7 @@ export function TableEditorContent({
     return (
       <RecordSurface tableId={tableId} viewId={grid.viewId}>
       <KanbanView
+        readOnly={grid.readOnly}
         fields={visibleFields}
         groupField={groupField}
         groups={groupedRecords}
@@ -114,6 +115,7 @@ export function TableEditorContent({
     return (
       <RecordSurface tableId={tableId} viewId={grid.viewId}>
       <CalendarView
+        readOnly={grid.readOnly}
         records={sortedAndFilteredRecords}
         fields={visibleFields}
         primaryField={primaryField}
@@ -133,6 +135,7 @@ export function TableEditorContent({
     return (
       <RecordSurface tableId={tableId} viewId={grid.viewId}>
       <GalleryView
+        readOnly={grid.readOnly}
         documentId={grid.documentId}
         records={sortedAndFilteredRecords}
         fields={visibleFields}

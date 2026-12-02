@@ -33,10 +33,12 @@ const LAYOUT_SAVE_DEBOUNCE_MS = 300
 
 /** A dashboard of a table document, on the data source its root provides (`TableDataSourceProvider`). */
 export function DashboardEditor({
+  readOnly = false,
   dashboardId,
   documentPath,
   topbarEnd,
 }: {
+  readOnly?: boolean
   dashboardId: string
   documentPath: string
   /** Drawn in the top bar before its buttons: the host's document state (unsaved, edited by the agent) when it draws no status bar. */
@@ -129,10 +131,10 @@ export function DashboardEditor({
   }, [dashboard?.layout])
 
   const smallScreen = breakpoint === 'xs' || breakpoint === 'xxs'
-  const layoutEditing = editing && !smallScreen
+  const layoutEditing = !readOnly && editing && !smallScreen
 
   const persistLayout = useCallback((layout: Layout) => {
-    if (!dashboard || !document || smallScreen) return
+    if (readOnly || !dashboard || !document || smallScreen) return
     const nextDashboard: DataDashboard = {
       ...dashboard,
       layout: layout.map((item) => ({
@@ -159,7 +161,7 @@ export function DashboardEditor({
         })
         .finally(() => setSavingLayout(false))
     }, LAYOUT_SAVE_DEBOUNCE_MS)
-  }, [dashboard, dataSource, document, smallScreen])
+  }, [dashboard, dataSource, document, readOnly, smallScreen])
 
   if (phase === 'loading') {
     return (
@@ -204,7 +206,7 @@ export function DashboardEditor({
           <RefreshCw />
           {t('dashboard.refresh')}
         </Button>
-        <Button
+        {!readOnly && <Button
           variant={layoutEditing ? 'primary' : 'secondary'}
           size="sm"
           disabled={smallScreen}
@@ -213,7 +215,7 @@ export function DashboardEditor({
         >
           {layoutEditing ? <Unlock /> : <Lock />}
           {layoutEditing ? t('dashboard.finishLayout') : t('dashboard.customizeLayout')}
-        </Button>
+        </Button>}
       </header>
       {error ? (
         <div className="border-b border-destructive-border bg-destructive-background px-5 py-2 text-xs text-destructive-strong">

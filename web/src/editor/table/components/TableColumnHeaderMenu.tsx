@@ -6,6 +6,7 @@ import { ContextMenu, MenuItem, MenuSeparator } from '@kition/sdk/editor'
 type Position = { x: number; y: number }
 
 export function TableColumnHeaderMenu({
+  readOnly = false,
   menu,
   field,
   busy,
@@ -23,6 +24,7 @@ export function TableColumnHeaderMenu({
   onHideField,
   onDeleteField,
 }: {
+  readOnly?: boolean
   menu: Position | null
   field: DataField | null
   busy: boolean
@@ -53,29 +55,33 @@ export function TableColumnHeaderMenu({
   // the editor's as well (in Focus it would leave Focus).
   return (
     <ContextMenu at={menu} onClose={onClose} label={field.title} testId="ktable-column-header-menu" closeOnViewChange>
-      <MenuItem icon={Pencil} label={t('columnMenu.editField')} disabled={busy} onSelect={() => onEditField(field)} />
-      <MenuItem icon={Copy} label={t('columnMenu.duplicateField')} disabled={busy} onSelect={() => onDuplicateField(field)} />
-      {aiEnabled || (isAttachment && onDownloadAllFiles) ? <MenuSeparator /> : null}
-      {aiEnabled && onRunAIBatch ? (
-        <MenuItem icon={Sparkles} label={t('columnMenu.generate')} disabled={busy} onSelect={() => onRunAIBatch(field)} />
-      ) : null}
+      {!readOnly && <>
+        <MenuItem icon={Pencil} label={t('columnMenu.editField')} disabled={busy} onSelect={() => onEditField(field)} />
+        <MenuItem icon={Copy} label={t('columnMenu.duplicateField')} disabled={busy} onSelect={() => onDuplicateField(field)} />
+        {aiEnabled || (isAttachment && onDownloadAllFiles) ? <MenuSeparator /> : null}
+        {aiEnabled && onRunAIBatch ? (
+          <MenuItem icon={Sparkles} label={t('columnMenu.generate')} disabled={busy} onSelect={() => onRunAIBatch(field)} />
+        ) : null}
+      </>}
       {isAttachment && onDownloadAllFiles ? (
         <MenuItem icon={Download} label={t('columnMenu.downloadAllFiles')} disabled={busy} onSelect={() => onDownloadAllFiles(field)} />
       ) : null}
-      {aiEnabled ? (
+      {aiEnabled || readOnly ? (
         <MenuItem icon={Send} label={t('columnMenu.addToChat')} disabled={busy} onSelect={() => onAddColumnToChat(field)} />
       ) : null}
-      <MenuSeparator />
-      <MenuItem icon={ArrowLeftFromLine} label={t('columnMenu.insertLeft')} disabled={busy} onSelect={() => onInsertField('before', field)} />
-      <MenuItem icon={ArrowRightFromLine} label={t('columnMenu.insertRight')} disabled={busy} onSelect={() => onInsertField('after', field)} />
-      <MenuSeparator />
-      <MenuItem icon={Filter} label={t('columnMenu.filterByField')} disabled={busy} onSelect={() => onAddFilterForField(field)} />
-      <MenuItem icon={ArrowDownAZ} label={t('columnMenu.sortByField')} disabled={busy} onSelect={() => onAddSortForField(field)} />
-      <MenuItem icon={Group} label={t('columnMenu.groupByField')} disabled={busy} onSelect={() => onSetGroupField(field)} />
-      <MenuItem icon={PinOff} label={t('columnMenu.freezeUpToField')} disabled={busy} onSelect={() => onFreezeUpTo(field)} />
-      <MenuSeparator />
-      <MenuItem icon={EyeOff} label={t('columnMenu.hideField')} disabled={busy || isPrimary} onSelect={() => onHideField(field)} />
-      <MenuItem icon={Trash2} label={t('columnMenu.deleteField')} tone="danger" disabled={busy || isPrimary} onSelect={() => onDeleteField(field)} />
+      {!readOnly && <>
+        <MenuSeparator />
+        <MenuItem icon={ArrowLeftFromLine} label={t('columnMenu.insertLeft')} disabled={busy} onSelect={() => onInsertField('before', field)} />
+        <MenuItem icon={ArrowRightFromLine} label={t('columnMenu.insertRight')} disabled={busy} onSelect={() => onInsertField('after', field)} />
+        <MenuSeparator />
+        <MenuItem icon={Filter} label={t('columnMenu.filterByField')} disabled={busy} onSelect={() => onAddFilterForField(field)} />
+        <MenuItem icon={ArrowDownAZ} label={t('columnMenu.sortByField')} disabled={busy} onSelect={() => onAddSortForField(field)} />
+        <MenuItem icon={Group} label={t('columnMenu.groupByField')} disabled={busy} onSelect={() => onSetGroupField(field)} />
+        <MenuItem icon={PinOff} label={t('columnMenu.freezeUpToField')} disabled={busy} onSelect={() => onFreezeUpTo(field)} />
+        <MenuSeparator />
+        <MenuItem icon={EyeOff} label={t('columnMenu.hideField')} disabled={busy || isPrimary} onSelect={() => onHideField(field)} />
+        <MenuItem icon={Trash2} label={t('columnMenu.deleteField')} tone="danger" disabled={busy || isPrimary} onSelect={() => onDeleteField(field)} />
+      </>}
     </ContextMenu>
   )
 }

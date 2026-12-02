@@ -10,10 +10,11 @@ import { useTableLocale } from '../ports/TableHost'
 import { displayValue } from '../lib/tableEditorShared'
 import { buildRecordDeepLink } from '../lib/recordUrl'
 
-import { DataInlineCell, LinkFieldEditor } from './TableEditorCells'
+import { DataCellDisplay, DataInlineCell, LinkFieldEditor } from './TableEditorCells'
 import { Button, Disclosure, IconButton, Sheet } from '@kition/sdk/editor'
 
 export function RecordDetailDrawer({
+  readOnly = false,
   record,
   fields,
   primaryField,
@@ -34,6 +35,7 @@ export function RecordDetailDrawer({
   onNavigatePrev,
   onNavigateNext,
 }: {
+  readOnly?: boolean
   record: DataRecord
   fields: DataField[]
   primaryField: DataField | null
@@ -93,7 +95,7 @@ export function RecordDetailDrawer({
   // previous or next record, copying its link and its history are in the bar under the title (the
   // Sheet's header holds the title and its close button only).
   return (
-    <Sheet open modal={false} within="container" onClose={onClose} title={title} label={title} width={380} testId="ktable-record-drawer" footer={
+    <Sheet open modal={false} within="container" onClose={onClose} title={title} label={title} width={380} testId="ktable-record-drawer" footer={!readOnly &&
       <Button size="md" variant="danger" onClick={onDelete}>
         <Trash2 className="size-4" />{t('drawer.deleteRecord')}
       </Button>
@@ -131,7 +133,15 @@ export function RecordDetailDrawer({
           {fields.map((field) => (
             <label key={record.row_key + field.id} data-live-field={field.id}>
               <span>{field.title}</span>
-              {field.type === 'link_to_record' && onReplaceLinks ? (
+              {readOnly ? (
+                <DataCellDisplay
+                  readOnly
+                  field={field}
+                  value={record.values?.[field.name] ?? null}
+                  onPreviewAttachments={onPreviewAttachments}
+                  onOpenDocument={onOpenDocument}
+                />
+              ) : field.type === 'link_to_record' && onReplaceLinks ? (
                 <LinkFieldEditor
                   field={field}
                   value={record.values?.[field.name] ?? null}

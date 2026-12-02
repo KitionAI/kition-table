@@ -15,6 +15,7 @@ import { IconButton, MenuButton, MenuItem } from '@kition/sdk/editor'
 import { Tabs } from '@kition/tessera/ui'
 
 export function TableEditorToolbarHeader({
+  readOnly = false,
   tableViews,
   activeViewId,
   onSelectView,
@@ -27,6 +28,7 @@ export function TableEditorToolbarHeader({
   onDeleteView,
   busy,
 }: {
+  readOnly?: boolean
   tableViews: DataView[]
   activeViewId: number | null
   onSelectView: (viewId: number) => void
@@ -70,7 +72,7 @@ export function TableEditorToolbarHeader({
               </>
             ),
             className: cn('data-inline-view-tab', active && 'is-active'),
-            action: active ? (
+            action: active && !readOnly ? (
               <ViewMenu
                 view={view}
                 label={label}
@@ -84,7 +86,7 @@ export function TableEditorToolbarHeader({
           }
         })}
         renaming={renaming == null ? null : String(renaming)}
-        onRenameRequest={(key) => {
+        onRenameRequest={readOnly ? undefined : (key) => {
           const view = tableViews.find((one) => String(one.id) === key)
           if (view && !busy && !view.locked) setRenaming(view.id)
         }}
@@ -97,7 +99,7 @@ export function TableEditorToolbarHeader({
         renameLabel={t('toolbar.viewName')}
         renameTestId={renaming == null ? undefined : `data-view-rename-${renaming}`}
       />
-      <div className="data-inline-add-view">
+      {!readOnly && <div className="data-inline-add-view">
         {/* The editor holds whether the menu is open (a view added from elsewhere closes it). */}
         <MenuButton
           portal
@@ -126,7 +128,7 @@ export function TableEditorToolbarHeader({
             <MenuItem key={item.type} icon={viewIconComponent(item.type)} label={t(item.labelKey)} onSelect={() => onCreateView(item.type)} />
           ))}
         </MenuButton>
-      </div>
+      </div>}
     </div>
   )
 }

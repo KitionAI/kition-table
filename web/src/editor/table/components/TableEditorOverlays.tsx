@@ -82,6 +82,7 @@ export function ToolbarPopover({
 }
 
 export function DataRecordContextMenu({
+  readOnly = false,
   record,
   position,
   busy,
@@ -99,6 +100,7 @@ export function DataRecordContextMenu({
   onRegenerateAI,
   onDelete,
 }: {
+  readOnly?: boolean
   record: DataRecord
   position: { x: number; y: number }
   busy: boolean
@@ -124,10 +126,12 @@ export function DataRecordContextMenu({
   // it would leave Focus). The count rows run with the count in their box (1 to 50).
   return (
     <ContextMenu at={position} onClose={onClose} label={t('drawer.recordId', { id: record.id })} testId="ktable-record-menu" closeOnViewChange>
-      <MenuCountItem icon={ArrowUp} before={t('recordMenu.insert')} after={t('recordMenu.recordAbove')} label={t('recordMenu.insertAboveCount')} min={1} max={50} disabled={insertOff} onSelect={onInsertAbove} testId="ktable-record-menu-insert-above" />
-      <MenuCountItem icon={ArrowDown} before={t('recordMenu.insert')} after={t('recordMenu.recordBelow')} label={t('recordMenu.insertBelowCount')} min={1} max={50} disabled={insertOff} onSelect={onInsertBelow} testId="ktable-record-menu-insert-below" />
-      <MenuSeparator />
-      <MenuItem icon={Copy} label={t('recordMenu.duplicateRecord')} disabled={busy} onSelect={onDuplicate} />
+      {!readOnly && <>
+        <MenuCountItem icon={ArrowUp} before={t('recordMenu.insert')} after={t('recordMenu.recordAbove')} label={t('recordMenu.insertAboveCount')} min={1} max={50} disabled={insertOff} onSelect={onInsertAbove} testId="ktable-record-menu-insert-above" />
+        <MenuCountItem icon={ArrowDown} before={t('recordMenu.insert')} after={t('recordMenu.recordBelow')} label={t('recordMenu.insertBelowCount')} min={1} max={50} disabled={insertOff} onSelect={onInsertBelow} testId="ktable-record-menu-insert-below" />
+        <MenuSeparator />
+        <MenuItem icon={Copy} label={t('recordMenu.duplicateRecord')} disabled={busy} onSelect={onDuplicate} />
+      </>}
       <MenuItem icon={Link2} label={t('recordMenu.copyRecordUrl')} disabled={busy} onSelect={onCopyURL} />
       {onCopyImage ? <MenuItem icon={ImageIcon} label={t('recordMenu.copyImage')} disabled={busy} onSelect={onCopyImage} /> : null}
       <MenuSeparator />
@@ -135,8 +139,10 @@ export function DataRecordContextMenu({
       <MenuItem icon={Send} label={t('recordMenu.addToChat')} disabled={busy} onSelect={onAddToChat} />
       {onCreateDesign ? <MenuItem icon={LayoutTemplate} label={t('recordMenu.createDesign')} disabled={busy} onSelect={onCreateDesign} /> : null}
       {canRegenerateAI ? <MenuItem icon={Sparkles} label={t('recordMenu.regenerateAiFields')} disabled={busy} onSelect={onRegenerateAI} /> : null}
-      <MenuSeparator />
-      <MenuItem icon={Trash2} label={t('recordMenu.deleteRecord')} tone="danger" disabled={busy} onSelect={onDelete} />
+      {!readOnly && <>
+        <MenuSeparator />
+        <MenuItem icon={Trash2} label={t('recordMenu.deleteRecord')} tone="danger" disabled={busy} onSelect={onDelete} />
+      </>}
     </ContextMenu>
   )
 }

@@ -23,6 +23,7 @@ import { Button, TextInput } from '@kition/sdk/editor'
 import { OverflowStrip } from '@kition/tessera/ui'
 
 export function TableEditorToolbarPropertyBar({
+  readOnly = false,
   busy,
   fields,
   hiddenFieldNames,
@@ -61,6 +62,7 @@ export function TableEditorToolbarPropertyBar({
   onQueryChange,
   onAddRecord,
 }: {
+  readOnly?: boolean
   busy: boolean
   fields: DataField[]
   hiddenFieldNames: Set<string>
@@ -106,7 +108,7 @@ export function TableEditorToolbarPropertyBar({
   // Their panels draw at the end of the page, so the strip does not clip them.
   return (
     <>
-      <OverflowStrip
+      {!readOnly && <OverflowStrip
         className="data-inline-property-bar"
         panelClassName="data-inline-property-tools"
         labels={{ start: t('propertyBar.scrollToolsStart'), end: t('propertyBar.scrollToolsEnd') }}
@@ -218,7 +220,7 @@ export function TableEditorToolbarPropertyBar({
             </Button>
           </>
         ) : null}
-      </OverflowStrip>
+      </OverflowStrip>}
       <TextInput
         size="xs"
         wrapperClassName="data-inline-search"

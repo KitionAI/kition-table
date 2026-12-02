@@ -11,6 +11,7 @@ import { Badge, Button, IconButton } from '@kition/sdk/editor'
 import { Gallery } from '@kition/tessera/ui'
 
 export function KanbanView({
+  readOnly = false,
   fields,
   groupField,
   groups,
@@ -31,6 +32,7 @@ export function KanbanView({
   tableId,
   onRegenerate,
 }: {
+  readOnly?: boolean
   fields: DataField[]
   groupField: DataField | null
   groups: Array<[string, DataRecord[]]>
@@ -84,6 +86,7 @@ export function KanbanView({
             if (dragOverGroup === group) onDragOverGroup('')
           }}
           onDrop={(event) => {
+            if (readOnly) return
             event.preventDefault()
             const sourceId = Number(event.dataTransfer.getData('text/plain') || draggingRecordId)
             onDragEnd()
@@ -130,7 +133,7 @@ export function KanbanView({
                 }}
               >
                 <div className="data-inline-kanban-card-head">
-                  <IconButton
+                  {!readOnly && <IconButton
                     icon={GripVertical}
                     label={canMoveCards ? t('views.dragCard') : t('views.dragCardDisabled')}
                     size="2xs"
@@ -145,13 +148,14 @@ export function KanbanView({
                       event.stopPropagation()
                       onDragEnd()
                     }}
-                  />
+                  />}
                   <strong data-live-field={primaryField?.id}>{primaryField ? displayValue(record.values?.[primaryField.name] ?? null) || t('views.untitled') : t('views.untitled')}</strong>
                 </div>
                 {previewFields.map((field) => (
                   <div key={field.id} data-live-field={field.id} className="data-inline-kanban-meta">
                     <span>{field.title}</span>
                     <DataCellDisplay
+                      readOnly={readOnly}
                       field={field}
                       value={record.values?.[field.name] ?? null}
                       onPreviewAttachments={onPreviewAttachments}
@@ -164,9 +168,9 @@ export function KanbanView({
                 ))}
               </article>
             ))}
-            <Button variant="ghost" size="sm" className="data-inline-kanban-add" onClick={() => onAddRecord(group)}>
+            {!readOnly && <Button variant="ghost" size="sm" className="data-inline-kanban-add" onClick={() => onAddRecord(group)}>
               <Plus className="size-4" />{t('views.new')}
-            </Button>
+            </Button>}
           </div>
         </section>
       ))}
@@ -175,6 +179,7 @@ export function KanbanView({
 }
 
 export function CalendarView({
+  readOnly = false,
   records,
   fields,
   primaryField,
@@ -186,6 +191,7 @@ export function CalendarView({
   tableId,
   onRegenerate,
 }: {
+  readOnly?: boolean
   records: DataRecord[]
   fields: DataField[]
   primaryField: DataField | null
@@ -206,7 +212,7 @@ export function CalendarView({
           <strong>{dateField ? t('views.calendarByField', { title: dateField.title }) : t('views.calendarNeedsDate')}</strong>
           <span>{t('views.scheduledRecords', { count: records.length })}</span>
         </div>
-        <Button size="md" variant="secondary" onClick={onAddRecord}><Plus className="size-4" />{t('views.new')}</Button>
+        {!readOnly && <Button size="md" variant="secondary" onClick={onAddRecord}><Plus className="size-4" />{t('views.new')}</Button>}
       </div>
       <div className="data-inline-calendar-list">
         {records.map((record) => (
@@ -217,6 +223,7 @@ export function CalendarView({
               <div>
                 {previewFields.map((field) => (
                   <DataCellDisplay
+                    readOnly={readOnly}
                     key={field.id}
                     field={field}
                     value={record.values?.[field.name] ?? null}
@@ -237,6 +244,7 @@ export function CalendarView({
 }
 
 export function GalleryView({
+  readOnly = false,
   documentId,
   records,
   fields,
@@ -248,6 +256,7 @@ export function GalleryView({
   tableId,
   onRegenerate,
 }: {
+  readOnly?: boolean
   /** The document whose blobs the covers read. */
   documentId: number | null
   records: DataRecord[]
@@ -318,6 +327,7 @@ export function GalleryView({
                 <div key={field.id} data-live-field={field.id} className="data-inline-gallery-meta">
                   <span>{field.title}</span>
                   <DataCellDisplay
+                    readOnly={readOnly}
                     field={field}
                     value={record.values?.[field.name] ?? null}
                     onPreviewAttachments={onPreviewAttachments}

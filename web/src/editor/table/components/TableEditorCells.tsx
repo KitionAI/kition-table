@@ -635,6 +635,7 @@ export function DataInlineCell({
 }
 
 export function DataCellDisplay({
+  readOnly = false,
   field,
   value,
   onPreviewAttachments,
@@ -649,6 +650,7 @@ export function DataCellDisplay({
   onOpenDocument?: (path: string) => void
   tableId?: number
   recordId?: number
+  readOnly?: boolean
   onRegenerate?: (field: DataField) => void
 }) {
   const { t } = useTranslation('table')
@@ -714,10 +716,11 @@ export function DataCellDisplay({
     )
   }
   if (field.type === 'checkbox') {
+    if (readOnly) return <span>{t(value ? 'filter.checked' : 'filter.unchecked')}</span>
     return value ? <Check className="size-4" /> : <span className="text-muted-foreground">{t('cell.empty')}</span>
   }
   if (field.type === 'rating') {
-    return <RatingControl field={field} value={value} readonly />
+    return readOnly ? <span>{Number(value ?? 0)} / {ratingMax(field)}</span> : <RatingControl field={field} value={value} readonly />
   }
   if (field.type === 'link_to_record') {
     return <LinkChips value={value} placeholder={t('cell.empty')} />

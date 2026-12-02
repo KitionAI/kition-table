@@ -12,6 +12,7 @@ import { TableEditorToolbarHeader } from './TableEditorToolbarHeader'
 import { TableEditorToolbarPropertyBar } from './TableEditorToolbarPropertyBar'
 
 export function TableEditorToolbar({
+  readOnly = false,
   tableViews,
   activeViewId,
   onSelectView,
@@ -60,6 +61,7 @@ export function TableEditorToolbar({
   onQueryChange,
   onAddRecord,
 }: {
+  readOnly?: boolean
   tableViews: DataView[]
   activeViewId: number | null
   onSelectView: (viewId: number) => void
@@ -114,6 +116,7 @@ export function TableEditorToolbar({
   return (
     <div className="data-inline-topbar" data-testid="ktable-view-bar">
       <TableEditorToolbarHeader
+        readOnly={readOnly}
         tableViews={tableViews}
         activeViewId={activeViewId}
         onSelectView={onSelectView}
@@ -127,6 +130,7 @@ export function TableEditorToolbar({
         busy={busy}
       />
       <TableEditorToolbarPropertyBar
+        readOnly={readOnly}
         busy={busy}
         fields={fields}
         hiddenFieldNames={hiddenFieldNames}

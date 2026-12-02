@@ -3,11 +3,13 @@ import { useTranslation } from 'react-i18next'
 import type { NumericSummary } from '../hooks/useGridSummary'
 
 export function TableEditorFooter({
+  readOnly = false,
   shownCount,
   numericSummaries,
   selectedRecordCount,
   end,
 }: {
+  readOnly?: boolean
   /** How many records the view shows. */
   shownCount: number
   numericSummaries: NumericSummary[]
@@ -17,6 +19,9 @@ export function TableEditorFooter({
 }) {
   const { t } = useTranslation('table')
 
+  const hint = selectedRecordCount
+    ? t('footer.selectedCount', { count: selectedRecordCount })
+    : readOnly ? null : t('footer.editHint')
   return (
     <div className="data-inline-footer">
       <span>
@@ -39,14 +44,10 @@ export function TableEditorFooter({
       ) : null}
       {end ? (
         <span className="flex items-center gap-3">
-          <span>{selectedRecordCount ? t('footer.selectedCount', { count: selectedRecordCount }) : t('footer.editHint')}</span>
+          {hint && <span>{hint}</span>}
           {end}
         </span>
-      ) : selectedRecordCount ? (
-        <span>{t('footer.selectedCount', { count: selectedRecordCount })}</span>
-      ) : (
-        <span>{t('footer.editHint')}</span>
-      )}
+      ) : hint && <span>{hint}</span>}
     </div>
   )
 }

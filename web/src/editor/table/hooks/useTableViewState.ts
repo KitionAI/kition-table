@@ -70,6 +70,7 @@ export function viewConfigUnchanged(view: DataView, config: DataInlineViewConfig
 }
 
 type UseTableViewStateArgs = {
+  readOnly?: boolean
   document: DataDocument | null
   activeTable: DataTable | null
   activeView: DataView | null
@@ -79,6 +80,7 @@ type UseTableViewStateArgs = {
 }
 
 export function useTableViewState({
+  readOnly = false,
   document,
   activeTable,
   activeView,
@@ -133,7 +135,7 @@ export function useTableViewState({
   }, [activeTable?.id, activeView])
 
   useEffect(() => {
-    if (!document || !activeTable || !activeView) return
+    if (readOnly || !document || !activeTable || !activeView) return
     if (skipNextViewConfigPersistRef.current === activeView.id) {
       skipNextViewConfigPersistRef.current = null
       return
@@ -176,6 +178,7 @@ export function useTableViewState({
     }, 500)
     return () => window.clearTimeout(timer)
   }, [
+    readOnly,
     activeTable?.id,
     activeView,
     coverFieldName,
@@ -194,7 +197,7 @@ export function useTableViewState({
   const viewWrites = useRef(Promise.resolve())
   function coordinatedSetting<K extends keyof TableViewSettings>(key: K, standalone: Dispatch<SetStateAction<TableViewSettings[K]>>) {
     const session = dataSource.collaboration
-    if (!session?.coordinated || !activeTable || !activeView || !document) return standalone
+    if (readOnly || !session?.coordinated || !activeTable || !activeView || !document) return standalone
     const params = { documentId: document.id, tableId: activeTable.id, viewId: activeView.id }
     return (action: SetStateAction<TableViewSettings[K]>) => {
       const write = () => session.run('tableView.set', params, async () => {

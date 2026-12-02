@@ -10,6 +10,7 @@ import { resolveTableFileURL, useTableHost, useTableNotify } from '../ports/Tabl
 import { DataRecordContextMenu } from './TableEditorOverlays'
 
 export function TableRecordContextMenu({
+  readOnly = false,
   menu,
   record,
   busy,
@@ -26,6 +27,7 @@ export function TableRecordContextMenu({
   onRegenerateAIField,
   onStatus,
 }: {
+  readOnly?: boolean
   menu: { x: number; y: number } | null
   record: DataRecord | null
   busy: boolean
@@ -83,10 +85,11 @@ export function TableRecordContextMenu({
   return (
     <DataRecordContextMenu
       record={record}
+      readOnly={readOnly}
       position={menu}
       busy={busy}
       canInsert={canInsert}
-      canRegenerateAI={aiFields.length > 0 && Boolean(host.ai)}
+      canRegenerateAI={!readOnly && aiFields.length > 0 && Boolean(host.ai)}
       onClose={onClose}
       onInsertAbove={(count) =>
         closeAndRun(() => onInsertRecords(record, count, 'before'))
@@ -99,7 +102,7 @@ export function TableRecordContextMenu({
       onCopyImage={selectedImage && copyImageToClipboard ? () => closeAndRun(copySelectedImage) : undefined}
       onHistory={() => closeAndRun(() => onShowHistory(record))}
       onAddToChat={() => closeAndRun(() => onCopyRecordForChat(record))}
-      onCreateDesign={requestDesignFromRecord ? () =>
+      onCreateDesign={!readOnly && requestDesignFromRecord ? () =>
         closeAndRun(() =>
           requestDesignFromRecord({
             title: t('recordMenu.designTitle', { id: record.auto_number ?? record.id }),

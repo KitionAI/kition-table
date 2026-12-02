@@ -218,7 +218,7 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
                 {session.doc ? <TableBarDialogs /> : null}
                 <div className="table-kit-body" data-testid="table-body">
                   {session.doc && shown?.kind === 'dashboard' ? (
-                    <DashboardEditor key={shown.id} dashboardId={shown.id} documentPath={path} />
+                    <DashboardEditor readOnly={readOnly} key={shown.id} dashboardId={shown.id} documentPath={path} />
                   ) : session.doc ? (
                     <TableEditor documentPath={path} markerContent="" pinnedTableId={shown?.kind === 'table' ? shown.id : undefined} readOnly={readOnly} statusSlot={statusSlot} />
                   ) : session.failure ? (

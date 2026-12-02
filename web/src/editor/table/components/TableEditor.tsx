@@ -202,6 +202,7 @@ function TableEditorBody({
     sortItems,
     viewMode,
   } = useTableViewState({
+    readOnly,
     document,
     activeTable,
     activeView,
@@ -530,13 +531,14 @@ function TableEditorBody({
     function handleDataTableAction(event: Event) {
       const detail = (event as CustomEvent<TableActionEventDetail>).detail
       if (!detail || detail.documentPath !== documentPath) return
+      if (readOnly && detail.action !== 'copy_api' && detail.action !== 'share') return
       runTableAction(detail.action)
     }
 
     window.addEventListener(DATA_TABLE_ACTION_EVENT, handleDataTableAction)
     return () =>
       window.removeEventListener(DATA_TABLE_ACTION_EVENT, handleDataTableAction)
-  }, [documentPath, runTableAction])
+  }, [documentPath, readOnly, runTableAction])
 
   function closeRecordContextMenu() {
     setRecordContextMenu(null)
@@ -599,7 +601,7 @@ function TableEditorBody({
     )
   }
 
-  const footer = <TableEditorFooter shownCount={shownCount} numericSummaries={numericSummaries} selectedRecordCount={selectedRecordIds.size} />
+  const footer = <TableEditorFooter readOnly={readOnly} shownCount={shownCount} numericSummaries={numericSummaries} selectedRecordCount={selectedRecordIds.size} />
 
   return (
     <div className="data-inline-shell" data-testid="ktable-editor" data-read-only={readOnly ? 'true' : undefined}>
@@ -621,6 +623,7 @@ function TableEditorBody({
       />
       <div className="data-inline-editor">
         <TableEditorToolbar
+          readOnly={readOnly}
           tableViews={tableViews}
           activeViewId={activeView?.id ?? null}
           onSelectView={(viewId) => {
@@ -634,7 +637,7 @@ function TableEditorBody({
           onRenameView={viewOnly((viewId, nextTitle) => void renameView(viewId, nextTitle))}
           onDuplicateView={viewOnly((viewId) => void duplicateView(viewId))}
           onDeleteView={viewOnly((viewId) => void deleteView(viewId))}
-          busy={busy || historyBusy || readOnly}
+          busy={busy || historyBusy}
           fields={fields}
           hiddenFieldNames={hiddenFieldNames}
           onResetHiddenFields={viewOnly(() => setHiddenFieldNames(new Set()))}
@@ -690,7 +693,7 @@ function TableEditorBody({
           dateField={dateField}
           coverField={coverField}
           sortedAndFilteredRecords={sortedAndFilteredRecords}
-          canMoveKanbanCards={canMoveKanbanCards}
+          canMoveKanbanCards={!readOnly && canMoveKanbanCards}
           draggingRecordId={kanbanDraggingRecordId}
           dragOverRecordId={kanbanDragOverRecordId}
           dragOverGroup={kanbanDragOverGroup}
@@ -705,7 +708,7 @@ function TableEditorBody({
           onOpenRecord={openRecord}
           onOpenDocument={onOpenDocument}
           onPreviewAttachments={openAttachmentPreview}
-          onRegenerate={host.ai ? viewOnly((record, field) => void runAIField(record, field)) : undefined}
+          onRegenerate={host.ai && !readOnly ? (record, field) => void runAIField(record, field) : undefined}
           grid={{
             documentId: document.id,
             tableId: activeTable.id,
@@ -736,6 +739,7 @@ function TableEditorBody({
           }}
         />
         <TableRecordContextMenu
+          readOnly={readOnly}
           menu={
             recordContextMenu
               ? { x: recordContextMenu.x, y: recordContextMenu.y }
@@ -764,6 +768,7 @@ function TableEditorBody({
           onStatus={setStatus}
         />
         <TableColumnHeaderMenu
+          readOnly={readOnly}
           menu={
             columnHeaderMenu
               ? { x: columnHeaderMenu.x, y: columnHeaderMenu.y }
@@ -812,6 +817,7 @@ function TableEditorBody({
         const moveTo = (recordId: number) => void gridRecord(recordId).then((record) => record && setSelectedRecord(record))
         return (
           <RecordDetailDrawer
+            readOnly={readOnly}
             historyOpen={historyOpen}
             onHistoryOpenChange={setHistoryOpen}
             record={
