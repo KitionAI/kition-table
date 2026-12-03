@@ -70,8 +70,11 @@
     container-type: inline-size;
   }
 
+  /* The start gives way (the table's name cut short) before the tools' strip is narrower than its
+     edge buttons and one tool between them. */
   .data-inline-toolbar-start {
-    @apply flex shrink-0 items-center;
+    @apply flex min-w-0 items-center;
+    flex: 0 1 auto;
     gap: 4px;
   }
 
@@ -129,10 +132,11 @@
 
   /* The view's tools (Tessera's OverflowStrip): as wide as they are, and when the row has no room
      for them they scroll sideways, the strip's edge buttons scrolling them; the fades are drawn in
-     the editor's surface. */
+     the editor's surface. It keeps room for its two edge buttons and a tool between them. */
   .data-inline-property-bar.kui-overflow-strip {
-    @apply min-w-0 shrink;
+    @apply shrink;
     flex: 0 1 auto;
+    min-width: 96px;
     --kui-strip-fade: var(--card);
   }
 

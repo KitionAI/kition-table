@@ -644,9 +644,16 @@ try {
     await open('Tasks.ktable', SMALL)
     const search = kit.getByTestId('ktable-toolbar-search')
     await search.waitFor({ timeout: 5000 })
+    // Beside the sidebar of tables the row is narrow enough for the search to show as its icon (the
+    // toolbar's last step); in the person's use it is as wide as before, and stays in view.
     const box = await search.boundingBox()
-    const inView = box !== null && box.x >= 0 && box.x + box.width <= 768 && box.width >= 60
-    step('search records stays in view at 768 px', inView, JSON.stringify(box))
+    const inView = box !== null && box.x >= 0 && box.x + box.width <= 768
+    await search.click()
+    await page.waitForTimeout(300)
+    const focused = await search.boundingBox()
+    const usable = focused !== null && focused.x >= 0 && focused.x + focused.width <= 768 && focused.width >= 60
+    await search.blur()
+    step('search records stays in view at 768 px', inView && usable, JSON.stringify({ box, focused }))
     const undo = { frame: await kit.getByTestId('table-undo').count(), bar: await kit.getByTestId('ktable-toolbar-undo').count() }
     const redo = { frame: await kit.getByTestId('table-redo').count(), bar: await kit.getByTestId('ktable-toolbar-redo').count() }
     const placed = await kit.getByTestId('ktable-view-bar').evaluate((row) => {
@@ -665,7 +672,8 @@ try {
   // 8c. The views and the view's tools share one row, no taller than a toolbar (44 px), with the
   // grid right under it, left-aligned: the view's drop-down, then the tools right after it (they do
   // not drift right in a wide window), and only the search at the far right. At 480 px the tools
-  // scroll in their strip, and each one is still reached and opens its panel.
+  // scroll in their strip, and each one is still reached and opens its panel; the search shows as
+  // its icon there (the toolbar's last step) and, used, is as wide as before and in view.
   await test('the views and the tools share one row', async () => {
     await open('Tasks.ktable', SMALL)
     const layout = () =>
@@ -705,29 +713,41 @@ try {
           toolsAfterViews: views && tools ? Math.round(tools.left - views.right) : null,
           // The search alone at the row's right end.
           searchAtEnd: search ? Math.round(bar.right - search.right) : null,
-          searchInView: search ? search.left >= 0 && search.right <= doc.documentElement.clientWidth && search.width >= 60 : false,
+          searchInView: search ? search.left >= 0 && search.right <= doc.documentElement.clientWidth : false,
+          searchWidth: search ? Math.round(search.width) : 0,
+          // The toolbar's last step (useToolbarFit): the search shows as its icon until it is used.
+          compact: row.dataset.compact ?? null,
           gridUnder: grid ? Math.round(grid.top - bar.bottom) : null,
           scrolls: strip ? strip.scrollWidth > strip.clientWidth + 1 : null,
         }
       })
-    const placed = (seen) => seen.height <= 44.5 && seen.rows === 1 && seen.outside.length === 0 && seen.sameMiddle && seen.viewsFirst && seen.viewsWidth >= 100 && seen.searchInView && seen.gridUnder === 0
+    const placed = (seen) => seen.height <= 44.5 && seen.rows === 1 && seen.outside.length === 0 && seen.sameMiddle && seen.viewsFirst && seen.viewsWidth >= 100 && seen.searchInView && (seen.searchWidth >= 60 || seen.compact === '3') && seen.gridUnder === 0
     const wide = await layout()
-    step('one row holds the views and the tools, a toolbar high, the grid right under it', placed(wide) && wide.scrolls === false, JSON.stringify(wide))
+    step('one row holds the views and the tools, a toolbar high, the grid right under it', placed(wide) && wide.searchWidth >= 60 && wide.scrolls === false, JSON.stringify(wide))
     step('the tools start right after the views and the search ends the row', wide.toolsAfterViews !== null && wide.toolsAfterViews <= 24 && wide.searchAtEnd !== null && wide.searchAtEnd <= 16, JSON.stringify(wide))
     const size = page.viewportSize()
-    await page.setViewportSize({ width: 480, height: size.height })
-    await page.waitForTimeout(300)
-    const narrow = await layout()
-    const reached = []
-    for (const marker of ['filter', 'sort', 'group', 'row-height', 'freeze']) {
-      await kit.getByTestId(`ktable-toolbar-${marker}`).click({ timeout: 5000 })
-      const opened = await until(() => kit.getByTestId(`ktable-toolbar-${marker}-menu`).isVisible())
-      await page.keyboard.press('Escape')
-      const closed = await until(async () => (await kit.getByTestId(`ktable-toolbar-${marker}-menu`).count()) === 0)
-      if (!(opened && closed)) reached.push(marker)
+    // A failed step still gives the next tests their window (the sidebar starts hidden under 720 px).
+    try {
+      await page.setViewportSize({ width: 480, height: size.height })
+      await page.waitForTimeout(300)
+      const narrow = await layout()
+      const reached = []
+      for (const marker of ['filter', 'sort', 'group', 'row-height', 'freeze']) {
+        await kit.getByTestId(`ktable-toolbar-${marker}`).click({ timeout: 5000 })
+        const opened = await until(() => kit.getByTestId(`ktable-toolbar-${marker}-menu`).isVisible())
+        await page.keyboard.press('Escape')
+        const closed = await until(async () => (await kit.getByTestId(`ktable-toolbar-${marker}-menu`).count()) === 0)
+        if (!(opened && closed)) reached.push(marker)
+      }
+      // The search, used, is as wide as before and stays in the row and in view.
+      await kit.getByTestId('ktable-toolbar-search').click()
+      await page.waitForTimeout(300)
+      const searching = await layout()
+      await kit.getByTestId('ktable-toolbar-search').blur()
+      step('at 480 px the row stays one row and every tool is reached and opens', placed(narrow) && narrow.scrolls === true && reached.length === 0 && placed(searching) && searching.searchWidth >= 60, JSON.stringify({ narrow, searching, notReached: reached }))
+    } finally {
+      await page.setViewportSize(size)
     }
-    await page.setViewportSize(size)
-    step('at 480 px the row stays one row and every tool is reached and opens', placed(narrow) && narrow.scrolls === true && reached.length === 0, JSON.stringify({ narrow, notReached: reached }))
   })
 
   // 2. The grid reads no records: the engine arranges every record of the table (the axis holds

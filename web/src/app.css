@@ -31,7 +31,8 @@ body,
    records toolbar after the button that shows the panel again. */
 .table-kit-switcher {
   display: inline-flex;
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   align-items: center;
   gap: 6px;
   max-width: 16rem;

@@ -54,16 +54,18 @@ function useToolbarFit(resetKey: string) {
     takenAt.current = []
     setLevel(0)
   }, [resetKey])
-  // The row or the tools change size (the window, the panel beside, fonts arriving): step back
-  // once the row is wider than when the step was taken, or take one more while they overflow.
+  // The row or the tools change size (the window, the panel beside, fonts arriving): take back
+  // every step taken while the row was narrower than it is now (the effect above takes again the
+  // ones still needed), or take one more while they overflow.
   useLayoutEffect(() => {
     const element = panel.current
     const row = rowOf(element)
     if (!element || !row || typeof ResizeObserver === 'undefined') return undefined
     const observer = new ResizeObserver(() => {
       setLevel((current) => {
-        const at = takenAt.current[current - 1]
-        if (current > 0 && at !== undefined && row.clientWidth > at + 1) return current - 1
+        let back = current
+        while (back > 0 && takenAt.current[back - 1] !== undefined && row.clientWidth > takenAt.current[back - 1] + 1) back -= 1
+        if (back < current) return back
         if (current < MAX_FIT && overflows(element)) {
           takenAt.current[current] = row.clientWidth
           return current + 1
