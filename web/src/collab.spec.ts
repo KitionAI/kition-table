@@ -189,3 +189,110 @@ it('guards complete writes on the two replicas by record, field and table identi
     expect(await session.scopes('record.set',{...local,values:{notes:'long text'}})).toEqual([])
   } finally { a.free(); b.free() }
 })
+
+it("takes for an agent's step the leases the person's edit takes, refusing it while another session holds one", async () => {
+  const { TableCollaboration, agentLeaseScope, installTableLeases } = await import('./collaboration')
+  const { kitLeases } = await import('@kition/sdk/editor')
+  const doc = TableDocument.create('Agent.ktable', 0, 0)
+  const run = (method: string, params: Record<string, unknown> = {}) => JSON.parse(doc.execute(method, JSON.stringify(params))).result
+  const row = run('record.add', { tableId: 1, values: { title: 'one' } })
+  const other = run('record.add', { tableId: 1, values: { title: 'two' } })
+  const third = run('record.add', { tableId: 1, values: { title: 'three' } })
+  const table = run('file.get').tables[0]
+  const title = table.fields.find((f: { name: string }) => f.name === 'title')
+  const status = table.fields.find((f: { name: string }) => f.name === 'status')
+  const view = table.views[0]
+  let broadcast: (params: unknown) => void = () => {}
+  const acquired: string[] = []
+  const released: string[] = []
+  const host = {
+    init: { capabilities: ['lease'], document: {} },
+    notify: () => {},
+    peer: {
+      on: (_key: string, fn: (params: unknown) => void) => { broadcast = fn },
+      request: async (method: string, params: { scope: string }) => {
+        if (method === 'host/leases') return { leases: [] }
+        if (method === 'host/leaseAcquire') acquired.push(params.scope)
+        if (method === 'host/leaseRelease') released.push(params.scope)
+        return { lease: { scope: params.scope, holder: { principalId: 'self', name: 'Self', self: true } } }
+      },
+    },
+  } as never
+  const ids = async (params: Record<string, unknown>) => JSON.parse((doc as unknown as { collaborationIds(p: string): string }).collaborationIds(JSON.stringify(params)))
+  const engine = {
+    invoke: async (name: string, ...args: unknown[]) => (doc as unknown as Record<string, (...a: unknown[]) => unknown>)[name]!(...args),
+    commands: async () => JSON.parse(doc.commands()),
+  } as never
+  const person = new TableCollaboration(host, ids)
+  const leases = kitLeases(host)
+  const uninstall = installTableLeases(host)
+  const ada = { principalId: 'peer', name: 'Ada', color: '#bd4776', self: false }
+  const held = (scopes: string[]) => broadcast({ leases: scopes.map((scope) => ({ scope, holder: ada })) })
+  // What the SDK's `useKitSession` does with `agentLeaseScope` around an `ai/run` step: the
+  // scope's lease first, the step only when it is granted, then the lease let go.
+  async function agentStep(command: string, params: Record<string, unknown>) {
+    const scope = (await agentLeaseScope(command, params, engine)) || ''
+    const version = doc.version()
+    const undo = run('history.state')
+    if (!scope) return { granted: true as const, scope }
+    const outcome = await leases.acquire(scope)
+    if (!outcome.granted) {
+      expect(doc.version()).toEqual(version)
+      expect(run('history.state')).toEqual(undo)
+      return { ...outcome, scope }
+    }
+    try {
+      run(command, params)
+      return { ...outcome, scope }
+    } finally {
+      await leases.release(scope)
+    }
+  }
+  const classes: Array<[string, string, Record<string, unknown>, Record<string, unknown>]> = [
+    ['cell', 'record.set', { tableId: 1, recordId: row.id, values: { title: 'agent' } }, { tableId: 1, recordId: other.id, values: { title: 'agent' } }],
+    ['record', 'record.delete', { tableId: 1, recordId: row.id }, { tableId: 1, recordId: third.id }],
+    ['field', 'field.set', { tableId: 1, fieldId: title.id, title: 'Renamed' }, { tableId: 1, fieldId: status.id, title: status.title }],
+    ['view', 'tableView.setSorts', { tableId: 1, viewId: view.id, items: [] }, { tableId: 1, viewId: view.id, items: [] }],
+  ]
+  try {
+    for (const [kind, command, target, disjoint] of classes) {
+      // The person's equivalent edit plans these leases; Ada holds them in her session.
+      const personal = await person.scopes(command, target)
+      expect([kind, personal.length > 0]).toEqual([kind, true])
+      held(personal)
+      const refused = await agentStep(command, target)
+      expect([kind, refused.granted]).toEqual([kind, false])
+      expect(refused).toMatchObject({ reason: 'held', holder: { name: 'Ada', color: '#bd4776' } })
+      // The step asks for every lease the person's edit takes.
+      const scope = refused.scope
+      expect([kind, (scope.startsWith('[') ? JSON.parse(scope) : [scope]).sort()]).toEqual([kind, [...new Set(personal)].sort()])
+      if (kind !== 'view') {
+        const granted = await agentStep(command, disjoint)
+        expect([kind, granted.granted]).toEqual([kind, true])
+      }
+      held([])
+    }
+    // A cell another session edits holds back the agent's edit of that cell, also when given
+    // with string ids, and not its edit of another cell of the record.
+    held(await person.cell(1, other.id, title.id))
+    const before = doc.version()
+    expect(await agentStep('record.set', { tableId: '1', recordId: String(other.id), values: { title: 'string ids' } })).toMatchObject({ granted: false, holder: { name: 'Ada' } })
+    expect(await agentStep('edit.transact', { ops: [{ op: 'cells.set', tableId: 1, records: [{ rowKey: other.row_key, values: { title: 'op' } }] }] })).toMatchObject({ granted: false })
+    expect(doc.version()).toEqual(before)
+    expect(await agentStep('record.set', { tableId: 1, recordId: other.id, values: { status: 'Done' } })).toMatchObject({ granted: true })
+    // Sorting or filtering moves nothing in the data, so it waits for no cell.
+    expect(await agentStep('tableView.setSorts', { tableId: 1, viewId: view.id, items: [] })).toMatchObject({ granted: true })
+    held([])
+    // Long text merges, as the person's typing does; reads take nothing.
+    expect(await agentLeaseScope('record.set', { tableId: 1, recordId: row.id, values: { notes: 'long text' } }, engine)).toBeNull()
+    for (const [command, params] of [['record.list', { tableId: 1 }], ['tableView.getSorts', { tableId: 1, viewId: view.id }], ['file.read', { tableId: 1 }]] as const) {
+      expect([command, await agentLeaseScope(command, params, engine)]).toEqual([command, null])
+    }
+    // Every lease a granted step took is let go when it ends.
+    expect(acquired.length).toBeGreaterThan(0)
+    expect([...released].sort()).toEqual([...acquired].sort())
+  } finally {
+    uninstall()
+    doc.free()
+  }
+})
