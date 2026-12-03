@@ -116,19 +116,6 @@ try {
   assert.equal(await input.evaluate(el => el.style.pointerEvents), 'none')
   assert.deepEqual(await version(), beforeRefusal)
   assert.equal(await page.locator('#status').locator('[style]').first().evaluate(el => getComputedStyle(el).color), 'rgb(189, 71, 118)')
-  // An agent's step on the cell Ada edits is refused as the person's double click is: her name
-  // and colour, and nothing changed. The step on a cell nobody holds runs.
-  const agentRun = steps => page.evaluate(async steps => {
-    try { return await window.devHost.connection().ai.run(steps, false) } catch (e) { return { error:String(e?.message ?? e), data:e?.data ?? null } }
-  }, steps)
-  const agentRefused = await agentRun([{command:'record.set', params:{tableId:table.id, recordId:records[0].id, values:{[primary.name]:'agent overwrite'}}}])
-  assert.ok(agentRefused.error, 'the held cell refuses the agent step: ' + JSON.stringify(agentRefused))
-  await page.waitForFunction(() => /Ada is editing this part of the document, so the agent's edit was not made/.test(document.querySelector('#status').textContent))
-  assert.equal(await page.locator('#status').locator('[style]').first().evaluate(el => getComputedStyle(el).color), 'rgb(189, 71, 118)')
-  assert.deepEqual(await version(), beforeRefusal, 'the refused agent step changed nothing')
-  const agentGranted = await agentRun([{command:'record.set', params:{tableId:table.id, recordId:records[2].id, values:{[primary.name]:'agent neighbour'}}}])
-  assert.equal(agentGranted.completed?.length, 1, 'a cell nobody holds takes the agent step: ' + JSON.stringify(agentGranted))
-  assert.notDeepEqual(await version(), beforeRefusal)
   await grid.dblclick({position:{x:145,y:88}})
   await page.waitForFunction(() => window.devHost.presences.at(-1)?.caret?.object !== undefined && document.querySelector('#kit').contentDocument.querySelector('textarea[data-ktable-grid-input]').style.pointerEvents === 'auto')
   // Finish a local edit so the notification counter and saved-pair check have a positive control.
@@ -184,6 +171,24 @@ try {
   assert.equal(await input.evaluate(el => el.style.pointerEvents), 'none')
   await page.waitForFunction(() => window.devHost.presences.at(-1)?.selection.length === 0)
   assert.equal(await page.evaluate(async () => (await window.devHost.connection().live.export()).changes.byteLength), 0)
+  // An agent's step on the cell Ada edits is refused as the person's double click is: her name
+  // and colour, and nothing changed. Its step on a cell nobody holds runs.
+  const agentRun = steps => page.evaluate(async steps => {
+    try { return await window.devHost.connection().ai.run(steps, false) } catch (e) { return { error:String(e?.message ?? e), data:e?.data ?? null } }
+  }, steps)
+  assert.ok(held.scope.includes(records[0].row_key))
+  const adaEdits = { ...held, scope:held.scope.replace(records[0].row_key, records[1].row_key) }
+  await page.evaluate(({peer, adaEdits}) => window.devHost.setPeers([peer],[adaEdits]), {peer, adaEdits})
+  const beforeAgent = await version()
+  const agentRefused = await agentRun([{command:'record.set', params:{tableId:table.id, recordId:records[1].id, values:{[primary.name]:'agent overwrite'}}}])
+  assert.ok(agentRefused.error, 'the held cell refuses the agent step: ' + JSON.stringify(agentRefused))
+  await page.waitForFunction(() => /Ada is editing this part of the document, so the agent's edit was not made/.test(document.querySelector('#status').textContent))
+  assert.equal(await page.locator('#status').locator('[style]').first().evaluate(el => getComputedStyle(el).color), 'rgb(189, 71, 118)')
+  assert.deepEqual(await version(), beforeAgent, 'the refused agent step changed nothing')
+  const agentGranted = await agentRun([{command:'record.set', params:{tableId:table.id, recordId:records[2].id, values:{[primary.name]:'agent neighbour'}}}])
+  assert.equal(agentGranted.completed?.length, 1, 'a cell nobody holds takes the agent step: ' + JSON.stringify(agentGranted))
+  assert.notDeepEqual(await version(), beforeAgent)
+  await page.evaluate(() => window.devHost.setPeers([], []))
   remote.free()
 
   await page.goto(origin + '/dev.html?locale=en-US&role=viewer&replica=1&presence=1')

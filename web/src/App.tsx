@@ -1,4 +1,4 @@
-import { TableCollaboration } from './collaboration'
+import { TableCollaboration, agentLeaseScope, installTableLeases } from './collaboration'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { I18nextProvider } from 'react-i18next'
 import type { i18n } from 'i18next'
@@ -22,6 +22,8 @@ import { resolveShown, shownOfView, type Shown } from './shown'
 
 /** Undo and Redo keys belong to the table editor, which applies what they change; the shell's buttons still run them. */
 const editorKeys = (command: string) => command === 'edit.undo' || command === 'edit.redo'
+/** An agent's step takes the leases the person's edit takes (Kit UI protocol 7b). */
+const SESSION = { agentLeaseScope } as const
 
 /**
  * How many of the newest checkpoints a record's history reads (the engine reads as many,
@@ -46,7 +48,8 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
   useDarkClass()
   const t = useMemo(() => createKitStrings(CATALOGS, host.init.locale), [host])
   const engine = useMemo(engineManifest, [])
-  const session = useKitSession(host, engine, describe)
+  useEffect(() => installTableLeases(host), [host])
+  const session = useKitSession(host, engine, describe, SESSION)
   const editor = useKitEditorState(session, host, t, 'table')
   const path = host.init.document.path
   const readOnly = host.readOnly === true || session.state?.readOnly != null

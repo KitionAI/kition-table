@@ -1,4 +1,4 @@
-import { kitLeases, withObjectLease, type HostConnection } from '@kition/sdk/editor'
+import { kitLeases, withObjectLease, type HostConnection, type KitEngine, type LeaseOutcome } from '@kition/sdk/editor'
 
 type Params = Record<string, unknown>
 export type LocalPlace = { record?: number; field?: number; table?: number; view?: number; document?: boolean; dashboard?: string; widget?: string }
@@ -9,6 +9,7 @@ export type Ids = {
   views: [number, string][]
   objects: [string, LocalPlace][]
 }
+type IdsOf = (params: Params) => Promise<Ids>
 type Scope = { type: 'page'; page: string } | { type: 'object'; page: string; id: string }
 const container = (page: string) => JSON.stringify({ type: 'page', page })
 const object = (page: string, id: string) => JSON.stringify({ type: 'object', page, id })
@@ -43,6 +44,150 @@ function definition(table: string, id: string) {
   return [container(id), object(table, id)]
 }
 
+/** A numeric id an agent may give as a decimal string, as the engine reads it. */
+const number = (value: unknown) => (typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value)
+const numbers = (values: unknown) => (Array.isArray(values) ? values.map(number) : [])
+
+/**
+ * The leases an edit takes, by the command that makes it and its params: the person's editor and
+ * an agent's step plan them here alike. Reads are not asked.
+ */
+export async function editScopes(idsOf: IdsOf, method: string, given: Params): Promise<string[]> {
+  if (method === 'edit.transact') {
+    const plans = await Promise.all(((given.ops ?? []) as Params[]).map(op => editScopes(idsOf, String(op.op), op)))
+    return plans.flat()
+  }
+  if (method === 'dashboard.set' || method === 'dashboard.delete') return [container('dashboard:' + given.dashboardId)]
+  if (method === 'file.runImport' || method === 'file.import') return ['*']
+  const p: Params = { ...given }
+  for (const key of ['tableId', 'recordId', 'fieldId', 'field_id', 'viewId']) if (key in p) p[key] = number(p[key])
+  if (p.tableId == null || ['record.add','records.create','record.bulkCopy','file.importCsv','attachment.add'].includes(method)) return []
+  const results = method === 'ai.apply' && Array.isArray(p.results) ? (p.results as Params[]).map(result => number(result.recordId)) : []
+  const recordIds = p.recordId == null ? [...numbers(p.ids), ...results] : [p.recordId, ...results]
+  const ids = await idsOf({ tableId:p.tableId, recordIds, viewIds:p.viewId == null ? [] : [p.viewId] })
+  const table = ids.table
+  if (!table) throw new Error('This table has been removed.')
+  const records = new Map(ids.records)
+  const field = ids.fields.find(([id]) => id === (p.fieldId ?? p.field_id))
+  const row = records.get(Number(p.recordId))
+  if (method === 'record.delete' && row) return definition(table,row)
+  if (method === 'records.delete' || method === 'record.bulkDelete') return ((p.rowKeys ?? p.row_keys ?? []) as string[]).flatMap(id => definition(table,id))
+  if (method === 'records.move') return [object(table,'record-order:' + table)]
+  if (method === 'fields.move' || method === 'field.add' || method === 'field.duplicate') return [object(table,'field-order:' + table)]
+  if (method.startsWith('field.') && field) {
+    const scopes = definition(table,field[1])
+    if (p.order != null) scopes.push(object(table,'field-order:' + table))
+    return scopes
+  }
+  if (method.startsWith('tableView.')) {
+    const view = new Map(ids.views).get(Number(p.viewId))
+    return [object(table,view ?? 'views:' + table)]
+  }
+  if (method.startsWith('table.')) return [container(table)]
+  if (method.startsWith('recordLink.') && row && field) return cellScopes(table,row,field[1])
+  // An AI field's results are written into its cells, one per record, as the person's cell edits.
+  if (method === 'ai.apply') {
+    if (!field || field[3] === 'long_text') return []
+    const written = p.recordId == null ? results : [p.recordId]
+    return written.flatMap(id => {
+      const record = records.get(Number(id))
+      return record ? cellScopes(table,record,field[1]) : []
+    })
+  }
+  const assignments = (record: string, values: unknown) => {
+    const keys = new Set(Object.keys((values ?? {}) as Params))
+    return ids.fields.filter(([, , name, type]) => keys.has(name) && type !== 'long_text').flatMap(([,key]) => cellScopes(table,record,key))
+  }
+  if (method === 'record.set' && row) return [...assignments(row,p.values), ...(p.order == null ? [] : [object(table,'record-order:' + table)])]
+  if (method === 'cells.set') return ((p.records ?? []) as {rowKey:string; values:Params}[]).flatMap(r => assignments(r.rowKey,r.values))
+  if (method === 'grid.clear') return ids.records.flatMap(([,record]) => assignments(record,p.values))
+  return []
+}
+
+/** Several scopes travel as one JSON array: the SDK's `agentLeaseScope` answers one scope. */
+const parts = (scope: string): string[] => (scope.startsWith('[') ? JSON.parse(scope) : [scope])
+
+/** The commands that edit the document, by engine (its `commands()`, which do not change). */
+const writes = new WeakMap<KitEngine, Promise<Set<string>>>()
+function editing(engine: KitEngine) {
+  let known = writes.get(engine)
+  if (!known) {
+    known = engine.commands().then(list => new Set(list.filter(command => command.mutates).map(command => command.id)))
+    known.catch(() => writes.delete(engine))
+    writes.set(engine, known)
+  }
+  return known
+}
+
+/**
+ * The lease an agent's `ai/run` step takes (`useKitSession`'s `agentLeaseScope`): the same leases
+ * the person's equivalent edit takes, as one JSON array when there are several. A read takes none;
+ * nor does an edit that merges (long text) or makes something new.
+ */
+export async function agentLeaseScope(command: string, params: Params, engine: KitEngine): Promise<string | null> {
+  if (!(await editing(engine)).has(command)) return null
+  const ids: IdsOf = async query => JSON.parse(await engine.invoke<string>('collaborationIds', JSON.stringify(query)))
+  const scopes = [...new Set(await editScopes(ids, command, params))].sort()
+  return scopes.length > 1 ? JSON.stringify(scopes) : (scopes[0] ?? null)
+}
+
+/**
+ * The SDK's lease store asks the host for one scope at a time and compares scopes as strings. An
+ * agent step's array asks for each of its scopes, each checked against the others' leases with
+ * the rule a hierarchical host applies (a container and what is in it, two objects by id), and
+ * gives back the ones it got when one is refused. Grants are counted, so a step on what this
+ * session's own edit holds keeps that edit's lease. Answers how to undo it.
+ */
+export function installTableLeases(host: HostConnection) {
+  const store = kitLeases(host)
+  const { acquire, release } = store
+  const held = new Map<string, { count: number; grant: Extract<LeaseOutcome, { granted: true }> }>()
+  let tail: Promise<unknown> = Promise.resolve()
+  const order = <T,>(work: () => Promise<T>) => {
+    const step = tail.then(work)
+    tail = step.then(() => {}, () => {})
+    return step
+  }
+  const drop = async (keys: string[]) => {
+    for (const key of keys) {
+      const item = held.get(key)
+      if (item && --item.count === 0) {
+        held.delete(key)
+        await release(key)
+      }
+    }
+  }
+  store.acquire = (scope, options) => order(async () => {
+    if (!scope) return acquire(scope, options)
+    const granted: string[] = []
+    let result: LeaseOutcome = { granted: true, lease: null }
+    try {
+      for (const key of parts(scope)) {
+        const other = store.list().find(lease => !lease.holder.self && intersects(key, lease.scope))
+        const mine = held.get(key)
+        result = other ? { granted: false, reason: 'held', holder: other.holder } : (mine?.grant ?? await acquire(key, options))
+        if (!result.granted) {
+          await drop(granted)
+          return result
+        }
+        if (mine) mine.count++
+        else held.set(key, { count: 1, grant: result })
+        granted.push(key)
+      }
+      return result
+    } catch (error) {
+      await drop(granted)
+      throw error
+    }
+  })
+  store.release = scope => order(() => drop(parts(scope)))
+  return () => {
+    store.acquire = acquire
+    store.release = release
+    void order(() => Promise.all([...held.keys()].map(key => release(key))))
+  }
+}
+
 function deferred<T>() {
   let resolve: (value: T) => void
   let reject: (reason: unknown) => void
@@ -62,43 +207,8 @@ export class TableCollaboration {
     return field[3] === 'long_text' ? [] : cellScopes(ids.table, record, field[1])
   }
 
-  async scopes(method: string, p: Params): Promise<string[]> {
-    if (method === 'edit.transact') {
-      const plans = await Promise.all((p.ops as Params[]).map(op => this.scopes(String(op.op), op)))
-      return plans.flat()
-    }
-    if (method === 'dashboard.set' || method === 'dashboard.delete') return [container('dashboard:' + p.dashboardId)]
-    if (method === 'file.runImport' || method === 'file.import') return ['*']
-    if (p.tableId == null || ['record.add','records.create','record.bulkCopy','file.importCsv','attachment.add'].includes(method)) return []
-    const ids = await this.ids({ tableId:p.tableId, recordIds:p.recordId == null ? (p.ids ?? []) : [p.recordId], viewIds:p.viewId == null ? [] : [p.viewId] })
-    const table = ids.table
-    if (!table) throw new Error('This table has been removed.')
-    const records = new Map(ids.records)
-    const field = ids.fields.find(([id]) => id === (p.fieldId ?? p.field_id))
-    const row = records.get(Number(p.recordId))
-    if (method === 'record.delete' && row) return definition(table,row)
-    if (method === 'records.delete' || method === 'record.bulkDelete') return ((p.rowKeys ?? p.row_keys) as string[]).flatMap(id => definition(table,id))
-    if (method === 'records.move') return [object(table,'record-order:' + table)]
-    if (method === 'fields.move' || method === 'field.add' || method === 'field.duplicate') return [object(table,'field-order:' + table)]
-    if (method.startsWith('field.') && field) {
-      const scopes = definition(table,field[1])
-      if (p.order != null) scopes.push(object(table,'field-order:' + table))
-      return scopes
-    }
-    if (method.startsWith('tableView.')) {
-      const view = new Map(ids.views).get(Number(p.viewId))
-      return [object(table,view ?? 'views:' + table)]
-    }
-    if (method.startsWith('table.')) return [container(table)]
-    if (method.startsWith('recordLink.') && row && field) return cellScopes(table,row,field[1])
-    const assignments = (record: string, values: unknown) => {
-      const keys = new Set(Object.keys((values ?? {}) as Params))
-      return ids.fields.filter(([, , name, type]) => keys.has(name) && type !== 'long_text').flatMap(([,key]) => cellScopes(table,record,key))
-    }
-    if (method === 'record.set' && row) return [...assignments(row,p.values), ...(p.order == null ? [] : [object(table,'record-order:' + table)])]
-    if (method === 'cells.set') return (p.records as {rowKey:string; values:Params}[]).flatMap(r => assignments(r.rowKey,r.values))
-    if (method === 'grid.clear') return ids.records.flatMap(([,record]) => assignments(record,p.values))
-    return []
+  scopes(method: string, p: Params): Promise<string[]> {
+    return editScopes(this.ids, method, p)
   }
 
   // Keep a gesture and its commit under the same grant. Multiple overlapping

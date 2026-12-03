@@ -79,8 +79,14 @@ field and view UUIDs.
 | Configure a view, including sorting, grouping, hiding fields or setting widths | `object(T,V)` | Through the view write. |
 | Manually reorder records | `object(T,record-order:T)` | Through the write to `Table.records`. |
 | Change or delete the table | `page(T)` | Through the table command. |
+| Write an AI field's results | The ordinary cell scopes of each record written | Through the write. |
 
 A cell's three memberships allow a host to exclude its table, record or field independently.
+An agent's `ai/run` step takes the scopes of the same operation, planned by the same code, before
+the step and until it ends; reads take none. Several scopes travel to the SDK's agent hook as one
+JSON array, which the editor's lease store requests one by one and checks against other sessions'
+leases with the container/object rule. A held scope refuses the step before anything is written,
+and the person is told the holder's name in the holder's colour.
 Moving a record leaves its identity intact. A view sort and filter only change the arrangement,
 so an editor keeps its cell grant. Table emits no axis moves. Hosts relay peer selection and
 caret data and lease holder names and colours. The SDK overlay uses grid geometry for peer marks

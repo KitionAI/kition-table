@@ -278,6 +278,8 @@ it("takes for an agent's step the leases the person's edit takes, refusing it wh
     const before = doc.version()
     expect(await agentStep('record.set', { tableId: '1', recordId: String(other.id), values: { title: 'string ids' } })).toMatchObject({ granted: false, holder: { name: 'Ada' } })
     expect(await agentStep('edit.transact', { ops: [{ op: 'cells.set', tableId: 1, records: [{ rowKey: other.row_key, values: { title: 'op' } }] }] })).toMatchObject({ granted: false })
+    // An AI field's results are written into cells, so they wait for the cell as a person's edit does.
+    expect(await agentStep('ai.apply', { tableId: 1, fieldId: title.id, results: [{ recordId: other.id, text: 'generated' }] })).toMatchObject({ granted: false, holder: { name: 'Ada' } })
     expect(doc.version()).toEqual(before)
     expect(await agentStep('record.set', { tableId: 1, recordId: other.id, values: { status: 'Done' } })).toMatchObject({ granted: true })
     // Sorting or filtering moves nothing in the data, so it waits for no cell.
