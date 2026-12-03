@@ -1,7 +1,7 @@
 // Export: the engine's bytes for each table, named after the document (and the table, in a document
 // of several), for the editor frame to write beside the document through the host.
 import { describe, expect, it } from 'vitest'
-import { decodeBase64, exportPath, exportTables, parseAnswer } from './exportFile'
+import { decodeBase64, exportPath, exportsSeveralFiles, exportTables, parseAnswer } from './exportFile'
 
 const CSV = btoa('Name,Score\r\nAda,10\r\n')
 
@@ -42,6 +42,13 @@ describe('exportFile', () => {
     const all = await exportTables(engine(calls), document, 'csv', [{ id: 1, title: 'Staff' }, { id: 2, title: 'Places' }], 2)
     expect(all.map((file) => file.name)).toEqual(['People - Staff.csv', 'People - Places.csv'])
     expect(calls.slice(2)).toEqual([['file.export', { format: 'csv', tableId: 1 }], ['file.export', { format: 'csv', tableId: 2 }]])
+  })
+
+  it('asks for a folder only when All tables writes more than one file', () => {
+    expect(exportsSeveralFiles('all', 2)).toBe(true)
+    expect(exportsSeveralFiles('all', 1)).toBe(false)
+    expect(exportsSeveralFiles('table', 3)).toBe(false)
+    expect(exportsSeveralFiles(undefined, 3)).toBe(false)
   })
 
   it('stops before reading another table when the frame cancels the export', async () => {

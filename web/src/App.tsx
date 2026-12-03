@@ -15,7 +15,7 @@ import { tableFromFiles, type FromFilesTitles } from './fromFiles'
 import type { FromFilesRun } from './TableFromFilesDialog'
 import { CATALOGS } from './strings'
 import { aiUnavailable, kitTableHost, type HostMessages } from './tableHost'
-import { exportBaseName, exportTables, type TableExportFormat } from './exportFile'
+import { exportBaseName, exportsSeveralFiles, exportTables, type TableExportFormat } from './exportFile'
 import manifest from '../../kit.json'
 import { TableActions, TableBar, TableBarDialogs, TableTabs } from './TableTabs'
 import { resolveShown, shownOfView, type Shown } from './shown'
@@ -180,6 +180,8 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
       ],
       defaultScope: shownTable ? 'table' : 'all',
       baseName: (_, scope) => exportBaseName(host.init.document.path, host.init.document.name, scope === 'table' && tables.length > 1 ? shownTable?.title : null),
+      // All tables of several writes one file a table: Choose… asks the host for a folder.
+      multipleFiles: (_, scope) => exportsSeveralFiles(scope, tables.length),
       // The table comes from the scope, not from a field.
       fields: { tableId: null },
       run: (params, { signal }) => {

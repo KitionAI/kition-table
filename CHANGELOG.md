@@ -4,6 +4,9 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- On SDK stage.19 and Tessera stage.25, Choose… in the export dialog asks for a folder when All
+  tables writes more than one file; exporting one table still asks for a file.
+
 - The shared export dialog on SDK stage.18 and Tessera stage.24 lets you name a CSV or Markdown
   export. When you export all tables, each file keeps its table name after the stem you enter.
 

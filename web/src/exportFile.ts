@@ -48,6 +48,14 @@ export function parseAnswer(text: string | null, format: TableExportFormat): Exp
   return answer as ExportAnswer
 }
 
+/**
+ * Whether the export dialog's scope writes more than one file (one a table): "All tables" in a
+ * document of several. The frame's Choose… then asks the host for a folder, not a file.
+ */
+export function exportsSeveralFiles(scope: string | undefined, documentTables: number): boolean {
+  return scope === 'all' && documentTables > 1
+}
+
 /** One file an export made, as the editor frame's export writes it beside the document. */
 export type TableExportFile = { name: string; bytes: Uint8Array; mime: string }
 
