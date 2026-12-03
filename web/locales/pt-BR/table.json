@@ -151,7 +151,10 @@
     "removeGroup": "Remover agrupamento",
     "addAnotherGroup": "Adicionar outro agrupamento",
     "viewName": "Nome da visualização",
-    "renameTablePrompt": "Renomear"
+    "renameTablePrompt": "Renomear",
+    "fields": "Campos",
+    "freeze": "Congelar",
+    "switchView": "Trocar visualização"
   },
   "header": {
     "addView": "Adicionar visualização",
@@ -173,7 +176,8 @@
     "deleteCount": "Excluir {{count}}",
     "searchRecords": "Pesquisar registros",
     "scrollToolsStart": "Rolar as ferramentas para a esquerda",
-    "scrollToolsEnd": "Rolar as ferramentas para a direita"
+    "scrollToolsEnd": "Rolar as ferramentas para a direita",
+    "newRecord": "Novo registro"
   },
   "views": {
     "dragCard": "Arrastar cartão",
@@ -651,6 +655,7 @@
       },
       "errors": {
         "noFiles": "Escolha pelo menos um arquivo.",
+        "attachmentsUnavailable": "Não é possível adicionar arquivos aqui: este aplicativo não guarda anexos.",
         "tooManyFiles": "No máximo {{max}} arquivos de uma vez.",
         "fileTooLarge": "“{{name}}” tem mais de {{max}} MB.",
         "filesTooLarge": "Os arquivos juntos têm mais de {{max}} MB.",
@@ -681,7 +686,8 @@
     "exportAllTables": "Todas as tabelas",
     "aiUnavailable": "A IA não está configurada",
     "aiSetUp": "Configurar a IA",
-    "settingsFailed": "Não foi possível abrir as configurações"
+    "settingsFailed": "Não foi possível abrir as configurações",
+    "attachmentsUnavailable": "Não é possível adicionar arquivos aqui: este aplicativo não guarda anexos"
   },
   "values": {
     "yes": "Sim",
@@ -718,5 +724,43 @@
       "recordList": "Registros",
       "liveRecords": "Registros ao vivo de {{table}}"
     }
+  },
+  "menus": {
+    "edit": "Editar",
+    "insert": "Inserir",
+    "view": "Exibir",
+    "undo": "Desfazer",
+    "redo": "Refazer",
+    "duplicateRecords": "Duplicar registros selecionados",
+    "deleteRecords": "Excluir registros selecionados",
+    "searchRecords": "Pesquisar registros",
+    "newRecord": "Novo registro",
+    "newField": "Novo campo",
+    "newView": "Nova visualização",
+    "newTable": "Nova tabela…",
+    "newDashboard": "Novo painel",
+    "rowHeight": "Altura da linha",
+    "fields": "Campos…",
+    "filter": "Filtrar…",
+    "sort": "Ordenar…",
+    "group": "Agrupar…",
+    "freeze": "Congelar colunas…",
+    "sidebar": "Tabelas e painéis"
+  },
+  "sidebar": {
+    "label": "Tabelas e painéis",
+    "tables": "Tabelas",
+    "dashboards": "Painéis",
+    "newTable": "Nova tabela",
+    "hide": "Ocultar tabelas e painéis",
+    "show": "Mostrar tabelas e painéis",
+    "moreFor": "Mais para {{title}}",
+    "rename": "Renomear tabela",
+    "delete": "Excluir tabela",
+    "keepOne": "Um arquivo mantém pelo menos uma tabela",
+    "tableName": "Nome da tabela",
+    "renameFailed": "Não foi possível renomear a tabela",
+    "deleteFailed": "Não foi possível excluir a tabela",
+    "dashboardFailed": "Não foi possível criar o painel"
   }
 }

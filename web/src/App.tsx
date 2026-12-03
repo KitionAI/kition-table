@@ -3,8 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { I18nextProvider } from 'react-i18next'
 import type { i18n } from 'i18next'
 import { StringsProvider } from '@kition/tessera/ui'
-import { ConfirmProvider, EditorFrame, KitEditorProvider, createKitStrings, fileTab, listCheckpoints, readCheckpoint, useKitEditorState, useKitSession, type ExportOptions, type HostConnection } from '@kition/sdk/editor'
-import { TableDataSourceProvider, TableHostProvider } from './editor'
+import { ConfirmProvider, EditorFrame, HistoryButtons, KitEditorProvider, createKitStrings, listCheckpoints, readCheckpoint, useKitEditorState, useKitSession, type ExportOptions, type HostConnection } from '@kition/sdk/editor'
+import { TableDataSourceProvider, TableEditorCommandsProvider, TableHostProvider, useTableEditorCommandsStore } from './editor'
 import { TableEditor } from './editor/TableEditor'
 import { DashboardEditor } from './editor/DashboardEditor'
 import { createWorkerTableDataSource, toBase64 } from './dataSource'
@@ -17,7 +17,8 @@ import { CATALOGS } from './strings'
 import { aiUnavailable, kitTableHost, type HostMessages } from './tableHost'
 import { exportBaseName, exportsSeveralFiles, exportTables, type TableExportFormat } from './exportFile'
 import manifest from '../../kit.json'
-import { TableActions, TableBar, TableBarDialogs, TableTabs } from './TableTabs'
+import { TableActions, TableBar, TableBarDialogs, TableMenus, TableSidebar, TableToolbarStart } from './TableTabs'
+import { tablePhrases } from './menus'
 import { resolveShown, shownOfView, type Shown } from './shown'
 
 /** Undo and Redo keys belong to the table editor, which applies what they change; the shell's buttons still run them. */
@@ -50,7 +51,11 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
   const engine = useMemo(engineManifest, [])
   useEffect(() => installTableLeases(host), [host])
   const session = useKitSession(host, engine, describe, SESSION)
-  const editor = useKitEditorState(session, host, t, 'table')
+  // The menus' English labels in the editor's language (their rows and the engine's Undo and Redo).
+  const phrase = useMemo(() => tablePhrases(i18n.getFixedT(null, 'table')), [i18n])
+  const editor = useKitEditorState(session, host, t, 'table', phrase)
+  // The table editor shown publishes what the frame's menus run on it.
+  const commands = useTableEditorCommandsStore()
   const path = host.init.document.path
   const readOnly = host.readOnly === true || session.state?.readOnly != null
 
@@ -102,8 +107,10 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
             return read.reverse()
           },
         },
+        // Attachments are assets the host keeps; a host that keeps none refuses them with this notice.
+        { host, unavailable: i18n.getFixedT(null, 'table')('kit.attachmentsUnavailable') },
       ),
-    [path, fontListeners, host],
+    [path, fontListeners, host, i18n],
   )
   // The document opened again from its file (the file changed on disk, Load the new version) is
   // a new engine: the editor reads it again.
@@ -163,8 +170,7 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
   )
   const shown = resolveShown(chosen, tables, dashboards)
 
-  // Export (KitCommon CM-F): the frame's export dialog (File ▸ Export…, the top bar's export
-  // button, Mod+Shift+E) with the formats of kit.json `exports`, for the table shown or every
+  // Export (KitCommon CM-F): the frame's export dialog (File ▸ Export…, Mod+Shift+E) with the formats of kit.json `exports`, for the table shown or every
   // table; the engine answers each table's file (`file.export`), named after the document (and the
   // table, in a document of several), and the frame writes the files beside the document through
   // the host and says what it wrote.
@@ -207,14 +213,19 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
         <TableDataSourceProvider value={source}>
           <TableHostProvider value={tableHost}>
             <KitEditorProvider editor={editor}>
-              <TableBar tables={tables} dashboards={dashboards} shown={shown} onSelect={setChosen} source={source} readOnly={readOnly} documentPath={path} fromFiles={fromFiles}>
-              {/* The tables and dashboards come first in the frame's top bar (the host's tab names the
-                  document), and the bar's actions (the File menu first) before the frame's own. */}
+              <TableBar tables={tables} dashboards={dashboards} shown={shown} onSelect={setChosen} source={source} readOnly={readOnly} documentPath={path} fromFiles={fromFiles} commands={commands}>
+              {/* The frame's top bar is every kit's: the menus on the left (File, Edit, Insert, View),
+                  the frame's own at its right end (the host's tab names the document). The tables and
+                  dashboards are a sidebar on the left; Undo and Redo lead the editor's toolbar. */}
+              <TableMenus>
+              {(tabs) => (
               <EditorFrame
-                tabs={[fileTab(editor, { own: [] })]}
+                tabs={tabs}
+                barHistory={false}
+                autosave
                 ownKeys={manifest.ui.keys}
-                title={session.doc ? <TableTabs /> : null}
                 actions={session.doc ? <TableActions /> : null}
+                sidebar={session.doc ? <TableSidebar /> : null}
                 hiddenCommands={editorKeys}
                 exportOptions={exportOptions}
                 status={<span ref={setStatusSlot} className="table-kit-status" data-testid="table-status" />}
@@ -225,7 +236,9 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
                   {session.doc && shown?.kind === 'dashboard' ? (
                     <DashboardEditor readOnly={readOnly} key={shown.id} dashboardId={shown.id} documentPath={path} />
                   ) : session.doc ? (
-                    <TableEditor documentPath={path} markerContent="" pinnedTableId={shown?.kind === 'table' ? shown.id : undefined} readOnly={readOnly} statusSlot={statusSlot} />
+                    <TableEditorCommandsProvider store={commands}>
+                      <TableEditor documentPath={path} markerContent="" pinnedTableId={shown?.kind === 'table' ? shown.id : undefined} readOnly={readOnly} statusSlot={statusSlot} toolbarStart={<TableToolbarStart history={<HistoryButtons />} />} />
+                    </TableEditorCommandsProvider>
                   ) : session.failure ? (
                     <div className="kui-message" data-testid="table-failed">
                       {t('openFailed')}: {session.failure}
@@ -235,6 +248,8 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
                   )}
                 </div>
               </EditorFrame>
+              )}
+              </TableMenus>
               </TableBar>
             </KitEditorProvider>
           </TableHostProvider>

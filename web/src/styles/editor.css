@@ -58,39 +58,73 @@
     @apply relative flex h-full min-w-0 flex-1 flex-col bg-card px-1.5 py-0 dark:bg-background;
   }
 
-  /* The editor's one row above the view (TableEditorToolbar), a toolbar's height: the views on the
-     left, taking the room the tools leave (at least 8rem; their tabs scroll), and the view's tools
-     and the search on the right. The row is the container the narrow rules below measure. */
+  /* The editor's one row above the view (TableEditorToolbar), a toolbar's height and left-aligned
+     however wide it is: Undo and Redo, the view's drop-down and its add button, New record and the
+     view's settings, then a spacer, and the search alone at the far right. 4 px between controls,
+     1 x 18 px hairlines between groups, 13 px text. The row is the container the narrow rules below
+     measure. */
   .data-inline-topbar {
-    @apply relative z-20 flex h-11 shrink-0 items-center gap-2 overflow-visible border-b border-border px-3 dark:border-border;
+    @apply relative z-20 flex h-10 shrink-0 items-center overflow-visible border-b border-border px-2 dark:border-border;
+    gap: 4px;
+    font-size: 13px;
     container-type: inline-size;
   }
 
+  .data-inline-toolbar-start {
+    @apply flex shrink-0 items-center;
+    gap: 4px;
+  }
+
+  .data-inline-toolbar-start:empty {
+    display: none;
+  }
+
+  .data-inline-toolbar-start::after,
+  .data-inline-toolbar-sep {
+    content: '';
+    flex: none;
+    width: 1px;
+    height: 18px;
+    margin: 0 4px;
+    background: var(--border);
+  }
+
+  .data-inline-toolbar-gap {
+    flex: none;
+    width: 4px;
+  }
+
+  .data-inline-toolbar-spacer {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
   .data-inline-header-left {
-    @apply flex min-w-32 flex-1 basis-0 items-center gap-2;
+    @apply flex min-w-0 shrink-0 items-center;
+    gap: 2px;
+  }
+
+  .data-inline-view-switcher-label {
+    @apply min-w-0 truncate;
+  }
+
+  .data-inline-view-switcher-chevron {
+    @apply shrink-0 text-muted-foreground;
+  }
+
+  .data-inline-view-rename {
+    @apply h-7 w-40 rounded-md border border-input bg-background px-2 text-foreground outline-none focus:border-ring;
+    font-size: 13px;
+  }
+
+  .data-inline-add-view {
+    @apply relative shrink-0;
   }
 
   /* The search shrinks (to 7rem) before the tools start to scroll. */
   .data-inline-topbar .data-inline-search {
     @apply w-56 min-w-28;
     flex: 0 10 auto;
-  }
-
-  /* The views' tab row (Tessera's Tabs, navigation, 2xs): it shrinks and scrolls before the add-view button goes. */
-  .data-inline-view-tabs.kui-tabs {
-    @apply min-w-0 shrink;
-  }
-
-  .data-inline-view-tabs .kui-tabs-list {
-    scrollbar-width: none;
-  }
-
-  .data-inline-view-tabs .kui-tabs-list::-webkit-scrollbar {
-    display: none;
-  }
-
-  .data-inline-add-view {
-    @apply relative shrink-0;
   }
 
   /* The view's tools (Tessera's OverflowStrip): as wide as they are, and when the row has no room
@@ -107,7 +141,8 @@
   }
 
   .data-inline-property-tools {
-    @apply flex items-center gap-1 overflow-x-auto;
+    @apply flex items-center overflow-x-auto;
+    gap: 4px;
     scrollbar-width: none;
   }
 
@@ -115,26 +150,44 @@
     display: none;
   }
 
-  /* A narrow row (a kit pane beside a host's sidebar) shows the tools as icons, named by their
-     title and aria-label, so the views, the tools and "Search records" share the row. */
-  @container (max-width: 1100px) {
-    .data-inline-toolbar-group-label {
-      display: none;
-    }
+  /* A row without room for the labels (measured: useToolbarFit sets data-compact) shows the
+     settings as icons, named by their title and aria-label; with less room, New record too. Nothing
+     wraps, and nothing is cut while a step is left. */
+  [data-compact='1'] .data-inline-toolbar-group-label,
+  [data-compact='2'] .data-inline-toolbar-group-label,
+  [data-compact='3'] .data-inline-toolbar-group-label,
+  [data-compact='2'] .data-inline-add-record-label,
+  [data-compact='3'] .data-inline-add-record-label {
+    display: none;
   }
 
-  /* The toolbar's panel buttons (ToolbarPopover) are Tessera ghost Buttons; app.css draws the
-     ones whose setting is in use in the primary tint. */
-  .data-inline-toolbar-group {
-    @apply text-foreground transition-colors dark:text-muted-foreground;
+  /* The last step: the search as its icon, as wide as before while it has the focus or a query. */
+  [data-compact='3'] .data-inline-search:not(:focus-within):not(:has(input:not(:placeholder-shown))) {
+    width: 28px;
+    min-width: 28px;
+    flex: none;
+    padding-inline: 0;
+    cursor: pointer;
   }
 
-  .data-inline-toolbar-group.is-active {
-    @apply shadow-sm ring-1 ring-black/5 dark:ring-white/10;
+  [data-compact='3'] .data-inline-search:not(:focus-within):not(:has(input:not(:placeholder-shown))) input::placeholder {
+    color: transparent;
   }
 
   .data-inline-toolbar-group.is-open {
     @apply ring-2 ring-ring/20;
+  }
+
+  .data-inline-toolbar-badge {
+    @apply inline-flex shrink-0 items-center justify-center rounded-full;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1;
   }
 
   .data-inline-toolbar-group span {
@@ -334,21 +387,9 @@
     @apply mt-2 w-full justify-start;
   }
 
-  .data-inline-property-divider {
-    @apply mx-1 h-5 w-px shrink-0 bg-border;
-  }
-
-  .data-inline-add-record-button {
-
-    @apply h-8 shrink-0 gap-2 rounded-md px-3 text-sm shadow-none;
-  }
-
   .data-inline-danger-button {
-    @apply h-8 shrink-0 gap-2 rounded-md border-transparent bg-transparent px-2 text-sm shadow-none hover:bg-muted dark:hover:bg-muted;
-  }
-
-  .data-inline-toolbar-divider {
-    @apply mx-1 hidden h-5 w-px shrink-0 bg-border sm:block;
+    @apply h-7 shrink-0 gap-1.5 rounded-md border-transparent bg-transparent px-2 shadow-none hover:bg-muted dark:hover:bg-muted;
+    font-size: 13px;
   }
 
   .data-inline-grid-canvas {

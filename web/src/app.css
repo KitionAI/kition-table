@@ -6,48 +6,206 @@ body,
   margin: 0;
 }
 
-/* The frame's top bar: the document's tables and dashboards (the title slot, which takes the bar's
-   free width here; the host's tab names the document), then the frame's File menu and the actions. */
-.kui-frame-top > .kui-frame-title:has(> .table-kit-tab-strip) {
-  flex: 1 1 auto;
-  min-width: 0;
-  max-width: none;
-  font-weight: inherit;
-}
-
-.kui-frame-title:has(> .table-kit-tab-strip) ~ .kui-menu-nav {
+/* The tables and dashboards: a narrow panel left of the records (the frame's sidebar), on the soft
+   surface with a hairline; 28 px rows of 13 px text, the one shown in the soft primary tint. Hidden,
+   it is a thin strip holding the button that shows it again. */
+.table-kit-sidebar {
+  display: flex;
   flex: none;
+  flex-direction: column;
+  width: 200px;
+  min-height: 0;
+  overflow: hidden;
+  border-right: 1px solid var(--border);
+  background: var(--surface-soft);
+  font-size: 13px;
 }
 
-/* Tessera's Tabs (navigation): the tables and dashboards scroll in the space they have. A
-   dashboard's icon stands before its name. */
-.table-kit-tab-strip.kui-tabs {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.table-kit-tab-strip .kui-tabs-list > * {
-  flex: none;
-}
-
-.table-kit-tab-strip .kui-tabs-tab {
+.table-kit-sidebar-head-actions {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  max-width: 24ch;
+  gap: 2px;
 }
 
-.table-kit-tab-strip .kui-tabs-tab > span {
+/* With the panel hidden: the table shown, as a menu of every table and dashboard, first in the
+   records toolbar after the button that shows the panel again. */
+.table-kit-switcher {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  max-width: 16rem;
+  height: 28px;
+  padding: 0 6px 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.table-kit-switcher:hover,
+.table-kit-switcher[aria-expanded='true'] {
+  background: var(--muted);
+}
+
+.table-kit-switcher .table-kit-sidebar-name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.table-kit-tab-actions {
-  display: inline-flex;
+.table-kit-switcher-chevron {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--muted-foreground);
+}
+
+.table-kit-sidebar-list {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 0;
+  padding: 0 8px 8px;
+  overflow-y: auto;
+}
+
+.table-kit-sidebar-head {
+  display: flex;
   flex: none;
   align-items: center;
-  gap: 6px;
+  justify-content: space-between;
+  height: 28px;
+  padding: 0 8px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.table-kit-sidebar > .table-kit-sidebar-head {
+  margin: 6px 8px 0;
+  padding-right: 2px;
+}
+
+.table-kit-sidebar-list > .table-kit-sidebar-head {
+  margin-top: 8px;
+}
+
+.table-kit-sidebar-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 6px;
+}
+
+.table-kit-sidebar-row {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.table-kit-sidebar-item:hover {
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+}
+
+.table-kit-sidebar-add:hover {
+  background: color-mix(in srgb, var(--foreground) 5%, var(--surface-soft));
+}
+
+.table-kit-sidebar-item:hover > .table-kit-sidebar-row,
+.table-kit-sidebar-add:hover {
+  color: var(--foreground);
+}
+
+.table-kit-sidebar-row:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.table-kit-sidebar-item[data-selected],
+.table-kit-sidebar-item[data-selected]:hover {
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
+.dark .table-kit-sidebar-item[data-selected],
+.dark .table-kit-sidebar-item[data-selected]:hover {
+  background: color-mix(in srgb, var(--primary) 20%, transparent);
+}
+
+.table-kit-sidebar-item[data-selected] > .table-kit-sidebar-row {
+  color: var(--primary);
+  font-weight: 500;
+}
+
+.table-kit-sidebar-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.table-kit-sidebar-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A table's ⋯: on the row shown, and on any row under the pointer or with the keyboard in it. */
+.table-kit-sidebar-item > .kui-icon-button.table-kit-sidebar-more {
+  flex: none;
+  margin-right: 4px;
+  opacity: 0;
+}
+
+.table-kit-sidebar-item[data-selected] > .table-kit-sidebar-more,
+.table-kit-sidebar-item:hover > .table-kit-sidebar-more,
+.table-kit-sidebar-item:focus-within > .table-kit-sidebar-more,
+.table-kit-sidebar-more[aria-expanded='true'] {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .table-kit-sidebar-item > .kui-icon-button.table-kit-sidebar-more {
+    opacity: 1;
+  }
+}
+
+.table-kit-sidebar-add {
+  position: sticky;
+  bottom: 0;
+  flex: none;
+  /* New table stays in view at the list's end when the tables scroll. */
+  background: var(--surface-soft);
+  color: var(--muted-foreground);
+}
+
+.table-kit-sidebar-rename {
+  height: 28px;
+  min-width: 0;
+  padding: 0 8px;
+  border: 1px solid var(--ring);
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  outline: none;
 }
 
 /* The frame's status bar: the editor's footer (the record count, the sums, the selection or a hint)
@@ -81,75 +239,83 @@ body,
 /* Tessera's controls inside the editor. Its stylesheet comes after the editor's, so the editor's
    adjustments to them live here, after both. */
 
-/* The views' tabs (Tessera's Tabs): a view's icon before its name; the open view (its tab and its
-   menu button, one box) in the primary tint, as the toolbar's settings in use are. */
-.data-inline-view-tabs .kui-tabs-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 22ch;
+/* The editor's toolbar (editor.css lays it out); Tessera's stylesheet comes after the editor's, so
+   the sizes of its controls in the toolbar are set here. Undo and Redo (the frame's HistoryButtons) at the toolbar's 28 px. */
+.data-inline-toolbar-start .kui-icon-button {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
 }
 
-.data-inline-view-tabs .kui-tabs-tab > span {
+/* The view's drop-down: its icon, its name (cut short when long) and a chevron. */
+.kui-button.data-inline-view-switcher {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  color: var(--foreground);
+  height: 28px;
+  max-width: 16rem;
+  gap: 6px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
 }
 
-.data-inline-view-tabs[data-size] .kui-tabs-item.data-inline-view-tab.is-active {
-  border-color: color-mix(in srgb, var(--primary) 20%, transparent);
-  background: color-mix(in srgb, var(--primary) 10%, transparent);
-  color: var(--primary);
+.data-inline-add-view .kui-icon-button {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
 }
 
-.dark .data-inline-view-tabs[data-size] .kui-tabs-item.data-inline-view-tab.is-active {
-  border-color: color-mix(in srgb, var(--primary) 30%, transparent);
-  background: color-mix(in srgb, var(--primary) 20%, transparent);
+/* The toolbar's panel buttons (ToolbarPopover): uniform 28 px ghost buttons, a muted icon and
+   label, 6 px corners; the ones whose setting is in use are in the soft primary tint (below),
+   with their count badge (editor.css). */
+.kui-button.data-inline-toolbar-group {
+  color: var(--muted-foreground);
+  height: 28px;
+  gap: 6px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
 }
 
-.data-inline-view-tabs .kui-tabs-item.data-inline-view-tab.is-active > .kui-tabs-tab {
-  color: inherit;
+.kui-button.data-inline-toolbar-group:hover:not(:disabled) {
+  color: var(--foreground);
 }
 
-/* The toolbar's panel buttons (ToolbarPopover) are Tessera ghost Buttons, at most 220 px wide (a
-   long filter label truncates). One whose setting is in use (a sort, a group, frozen columns) and
-   the gallery's cover button are drawn in the primary tint, over Tessera's ghost look. */
+/* New record: the toolbar's one filled button, at its 28 px. */
+.kui-button.data-inline-add-record-button {
+  flex-shrink: 0;
+  box-shadow: none;
+  height: 28px;
+  gap: 4px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* The toolbar's panel buttons (ToolbarPopover) are Tessera ghost Buttons, at most 220 px wide. One
+   whose setting is in use (a filter, a sort, a group, hidden fields, frozen columns, a gallery's
+   cover) is drawn in the soft primary tint, with its count badge (editor.css). */
 .kui-button.data-inline-toolbar-group {
   flex-shrink: 0;
   max-width: 220px;
 }
 
-.kui-button.data-inline-toolbar-group:is(.data-inline-toolbar-group--sort, .data-inline-toolbar-group--group, .data-inline-toolbar-group--freeze).is-active,
-.kui-button.data-inline-toolbar-group.data-inline-toolbar-group--cover {
+.kui-button.data-inline-toolbar-group.is-active {
   background: color-mix(in srgb, var(--primary) 10%, transparent);
   color: var(--primary);
 }
 
-.kui-button.data-inline-toolbar-group:is(.data-inline-toolbar-group--sort, .data-inline-toolbar-group--group, .data-inline-toolbar-group--freeze).is-active:hover:not(:disabled),
-.kui-button.data-inline-toolbar-group.data-inline-toolbar-group--cover:hover:not(:disabled) {
+.kui-button.data-inline-toolbar-group.is-active:hover:not(:disabled) {
   background: color-mix(in srgb, var(--primary) 15%, transparent);
+  color: var(--primary);
 }
 
-.dark .kui-button.data-inline-toolbar-group:is(.data-inline-toolbar-group--sort, .data-inline-toolbar-group--group, .data-inline-toolbar-group--freeze).is-active,
-.dark .kui-button.data-inline-toolbar-group.data-inline-toolbar-group--cover,
-.dark .kui-button.data-inline-toolbar-group:is(.data-inline-toolbar-group--sort, .data-inline-toolbar-group--group, .data-inline-toolbar-group--freeze).is-active:hover:not(:disabled),
-.dark .kui-button.data-inline-toolbar-group.data-inline-toolbar-group--cover:hover:not(:disabled) {
+.dark .kui-button.data-inline-toolbar-group.is-active,
+.dark .kui-button.data-inline-toolbar-group.is-active:hover:not(:disabled) {
   background: color-mix(in srgb, var(--primary) 20%, transparent);
-}
-
-.kui-button.data-inline-toolbar-group.data-inline-toolbar-group--cover {
-  border-color: color-mix(in srgb, var(--primary) 20%, transparent);
-}
-
-.dark .kui-button.data-inline-toolbar-group.data-inline-toolbar-group--cover {
-  border-color: color-mix(in srgb, var(--primary) 30%, transparent);
-}
-
-/* In a narrow row the buttons show their icons alone (editor.css), as compact as icon buttons. */
-@container (max-width: 1100px) {
-  .kui-button.data-inline-toolbar-group {
-    padding: 0 8px;
-  }
 }
 
 /* The attachment preview: a Tessera Modal over the whole window, a dark viewer whatever the skin

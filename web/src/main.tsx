@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import { connectHost, createKitStrings } from '@kition/sdk/editor'
+import { connectHost, createKitStrings, defineKitUi } from '@kition/sdk/editor'
 // The editor's stylesheet first (its theme variables, Tailwind, and the `.data-*` classes), then
 // @kition/sdk/editor's, so the shell keeps its own look over Tailwind's reset.
 import './styles/index.css'
@@ -10,6 +10,21 @@ import { CAPABILITIES } from './capabilities'
 import { createTableI18n } from './i18n'
 import { CATALOGS } from './strings'
 import manifest from '../../kit.json'
+import { DECLARED_MENUS } from './TableTabs'
+
+/**
+ * Every element this editor draws besides engine commands (Kit UI protocol section 9): its menus
+ * (the File menu's own row among them; the File menu is kit-editor's `fileTab`) and the sidebar of
+ * tables and dashboards.
+ */
+const KIT_UI = defineKitUi({
+  menus: DECLARED_MENUS,
+  tools: [],
+  panels: [{ id: 'panel:tables', label: 'tables' }],
+  tabs: [],
+  groups: [],
+  controls: [],
+})
 
 const root = createRoot(document.getElementById('root')!)
 
@@ -25,6 +40,7 @@ void connectHost({
   id: manifest.id,
   version: manifest.version,
   capabilities: CAPABILITIES,
+  ui: KIT_UI,
   brand: manifest.ui.brand,
   exports: manifest.exports,
   exportData: manifest.agent.export.data,

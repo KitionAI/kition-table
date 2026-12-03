@@ -10,6 +10,7 @@ import { engineAIRun } from './aiFields'
 import { createWorkerTableDataSource, type EngineTableDataSource, type TableEngineAccess } from './dataSource'
 import { tableFromFiles } from './fromFiles'
 import type { GenerateParams, GenerateResult, HostServices } from './hostRequests'
+import { memoryAssetHost } from './test/assetHost'
 
 type Doc = { execute(command: string, params: string): string; save(): Uint8Array; readonly revision: bigint | number; free(): void }
 type DocClass = { create(name: string, width: number, height: number): Doc }
@@ -35,7 +36,7 @@ function sourceOf(doc: Doc, refuse: (method: string, nth: number) => boolean = (
     invoke: async <T,>(name: string) => (doc as unknown as Record<string, () => T>)[name]!.call(doc),
     revision: () => Number(doc.revision),
   }
-  return createWorkerTableDataSource(access, 'Receipts.ktable')
+  return createWorkerTableDataSource(access, 'Receipts.ktable', {}, memoryAssetHost().assets)
 }
 
 const call = <T,>(doc: Doc, method: string, params: Record<string, unknown> = {}) => (JSON.parse(doc.execute(method, JSON.stringify(params))) as { result: T }).result

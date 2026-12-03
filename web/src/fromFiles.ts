@@ -1,4 +1,4 @@
-import { toBase64, type EngineTableDataSource } from './dataSource'
+import type { EngineTableDataSource } from './dataSource'
 import type { HostServices } from './hostRequests'
 import enUS from '../locales/en-US/table.json'
 
@@ -24,13 +24,15 @@ import enUS from '../locales/en-US/table.json'
  * `system:aifield`, outside the undo history, as every AI field run is. Every file is read before
  * anything is written; after a failure or a cancel the new table is deleted again as
  * `system:fromfiles`, so the document holds what it held before and Undo finds no step of the run
- * (the engine passes over a step whose objects are gone). The files' blobs stay in the file: the
- * engine stores blobs outside the document and has no way to release one (`blobs.rs`).
+ * (the engine passes over a step whose objects are gone). The files stay in the host's asset store
+ * (`kition-asset:` values): the document never held them, and the host releases what nothing
+ * names. A host that keeps no assets cannot take the files: the run is refused before anything is
+ * asked or made.
  */
 
 /** At most this many files in one run. */
 export const MAX_FILES = 50
-/** At most this many bytes a file: the engine's largest blob (`blobs::MAX_BLOB_BYTES`). */
+/** At most this many bytes a file. */
 export const MAX_FILE_BYTES = 50 << 20
 /** At most this many bytes of all files of one run: every file is read before anything is written. */
 export const MAX_TOTAL_BYTES = 100 << 20
@@ -606,6 +608,7 @@ export async function tableFromFiles(options: FromFilesOptions): Promise<FromFil
   const { source, files, onProgress, signal, runField } = options
   const titles = options.titles ?? EN_TITLES
   if (!files.length) throw new FromFilesError('noFiles', 'Choose at least one file')
+  if (source.attachmentsUnavailable() != null) throw new FromFilesError('attachmentsUnavailable', 'This app keeps no attachments')
   if (files.length > MAX_FILES) throw new FromFilesError('tooManyFiles', `At most ${MAX_FILES} files at once`, { max: MAX_FILES })
   const large = files.find((file) => file.size > MAX_FILE_BYTES)
   if (large) throw new FromFilesError('fileTooLarge', `${large.name} is larger than ${MAX_FILE_BYTES >> 20} MB`, { name: large.name, max: MAX_FILE_BYTES >> 20 })
@@ -632,13 +635,8 @@ export async function tableFromFiles(options: FromFilesOptions): Promise<FromFil
     const recordIds: number[] = []
     for (const [index, file] of files.entries()) {
       canceled(signal)
-      // Held in the file as a blob, like an attachment put in a cell.
-      const attachment = await source.command<unknown>('attachment.add', {
-        tableId: table.id,
-        name: file.name,
-        mimeType: file.type || 'application/octet-stream',
-        data: toBase64(bytes[index]),
-      })
+      // Kept in the host's asset store, like an attachment put in a cell.
+      const attachment = await source.addAttachment({ name: file.name, mimeType: file.type || 'application/octet-stream', bytes: bytes[index] })
       const values: Record<string, unknown> = {}
       if (primary) values[primary] = file.name
       if (attachmentField) values[attachmentField] = [attachment]

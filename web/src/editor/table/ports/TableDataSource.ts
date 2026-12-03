@@ -160,9 +160,10 @@ export interface TableDataSource {
     upsert(params: DocumentParams & { dashboardId: string } & DataDashboard): Promise<DataDashboard>
   }
   /**
-   * Attachments held in the document as blobs (`kition-blob:<sha256>` URLs): `read` answers a
-   * blob's bytes, `put` stores a file's bytes and answers the attachment value naming them.
-   * Optional: without it, blob attachments show by name only and uploads need the host.
+   * Attachments, assets the host keeps (`kition-asset:<sha256>` URLs, `lib/assetAttachments`):
+   * `read` answers an asset's bytes, `put` keeps a file's bytes in the host's store and answers the
+   * attachment value naming them (it refuses when the host keeps no assets). Optional: without
+   * it, attachments show by name only and uploads need the host.
    */
   attachments?: {
     read(params: DocumentParams & { hash: string }): Promise<{ data: Uint8Array; mimeType: string; name: string }>

@@ -57,7 +57,9 @@ export function FilterPopover({
       menuClassName="data-inline-toolbar-menu--filter"
       active={active}
       icon={<Filter className="size-4" />}
-      label={label}
+      label={t('filter.filter')}
+      title={label}
+      badge={active ? countFilterConditions(value) : 0}
       testId="ktable-toolbar-filter"
       menuTestId="ktable-toolbar-filter-menu"
     >

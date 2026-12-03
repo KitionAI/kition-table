@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { thumbnail } from '../canvas/engineSource'
-import { blobHashOfURL } from '../lib/blobAttachments'
+import { assetHashOfURL } from '../lib/assetAttachments'
 import { useTableDataSource } from '../ports/TableDataSource'
 import { resolveTableFileURL, useTableHost } from '../ports/TableHost'
 
@@ -8,7 +8,7 @@ import { resolveTableFileURL, useTableHost } from '../ports/TableHost'
 const COVER = 768
 
 /**
- * A gallery card's cover picture. A picture the document holds (a blob, or a `data:` url) is decoded as the grid
+ * A gallery card's cover picture. A picture the host keeps (an asset) or a `data:` url is decoded as the grid
  * decodes its thumbnails (`thumbnail`: the browser's decoder, else the engine's `gridPicture`), so a GIF shows its
  * first frame and an SVG or a HEIC shows in every browser, as in the grid and the headless picture; it is drawn into a
  * canvas the size of the decoded picture, which the stylesheet covers the box with. A picture at a web address is an
@@ -18,7 +18,7 @@ export function GalleryCover({ url, documentId, label }: { url: string; document
   const dataSource = useTableDataSource()
   const host = useTableHost()
   const canvas = useRef<HTMLCanvasElement>(null)
-  const hash = blobHashOfURL(url)
+  const hash = assetHashOfURL(url)
   const read = dataSource.attachments?.read
   const decode = dataSource.grid.picture
   const held = (hash != null && read != null && documentId != null) || url.startsWith('data:')

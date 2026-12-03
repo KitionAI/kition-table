@@ -49,11 +49,14 @@ type Options = Parameters<typeof tableFromFiles>[0]
 
 type FakeField = { id: number; name: string; title: string; type: string; is_primary: boolean; options: Record<string, unknown> }
 
-/** The engine, faked: it keeps the tables and records it made, and refuses what `refuse` says. */
-function fakeEngine(refuse: (method: string, nth: number) => boolean = () => false) {
+/**
+ * The engine, faked: it keeps the tables and records it made, and refuses what `refuse` says; the
+ * host's asset store keeps the files (`assets`), unless `unavailable` says it keeps none.
+ */
+function fakeEngine(refuse: (method: string, nth: number) => boolean = () => false, unavailable: string | null = null) {
   const calls: Array<{ method: string; params: Record<string, unknown> }> = []
   const tables = new Map<number, { title: string; fields: FakeField[]; records: number[] }>()
-  const blobs: string[] = []
+  const assets: string[] = []
   let next = 100
   const command = vi.fn(async (method: string, params: Record<string, unknown> = {}) => {
     calls.push({ method, params })
@@ -66,9 +69,6 @@ function fakeEngine(refuse: (method: string, nth: number) => boolean = () => fal
         tables.set(id, { title: params.title as string, fields, records: [] })
         return { id, title: params.title, fields }
       }
-      case 'attachment.add':
-        blobs.push(params.name as string)
-        return { url: `kition-blob:${params.name}`, name: params.name }
       case 'record.add': {
         const id = next++
         tables.get(params.tableId as number)!.records.push(id)
@@ -81,8 +81,13 @@ function fakeEngine(refuse: (method: string, nth: number) => boolean = () => fal
         throw new Error(`unexpected ${method}`)
     }
   })
-  const source = { command } as unknown as EngineTableDataSource
-  return { source, calls, tables, blobs }
+  const addAttachment = vi.fn(async ({ name }: { name: string }) => {
+    if (unavailable != null) throw new Error(unavailable)
+    assets.push(name)
+    return { url: `kition-asset:${'a'.repeat(64)}`, name }
+  })
+  const source = { command, addAttachment, attachmentsUnavailable: () => unavailable } as unknown as EngineTableDataSource
+  return { source, calls, tables, assets, addAttachment }
 }
 
 const file = (name: string, text = `bytes of ${name}`) => new File([text], name, { type: 'image/png' })
@@ -239,8 +244,17 @@ describe('D1: a failure leaves the document as it was', () => {
     const run = tableFromFiles({ source: engine.source, services: model(RECEIPTS), files: [file('a.png'), moved('b.png'), file('c.png')], request: 'x' })
     const code = await rejection(run)
     expect([...engine.tables.keys()]).toEqual([])
-    expect(engine.blobs).toEqual([])
+    expect(engine.assets).toEqual([])
     expect(code).toBe('fileUnreadable')
+  })
+
+  it('a host that keeps no assets is refused before anything is asked or made', async () => {
+    const engine = fakeEngine(undefined, 'Files cannot be added here')
+    const services = model(RECEIPTS)
+    expect(await rejection(tableFromFiles({ source: engine.source, services, files: [file('a.png')], request: 'x' }))).toBe('attachmentsUnavailable')
+    expect(services.generate).not.toHaveBeenCalled()
+    expect(engine.calls).toEqual([])
+    expect(engine.addAttachment).not.toHaveBeenCalled()
   })
 
   it('a record the engine refuses deletes the table it was making', async () => {

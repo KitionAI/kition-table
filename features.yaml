@@ -249,7 +249,7 @@ features:
     cases: [regressions/issue-4, regressions/issue-render-command, regressions/issue-emoji-cuts-cell, regressions/issue-picture-filter-as-editor, regressions/issue-file-chip, table.picture/thumbnails, table.picture/gallery-and-formats]
     since: "2026-11-16"
   - id: table.outline
-    title: "The document's outline: the file's tables and dashboards as a host lists them under the file and opens the file at each"
+    title: "The document's outline: the file's tables and dashboards for agents (hosts do not list them under the file; the editor's sidebar does)"
     dimension: [function, platform]
     priority: P1
     status: has

@@ -8,7 +8,8 @@
  */
 import type { GridLayoutParams, TableDataSource } from '../ports/TableDataSource'
 import type { BandKey } from './displayList'
-import { blobHash, gridOpened, thumbnail } from './engineSource'
+import { assetHashOfURL } from '../lib/assetAttachments'
+import { gridOpened, thumbnail } from './engineSource'
 import type { GridOpened, GridSource } from './gridView'
 
 /** What the grid lays out: the editor's latest axis (its bytes; null before the first) and how to draw it. */
@@ -38,7 +39,8 @@ export function arrangedSource(dataSource: Pick<TableDataSource, 'grid' | 'attac
       return dataSource.grid.bands(epoch, flat, dpr, session, draft)
     },
     async image(url: string, width: number, height: number): Promise<ImageBitmap | null> {
-      const hash = blobHash(url)
+      // An asset the host keeps, read through the data source.
+      const hash = assetHashOfURL(url)
       let blob: Blob | null = null
       if (hash && dataSource.attachments) {
         const held = await dataSource.attachments.read({ documentId, hash })

@@ -84,9 +84,14 @@ async function open(name, bytes) {
 
 const dialog = kit.getByTestId('table-export-dialog')
 
-/** Opens the export dialog from the top bar's export button and chooses `format` (and `scope`). */
+/** Opens File ▸ Export ▸ (the format's row), which opens the export dialog, and chooses `format` (and `scope`) in it. */
+async function exportMenu() {
+  await kit.getByTestId('table-menu-File').click()
+  await kit.getByTestId('table-file-export-menu').hover()
+}
 async function choose(format, scope) {
-  await kit.getByTestId('table-export').click()
+  await exportMenu()
+  await kit.getByTestId(`table-file-export-${format}`).click()
   await dialog.waitFor({ timeout: 10000 })
   await kit.getByTestId(`table-export-dialog-format-${format}`).click()
   if (scope) await kit.getByTestId(`table-export-dialog-scope-${scope}`).click()
@@ -112,7 +117,12 @@ try {
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 60000 })
   await open('Team.ktable', TEAM.bytes)
 
-  step('the top bar offers the export', (await kit.getByTestId('table-export').count()) === 1)
+  // File ▸ Export ▸ has a row for each format of kit.json `exports` (CSV and Markdown).
+  await exportMenu()
+  const formats = await Promise.all(['csv', 'md'].map((format) => kit.getByTestId(`table-file-export-${format}`).isVisible()))
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  step('File ▸ Export offers every format', formats.every(Boolean), JSON.stringify(formats))
 
   const csv = await exported('csv', 'table')
   const csvText = csv ? await text(csv) : null

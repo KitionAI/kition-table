@@ -151,7 +151,10 @@
     "removeGroup": "Supprimer le groupe",
     "addAnotherGroup": "Ajouter un autre groupe",
     "viewName": "Nom de la vue",
-    "renameTablePrompt": "Renommer"
+    "renameTablePrompt": "Renommer",
+    "fields": "Champs",
+    "freeze": "Figer",
+    "switchView": "Changer de vue"
   },
   "header": {
     "addView": "Ajouter une vue",
@@ -173,7 +176,8 @@
     "deleteCount": "Supprimer {{count}}",
     "searchRecords": "Rechercher des enregistrements",
     "scrollToolsStart": "Faire défiler les outils vers la gauche",
-    "scrollToolsEnd": "Faire défiler les outils vers la droite"
+    "scrollToolsEnd": "Faire défiler les outils vers la droite",
+    "newRecord": "Nouvel enregistrement"
   },
   "views": {
     "dragCard": "Faire glisser la carte",
@@ -651,6 +655,7 @@
       },
       "errors": {
         "noFiles": "Choisissez au moins un fichier.",
+        "attachmentsUnavailable": "Impossible d’ajouter des fichiers ici : cette application ne conserve pas les pièces jointes.",
         "tooManyFiles": "{{max}} fichiers au plus à la fois.",
         "fileTooLarge": "« {{name}} » dépasse {{max}} Mo.",
         "filesTooLarge": "Les fichiers dépassent ensemble {{max}} Mo.",
@@ -681,7 +686,8 @@
     "exportAllTables": "Toutes les tables",
     "aiUnavailable": "L'IA n'est pas configurée",
     "aiSetUp": "Configurer l’IA",
-    "settingsFailed": "Impossible d’ouvrir les réglages"
+    "settingsFailed": "Impossible d’ouvrir les réglages",
+    "attachmentsUnavailable": "Impossible d’ajouter des fichiers ici : cette application ne conserve pas les pièces jointes"
   },
   "values": {
     "yes": "Oui",
@@ -718,5 +724,43 @@
       "recordList": "Enregistrements",
       "liveRecords": "Enregistrements en direct de {{table}}"
     }
+  },
+  "menus": {
+    "edit": "Modifier",
+    "insert": "Insérer",
+    "view": "Affichage",
+    "undo": "Annuler",
+    "redo": "Rétablir",
+    "duplicateRecords": "Dupliquer les enregistrements sélectionnés",
+    "deleteRecords": "Supprimer les enregistrements sélectionnés",
+    "searchRecords": "Rechercher des enregistrements",
+    "newRecord": "Nouvel enregistrement",
+    "newField": "Nouveau champ",
+    "newView": "Nouvelle vue",
+    "newTable": "Nouvelle table…",
+    "newDashboard": "Nouveau tableau de bord",
+    "rowHeight": "Hauteur de ligne",
+    "fields": "Champs…",
+    "filter": "Filtrer…",
+    "sort": "Trier…",
+    "group": "Grouper…",
+    "freeze": "Figer des colonnes…",
+    "sidebar": "Tables et tableaux de bord"
+  },
+  "sidebar": {
+    "label": "Tables et tableaux de bord",
+    "tables": "Tables",
+    "dashboards": "Tableaux de bord",
+    "newTable": "Nouvelle table",
+    "hide": "Masquer les tables et tableaux de bord",
+    "show": "Afficher les tables et tableaux de bord",
+    "moreFor": "Plus pour {{title}}",
+    "rename": "Renommer la table",
+    "delete": "Supprimer la table",
+    "keepOne": "Un fichier garde au moins une table",
+    "tableName": "Nom de la table",
+    "renameFailed": "La table n’a pas pu être renommée",
+    "deleteFailed": "La table n’a pas pu être supprimée",
+    "dashboardFailed": "Le tableau de bord n’a pas pu être créé"
   }
 }

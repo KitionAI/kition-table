@@ -11,6 +11,7 @@ import { engineAIRun } from './aiFields'
 import { createWorkerTableDataSource, type EngineTableDataSource, type TableEngineAccess } from './dataSource'
 import { MAX_FILES, PLAIN_PLAN, fieldSeeds, planFromAnswer, tableFromFiles, viewSeeds, type FromFilesProgress } from './fromFiles'
 import type { GenerateParams, GenerateResult, HostServices } from './hostRequests'
+import { memoryAssetHost } from './test/assetHost'
 
 describe('the design of a table from files', () => {
   it('completes the plain design', () => {
@@ -96,7 +97,7 @@ function sourceOf(doc: Doc): EngineTableDataSource {
     invoke: async <T,>(name: string) => (doc as unknown as Record<string, () => T>)[name]!.call(doc),
     revision: () => Number(doc.revision),
   }
-  return createWorkerTableDataSource(access, 'Receipts.ktable')
+  return createWorkerTableDataSource(access, 'Receipts.ktable', {}, memoryAssetHost().assets)
 }
 
 const call = <T,>(doc: Doc, method: string, params: Record<string, unknown> = {}) => (JSON.parse(doc.execute(method, JSON.stringify(params))) as { result: T }).result
@@ -171,6 +172,12 @@ describe('a table from receipts, over the engine', () => {
       { file: 'books.png', attached: ['books.png'], merchant: 'Page One', total: '48.00' },
     ]
     expect(rows(doc, made.tableId)).toEqual(expected)
+    // Each receipt is an asset the host keeps: the cell names it, the file holds no bytes.
+    const urls = call<{ items: Row[] }>(doc, 'record.list', { tableId: made.tableId }).items.flatMap((row) =>
+      Object.values(row.values).flatMap((value) => (Array.isArray(value) ? value.map((item: { url?: string }) => item.url) : [])),
+    )
+    expect(urls).toHaveLength(3)
+    for (const url of urls) expect(url).toMatch(/^kition-asset:[0-9a-f]{64}$/)
     expect(progress[0]).toEqual({ stage: 'design' })
     expect(progress).toContainEqual({ stage: 'table', tableId: made.tableId, title: 'Receipt Archive' })
     expect(progress).toContainEqual({ stage: 'records', done: 3, total: 3 })

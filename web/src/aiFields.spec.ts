@@ -3,17 +3,25 @@ import { engineAIHost } from './aiFields'
 import type { EngineTableDataSource } from './dataSource'
 import type { HostServices } from './hostRequests'
 
-function setup(prepared: unknown, applied: unknown, answer: unknown) {
+const HASH = 'f'.repeat(64)
+
+function setup(prepared: unknown, applied: unknown, answer: unknown, unavailable: string | null = null) {
   const command = vi.fn(async (method: string) => (method === 'ai.prepare' ? prepared : applied))
   const read = vi.fn(async () => ({ data: new Uint8Array([1, 2, 3]), mimeType: 'image/png', name: 'a.png' }))
-  const source = { command, attachments: { read, put: vi.fn() } } as unknown as EngineTableDataSource
+  // The host's asset store: what the kit keeps there, and the reference it answers.
+  const kept: Array<{ name: string; mimeType: string; bytes: number[] }> = []
+  const addAttachment = vi.fn(async ({ name, mimeType, bytes }: { name: string; mimeType: string; bytes: ArrayBuffer | Uint8Array }) => {
+    kept.push({ name, mimeType, bytes: [...new Uint8Array(bytes)] })
+    return { url: `kition-asset:${HASH}`, name, mimeType, sizeBytes: bytes.byteLength, sha256: HASH }
+  })
+  const source = { command, attachments: { read, put: vi.fn() }, addAttachment, attachmentsUnavailable: () => unavailable } as unknown as EngineTableDataSource
   const generate = vi.fn(async () => answer)
   const services: HostServices = { generates: true, acts: () => false, generate, action: vi.fn() } as unknown as HostServices
-  return { ai: engineAIHost(source, services), command, read, generate }
+  return { ai: engineAIHost(source, services), command, read, generate, kept }
 }
 
 describe('AI fields over the engine and host/generate', () => {
-  it('prepares in the engine, asks the host for the model call with blob bytes, and applies the answer', async () => {
+  it("prepares in the engine, asks the host for the model call with the asset's bytes, and applies the answer", async () => {
     const record = { id: 7, values: { notes: 'done' } }
     const { ai, command, read, generate } = setup(
       {
@@ -59,8 +67,8 @@ describe('AI fields over the engine and host/generate', () => {
     expect(command).toHaveBeenNthCalledWith(2, 'ai.apply', { tableId: 2, fieldId: 3, action: 'text', results: [{ recordId: 7, text: 'A summary' }] })
   })
 
-  it('applies images in base64, one host/generate per image, and a failed generation as the record error', async () => {
-    const { ai, command, generate } = setup(
+  it("keeps generated images in the host's asset store and applies their references, one host/generate per image, and a failed generation as the record error", async () => {
+    const { ai, command, generate, kept } = setup(
       {
         fieldId: 3,
         output: 'image',
@@ -83,10 +91,26 @@ describe('AI fields over the engine and host/generate', () => {
       fieldId: 3,
       action: 'image',
       results: [
-        { recordId: 1, images: [{ mime: 'image/png', content: 'aGk=' }] },
+        { recordId: 1, images: [{ mime: 'image/png', url: `kition-asset:${HASH}`, size: 2 }] },
         { recordId: 2, error: 'No credits left' },
       ],
     })
+    expect(kept).toEqual([{ name: 'generated-1', mimeType: 'image/png', bytes: [104, 105] }])
+  })
+
+  it('asks the model for no image when the host keeps no assets, and says why on the record', async () => {
+    const { ai, command, generate, kept } = setup(
+      { fieldId: 3, output: 'image', requests: [{ recordId: 1, messages: [{ role: 'user', parts: [{ type: 'text', text: 'A cat' }] }] }], skipped: [] },
+      { items: [], field: { id: 3 }, accepted: 1, completed: 0, failed: 1, limit: 100 },
+      null,
+      'Files cannot be added here',
+    )
+
+    await ai.runBatch({ documentId: 1, tableId: 2, fieldId: 3, record_ids: [1], action: 'image', config: {} as never })
+
+    expect(generate).not.toHaveBeenCalled()
+    expect(kept).toEqual([])
+    expect(command).toHaveBeenNthCalledWith(2, 'ai.apply', { tableId: 2, fieldId: 3, action: 'image', results: [{ recordId: 1, error: 'Files cannot be added here' }] })
   })
 
   it('asks the host once per image an image field wants (options.count)', async () => {
@@ -100,7 +124,8 @@ describe('AI fields over the engine and host/generate', () => {
     await ai.runBatch({ documentId: 1, tableId: 2, fieldId: 3, record_ids: [1], action: 'image', config: {} as never })
 
     expect(generate).toHaveBeenCalledTimes(2)
-    expect(command).toHaveBeenNthCalledWith(2, 'ai.apply', expect.objectContaining({ results: [{ recordId: 1, images: [{ mime: 'image/png', content: 'aGk=' }, { mime: 'image/png', content: 'aGk=' }] }] }))
+    const image = { mime: 'image/png', url: `kition-asset:${HASH}`, size: 2 }
+    expect(command).toHaveBeenNthCalledWith(2, 'ai.apply', expect.objectContaining({ results: [{ recordId: 1, images: [image, image] }] }))
   })
 
   it("names no model of its own: the host runs the person's", async () => {

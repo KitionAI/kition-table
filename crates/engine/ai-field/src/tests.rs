@@ -1,3 +1,5 @@
+use kition_table_file::assets::asset_url;
+use kition_table_file::blobs::blob_hash;
 use kition_table_file::{CreateOptions, FieldSpec, TableSpec};
 
 use super::*;
@@ -133,9 +135,10 @@ fn prepare_builds_text_prompts_and_skips_records_it_cannot_run() {
 }
 
 #[test]
-fn prepare_names_images_held_in_the_file_by_hash() {
+fn prepare_names_assets_the_host_keeps_by_hash() {
     let mut fx = fixture();
-    let info = fx.file.put_blob(PNG, "image/png", "cat.png").unwrap();
+    let hash = blob_hash(PNG);
+    let cat = asset_attachment_value(&hash, "cat.png", "image/png", PNG.len() as u64);
     let remote = json!({ "url": "https://example.com/dog.jpg", "name": "dog.jpg", "mimeType": "image/jpeg" });
     let pdf = json!({ "url": "https://example.com/a.pdf", "name": "a.pdf", "mimeType": "application/pdf" });
     let poster = fx.ai_field(
@@ -143,22 +146,31 @@ fn prepare_names_images_held_in_the_file_by_hash() {
         "attachment",
         json!({ "type": "image_customization", "prompt": "Make it a poster", "source_field_id": fx.photo.id, "aspect_ratio": "16:9", "n": 2 }),
     );
-    let record = fx.record(json!({ fx.photo.name.clone(): [blobs::attachment_value(&info, "cat.png"), remote, pdf] }));
+    let record = fx.record(json!({ fx.photo.name.clone(): [cat, remote, pdf] }));
     let answer = prepare(&fx.file, &json!({ "tableId": fx.table, "fieldId": poster.id, "recordId": record.id })).unwrap();
     assert_eq!(answer["output"], "image");
     let request = &answer["requests"][0];
     let parts = request["messages"][0]["parts"].as_array().unwrap();
     assert_eq!(parts.len(), 3);
     assert!(parts[0]["text"].as_str().unwrap().contains("Primary request: Make it a poster"));
-    assert_eq!(parts[1], json!({ "type": "image", "hash": info.hash, "mime": "image/png" }));
+    assert_eq!(parts[1], json!({ "type": "image", "hash": hash, "mime": "image/png" }));
     assert_eq!(parts[2], json!({ "type": "image", "url": "https://example.com/dog.jpg", "mime": "image/jpeg" }));
     assert_eq!(request["options"]["count"], 2);
     assert_eq!(request["options"]["size"], "1536x1024");
     assert_eq!(request["options"]["width"], 1536);
-    // A cell naming a file the engine cannot read, or no image at all, cannot run.
+    // A cell naming a file the engine cannot name to the host (a path, a blob of the file), an
+    // image larger than a prompt takes, or no image at all, cannot run.
     let local = fx.record(json!({ fx.photo.name.clone(): [{ "url": "/uploads/a.png", "mimeType": "image/png" }] }));
     let refused = prepare(&fx.file, &json!({ "tableId": fx.table, "fieldId": poster.id, "recordId": local.id }));
     assert_eq!(refused, Err(ApiError::BadRequest("Unsupported attachment URL: /uploads/a.png".into())));
+    let blob = format!("kition-blob:{hash}");
+    let held = fx.record(json!({ fx.photo.name.clone(): [{ "url": blob, "mimeType": "image/png" }] }));
+    let refused = prepare(&fx.file, &json!({ "tableId": fx.table, "fieldId": poster.id, "recordId": held.id }));
+    assert_eq!(refused, Err(ApiError::BadRequest(format!("Unsupported attachment URL: {blob}"))));
+    let large = asset_attachment_value(&hash, "large.png", "image/png", MAX_IMAGE_BYTES + 1);
+    let large = fx.record(json!({ fx.photo.name.clone(): [large] }));
+    let refused = prepare(&fx.file, &json!({ "tableId": fx.table, "fieldId": poster.id, "recordId": large.id }));
+    assert_eq!(refused, Err(ApiError::BadRequest(format!("Attachment exceeds {}MB", MAX_IMAGE_BYTES >> 20))));
     let none = fx.record(json!({}));
     let refused = prepare(&fx.file, &json!({ "tableId": fx.table, "fieldId": poster.id, "recordId": none.id }));
     assert_eq!(refused, Err(ApiError::BadRequest("Source field contains no usable images".into())));
@@ -209,27 +221,34 @@ fn apply_writes_text_results_as_the_ai_field_origin() {
 }
 
 #[test]
-fn apply_stores_generated_images_in_the_file() {
+fn apply_names_generated_images_the_host_keeps() {
     let mut fx = fixture();
     let cover = fx.ai_field("Cover", "attachment", json!({ "type": "image_generation", "source_field_id": fx.body.id }));
     let record = fx.record(json!({ fx.body.name.clone(): "A red fox" }));
     let doc = DocRef { document_id: 1, user_id: 0 };
-    let content = base64::engine::general_purpose::STANDARD.encode(PNG);
+    let hash = blob_hash(PNG);
     let params = json!({
         "tableId": fx.table,
         "fieldId": cover.id,
         "recordId": record.id,
-        "results": [{ "recordId": record.id, "images": [{ "mime": "image/png", "content": content }] }],
+        "results": [{ "recordId": record.id, "images": [{ "mime": "image/png", "url": asset_url(&hash), "size": PNG.len() }] }],
     });
     let answer = apply_as_ai(&mut fx.file, &doc, &params).unwrap();
     assert_eq!(answer["field"]["id"], cover.id);
     let value = &answer["record"]["values"][&cover.name][0];
-    let hash = blobs::blob_hash(PNG);
-    assert_eq!(value["url"], format!("kition-blob:{hash}"));
-    assert_eq!(value["name"], "generated-1.png");
-    assert_eq!(value["mimeType"], "image/png");
-    assert_eq!(fx.file.blob(&hash).unwrap().unwrap().bytes, PNG);
+    assert_eq!(
+        value,
+        &json!({ "url": format!("kition-asset:{hash}"), "name": "generated-1.png", "mimeType": "image/png", "sizeBytes": PNG.len(), "sha256": hash })
+    );
     assert!(answer["state"]["source_hash"].as_str().unwrap().starts_with("sha256:"));
+    // The file holds no image bytes.
+    assert!(fx.file.blob_hashes().unwrap().is_empty());
+    // An image sent as its bytes, or named any other way, is refused: the host keeps images.
+    let refusal = Err(ApiError::BadRequest("A generated image must be kept by the host and named as kition-asset:<sha256>".into()));
+    for image in [json!({ "mime": "image/png", "content": "iVBORw0KGgo=" }), json!({ "mime": "image/png", "url": format!("kition-blob:{hash}") })] {
+        let params = json!({ "tableId": fx.table, "fieldId": cover.id, "recordId": record.id, "results": [{ "images": [image] }] });
+        assert_eq!(apply_as_ai(&mut fx.file, &doc, &params), refusal);
+    }
     // No images is an error.
     let none =
         apply_as_ai(&mut fx.file, &doc, &json!({ "tableId": fx.table, "fieldId": cover.id, "recordId": record.id, "results": [{ "images": [] }] }));

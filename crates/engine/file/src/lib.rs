@@ -2,9 +2,11 @@
 //!
 //! A `.ktable` file is a self-contained SQLite database holding one data
 //! document: its tables, fields, views, view configuration, records, record
-//! links, history, and attachments (blobs held in the file, see [`blobs`]). Every timestamp is
-//! Unix milliseconds.
+//! links, and history. Attachments are assets the host keeps, which records name by hash (see
+//! [`assets`]); blobs held in the file ([`blobs`]) are what `attachment.add` still writes for a
+//! caller without a host. Every timestamp is Unix milliseconds.
 
+pub mod assets;
 pub mod blobs;
 mod bulk;
 mod computed;

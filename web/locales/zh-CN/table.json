@@ -149,7 +149,10 @@
     "removeGroup": "移除分组",
     "addAnotherGroup": "添加分组",
     "viewName": "视图名称",
-    "renameTablePrompt": "重命名"
+    "renameTablePrompt": "重命名",
+    "fields": "字段",
+    "freeze": "冻结",
+    "switchView": "切换视图"
   },
   "header": {
     "addView": "添加视图",
@@ -171,7 +174,8 @@
     "deleteCount": "删除 {{count}}",
     "searchRecords": "搜索记录",
     "scrollToolsStart": "向左滚动工具",
-    "scrollToolsEnd": "向右滚动工具"
+    "scrollToolsEnd": "向右滚动工具",
+    "newRecord": "新记录"
   },
   "views": {
     "dragCard": "拖动卡片",
@@ -644,6 +648,7 @@
       },
       "errors": {
         "noFiles": "请至少选择一个文件。",
+        "attachmentsUnavailable": "无法在此添加文件：此应用不保存附件。",
         "tooManyFiles": "一次最多 {{max}} 个文件。",
         "fileTooLarge": "“{{name}}”超过 {{max}} MB。",
         "filesTooLarge": "文件合计超过 {{max}} MB。",
@@ -674,7 +679,8 @@
     "exportAllTables": "全部表",
     "aiUnavailable": "AI 尚未设置",
     "aiSetUp": "设置 AI",
-    "settingsFailed": "无法打开设置"
+    "settingsFailed": "无法打开设置",
+    "attachmentsUnavailable": "无法在此添加文件：此应用不保存附件"
   },
   "values": {
     "yes": "是",
@@ -711,5 +717,43 @@
       "recordList": "记录",
       "liveRecords": "来自 {{table}} 的实时记录"
     }
+  },
+  "menus": {
+    "edit": "编辑",
+    "insert": "插入",
+    "view": "视图",
+    "undo": "撤销",
+    "redo": "重做",
+    "duplicateRecords": "复制所选记录",
+    "deleteRecords": "删除所选记录",
+    "searchRecords": "搜索记录",
+    "newRecord": "新记录",
+    "newField": "新字段",
+    "newView": "新视图",
+    "newTable": "新建表…",
+    "newDashboard": "新建仪表盘",
+    "rowHeight": "行高",
+    "fields": "字段…",
+    "filter": "筛选…",
+    "sort": "排序…",
+    "group": "分组…",
+    "freeze": "冻结列…",
+    "sidebar": "表和仪表盘"
+  },
+  "sidebar": {
+    "label": "表和仪表盘",
+    "tables": "表",
+    "dashboards": "仪表盘",
+    "newTable": "新建表",
+    "hide": "收起表和仪表盘",
+    "show": "展开表和仪表盘",
+    "moreFor": "“{{title}}”的更多操作",
+    "rename": "重命名表",
+    "delete": "删除表",
+    "keepOne": "文件至少需要保留一个表",
+    "tableName": "表名称",
+    "renameFailed": "无法重命名表",
+    "deleteFailed": "无法删除表",
+    "dashboardFailed": "无法创建仪表盘"
   }
 }

@@ -14,13 +14,15 @@ import type {
 } from '../../types/dataDocument'
 import { useTableDataSource } from '../ports/TableDataSource'
 import { useTableHost, useTableNotify } from '../ports/TableHost'
-import { TableBlobScope, useTableBlobDocument } from '../ports/TableBlobScope'
+import { TableAssetScope, useTableAssetDocument } from '../ports/TableAssetScope'
 import {
   DATA_TABLE_ACTION_EVENT,
   type TableActionEventDetail,
 } from '../lib/tableActions'
 import { buttonConfig } from '../lib/buttonAction'
 import { buildTableLiveChangeHandlers } from '../lib/tableLiveChangeDispatch'
+import { getViewTypeLabelKey, normalizeLegacyViewTitle, type DataInlineViewMode } from '../lib/tableEditorShared'
+import { usePublishTableEditorCommands, type TableEditorCommand, type TableEditorCommands } from '../ports/TableEditorCommands'
 
 import { TableColumnHeaderMenu } from './TableColumnHeaderMenu'
 import { TableEditorContent } from './TableEditorContent'
@@ -58,6 +60,7 @@ function TableEditorBody({
   onAgentContextChange,
   onAgentOpenChange,
   readOnly = false,
+  toolbarStart,
 }: {
   agentOpen?: boolean
   /**
@@ -93,6 +96,8 @@ function TableEditorBody({
   onAgentOpenChange?: (open: boolean) => void
   /** A co-edited table this person may only view: no cell, record, field, or view changes. */
   readOnly?: boolean
+  /** Drawn first in the toolbar (the frame's Undo and Redo). */
+  toolbarStart?: ReactNode
 }) {
   const { t } = useTranslation('table')
   const dataSource = useTableDataSource()
@@ -344,7 +349,7 @@ function TableEditorBody({
   }
 
   const documentId = document?.id ?? null
-  useTableBlobDocument(documentId)
+  useTableAssetDocument(documentId)
   const onApplyHistoryChange = useCallback(() => refreshAgentChanges(), [
     activeTable?.id,
     activeTableId,
@@ -541,6 +546,51 @@ function TableEditorBody({
       window.removeEventListener(DATA_TABLE_ACTION_EVENT, handleDataTableAction)
   }, [documentPath, readOnly, runTableAction])
 
+  // The frame's menus (Insert ▸ New record, View ▸ Filter…, …) run here, on the table shown.
+  const shellRef = useRef<HTMLDivElement>(null)
+  const runCommand = useRef<(command: TableEditorCommand) => void>(() => undefined)
+  runCommand.current = (command) => {
+    if (command.kind === 'selectView') {
+      setActiveViewId(command.viewId)
+      setViewCreateOpen(false)
+      return
+    }
+    if (command.kind === 'search') {
+      shellRef.current?.querySelector<HTMLInputElement>('[data-testid="ktable-toolbar-search"]')?.focus()
+      return
+    }
+    // Everything else changes the table or the view.
+    if (readOnly) return
+    if (command.kind === 'addRecord') void addRecord()
+    else if (command.kind === 'addField') void addDefaultField()
+    else if (command.kind === 'createView') void createView(command.type)
+    else if (command.kind === 'panel') setToolbarPanel(command.panel)
+    else if (command.kind === 'rowHeight') setRowHeightKey(command.value)
+    else if (command.kind === 'duplicateSelected') void duplicateSelectedRecords()
+    else if (command.kind === 'deleteSelected') void removeSelectedRecords()
+  }
+  const commandViews = useMemo(
+    () => tableViews.map((view) => ({ id: view.id, title: normalizeLegacyViewTitle(view, t) || t(getViewTypeLabelKey(view.type as DataInlineViewMode)), type: view.type as DataInlineViewMode })),
+    [tableViews, t],
+  )
+  const shownTable = Boolean(document && activeTable)
+  const commands = useMemo<TableEditorCommands | null>(
+    () =>
+      shownTable
+        ? {
+            readOnly,
+            viewMode,
+            views: commandViews,
+            activeViewId: activeView?.id ?? null,
+            rowHeight: rowHeightKey,
+            selectedCount: selectedRecordIds.size,
+            run: (command) => runCommand.current(command),
+          }
+        : null,
+    [shownTable, readOnly, viewMode, commandViews, activeView?.id, rowHeightKey, selectedRecordIds.size],
+  )
+  usePublishTableEditorCommands(commands)
+
   function closeRecordContextMenu() {
     setRecordContextMenu(null)
   }
@@ -606,6 +656,7 @@ function TableEditorBody({
 
   return (
     <div
+      ref={shellRef}
       className="data-inline-shell"
       data-testid="ktable-editor"
       data-read-only={readOnly ? 'true' : undefined}
@@ -633,6 +684,7 @@ function TableEditorBody({
       />
       <div className="data-inline-editor">
         <TableEditorToolbar
+          start={toolbarStart}
           readOnly={readOnly}
           tableViews={tableViews}
           activeViewId={activeView?.id ?? null}
@@ -899,13 +951,12 @@ type TableEditorProps = Parameters<typeof TableEditorBody>[0]
 
 /**
  * The table editor: the document at `documentPath`, from the data source and host its root
- * provides. Attachments held in the document as blobs resolve and upload through
- * `TableBlobScope`.
+ * provides. Attachments, assets the host keeps, resolve and upload through `TableAssetScope`.
  */
 export function TableEditor(props: TableEditorProps) {
   return (
-    <TableBlobScope>
+    <TableAssetScope>
       <TableEditorBody {...props} />
-    </TableBlobScope>
+    </TableAssetScope>
   )
 }

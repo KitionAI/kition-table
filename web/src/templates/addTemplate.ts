@@ -105,7 +105,7 @@ async function seedRecords(source: TableDataSource, documentId: number, created:
   const fieldNameByTitle = new Map((table.fields || []).map((field) => [field.title, field.name]))
   const assetIds = collectTemplateAssetIds(tableTemplate.records)
   if (assetIds.length && !template.assetManifestPath) throw new Error(`Template asset manifest was not configured: ${template.id}`)
-  // The template's images go into the file as blobs, so the table carries them wherever it goes.
+  // The template's images are kept in the host's asset store; the records name them (`kition-asset:`).
   const attachments =
     assetIds.length && template.assetManifestPath && source.attachments
       ? await storeTemplateAttachments({

@@ -1,8 +1,8 @@
 import type { RunDataAIFieldBatchResponse, RunDataAIFieldCellResponse, TableHost } from './editor'
-import { toBase64, type EngineTableDataSource } from './dataSource'
+import type { EngineTableDataSource } from './dataSource'
 import type { GeneratePart, GenerateResult, HostServices } from './hostRequests'
 
-/** A prompt part as the engine builds it: text, a blob held in the file (`hash`), or an image URL. */
+/** A prompt part as the engine builds it: text, an asset the host keeps (`hash`), or an image URL. */
 type PreparedPart = { type: 'text'; text: string } | { type: 'image'; hash?: string; url?: string; mime?: string }
 
 /** What `ai.prepare` answers: one model request per record to run, and the records it skips. */
@@ -23,7 +23,7 @@ type Prepared = {
 /** One record's outcome, for `ai.apply`. */
 type Outcome =
   | { recordId: number; text: string }
-  | { recordId: number; images: Array<{ mime: string; content: string }> }
+  | { recordId: number; images: Array<{ mime: string; url: string; size: number }> }
   | { recordId: number; error: string }
 
 type RunParams = {
@@ -60,8 +60,10 @@ async function mapLimited<T, R>(items: T[], limit: number, run: (item: T) => Pro
  * AI fields over the engine and the host's model (Kit UI protocol section 7j): the engine builds
  * each record's prompt (`ai.prepare`) and writes the answers (`ai.apply`, one Undo
  * step); the host runs the model (`host/generate`, purpose `ai-field`) with the person's own
- * settings, so the kit never holds a key or picks the provider. Images held in the file go to the
- * host as bytes, external ones as their `http(s):` URL.
+ * settings, so the kit never holds a key or picks the provider. Images the host keeps (assets) go to
+ * the host as bytes, external ones as their `http(s):` URL; generated images are kept in the
+ * host's asset store and the cells name them (`kition-asset:<sha256>`), so a host that keeps no
+ * assets gets no image field run.
  */
 export function engineAIHost(
   source: EngineTableDataSource,
@@ -132,13 +134,20 @@ export function engineAIRun(
           ...(request.options ? { options: request.options } : {}),
         })
       if (prepared.output === 'image') {
+        // Generated images are kept in the host's asset store: without one, nothing is asked.
+        const refused = source.attachmentsUnavailable()
+        if (refused != null) return { recordId: request.recordId, error: refused }
         // One `host/generate` answers one image; an image field asks for `count` of them.
         const count = Math.max(1, Math.min(5, Number(request.options?.count) || 1))
-        const images: Array<{ mime: string; content: string }> = []
+        const images: Array<{ mime: string; url: string; size: number }> = []
         for (let index = 0; index < count; index += 1) {
           aborted(signal)
           const answer = await ask()
-          if (answer.image) images.push({ mime: answer.image.mime, content: toBase64(new Uint8Array(answer.image.bytes)) })
+          if (!answer.image) continue
+          const mime = answer.image.mime || 'image/png'
+          const size = answer.image.bytes.byteLength
+          const kept = await source.addAttachment({ name: `generated-${index + 1}`, mimeType: mime, bytes: answer.image.bytes })
+          images.push({ mime, url: kept.url, size })
         }
         if (images.length === 0) return { recordId: request.recordId, error: 'The model answered no image.' }
         return { recordId: request.recordId, images }

@@ -8,7 +8,8 @@ import { AnchoredPanel, MenuCountItem } from '@kition/tessera/ui'
 
 /**
  * A toolbar button that opens a panel under it (the filter, sort, group, fields, row height,
- * freeze and cover settings): a Tessera ghost Button and an AnchoredPanel on Tessera's layer
+ * freeze and cover settings): a Tessera ghost Button (its icon and short label; while its setting
+ * is in use, in the soft primary tint with a count badge) and an AnchoredPanel on Tessera's layer
  * stack, drawn at the end of the page. The button toggles it; a press outside it, its button and
  * the menus opened from it closes it, and so does Escape: first any menu open in it, then the
  * panel. The keyboard stays where it is as it opens; an Escape with the focus in it gives the focus
@@ -23,6 +24,8 @@ export function ToolbarPopover({
   active,
   icon,
   label,
+  title,
+  badge,
   children,
   align = 'left',
   testId,
@@ -35,7 +38,12 @@ export function ToolbarPopover({
   menuClassName?: string
   active: boolean
   icon: ReactNode
+  /** The button's short name (hidden in a narrow toolbar). */
   label: string
+  /** What the setting is now ("Sort (2)", "Filter by Status"): the button's name and tooltip; `label` by default. */
+  title?: string
+  /** A count shown beside the label while the setting is in use (2 sorts, 3 hidden fields). */
+  badge?: number
   children: ReactNode
   align?: 'left' | 'right'
   testId?: string
@@ -53,14 +61,15 @@ export function ToolbarPopover({
         size="sm"
         className={cn('data-inline-toolbar-group', buttonClassName, active && 'is-active', open && 'is-open')}
         onClick={() => onOpenChange(!open)}
-        aria-label={label || undefined}
+        aria-label={title || label || undefined}
         aria-haspopup="dialog"
         aria-expanded={open}
-        title={label || undefined}
+        title={title || label || undefined}
         data-testid={testId}
       >
         {icon}
         {label ? <span className="data-inline-toolbar-group-label">{label}</span> : null}
+        {badge ? <span className="data-inline-toolbar-badge" aria-hidden="true">{badge}</span> : null}
       </Button>
       <AnchoredPanel
         open={open}
@@ -68,7 +77,7 @@ export function ToolbarPopover({
         side="below"
         align={align === 'right' ? 'end' : 'start'}
         offset={8}
-        label={label || undefined}
+        label={title || label || undefined}
         className={cn('data-inline-toolbar-menu', menuClassName)}
         testId={menuTestId}
         takeFocus={takeFocus}

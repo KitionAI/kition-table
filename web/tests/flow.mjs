@@ -57,8 +57,10 @@ function viewsFixture() {
   return { tables: [first.id, second.id], dashboard: 'overview', bytes }
 }
 const VIEWS = viewsFixture()
-// A table shown as a gallery, its cards' covers an SVG, a GIF (a green first frame, a magenta
-// second) and a HEIC (the engine's tests' 32 x 16 picture, its left half red, its right half blue).
+// A table shown as a gallery of three records, and the pictures the test adds to them as their
+// covers (attachments are assets the host keeps, so they go in through the editor): an SVG, a GIF
+// (a green first frame, a magenta second) and a HEIC (the engine's tests' 32 x 16 picture, its left
+// half red, its right half blue).
 function coversFixture() {
   const doc = sdk.TableDocument.create('Covers.ktable', 0, 0)
   const call = (method, params = {}) => {
@@ -69,8 +71,7 @@ function coversFixture() {
   const table = call('file.get').tables[0]
   call('tableView.set', { tableId: table.id, viewId: table.views[0].id, title: 'Covers', type: 'gallery' })
   const files = call('field.add', { tableId: table.id, title: 'Files', type: 'attachment' })
-  const name = (files.field ?? files).name
-  const held = (fileName, mimeType, bytes) => call('attachment.add', { tableId: table.id, name: fileName, mimeType, data: Buffer.from(bytes).toString('base64') })
+  const picture = (name, mimeType, bytes) => ({ name, mimeType, buffer: Buffer.from(bytes) })
   const svg = "<svg xmlns='http://www.w3.org/2000/svg' width='40' height='20'><rect width='40' height='20' fill='rgb(40,170,60)'/></svg>"
   // An 8 x 4 GIF of two frames over a 4-color table; its LZW data sends a clear code (4) before
   // every pixel, so the codes stay 3 bits wide.
@@ -89,12 +90,12 @@ function coversFixture() {
   }
   const gif = [...Buffer.from('GIF89a'), 8, 0, 4, 0, 0xf1, 0, 0, 40, 170, 60, 200, 20, 200, 0, 0, 0, 0, 0, 0, ...frame(0), ...frame(1), 0x3b]
   const heic = fs.readFileSync(new URL('../../crates/view/display/testdata/split.heic', import.meta.url))
-  const covers = [held('drawn.svg', 'image/svg+xml', Buffer.from(svg)), held('moving.gif', 'image/gif', gif), held('photo.heic', 'image/heic', heic)]
-  for (const [index, cover] of covers.entries()) call('record.add', { tableId: table.id, values: { title: `Cover ${index + 1}`, [name]: [cover] } })
+  const pictures = [picture('drawn.svg', 'image/svg+xml', svg), picture('moving.gif', 'image/gif', gif), picture('photo.heic', 'image/heic', heic)]
+  for (const index of pictures.keys()) call('record.add', { tableId: table.id, values: { title: `Cover ${index + 1}` } })
   doc.markSaved()
   const bytes = Buffer.from(doc.save()).toString('base64')
   doc.free()
-  return bytes
+  return { bytes, tableId: table.id, field: (files.field ?? files).name, pictures }
 }
 const COVERS = coversFixture()
 const LARGE = fixture('Messages.ktable', 1137)
@@ -246,6 +247,15 @@ const drew = (predicate) => frame().evaluate((source) => window.__textDraws.some
  */
 const modifier = () => frame().evaluate(() => (/Mac|iPhone|iPad/i.test(navigator.platform) ? 'Meta' : 'Control'))
 
+/** Chooses a row of the frame's menu `menu` (Edit, Insert, View, File): the row with `uiId` (`control:new-record`, `command:edit.undo`), through the submenu `submenu` when given. */
+async function menuRow(menu, uiId, submenu) {
+  await kit.getByTestId(`table-menu-${menu}`).click()
+  if (submenu) await kit.locator(`[data-kit-ui-id="menu:${menu}/${submenu}"]`).first().hover()
+  const row = kit.locator(`.kui-popover [data-kit-ui-id="${uiId}"]`).first()
+  await row.waitFor({ timeout: 5000 })
+  await row.click()
+}
+
 /** Opens `bytes` (base64) in the development host, at `view` when given, and waits for the table editor and its records. */
 async function open(name, bytes, view) {
   await page.evaluate(async ({ name, bytes, view }) => {
@@ -278,7 +288,7 @@ try {
       kit.locator('.data-inline-topbar .data-inline-icon-button').count(),
       kit.getByRole('button', { name: 'Grid view' }).count(),
       kit.getByRole('button', { name: 'All tasks' }).count(),
-      kit.locator('.data-inline-view-tabs').count(),
+      kit.getByTestId('ktable-view-switcher').count(),
     ])
     step('opens the table and mounts the editor', counts.join() === '0,0,1,0,1', counts.join())
   })
@@ -627,8 +637,8 @@ try {
   })
 
   // 8b. At 768 px (the kit's width in a 1024 px Kition window, beside its sidebar) the row of the
-  // views and the tools keeps "Search records" in view, and Undo and Redo are the editor frame's alone (the bar
-  // had a second pair beside them).
+  // views and the tools keeps "Search records" in view, and there is one Undo and one Redo: the
+  // frame's (HistoryButtons), first in the toolbar's row, none in the top bar.
   await test('keeps search in view at 768 and shows one Undo and Redo', async () => {
     await page.setViewportSize({ width: 768, height: 768 })
     await open('Tasks.ktable', SMALL)
@@ -639,13 +649,23 @@ try {
     step('search records stays in view at 768 px', inView, JSON.stringify(box))
     const undo = { frame: await kit.getByTestId('table-undo').count(), bar: await kit.getByTestId('ktable-toolbar-undo').count() }
     const redo = { frame: await kit.getByTestId('table-redo').count(), bar: await kit.getByTestId('ktable-toolbar-redo').count() }
-    step('one Undo and one Redo, the frame\'s', undo.frame === 1 && undo.bar === 0 && redo.frame === 1 && redo.bar === 0, JSON.stringify({ undo, redo }))
+    const placed = await kit.getByTestId('ktable-view-bar').evaluate((row) => {
+      const doc = row.ownerDocument
+      const undo = doc.querySelector('[data-testid="table-undo"]')
+      const redo = doc.querySelector('[data-testid="table-redo"]')
+      const top = doc.querySelector('[data-testid="table-top-bar"]')
+      // Undo and Redo come first in the row: nothing of the row's before them.
+      const first = row.firstElementChild?.contains(undo) ?? false
+      return { inRow: Boolean(undo && redo && row.contains(undo) && row.contains(redo)), first, inTopBar: Boolean(top && (top.contains(undo) || top.contains(redo))) }
+    })
+    step('one Undo and one Redo, the frame\'s, first in the toolbar', undo.frame === 1 && undo.bar === 0 && redo.frame === 1 && redo.bar === 0 && placed.inRow && placed.first && !placed.inTopBar, JSON.stringify({ undo, redo, placed }))
     await page.setViewportSize({ width: 1440, height: 900 })
   })
 
   // 8c. The views and the view's tools share one row, no taller than a toolbar (44 px), with the
-  // grid right under it: the views on the left, the tools and the search on the right. At 480 px
-  // the tools scroll in their strip, and each one is still reached and opens its panel.
+  // grid right under it, left-aligned: the view's drop-down, then the tools right after it (they do
+  // not drift right in a wide window), and only the search at the far right. At 480 px the tools
+  // scroll in their strip, and each one is still reached and opens its panel.
   await test('the views and the tools share one row', async () => {
     await open('Tasks.ktable', SMALL)
     const layout = () =>
@@ -655,7 +675,7 @@ try {
         const bar = box(row)
         const parts = {
           views: doc.querySelector('[data-testid="ktable-view-tabs"]'),
-          tabs: doc.querySelector('.data-inline-view-tabs'),
+          switcher: doc.querySelector('[data-testid="ktable-view-switcher"]'),
           tools: doc.querySelector('.data-inline-property-bar'),
           addRecord: doc.querySelector('.data-inline-add-record-button'),
           filter: doc.querySelector('[data-testid="ktable-toolbar-filter"]'),
@@ -681,6 +701,10 @@ try {
           sameMiddle: views && tools ? Math.abs(views.top + views.height / 2 - (tools.top + tools.height / 2)) <= 1 : false,
           viewsFirst: views && tools ? tools.left >= views.right - 0.5 : false,
           viewsWidth: views ? Math.round(views.width) : 0,
+          // Left-aligned: the tools start right after the views (a separator and its gaps between).
+          toolsAfterViews: views && tools ? Math.round(tools.left - views.right) : null,
+          // The search alone at the row's right end.
+          searchAtEnd: search ? Math.round(bar.right - search.right) : null,
           searchInView: search ? search.left >= 0 && search.right <= doc.documentElement.clientWidth && search.width >= 60 : false,
           gridUnder: grid ? Math.round(grid.top - bar.bottom) : null,
           scrolls: strip ? strip.scrollWidth > strip.clientWidth + 1 : null,
@@ -689,6 +713,7 @@ try {
     const placed = (seen) => seen.height <= 44.5 && seen.rows === 1 && seen.outside.length === 0 && seen.sameMiddle && seen.viewsFirst && seen.viewsWidth >= 100 && seen.searchInView && seen.gridUnder === 0
     const wide = await layout()
     step('one row holds the views and the tools, a toolbar high, the grid right under it', placed(wide) && wide.scrolls === false, JSON.stringify(wide))
+    step('the tools start right after the views and the search ends the row', wide.toolsAfterViews !== null && wide.toolsAfterViews <= 24 && wide.searchAtEnd !== null && wide.searchAtEnd <= 16, JSON.stringify(wide))
     const size = page.viewportSize()
     await page.setViewportSize({ width: 480, height: size.height })
     await page.waitForTimeout(300)
@@ -716,12 +741,14 @@ try {
     step('arranges the whole table without reading it', reads.length === 0 && (await shown()) === 1137 && (await footer.textContent()).includes('1137 records'), JSON.stringify({ reads: reads.map((call) => call.params), axis: await shown() }))
     await kit.getByTestId('ktable-toolbar-sort').click()
     await kit.getByTestId('ktable-toolbar-sort-menu').getByRole('button', { name: 'Add another sort' }).click()
-    await until(async () => (await kit.getByTestId('ktable-toolbar-sort').textContent()).includes('Sort (1)'))
-    const label = await kit.getByTestId('ktable-toolbar-sort').textContent()
+    // The sort button names its sorts (its label and tooltip) and shows their count in its badge.
+    const sortButton = kit.getByTestId('ktable-toolbar-sort')
+    await until(async () => (await sortButton.getAttribute('aria-label')) === 'Sort (1)')
+    const label = `${await sortButton.getAttribute('aria-label')} [${(await sortButton.locator('.data-inline-toolbar-badge').textContent().catch(() => '')) ?? ''}]`
     await page.keyboard.press('Escape')
     await page.waitForTimeout(300)
     const sorted = await shown()
-    step('a sort keeps every record', label.includes('Sort (1)') && sorted === 1137 && (await footer.textContent()).includes('1137 records') && (await sent(0, 'record.list')).length === 0, `${label} / ${await footer.textContent()} / ${sorted}`)
+    step('a sort keeps every record', label === 'Sort (1) [1]' && sorted === 1137 && (await footer.textContent()).includes('1137 records') && (await sent(0, 'record.list')).length === 0, `${label} / ${await footer.textContent()} / ${sorted}`)
   })
 
   // Changes made through the engine from outside the editor (the agent, a host feature) show live.
@@ -761,7 +788,7 @@ try {
     step("the person's Undo does not undo the workflow's write", titles.includes('From a workflow') && !titles.includes('Mine') && titles.includes('Phase 3 deferred'), titles.join())
   })
 
-  // Adding a table from a template in the bar's tabs.
+  // Adding a table from a template: New table in the sidebar of tables and dashboards.
   await test('adds a table from a template', async () => {
     const before = await tables()
     await kit.getByTestId('table-add').click()
@@ -801,7 +828,8 @@ try {
   // This host runs no models, so the table has the plain design and its AI fields stay empty.
   await test('makes a table from files', async () => {
     const before = await tables()
-    await kit.getByTestId('table-from-files').click()
+    // File ▸ New Table from Files…
+    await menuRow('File', 'control:from-files')
     await kit.getByTestId('table-from-files-dialog').waitFor({ timeout: 10000 })
     const start = kit.getByTestId('table-from-files-start')
     const idle = await start.isDisabled()
@@ -817,10 +845,12 @@ try {
     const rows = added ? await records(added.id) : []
     const names = rows.map((record) => record.values.file_name)
     const attached = rows.map((record) => (record.values.attachment ?? []).map((item) => item.name).join())
+    // The files are assets the host keeps: the cells name them by hash.
+    const kept = rows.every((record) => (record.values.attachment ?? []).every((item) => /^kition-asset:[0-9a-f]{64}$/.test(item.url)))
     step(
       'makes a table from files, one record a file with the file attached',
-      idle && added?.title === 'Files' && names.join() === 'cafe.png,books.pdf' && attached.join() === 'cafe.png,books.pdf',
-      JSON.stringify({ idle, title: added?.title, names, attached }),
+      idle && added?.title === 'Files' && names.join() === 'cafe.png,books.pdf' && attached.join() === 'cafe.png,books.pdf' && kept,
+      JSON.stringify({ idle, title: added?.title, names, attached, urls: rows.map((record) => (record.values.attachment ?? []).map((item) => item.url)) }),
     )
     const current = added ? await kit.getByTestId(`table-tab-${added.id}`).getAttribute('aria-current') : null
     step('shows the table made from files', current === 'page')
@@ -881,7 +911,7 @@ try {
         primaryForeground: root.getPropertyValue('--primary-foreground').trim(),
         brand: root.getPropertyValue('--brand').trim(),
         brandForeground: root.getPropertyValue('--brand-foreground').trim(),
-        activeView: read('.data-inline-view-tab.is-active'),
+        activeTable: { background: read('.table-kit-sidebar-item[data-selected]').background, foreground: read('.table-kit-sidebar-item[data-selected] > .table-kit-sidebar-row').foreground },
         freeze: read('[data-testid="ktable-toolbar-freeze"]'),
         addRecord: read('.data-inline-add-record-button'),
       }
@@ -893,7 +923,7 @@ try {
       primaryForeground: '#000000',
       brand: '#3fd1bf',
       brandForeground: '#000000',
-      activeView: { background: 'rgba(63, 209, 191, 0.2)', foreground: 'rgb(63, 209, 191)' },
+      activeTable: { background: 'rgba(63, 209, 191, 0.2)', foreground: 'rgb(63, 209, 191)' },
       freeze: { background: 'rgba(63, 209, 191, 0.2)', foreground: 'rgb(63, 209, 191)' },
       addRecord: { background: 'rgb(63, 209, 191)', foreground: 'rgb(0, 0, 0)' },
     }
@@ -904,17 +934,32 @@ try {
     await page.evaluate(() => window.devHost.setScheme('light'))
   })
 
-  // Gallery covers are decoded as the grid's thumbnails are: a GIF shows its first frame, an SVG
-  // (which no browser's createImageBitmap reads) is drawn by the engine, and a HEIC shows in every
-  // browser (WebKit decodes it, the engine where the browser cannot).
+  // A file added to a record is kept in the host's asset store, and the cell names it as
+  // `kition-asset:<sha256>` (the file holds no bytes). Gallery covers are decoded as the grid's
+  // thumbnails are: a GIF shows its first frame, an SVG (which no browser's createImageBitmap
+  // reads) is drawn by the engine, and a HEIC shows in every browser (WebKit decodes it, the engine
+  // where the browser cannot).
   await test("a gallery card's cover is decoded as the grid's thumbnails", async () => {
     await page.evaluate(async (bytes) => {
       const binary = atob(bytes)
       const data = new Uint8Array(binary.length)
       for (let index = 0; index < binary.length; index += 1) data[index] = binary.charCodeAt(index)
       await window.devHost.open('Covers.ktable', data.buffer, {})
-    }, COVERS)
+    }, COVERS.bytes)
     await page.waitForFunction(() => document.getElementById('status')?.textContent?.startsWith('Covers.ktable open in '), null, { timeout: 60000 })
+    // Each picture added to its record from the record's drawer.
+    for (const [index, picture] of COVERS.pictures.entries()) {
+      await kit.locator('.data-inline-gallery').getByText(`Cover ${index + 1}`, { exact: true }).first().click()
+      const drawer = kit.getByTestId('ktable-record-drawer')
+      await drawer.waitFor()
+      await drawer.locator('input[type="file"]').first().setInputFiles(picture)
+      await drawer.getByText(picture.name).first().waitFor({ timeout: 10000 })
+      await kit.getByTestId('ktable-record-drawer-close').click()
+      await drawer.waitFor({ state: 'detached' }).catch(() => undefined)
+    }
+    const values = (await records(COVERS.tableId)).map((record) => record.values[COVERS.field] ?? [])
+    const named = values.every((value, index) => value.length === 1 && value[0].name === COVERS.pictures[index].name && /^kition-asset:[0-9a-f]{64}$/.test(value[0].url))
+    step('a file added to a record is an asset the host keeps, named by its hash', values.length === 3 && named, JSON.stringify(values))
     const covers = kit.locator('.data-inline-gallery canvas[data-ktable-gallery-cover]')
     const drawn = await until(async () => (await kit.locator('.data-inline-gallery canvas[data-ktable-gallery-cover="drawn"]').count()) === 3, 100)
     /** The cover's pixel at (`fx`, `fy`) of its picture. */
@@ -933,55 +978,172 @@ try {
     )
   })
 
-  // The tables bar is the frame's top bar: the document's tables and dashboards first (no file
-  // name: the host's tab names the document), the bar's actions (the File menu first) and then the
-  // frame's own (Export…, Save), in that order (the Tab order too); the editor's one row of views and tools starts right under it, with no row of the
-  // kit's own between. At 700 px the tables scroll
-  // and the actions stay whole beside them.
-  await test('the tables sit in the top bar', async () => {
+  // The frame's top bar is every kit's: its menus on the left (File, Edit, Insert, View, in that
+  // order; no file name: the host's tab names the document) and the frame's own at its right end
+  // (Save), with no tables, Add table or Undo and Redo of the kit's in it. The tables and dashboards
+  // are a sidebar left of the records, New table last in it; the editor's one row of views and tools
+  // starts right under the top bar, with no row of the kit's own between. Many tables scroll in the
+  // sidebar and New table stays in it. At 700 px the sidebar starts hidden, and its toggle shows it.
+  await test('the menus fill the top bar and the tables sit in the sidebar', async () => {
     await open('Tasks.ktable', SMALL)
     const layout = () =>
       kit.locator('[data-testid="table-top-bar"]').evaluate((bar) => {
         const doc = bar.ownerDocument
-        const box = (testId) => doc.querySelector(`[data-testid="${testId}"]`)?.getBoundingClientRect() ?? null
-        const inBar = ['table-tabs', 'table-menu-File', 'table-add', 'table-import', 'table-from-files', 'table-export', 'table-save'].map((testId) => {
-          const element = doc.querySelector(`[data-testid="${testId}"]`)
-          return element && bar.contains(element) ? testId : `${testId} (missing)`
-        })
-        const order = ['table-tabs', 'table-menu-File', 'table-add', 'table-import', 'table-from-files', 'table-export', 'table-save'].map((testId) => doc.querySelector(`[data-testid="${testId}"]`))
+        const find = (testId) => doc.querySelector(`[data-testid="${testId}"]`)
+        const box = (testId) => find(testId)?.getBoundingClientRect() ?? null
+        // The menus, then the frame's own end (the save state, Ask Agent, More).
+        const menus = ['table-menu-File', 'table-menu-Edit', 'table-menu-Insert', 'table-menu-View', 'table-more']
+        const inBar = menus.map((testId) => (find(testId) && bar.contains(find(testId)) ? testId : `${testId} (missing)`))
+        const order = menus.map(find)
         const inOrder = order.every((element, index) => element && (index === 0 || order[index - 1].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING))
+        // Nothing of the kit's own in the top bar.
+        const notInBar = ['table-tabs', 'table-add', 'table-undo', 'table-redo', 'table-sidebar'].filter((testId) => find(testId) && bar.contains(find(testId)))
+        // File is the bar's first control.
+        const first = bar.querySelector('button')?.getAttribute('data-testid') === 'table-menu-File'
         const top = bar.getBoundingClientRect()
-        const tabs = box('table-tabs')
-        const actions = box('table-actions')
-        const body = box('table-body')
-        const list = doc.querySelector('[data-testid="table-tabs"] .kui-tabs-list')
-        // The tables come first: nothing of the kit's (no name) before them in the bar.
-        const first = bar.querySelector('.kui-frame-title')?.firstElementChild === doc.querySelector('[data-testid="table-tabs"]')
+        const sidebar = box('table-sidebar')
+        const toolbar = box('ktable-view-bar')
+        const list = find('table-tabs')
+        const add = box('table-add')
         return {
           inBar,
           inOrder,
+          notInBar,
           first,
           names: doc.querySelectorAll('[data-testid="table-title"]').length,
-          rows: doc.querySelectorAll('.table-kit-tabs').length,
-          under: body ? Math.round(body.top - top.bottom) : null,
-          apart: tabs && actions ? actions.left - tabs.right >= 0 : false,
-          actionsWhole: actions ? actions.left >= top.left && actions.right <= top.right && actions.width >= 4 * 24 : false,
-          scrolls: list ? list.scrollWidth > list.clientWidth + 1 : null,
+          under: toolbar ? Math.round(toolbar.top - top.bottom) : null,
+          sidebarUnder: sidebar ? Math.round(sidebar.top - top.bottom) : null,
+          sidebarWidth: sidebar ? Math.round(sidebar.width) : null,
+          sidebarLeft: sidebar && toolbar ? sidebar.right <= toolbar.left + 0.5 && sidebar.left <= 1 : false,
+          // New table sits in the panel's head, above the list.
+          listed: list ? Boolean(find('table-sidebar')?.contains(find('table-add'))) && [...list.querySelectorAll('[data-testid^="table-tab-"]')].length : 0,
+          addInView: add && sidebar ? add.top >= sidebar.top && add.bottom <= sidebar.bottom + 0.5 : false,
+          scrolls: list ? list.scrollHeight > list.clientHeight + 1 : null,
+          // Hidden, the panel is gone and the toolbar starts with » and the table switcher.
+          collapsed: !find('table-sidebar') && Boolean(find('table-switcher')) && Boolean(find('ktable-view-bar')?.contains(find('table-sidebar-toggle'))),
         }
       })
+    const placedBar = (seen) => seen.inBar.every((testId) => !testId.endsWith('(missing)')) && seen.inOrder && seen.notInBar.length === 0 && seen.first && seen.names === 0 && seen.under === 0
     const wide = await layout()
-    const placed = (seen) => seen.inBar.every((testId) => !testId.endsWith('(missing)')) && seen.inOrder && seen.first && seen.names === 0 && seen.rows === 0 && seen.under === 0 && seen.apart && seen.actionsWhole
-    step('the tables and their actions are in the top bar, the body right under it', placed(wide), JSON.stringify(wide))
-    // Many tables at a narrow width: the tabs scroll, nothing overlaps, the actions stay.
+    step(
+      'the menus are in the top bar, the tables in a sidebar on the left, the toolbar right under the bar',
+      placedBar(wide) && wide.sidebarUnder === 0 && wide.sidebarWidth >= 180 && wide.sidebarWidth <= 220 && wide.sidebarLeft && wide.listed === 1 && wide.addInView && !wide.collapsed,
+      JSON.stringify(wide),
+    )
+    // Many tables in a short window: they scroll in the sidebar, New table stays in it.
     const before = (await tables()).length
-    await run(Array.from({ length: 8 }, (_, index) => ({ command: 'table.add', params: { title: `A long table name ${index + 1}` } })))
-    await until(async () => (await kit.locator('[data-testid^="table-tab-"]').count()) >= before + 8)
+    await run(Array.from({ length: 30 }, (_, index) => ({ command: 'table.add', params: { title: `A long table name ${index + 1}` } })))
+    await until(async () => (await kit.locator('[data-testid^="table-tab-"]').count()) >= before + 30)
     const size = page.viewportSize()
+    await page.setViewportSize({ width: size.width, height: 600 })
+    await page.waitForTimeout(300)
+    const many = await layout()
+    step('many tables scroll in the sidebar and New table stays in it', placedBar(many) && many.listed === before + 30 && many.scrolls === true && many.addInView, JSON.stringify(many))
+    // At 700 px the sidebar starts hidden: the records keep the room; its toggle shows it.
     await page.setViewportSize({ width: 700, height: size.height })
     await page.waitForTimeout(300)
     const narrow = await layout()
+    await kit.getByTestId('table-sidebar-toggle').click()
+    await until(async () => (await kit.getByTestId('table-tabs').count()) === 1)
+    const shown = await layout()
+    await kit.getByTestId('table-sidebar-toggle').click()
     await page.setViewportSize(size)
-    step('at 700 px the tables scroll and the actions stay whole', placed(narrow) && narrow.scrolls === true, JSON.stringify(narrow))
+    await page.waitForTimeout(300)
+    const back = await layout()
+    step(
+      'at 700 px the sidebar starts hidden and its toggle shows it; wide again, it shows',
+      placedBar(narrow) && narrow.collapsed && narrow.listed === 0 && shown.listed === before + 30 && !shown.collapsed && placedBar(back) && !back.collapsed,
+      JSON.stringify({ narrow, shown, back }),
+    )
+  })
+
+  // The sidebar's « hides it entirely; the toolbar's » and the table switcher take its place, and
+  // the choice holds when a file opens again.
+  await test('the sidebar hides and stays hidden', async () => {
+    await open('Tasks.ktable', SMALL)
+    await kit.getByTestId('table-sidebar-toggle').click()
+    const hidden = await until(async () => (await kit.getByTestId('table-sidebar').count()) === 0 && (await kit.getByTestId('table-tabs').count()) === 0 && (await kit.getByTestId('table-switcher').count()) === 1)
+    // The switcher lists every table and switches to one.
+    await kit.getByTestId('table-switcher').click()
+    const listed = await kit.locator('[data-testid^="table-switch-"]').count()
+    await kit.locator('[data-testid^="table-switch-"]').first().click()
+    const width = listed
+    await open('Tasks.ktable', SMALL)
+    const kept = (await kit.getByTestId('table-sidebar').count()) === 0 && (await kit.getByTestId('table-switcher').count()) === 1
+    // View ▸ Tables and dashboards shows it again.
+    await menuRow('View', 'control:sidebar')
+    const shown = await until(async () => (await kit.getByTestId('table-tabs').count()) === 1)
+    await open('Tasks.ktable', SMALL)
+    const keptShown = (await kit.getByTestId('table-tabs').count()) === 1
+    step('the sidebar hides entirely, the toolbar switcher lists the tables, it stays hidden in the next file, and View shows it', hidden && width > 0 && kept && shown && keptShown, JSON.stringify({ hidden, listed: width, kept, shown, keptShown }))
+  })
+
+  // A table's ⋯ in the sidebar renames it (in its row) and deletes it (after asking); the last
+  // table cannot be deleted.
+  await test('the sidebar renames and deletes a table', async () => {
+    await page.evaluate(async (bytes) => {
+      const binary = atob(bytes)
+      const data = new Uint8Array(binary.length)
+      for (let index = 0; index < binary.length; index += 1) data[index] = binary.charCodeAt(index)
+      await window.devHost.open('Base.ktable', data.buffer, {})
+    }, VIEWS.bytes)
+    await page.waitForFunction(() => document.getElementById('status')?.textContent?.startsWith('Base.ktable open in '), null, { timeout: 60000 })
+    const [tasks, people] = VIEWS.tables
+    await kit.getByTestId(`table-tab-${people}`).click()
+    await kit.getByTestId(`table-more-${people}`).click()
+    await kit.getByTestId(`table-rename-row-${people}`).click()
+    const field = kit.getByTestId(`table-rename-${people}`)
+    await field.fill('Team')
+    await field.press('Enter')
+    const renamed = await until(async () => (await tables()).find((table) => table.id === people)?.title === 'Team')
+    const shownName = await until(async () => (await kit.getByTestId(`table-tab-${people}`).textContent()) === 'Team')
+    await kit.getByTestId(`table-more-${people}`).click()
+    await kit.getByTestId(`table-delete-row-${people}`).click()
+    await kit.getByTestId('confirm-btn').filter({ hasText: 'Delete table' }).click()
+    const deleted = await until(async () => !(await tables()).some((table) => table.id === people))
+    const moved = await until(async () => (await kit.getByTestId(`table-tab-${tasks}`).getAttribute('aria-current')) === 'page' && (await kit.getByTestId(`table-tab-${people}`).count()) === 0)
+    await kit.getByTestId(`table-more-${tasks}`).click()
+    const lastKept = await kit.getByTestId(`table-delete-row-${tasks}`).isDisabled()
+    await page.keyboard.press('Escape')
+    step('the sidebar renames and deletes a table, and keeps the last one', renamed && shownName && deleted && moved && lastKept, JSON.stringify({ renamed, shownName, deleted, moved, lastKept }))
+  })
+
+  // The menus run on the table shown: Insert ▸ New record adds one, Edit ▸ Undo takes it back,
+  // View ▸ Filter… opens the filter's panel, View ▸ Row height ▸ Tall changes the view's rows (and
+  // is checked), View lists the views, and Insert ▸ New dashboard makes a dashboard and shows it.
+  await test('the menus run on the table shown', async () => {
+    await open('Tasks.ktable', SMALL)
+    const [table] = await tables()
+    const count = async () => (await records(table.id)).length
+    const before = await count()
+    await menuRow('Insert', 'control:new-record')
+    const added = await until(async () => (await count()) === before + 1)
+    await until(() => kit.getByTestId('table-undo').isEnabled())
+    const from = await mark()
+    await menuRow('Edit', 'command:edit.undo')
+    const undone = await until(async () => (await count()) === before)
+    // The menu's Undo runs the frame's Undo, as the toolbar's button does.
+    const undoSent = (await sent(from)).filter((call) => /^(edit|history)\.undo$/.test(call.command)).length >= 1
+    step('Insert ▸ New record adds a record and Edit ▸ Undo takes it back', added && undone && undoSent, JSON.stringify({ added, undone, undoSent }))
+    await menuRow('View', 'control:filter')
+    const filter = await until(() => kit.getByTestId('ktable-toolbar-filter-menu').isVisible())
+    await page.keyboard.press('Escape')
+    await until(async () => (await kit.getByTestId('ktable-toolbar-filter-menu').count()) === 0)
+    step('View ▸ Filter… opens the filter panel', filter)
+    await menuRow('View', 'control:row-height-tall', 'Row height')
+    const tall = await until(async () => (await tables())[0].views[0].config?.row_height === 'tall', 100)
+    await kit.getByTestId('table-menu-View').click()
+    await kit.locator('[data-kit-ui-id="menu:View/Row height"]').first().hover()
+    const checked = await kit.locator('.kui-popover [data-kit-ui-id="control:row-height-tall"]').first().getAttribute('aria-checked')
+    const viewRow = await kit.locator(`.kui-popover [data-testid="table-view-row-${table.views[0].id}"]`).count()
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    step('View ▸ Row height ▸ Tall sets the rows and is checked; View lists the views', tall && checked === 'true' && viewRow === 1, JSON.stringify({ tall, checked, viewRow, config: (await tables())[0].views[0].config }))
+    await menuRow('Insert', 'control:new-dashboard')
+    const made = await until(async () => (await engine('dashboard.list')).items.length === 1, 100)
+    const [dashboard] = (await engine('dashboard.list')).items
+    const shown = await until(async () => (await kit.getByTestId(`dashboard-tab-${dashboard?.id}`).getAttribute('aria-current')) === 'page' && (await kit.getByTestId('dashboard-editor-pane').isVisible()))
+    step('Insert ▸ New dashboard makes a dashboard and shows it', made && shown && dashboard?.source_table_id === table.id, JSON.stringify({ made, shown, dashboard: dashboard && { id: dashboard.id, title: dashboard.title, source: dashboard.source_table_id } }))
   })
 
   // The frame's status bar holds the editor's footer (the record count) as its status text, and

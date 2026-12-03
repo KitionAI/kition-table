@@ -27,8 +27,9 @@
  *   shows an add button at its left: a click on it picks files, and files
  *   pasted on an attachment cell are added the same way; each file is uploaded and the cell's
  *   attachments get them in one `record.set`.
- * - **AI fields.** A hovered AI cell shows a regenerate button at its top right; cells being
- *   generated (`setGenerating`) show a spinner over them.
+ * - **AI fields.** A hovered AI cell shows a regenerate button at its top right; while a cell is
+ *   generated (`setGenerating`) that button turns a spinner, shown without a hover, and does not
+ *   start the cell again (the cell's content stays in view).
  *
  * Every write goes through the engine's commands and then `onWritten` with what it changed (by
  * default the view arranges again; `syncAfterWrite` moves only what the write touched), so undo
@@ -91,8 +92,8 @@ export const ADD_BUTTON = 20
 export const ADD_BUTTON_INSET = 6
 /** Urls a picture loads from without the host. */
 const SELF_CONTAINED_URL = /^(https?:|data:|blob:)/i
-/** Pictures the view's source decodes: the document's blobs and `data:` urls. */
-const HELD_URL = /^(kition-blob:|data:)/i
+/** Pictures the view's source decodes: the assets the host keeps, and `data:` urls. */
+const HELD_URL = /^(kition-asset:|data:)/i
 /** The AI regenerate button: its side and its inset from the cell's top right corner. */
 export const AI_BUTTON = 18
 export const AI_BUTTON_INSET = 4
@@ -1005,7 +1006,7 @@ export class GridEditing {
 
   // ---- pictures ------------------------------------------------------------------------------
 
-  /** Loads the pictures the view's source leaves (not the document's blobs, not `data:` urls). */
+  /** Loads the pictures the view's source leaves (not the host's assets, not `data:` urls). */
   private loadImages(entries: ImageEntry[]) {
     const resources = this.interaction.view.resources
     for (const entry of entries) {
@@ -1152,6 +1153,8 @@ export class GridEditing {
     const fieldId = grid.view.currentAxes?.columns[hit.col]?.fieldId
     const recordId = grid.rows?.recordId(hit.row)
     if (fieldId == null || recordId == null || !this.isAI(fieldId)) return null
+    // A cell being generated is not started again.
+    if (this.generating.has(`${recordId}:${fieldId}`)) return null
     const area = grid.cellScreenArea({ row: hit.row, col: hit.col })
     return area && inside(aiButtonArea(area), hit.x, hit.y) ? { recordId, fieldId } : null
   }
@@ -1189,7 +1192,9 @@ export class GridEditing {
     }
     if (hover?.region === 'cell' && this.handlers.onRegenerate) {
       const fieldId = frame.axes.columns[hover.col]?.fieldId
-      const area = this.isAI(fieldId) ? grid.cellScreenArea({ row: hover.row, col: hover.col }) : null
+      const recordId = frame.rows?.recordId(hover.row)
+      const busy = recordId != null && fieldId != null && this.generating.has(`${recordId}:${fieldId}`)
+      const area = this.isAI(fieldId) && !busy ? grid.cellScreenArea({ row: hover.row, col: hover.col }) : null
       if (area) drawButton(area, inside(aiButtonArea(area), hover.x, hover.y))
     }
     if (!this.generating.size || !frame.rows) return
@@ -1206,27 +1211,26 @@ export class GridEditing {
         if (!this.generating.has(`${recordId}:${axes.columns[col].fieldId}`)) continue
         const area = grid.cellScreenArea({ row, col })
         if (!area) continue
+        // The regenerate button's place, as a spinner: its tint, and an arc turning in it.
+        const zone = aiButtonArea(area)
         ctx.save()
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
         ctx.beginPath()
         ctx.rect(area.x, area.y, area.width, area.height)
         ctx.clip()
-        ctx.fillStyle = style.hover
-        ctx.fillRect(area.x, area.y, area.width, area.height - 1)
-        const radius = Math.min(8, Math.min(area.width, area.height) / 3)
-        ctx.translate(area.x + area.width / 2, area.y + area.height / 2)
+        ctx.fillStyle = style.selection
+        ctx.beginPath()
+        ctx.roundRect(zone.x, zone.y, zone.width, zone.height, 4)
+        ctx.fill()
+        const radius = (zone.width - 8) / 2
+        ctx.translate(zone.x + zone.width / 2, zone.y + zone.height / 2)
         ctx.rotate(angle)
         ctx.strokeStyle = style.border
-        ctx.lineWidth = 2
+        ctx.lineWidth = 1.8
         ctx.lineCap = 'round'
-        for (let spoke = 0; spoke < 8; spoke += 1) {
-          ctx.globalAlpha = (spoke + 1) / 8
-          ctx.beginPath()
-          ctx.moveTo(0, -radius)
-          ctx.lineTo(0, -radius * 0.55)
-          ctx.stroke()
-          ctx.rotate(Math.PI / 4)
-        }
+        ctx.beginPath()
+        ctx.arc(0, 0, radius, 0, Math.PI * 1.5)
+        ctx.stroke()
         ctx.restore()
       }
     }

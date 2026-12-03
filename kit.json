@@ -52,9 +52,6 @@
       "command": "file.export"
     }
   ],
-  "outline": {
-    "command": "file.outline"
-  },
   "extras": {
     "call": {
       "params": [
@@ -234,7 +231,9 @@
     ],
     "menus": [
       "File",
-      "Edit"
+      "Edit",
+      "Insert",
+      "View"
     ],
     "layout": "canvas",
     "brand": {

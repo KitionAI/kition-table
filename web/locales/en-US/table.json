@@ -150,7 +150,10 @@
     "removeGroup": "Remove group",
     "addAnotherGroup": "Add another group",
     "viewName": "View name",
-    "renameTablePrompt": "Rename"
+    "renameTablePrompt": "Rename",
+    "fields": "Fields",
+    "freeze": "Freeze",
+    "switchView": "Switch view"
   },
   "header": {
     "addView": "Add view",
@@ -172,7 +175,8 @@
     "deleteCount": "Delete {{count}}",
     "searchRecords": "Search records",
     "scrollToolsStart": "Scroll the tools left",
-    "scrollToolsEnd": "Scroll the tools right"
+    "scrollToolsEnd": "Scroll the tools right",
+    "newRecord": "New record"
   },
   "views": {
     "dragCard": "Drag card",
@@ -650,6 +654,7 @@
       },
       "errors": {
         "noFiles": "Choose at least one file.",
+        "attachmentsUnavailable": "Files cannot be added here: this app keeps no attachments.",
         "tooManyFiles": "At most {{max}} files at once.",
         "fileTooLarge": "“{{name}}” is larger than {{max}} MB.",
         "filesTooLarge": "The files together are larger than {{max}} MB.",
@@ -680,7 +685,8 @@
     "exportAllTables": "All tables",
     "aiUnavailable": "AI is not set up",
     "aiSetUp": "Set up AI",
-    "settingsFailed": "Settings could not open"
+    "settingsFailed": "Settings could not open",
+    "attachmentsUnavailable": "Files cannot be added here: this app keeps no attachments"
   },
   "values": {
     "yes": "Yes",
@@ -717,5 +723,43 @@
       "recordList": "Records",
       "liveRecords": "Live records from {{table}}"
     }
+  },
+  "menus": {
+    "edit": "Edit",
+    "insert": "Insert",
+    "view": "View",
+    "undo": "Undo",
+    "redo": "Redo",
+    "duplicateRecords": "Duplicate selected records",
+    "deleteRecords": "Delete selected records",
+    "searchRecords": "Search records",
+    "newRecord": "New record",
+    "newField": "New field",
+    "newView": "New view",
+    "newTable": "New table…",
+    "newDashboard": "New dashboard",
+    "rowHeight": "Row height",
+    "fields": "Fields…",
+    "filter": "Filter…",
+    "sort": "Sort…",
+    "group": "Group…",
+    "freeze": "Freeze columns…",
+    "sidebar": "Tables and dashboards"
+  },
+  "sidebar": {
+    "label": "Tables and dashboards",
+    "tables": "Tables",
+    "dashboards": "Dashboards",
+    "newTable": "New table",
+    "hide": "Hide tables and dashboards",
+    "show": "Show tables and dashboards",
+    "moreFor": "More for {{title}}",
+    "rename": "Rename table",
+    "delete": "Delete table",
+    "keepOne": "A file keeps at least one table",
+    "tableName": "Table name",
+    "renameFailed": "The table could not be renamed",
+    "deleteFailed": "The table could not be deleted",
+    "dashboardFailed": "The dashboard could not be made"
   }
 }

@@ -257,7 +257,7 @@ export function GalleryView({
   onRegenerate,
 }: {
   readOnly?: boolean
-  /** The document whose blobs the covers read. */
+  /** The document whose attachments the covers read. */
   documentId: number | null
   records: DataRecord[]
   fields: DataField[]

@@ -4,7 +4,8 @@
  * sees each write (its revision, unsaved state) and co-editors and undo follow it as they follow
  * the editor's other writes. A clear of many records goes through `grid.clear` (`gridClear`);
  * the frozen count is the editor's view setting, which it saves; uploads are the editor's
- * (`TableBlobScope`: the host's, else the document's blobs), and without one nothing is added.
+ * (`TableAssetScope`: the app's, else the data source's, into the host's asset store), and without
+ * one nothing is added.
  */
 import type { DataAttachment, DataField } from '../../types/dataDocument'
 import type { TableDataSource } from '../ports/TableDataSource'

@@ -3,10 +3,11 @@
 //! AI fields of a table document: a cell (or a batch of cells) filled by a model from the field's
 //! `options.ai_config` and an optional source field, as Kition's runtime ran them, without the
 //! model call. The engine stays offline: [`prepare`] reads the configuration and the records and
-//! answers the prompts (text, and the images of the source cell: blobs held in the file by hash,
+//! answers the prompts (text, and the images of the source cell: assets the host keeps, by hash,
 //! or remote URLs); the host runs them with its own model settings (the Kit UI protocol's
 //! `host/generate`); [`apply`] writes what the host answered into the cells (generated images
-//! become blobs held in the file) and answers what Kition's `.../ai/run` routes answered.
+//! the kit kept in the host's asset store, named `kition-asset:<sha256>`) and answers what
+//! Kition's `.../ai/run` routes answered. The engine never holds an image's bytes.
 //!
 //! Kition's runtime wrote AI cells as [`apply_origin`] (`system:aifield`): never an undo step.
 //! [`apply`] writes as the file's current origin; the caller sets it.
@@ -15,11 +16,10 @@ pub mod image_prompt;
 
 use std::collections::HashSet;
 
-use base64::Engine as _;
 use kition_kdm::Origin;
 use kition_table_api::records::stringify_cell;
 use kition_table_api::{ApiError, ApiResult, DocRef, parse_id, respond};
-use kition_table_file::blobs::{self, blob_hash_of_url};
+use kition_table_file::assets::{asset_attachment_value, asset_hash_of_url};
 use kition_table_file::{Field, Record, TableFile};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -354,14 +354,14 @@ pub fn image_prompt_for(config: &Config, source: &Value) -> String {
     image_prompt::wrap(&prompt, &config.image_use_case, &config.image_size)
 }
 
-/// One image of a source cell: a blob held in the file, or a remote or inline URL.
+/// One image of a source cell: an asset the host keeps (by hash), or a remote or inline URL.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SourceImage {
     pub hash: Option<String>,
     pub url: Option<String>,
     pub mime: String,
-    /// What Kition hashed for the cell's state: the image as a `data:` URL (a blob's bytes), or
-    /// its URL.
+    /// What Kition hashed for the cell's state: the image's URL (an asset's names its bytes'
+    /// hash).
     pub digest: String,
 }
 
@@ -382,30 +382,23 @@ fn item_text<'a>(item: &'a Value, keys: &[&str]) -> &'a str {
     keys.iter().find_map(|key| item[*key].as_str().map(str::trim).filter(|text| !text.is_empty())).unwrap_or_default()
 }
 
-/// The image attachments of a cell (at most [`MAX_IMAGES`]), as Kition's runtime read them:
-/// blobs of the file (whose stored MIME type stands in for a missing one), and `data:`,
-/// `http:`, or `https:` URLs. Any other URL names a file the engine cannot read.
-pub fn cell_images(file: &TableFile, value: &Value) -> Result<Vec<SourceImage>, String> {
+/// The image attachments of a cell (at most [`MAX_IMAGES`]): assets the host keeps (named by
+/// hash, the kit reads their bytes from the host; an image by its MIME type, with its stated
+/// size at most [`MAX_IMAGE_BYTES`]), and `data:`, `http:`, or `https:` URLs. Any other URL names
+/// a file the engine cannot name to the host.
+pub fn cell_images(_file: &TableFile, value: &Value) -> Result<Vec<SourceImage>, String> {
     let mut out = Vec::new();
     for entry in value.as_array().into_iter().flatten() {
-        let mut mime = item_text(entry, &["mimeType", "mime_type"]).to_owned();
+        let mime = item_text(entry, &["mimeType", "mime_type"]).to_owned();
         let url = item_text(entry, &["url"]);
-        if let Some(hash) = blob_hash_of_url(url) {
-            let blob = file.blob(hash).map_err(|err| err.to_string())?;
-            let Some(blob) = blob else {
-                return Err(format!("Unsupported attachment URL: {url}"));
-            };
-            if mime.is_empty() {
-                mime = blob.info.mime.clone();
-            }
+        if let Some(hash) = asset_hash_of_url(url) {
             if !mime.to_lowercase().starts_with("image/") {
                 continue;
             }
-            if blob.info.size > MAX_IMAGE_BYTES {
+            if entry["sizeBytes"].as_u64().is_some_and(|size| size > MAX_IMAGE_BYTES) {
                 return Err(format!("Attachment exceeds {}MB", MAX_IMAGE_BYTES >> 20));
             }
-            let data_url = format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(&blob.bytes));
-            out.push(SourceImage { hash: Some(blob.info.hash.clone()), url: None, digest: sha256(&data_url), mime });
+            out.push(SourceImage { hash: Some(hash.to_owned()), url: None, digest: sha256(url), mime });
         } else {
             if !mime.to_lowercase().starts_with("image/") || url.is_empty() {
                 continue;
@@ -527,12 +520,14 @@ pub struct GeneratedResult {
     pub error: Option<String>,
 }
 
-/// A generated image: its MIME type and its bytes in standard base64.
+/// A generated image the kit kept in the host's asset store: its MIME type, its reference
+/// (`kition-asset:<sha256>`) and its size in bytes.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct GeneratedImage {
     pub mime: String,
-    pub content: String,
+    pub url: String,
+    pub size: u64,
 }
 
 fn id_of(value: &Value) -> ApiResult<i64> {
@@ -624,8 +619,8 @@ fn extension_of(mime: &str) -> &'static str {
     }
 }
 
-/// The cell value a result gives: the text, or the images stored as blobs of the file.
-fn output_of(file: &mut TableFile, target: &Target, result: &GeneratedResult) -> Result<Value, String> {
+/// The cell value a result gives: the text, or the images the host keeps (their references).
+fn output_of(target: &Target, result: &GeneratedResult) -> Result<Value, String> {
     if let Some(error) = result.error.as_deref().map(str::trim).filter(|error| !error.is_empty()) {
         return Err(error.to_owned());
     }
@@ -642,19 +637,12 @@ fn output_of(file: &mut TableFile, target: &Target, result: &GeneratedResult) ->
     }
     let mut attachments = Vec::new();
     for (index, image) in images.iter().enumerate() {
-        let bytes = base64::engine::general_purpose::STANDARD
-            .decode(image.content.trim())
-            .map_err(|_| "Generated image content must be base64".to_owned())?;
-        if bytes.is_empty() {
-            return Err("AI image generation returned no assets".into());
-        }
-        if bytes.len() > blobs::MAX_BLOB_BYTES {
-            return Err(format!("Attachment cannot exceed {}MB", blobs::MAX_BLOB_BYTES >> 20));
-        }
+        let Some(hash) = asset_hash_of_url(&image.url) else {
+            return Err("A generated image must be kept by the host and named as kition-asset:<sha256>".into());
+        };
         let mime = if image.mime.trim().is_empty() { "image/png" } else { image.mime.trim() };
         let name = format!("generated-{}{}", index + 1, extension_of(mime));
-        let info = file.put_blob(&bytes, mime, &name).map_err(|_| "Failed to save generated image".to_owned())?;
-        attachments.push(blobs::attachment_value(&info, &name));
+        attachments.push(asset_attachment_value(hash, &name, mime, image.size));
     }
     Ok(Value::Array(attachments))
 }
@@ -663,7 +651,7 @@ fn output_of(file: &mut TableFile, target: &Target, result: &GeneratedResult) ->
 fn fill(file: &mut TableFile, target: &Target, result: &GeneratedResult) -> Result<(Record, Value), String> {
     let record = file.get_record(target.table_id, result.record_id).map_err(|_| "Record does not exist".to_owned())?;
     let prepared = prepare_record(file, target, &record)?;
-    let output = output_of(file, target, result)?;
+    let output = output_of(target, result)?;
     let mut values = Map::new();
     values.insert(target.field.name.clone(), output);
     let updated = file.update_record(target.table_id, record.id, &values, None).map_err(|err| err.to_string())?;

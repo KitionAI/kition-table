@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CopyIcon as Copy, EllipsisIcon as MoreHorizontal, PencilIcon as Pencil, PlusIcon as Plus, TrashIcon as Trash2 } from '@kition/tessera/icons/react'
+import { ChevronDownIcon as ChevronDown, CopyIcon as Copy, PencilIcon as Pencil, PlusIcon as Plus, TrashIcon as Trash2 } from '@kition/tessera/icons/react'
 import type { DataView } from '../../types/dataDocument'
 import {
   getViewIcon,
@@ -10,9 +10,7 @@ import {
   viewIconComponent,
   viewTypeOptions,
 } from '../lib/tableEditorShared'
-import { cn } from '../../../lib/cn'
-import { IconButton, MenuButton, MenuItem } from '@kition/sdk/editor'
-import { Tabs } from '@kition/tessera/ui'
+import { Button, IconButton, MenuButton, MenuItem, MenuSeparator } from '@kition/sdk/editor'
 
 export function TableEditorToolbarHeader({
   readOnly = false,
@@ -42,63 +40,84 @@ export function TableEditorToolbarHeader({
   busy: boolean
 }) {
   const { t } = useTranslation('table')
-  // The view whose name is being edited in its tab (from its menu, a double-click or F2).
+  // The view whose name is being edited in place of the drop-down (from its menu or F2).
   const [renaming, setRenaming] = useState<number | null>(null)
   const titleOf = (view: DataView) => normalizeLegacyViewTitle(view, t) || t(getViewTypeLabelKey(view.type))
+  const active = tableViews.find((view) => view.id === activeViewId) ?? tableViews[0] ?? null
+  const label = active ? titleOf(active) : ''
+  const canRename = (view: DataView | null): view is DataView => Boolean(view) && !readOnly && !busy && !view?.locked
 
-  // The left part of the editor's one row (TableEditorToolbar): the views, then the add-view button.
+  // The views of the table: one drop-down named by the open view (its icon, its name, ▾), whose
+  // menu lists every view (the open one checked) and the open view's actions; then a small add
+  // button for a new view.
   return (
     <div className="data-inline-header-left" data-testid="ktable-view-tabs">
-      {/* The table's views, a Tessera navigation tab row: each view a button in the Tab order, the
-          open one aria-current="page" with its menu button inside its tab; a view is renamed in its
-          tab. The open view keeps Table's primary tint (app.css). */}
-      <Tabs
-        navigation
-        size="2xs"
-        label={t('header.views')}
-        className="data-inline-view-tabs"
-        activeKey={activeViewId == null ? undefined : String(activeViewId)}
-        onChange={(key) => onSelectView(Number(key))}
-        items={tableViews.map((view) => {
-          const active = activeViewId === view.id
-          const label = titleOf(view)
-          return {
-            key: String(view.id),
-            text: label,
-            label: (
-              <>
-                {getViewIcon(view.type)}
-                <span>{label}</span>
-              </>
-            ),
-            className: cn('data-inline-view-tab', active && 'is-active'),
-            action: active && !readOnly ? (
-              <ViewMenu
-                view={view}
-                label={label}
-                canDelete={tableViews.length > 1}
-                busy={busy}
-                onRename={() => setRenaming(view.id)}
-                onDuplicate={onDuplicateView}
-                onDelete={onDeleteView}
+      {active && renaming === active.id ? (
+        <ViewNameField
+          view={active}
+          title={label}
+          label={t('toolbar.viewName')}
+          onDone={(text) => {
+            setRenaming(null)
+            const next = text?.trim()
+            if (next && next !== label) onRenameView(active.id, next)
+          }}
+        />
+      ) : active ? (
+        <MenuButton
+          portal
+          label={t('header.views')}
+          menuTestId="ktable-view-menu"
+          trigger={({ open, toggle }) => (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="data-inline-view-switcher"
+              aria-haspopup="menu"
+              aria-expanded={open}
+              title={t('toolbar.switchView')}
+              onClick={toggle}
+              onKeyDown={(event) => {
+                if (event.key !== 'F2' || !canRename(active)) return
+                event.preventDefault()
+                setRenaming(active.id)
+              }}
+              data-testid="ktable-view-switcher"
+            >
+              {getViewIcon(active.type)}
+              <span className="data-inline-view-switcher-label">{label}</span>
+              <ChevronDown className="data-inline-view-switcher-chevron size-3.5" aria-hidden />
+            </Button>
+          )}
+        >
+          {tableViews.map((view) => (
+            <MenuItem
+              key={view.id}
+              icon={viewIconComponent(view.type)}
+              label={titleOf(view)}
+              checked={view.id === active.id}
+              onSelect={() => onSelectView(view.id)}
+              testId={`data-view-option-${view.id}`}
+            />
+          ))}
+          {readOnly ? null : (
+            <>
+              <MenuSeparator />
+              <MenuItem icon={Pencil} label={t('viewMenu.rename')} disabled={busy || active.locked} onSelect={() => setRenaming(active.id)} testId="data-view-rename" />
+              <MenuItem icon={Copy} label={t('viewMenu.duplicate')} disabled={busy} onSelect={() => onDuplicateView(active.id)} testId="data-view-duplicate" />
+              <MenuItem
+                icon={Trash2}
+                label={t('viewMenu.delete')}
+                tone="danger"
+                disabled={busy || active.locked || tableViews.length < 2}
+                title={tableViews.length < 2 ? t('viewMenu.keepOne') : undefined}
+                onSelect={() => onDeleteView(active.id)}
+                testId="data-view-delete"
               />
-            ) : undefined,
-          }
-        })}
-        renaming={renaming == null ? null : String(renaming)}
-        onRenameRequest={readOnly ? undefined : (key) => {
-          const view = tableViews.find((one) => String(one.id) === key)
-          if (view && !busy && !view.locked) setRenaming(view.id)
-        }}
-        onRename={(key, text) => {
-          setRenaming(null)
-          const view = tableViews.find((one) => String(one.id) === key)
-          const next = text?.trim()
-          if (view && next && next !== titleOf(view)) onRenameView(view.id, next)
-        }}
-        renameLabel={t('toolbar.viewName')}
-        renameTestId={renaming == null ? undefined : `data-view-rename-${renaming}`}
-      />
+            </>
+          )}
+        </MenuButton>
+      ) : null}
       {!readOnly && <div className="data-inline-add-view">
         {/* The editor holds whether the menu is open (a view added from elsewhere closes it). */}
         <MenuButton
@@ -115,7 +134,6 @@ export function TableEditorToolbarHeader({
             <IconButton
               icon={Plus}
               label={t('header.addView')}
-              variant="secondary"
               size="sm"
               aria-haspopup="menu"
               aria-expanded={open}
@@ -133,54 +151,37 @@ export function TableEditorToolbarHeader({
   )
 }
 
-/** The open view's menu: rename (in its tab), duplicate, delete. */
-function ViewMenu({
-  view,
-  label,
-  canDelete,
-  busy,
-  onRename,
-  onDuplicate,
-  onDelete,
-}: {
-  view: DataView
-  label: string
-  canDelete: boolean
-  busy: boolean
-  onRename: () => void
-  onDuplicate: (viewId: number) => void
-  onDelete: (viewId: number) => void
-}) {
-  const { t } = useTranslation('table')
+/** The open view's name, edited where its drop-down was: Enter or leaving keeps it, Escape does not. */
+function ViewNameField({ view, title, label, onDone }: { view: DataView; title: string; label: string; onDone: (text: string | null) => void }) {
+  const input = useRef<HTMLInputElement>(null)
+  const done = useRef(false)
+  const finish = (text: string | null) => {
+    if (done.current) return
+    done.current = true
+    onDone(text)
+  }
+  useEffect(() => {
+    input.current?.focus()
+    input.current?.select()
+  }, [])
   return (
-    <MenuButton
-      portal
-      label={t('viewMenu.optionsFor', { title: label })}
-      trigger={({ open, toggle }) => (
-        <IconButton
-          icon={MoreHorizontal}
-          label={t('viewMenu.open')}
-          tooltip="none"
-          title={t('viewMenu.optionsFor', { title: label })}
-          size="2xs"
-          aria-haspopup="menu"
-          aria-expanded={open}
-          disabled={busy}
-          onClick={toggle}
-          data-testid={`data-view-menu-${view.id}`}
-        />
-      )}
-    >
-      <MenuItem icon={Pencil} label={t('viewMenu.rename')} disabled={busy || view.locked} onSelect={onRename} />
-      <MenuItem icon={Copy} label={t('viewMenu.duplicate')} disabled={busy} onSelect={() => onDuplicate(view.id)} />
-      <MenuItem
-        icon={Trash2}
-        label={t('viewMenu.delete')}
-        tone="danger"
-        disabled={busy || view.locked || !canDelete}
-        title={!canDelete ? t('viewMenu.keepOne') : undefined}
-        onSelect={() => onDelete(view.id)}
-      />
-    </MenuButton>
+    <input
+      ref={input}
+      className="data-inline-view-rename"
+      defaultValue={title}
+      aria-label={label}
+      data-testid={`data-view-rename-${view.id}`}
+      onBlur={(event) => finish(event.currentTarget.value)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          finish(event.currentTarget.value)
+        } else if (event.key === 'Escape') {
+          event.preventDefault()
+          event.stopPropagation()
+          finish(null)
+        }
+      }}
+    />
   )
 }

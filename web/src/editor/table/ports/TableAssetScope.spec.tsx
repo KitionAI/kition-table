@@ -4,16 +4,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { DataAttachment } from '../../types/dataDocument'
 import { AttachmentCell } from '../components/AttachmentCell'
-import { blobURL } from '../lib/blobAttachments'
+import { assetHashOfURL, assetURL } from '../lib/assetAttachments'
 import { findImageLikeString, normalizeAttachmentValue } from '../lib/tableEditorShared'
-import { TableBlobScope, useTableBlobDocument } from './TableBlobScope'
+import { TableAssetScope, useTableAssetDocument } from './TableAssetScope'
 import { TableDataSourceProvider, type TableDataSource } from './TableDataSource'
 import { resolveTableFileURL, TableHostProvider, useTableHost, type TableHost } from './TableHost'
 
 ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 const HASH = 'a'.repeat(64)
-const BLOB = blobURL(HASH)
+const ASSET = assetURL(HASH)
 const OLD_PATH = '/workspace-files/.kition/assets/sha256/ab/old.png'
 
 let container: HTMLDivElement
@@ -36,14 +36,14 @@ async function flush() {
   })
 }
 
-/** Shows what the scoped host resolves the blob and an old path attachment to. */
+/** Shows what the scoped host resolves the asset and a path attachment to. */
 function Probe({ documentId }: { documentId: number | null }) {
-  useTableBlobDocument(documentId)
+  useTableAssetDocument(documentId)
   probe = useTableHost()
   return createElement(
     'span',
     null,
-    createElement('i', { 'data-testid': 'blob' }, resolveTableFileURL(probe, BLOB)),
+    createElement('i', { 'data-testid': 'asset' }, resolveTableFileURL(probe, ASSET)),
     createElement('i', { 'data-testid': 'path' }, resolveTableFileURL(probe, OLD_PATH)),
   )
 }
@@ -63,12 +63,23 @@ function tree(source: TableDataSource, host: TableHost, documentId: number | nul
     createElement(
       TableHostProvider,
       { value: host },
-      createElement(TableBlobScope, null, createElement(Probe, { documentId }), child),
+      createElement(TableAssetScope, null, createElement(Probe, { documentId }), child),
     ),
   )
 }
 
-describe('TableBlobScope', () => {
+describe('assetHashOfURL', () => {
+  it('reads the hash of a kition-asset reference only', () => {
+    expect(assetHashOfURL(ASSET)).toBe(HASH)
+    expect(assetHashOfURL(` ${ASSET} `)).toBe(HASH)
+    expect(assetHashOfURL(`kition-blob:${HASH}`)).toBeNull()
+    expect(assetHashOfURL('kition-asset:abc')).toBeNull()
+    expect(assetHashOfURL(`kition-asset:${'A'.repeat(64)}`)).toBeNull()
+    expect(assetHashOfURL(42)).toBeNull()
+  })
+})
+
+describe('TableAssetScope', () => {
   const createObjectURL = vi.fn(() => 'blob:http://localhost/1')
   const revokeObjectURL = vi.fn()
 
@@ -85,16 +96,16 @@ describe('TableBlobScope', () => {
     vi.clearAllMocks()
   })
 
-  it('makes object URLs from the bytes the data source reads, and frees them after', async () => {
-    const read = vi.fn(async () => ({ data: new Uint8Array([1, 2, 3]), mimeType: 'image/png', name: 'a.png' }))
+  it('makes object URLs from the bytes the data source reads from the host, and frees them after', async () => {
+    const read = vi.fn(async () => ({ data: new Uint8Array([1, 2, 3]), mimeType: 'image/png', name: '' }))
     const host: TableHost = { resolveFileURL: (url) => `resolved:${url}` }
     await mount(tree(dataSource({ read, put: vi.fn() }), host, 7))
     await flush()
     expect(read).toHaveBeenCalledWith({ documentId: 7, hash: HASH })
     expect(read).toHaveBeenCalledTimes(1)
-    expect(text('blob')).toBe('blob:http://localhost/1')
+    expect(text('asset')).toBe('blob:http://localhost/1')
     expect(createObjectURL).toHaveBeenCalledTimes(1)
-    // Old path attachments resolve as they always did.
+    // Path attachments resolve with the app's resolver.
     expect(text('path')).toBe(`resolved:${OLD_PATH}`)
     await act(async () => {
       root?.unmount()
@@ -103,35 +114,36 @@ describe('TableBlobScope', () => {
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:http://localhost/1')
   })
 
-  it("prefers the app's own blob URLs", async () => {
+  it('reads nothing for a url that names no asset', async () => {
     const read = vi.fn()
-    const host: TableHost = { resolveBlobURL: ({ documentId, hash }) => `/v1/data-documents/${documentId}/blobs/${hash}` }
-    await mount(tree(dataSource({ read, put: vi.fn() }), host, 7))
+    await mount(tree(dataSource({ read, put: vi.fn() }), {}, 7))
     await flush()
-    expect(text('blob')).toBe(`/v1/data-documents/7/blobs/${HASH}`)
-    expect(read).not.toHaveBeenCalled()
+    expect(resolveTableFileURL(probe, `kition-blob:${HASH}`)).toBe('')
+    expect(resolveTableFileURL(probe, 'https://example.com/a.png')).toBe('https://example.com/a.png')
     // Without an app resolver, a path attachment needs a URL that loads by itself.
     expect(text('path')).toBe('')
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(read).toHaveBeenCalledWith({ documentId: 7, hash: HASH })
   })
 
-  it('resolves nothing before the document is known, or when the blob cannot be read', async () => {
+  it('resolves nothing before the document is known, or when the asset cannot be read', async () => {
     const read = vi.fn(async () => {
       throw new Error('missing')
     })
     await mount(tree(dataSource({ read, put: vi.fn() }), {}, null))
     await flush()
-    expect(text('blob')).toBe('')
+    expect(text('asset')).toBe('')
     expect(read).not.toHaveBeenCalled()
     await act(async () => {
       root?.render(tree(dataSource({ read, put: vi.fn() }), {}, 7))
     })
     await flush()
     expect(read).toHaveBeenCalledTimes(1)
-    expect(text('blob')).toBe('')
+    expect(text('asset')).toBe('')
   })
 
-  it("uploads through the app, or else through the data source's attachment.add", async () => {
-    const stored: DataAttachment = { name: 'a.png', url: BLOB, mimeType: 'image/png' }
+  it("uploads through the app, or else through the data source's attachments.put", async () => {
+    const stored: DataAttachment = { name: 'a.png', url: ASSET, mimeType: 'image/png' }
     const put = vi.fn(async () => stored)
     const file = new File([new Uint8Array([1])], 'a.png', { type: 'image/png' })
     await mount(tree(dataSource({ read: vi.fn(), put }), {}, 7))
@@ -152,10 +164,10 @@ describe('TableBlobScope', () => {
     expect(probe.uploadAttachment).toBeUndefined()
   })
 
-  it('shows an image blob attachment as a thumbnail once its bytes are read', async () => {
-    const read = vi.fn(async () => ({ data: new Uint8Array([1]), mimeType: 'image/png', name: 'a.png' }))
-    const attachments = normalizeAttachmentValue([{ url: BLOB, name: 'a.png', mimeType: 'image/png', sha256: HASH }])
-    expect(attachments[0].url).toBe(BLOB)
+  it('shows an image asset attachment as a thumbnail once its bytes are read', async () => {
+    const read = vi.fn(async () => ({ data: new Uint8Array([1]), mimeType: 'image/png', name: '' }))
+    const attachments = normalizeAttachmentValue([{ url: ASSET, name: 'a.png', mimeType: 'image/png', sizeBytes: 1, sha256: HASH }])
+    expect(attachments[0].url).toBe(ASSET)
     await mount(tree(dataSource({ read, put: vi.fn() }), {}, 7, createElement(AttachmentCell, { attachments, onPreview: vi.fn() })))
     await flush()
     const image = container.querySelector<HTMLImageElement>('[data-testid="attachment-thumb"] img')
@@ -164,9 +176,9 @@ describe('TableBlobScope', () => {
 })
 
 describe('findImageLikeString', () => {
-  it('takes a blob attachment for an image only when its type says so', () => {
-    expect(findImageLikeString({ url: BLOB, mimeType: 'image/png' })).toBe(BLOB)
-    expect(findImageLikeString({ url: BLOB, mimeType: 'application/pdf' })).toBe('')
-    expect(findImageLikeString({ url: BLOB })).toBe('')
+  it('takes an asset attachment for an image only when its type says so', () => {
+    expect(findImageLikeString({ url: ASSET, mimeType: 'image/png' })).toBe(ASSET)
+    expect(findImageLikeString({ url: ASSET, mimeType: 'application/pdf' })).toBe('')
+    expect(findImageLikeString({ url: ASSET })).toBe('')
   })
 })

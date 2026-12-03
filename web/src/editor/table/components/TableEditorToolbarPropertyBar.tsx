@@ -21,6 +21,62 @@ import {
 } from './TableEditorToolbarControls'
 import { Button, TextInput } from '@kition/sdk/editor'
 import { OverflowStrip } from '@kition/tessera/ui'
+import { useLayoutEffect, useRef, useState } from 'react'
+
+/**
+ * How much of the toolbar's labels give way so its tools fit the row (0: all labels; 1: the
+ * settings as icons; 2: New record as an icon too; 3: the search as its icon, wide again while in use), measured, not guessed from the window: a step
+ * is taken while the tools overflow, and taken back once the row is wider than when it was taken.
+ * Only past the last step do the tools scroll.
+ */
+/** The last step: the settings and New record as icons, and the search as its icon alone. */
+const MAX_FIT = 3
+
+function useToolbarFit(resetKey: string) {
+  const panel = useRef<HTMLDivElement | null>(null)
+  const [level, setLevel] = useState(0)
+  // The row's width when each step was taken.
+  const takenAt = useRef<number[]>([])
+  const rowOf = (element: HTMLElement | null) => (element?.closest('.data-inline-topbar') as HTMLElement | null) ?? element?.parentElement ?? null
+  const overflows = (element: HTMLElement) => element.scrollWidth - element.clientWidth > 1
+  // After each render: one more step while the tools overflow.
+  useLayoutEffect(() => {
+    const element = panel.current
+    const row = rowOf(element)
+    if (row) row.dataset.compact = String(level)
+    if (!element || !row) return
+    if (level < MAX_FIT && overflows(element)) {
+      takenAt.current[level] = row.clientWidth
+      setLevel(level + 1)
+    }
+  })
+  useLayoutEffect(() => {
+    takenAt.current = []
+    setLevel(0)
+  }, [resetKey])
+  // The row or the tools change size (the window, the panel beside, fonts arriving): step back
+  // once the row is wider than when the step was taken, or take one more while they overflow.
+  useLayoutEffect(() => {
+    const element = panel.current
+    const row = rowOf(element)
+    if (!element || !row || typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver(() => {
+      setLevel((current) => {
+        const at = takenAt.current[current - 1]
+        if (current > 0 && at !== undefined && row.clientWidth > at + 1) return current - 1
+        if (current < MAX_FIT && overflows(element)) {
+          takenAt.current[current] = row.clientWidth
+          return current + 1
+        }
+        return current
+      })
+    })
+    observer.observe(row)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+  return { panel, level }
+}
 
 export function TableEditorToolbarPropertyBar({
   readOnly = false,
@@ -102,18 +158,22 @@ export function TableEditorToolbarPropertyBar({
   onAddRecord: () => void
 }) {
   const { t } = useTranslation('table')
-  // The right part of the editor's one row (TableEditorToolbar): the view's tools, then the search.
-  // In a narrow row the tools show as icons (editor.css); narrower still, they scroll sideways in a
+  const fit = useToolbarFit(`${viewMode}:${selectedRecordCount > 0}`)
+  // The rest of the editor's one row (TableEditorToolbar), after the views: New record (the one
+  // filled button), the view's settings, the selection's actions, then the search at the far right.
+  // When the row has no room the tools show as icons (useToolbarFit, editor.css); past that they scroll sideways in a
   // Tessera OverflowStrip (its edge buttons scroll them) while the search stays in view beside it.
   // Their panels draw at the end of the page, so the strip does not clip them.
   return (
     <>
+      {!readOnly && <span className="data-inline-toolbar-sep" aria-hidden="true" />}
       {!readOnly && <OverflowStrip
         className="data-inline-property-bar"
         panelClassName="data-inline-property-tools"
         labels={{ start: t('propertyBar.scrollToolsStart'), end: t('propertyBar.scrollToolsEnd') }}
         testId="ktable-toolbar-scroll"
         resetKey={`${viewMode}:${selectedRecordCount > 0}`}
+        panelRef={fit.panel}
       >
         <Button
           size="sm"
@@ -121,11 +181,14 @@ export function TableEditorToolbarPropertyBar({
           className="data-inline-add-record-button"
           onClick={onAddRecord}
           disabled={busy}
+          aria-label={t('propertyBar.newRecord')}
+          title={t('propertyBar.newRecord')}
+          data-testid="ktable-toolbar-add-record"
         >
           <Plus className="size-4" />
-          {t('propertyBar.addRecord')}
+          <span className="data-inline-add-record-label">{t('propertyBar.newRecord')}</span>
         </Button>
-        <span className="data-inline-toolbar-divider" aria-hidden="true" />
+        <span className="data-inline-toolbar-gap" aria-hidden="true" />
         <TableEditorFieldConfigControl
           fields={fields}
           hiddenFieldNames={hiddenFieldNames}
@@ -197,7 +260,7 @@ export function TableEditorToolbarPropertyBar({
 
         {selectedRecordCount ? (
           <>
-            <span className="data-inline-property-divider" />
+            <span className="data-inline-toolbar-sep" aria-hidden="true" />
             <Button
               size="sm"
               variant="secondary"
@@ -221,6 +284,7 @@ export function TableEditorToolbarPropertyBar({
           </>
         ) : null}
       </OverflowStrip>}
+      <span className="data-inline-toolbar-spacer" />
       <TextInput
         size="xs"
         wrapperClassName="data-inline-search"

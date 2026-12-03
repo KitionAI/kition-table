@@ -105,3 +105,15 @@ Coordinated view controls read the current configuration under the grant before 
 An ordered checkpoint rebuilds the SQLite projection in document order and includes the blobs
 referenced by its records. Attachment names and MIME types come from the agreed attachment
 values. A local upload waiting for a cell assignment has no effect on checkpoint bytes.
+
+### Attachments
+
+An attachment is an asset the host keeps (Kit UI protocol section 7k, `asset.put` and
+`asset.get`): the editor puts a file's bytes in the host's store and the cell holds
+`{ url: "kition-asset:<sha256>", name, mimeType, sizeBytes, sha256 }`. The file and its checkpoints
+hold only that reference. Every add path (the cell's add button, drop and paste, the record
+drawer, a table from files, template pictures, an AI image field's results) goes through the data
+source (`web/src/assets.ts`); every view reads the bytes back through `TableAssetScope` and
+`attachments.read`. A host without these services takes no attachment: adding one is refused
+with a notice, and an AI image field does not run. The engine never reads an asset's bytes, so
+headless pictures (`file.render`, the grid raster) draw no picture for an asset attachment.

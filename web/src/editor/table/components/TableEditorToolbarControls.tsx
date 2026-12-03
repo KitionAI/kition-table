@@ -130,11 +130,15 @@ export function TableEditorFieldConfigControl({
       takeFocus
       active={hiddenFieldNames.size > 0}
       icon={<Settings2 className="size-4" />}
-      label={
+      label={t('toolbar.fields')}
+      title={
         hiddenFieldNames.size
           ? t('toolbar.customizeFieldHidden', { count: hiddenFieldNames.size })
           : t('toolbar.customizeField')
       }
+      badge={hiddenFieldNames.size}
+      testId="ktable-toolbar-fields"
+      menuTestId="ktable-toolbar-fields-menu"
     >
       <div className="data-inline-field-config-search">
         <TextInput
@@ -267,7 +271,8 @@ export function TableEditorCoverControl({
       buttonClassName="data-inline-toolbar-group--cover"
       active={Boolean(coverField)}
       icon={<GalleryHorizontalEnd className="size-4" />}
-      label={coverField ? t('toolbar.coverWithField', { title: coverField.title }) : t('toolbar.coverField')}
+      label={t('toolbar.coverField')}
+      title={coverField ? t('toolbar.coverWithField', { title: coverField.title }) : t('toolbar.coverField')}
     >
       <div className="data-inline-toolbar-menu-head">
         <strong>{t('toolbar.galleryCover')}</strong>
@@ -359,7 +364,6 @@ export function TableEditorFreezeControl({
   const { t } = useTranslation('table')
   const maxFreeze = Math.max(0, Math.min(fields.length, 5))
   const active = frozenColumnCount > 0
-  const label = active ? String(frozenColumnCount) : ''
   return (
     <ToolbarPopover
       open={open}
@@ -367,7 +371,9 @@ export function TableEditorFreezeControl({
       buttonClassName="data-inline-toolbar-group--freeze"
       active={active}
       icon={<Pin className="size-4" />}
-      label={label}
+      label={t('toolbar.freeze')}
+      title={active ? t('toolbar.freezeColumnsCount', { count: frozenColumnCount }) : t('toolbar.freezeColumns')}
+      badge={frozenColumnCount}
       testId="ktable-toolbar-freeze"
       menuTestId="ktable-toolbar-freeze-menu"
     >
@@ -452,7 +458,9 @@ export function TableEditorMultiSortControl({
       buttonClassName="data-inline-toolbar-group--sort"
       active={sortItems.length > 0}
       icon={<ArrowUpDown className="size-4" />}
-      label={summary}
+      label={t('toolbar.sort')}
+      title={summary}
+      badge={sortItems.length}
       testId="ktable-toolbar-sort"
       menuTestId="ktable-toolbar-sort-menu"
       menuClassName="data-inline-toolbar-menu--rules"
@@ -576,7 +584,9 @@ export function TableEditorMultiGroupControl({
       buttonClassName="data-inline-toolbar-group--group"
       active={groupItems.length > 0}
       icon={<Group className="size-4" />}
-      label={summary}
+      label={t('toolbar.group')}
+      title={summary}
+      badge={groupItems.length}
       testId="ktable-toolbar-group"
       menuTestId="ktable-toolbar-group-menu"
       menuClassName="data-inline-toolbar-menu--rules"

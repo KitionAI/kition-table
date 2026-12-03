@@ -1,5 +1,6 @@
 // A populated table mounted through the embed API, with the same permissions as a host's viewer.
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
@@ -21,7 +22,11 @@ for (const [title, type] of [['Files', 'attachment'], ['Done', 'checkbox'], ['St
 }
 call('field.add', { tableId, title: 'Website', type: 'button', options: { label: 'Visit', action: { kind: 'open_url', url: 'https://example.org/' } } })
 for (const type of ['kanban', 'calendar', 'gallery']) call('tableView.add', { tableId, type, title: type })
-const picture = call('attachment.add', { tableId, name: 'proof.svg', mimeType: 'image/svg+xml', data: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16"/></svg>').toString('base64') })
+// A picture is an asset the host keeps: the cell names it by the hash of its bytes (this host keeps
+// none, so the preview below shows its name and the controls the permissions allow).
+const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16"/></svg>')
+const hash = createHash('sha256').update(svg).digest('hex')
+const picture = { url: `kition-asset:${hash}`, name: 'proof.svg', mimeType: 'image/svg+xml', sizeBytes: svg.length, sha256: hash }
 call('record.add', { tableId, values: { title: 'First delivery', files: [picture], done: true, stars: 3, stage: 'Ready' } })
 call('record.add', { tableId, values: { title: 'Second delivery' } })
 call('dashboard.set', { dashboardId: 'overview', title: 'Overview', source_table_id: tableId, layout: [], widgets: [] })
@@ -102,7 +107,15 @@ async function surface() {
   for (const draft of [true, false]) assert.equal((await tool('table_run', { steps: writes, draft })).structuredContent.error.code, 'read-only')
   assert.equal((await tool('table_batch', { ops: [{ op: 'set', target: 'root', field: 'title', value: 'Forbidden' }], draft: false })).structuredContent.error.code, 'read-only')
 
-  await absent(frame.locator('.data-inline-add-view, .data-inline-add-record-button, .data-inline-toolbar-group, [data-testid^="data-view-menu-"]'))
+  await absent(frame.locator('.data-inline-add-view, .data-inline-add-record-button, .data-inline-toolbar-group, [data-testid="table-add"], [data-testid^="table-more-"]'))
+  // The view's drop-down lists the views alone: no Rename, Duplicate or Delete.
+  await frame.getByTestId('ktable-view-switcher').click()
+  const viewMenu = frame.getByTestId('ktable-view-menu')
+  await viewMenu.waitFor()
+  assert.deepEqual((await viewMenu.getByRole('menuitemcheckbox').allTextContents()).map(t => t.trim()), ['Register', 'kanban', 'calendar', 'gallery'])
+  await absent(viewMenu.getByRole('menuitem'))
+  await page.keyboard.press('Escape')
+  await absent(viewMenu)
   await absent(frame.getByText('Double-click a cell to edit'))
   const search = frame.getByTestId('ktable-toolbar-search')
   await search.fill('Second delivery')
@@ -128,7 +141,8 @@ async function surface() {
   await drawer.getByText('Second delivery', { exact: true }).first().waitFor()
   await frame.getByTestId('ktable-record-drawer-close').click()
   for (const type of ['kanban', 'calendar', 'gallery']) {
-    await frame.getByRole('button', { name: type, exact: true }).click()
+    await frame.getByTestId('ktable-view-switcher').click()
+    await frame.getByTestId('ktable-view-menu').getByRole('menuitemcheckbox', { name: type, exact: true }).click()
     const view = frame.locator('.data-inline-' + type)
     await view.getByText('First delivery', { exact: true }).first().waitFor()
     await absent(view.locator('.data-inline-kanban-drag-handle, .data-inline-kanban-add, [draggable=true], .data-inline-rating-step, .data-inline-ai-cell-regenerate'))

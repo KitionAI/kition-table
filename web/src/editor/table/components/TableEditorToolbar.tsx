@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { DataField, DataView } from '../../types/dataDocument'
 import {
   type DataInlineFilterGroup,
@@ -12,6 +13,7 @@ import { TableEditorToolbarHeader } from './TableEditorToolbarHeader'
 import { TableEditorToolbarPropertyBar } from './TableEditorToolbarPropertyBar'
 
 export function TableEditorToolbar({
+  start,
   readOnly = false,
   tableViews,
   activeViewId,
@@ -61,6 +63,8 @@ export function TableEditorToolbar({
   onQueryChange,
   onAddRecord,
 }: {
+  /** Drawn first (the frame's Undo and Redo), before a separator. */
+  start?: ReactNode
   readOnly?: boolean
   tableViews: DataView[]
   activeViewId: number | null
@@ -110,11 +114,17 @@ export function TableEditorToolbar({
   onQueryChange: (value: string) => void
   onAddRecord: () => void
 }) {
-  // One row above the view, as tall as a toolbar: the views on the left (they scroll when there are
-  // many) and the view's tools on the right (icons in a narrow row, then a strip that scrolls),
-  // so the view below gets the rest of the editor's height.
+  // One row above the view, as tall as a toolbar and left-aligned however wide the window: Undo and
+  // Redo, the view (one drop-down) and its add button, then the view's tools (New record first, then
+  // the settings: labels in a wide row, icons in a narrow one, then a strip that scrolls), and only
+  // the search at the far right. The view below gets the rest of the editor's height.
   return (
     <div className="data-inline-topbar" data-testid="ktable-view-bar">
+      {start ? (
+        <div className="data-inline-toolbar-start">
+          {start}
+        </div>
+      ) : null}
       <TableEditorToolbarHeader
         readOnly={readOnly}
         tableViews={tableViews}

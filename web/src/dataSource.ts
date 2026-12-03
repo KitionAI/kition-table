@@ -1,4 +1,5 @@
 import type { TableCollaboration } from './collaboration'
+import { keepAttachment, keepsAttachments, readAttachment, UNAVAILABLE, type TableAssets } from './assets'
 import {
   normalizeAIConfig,
   type AnyAIConfig,
@@ -57,8 +58,6 @@ export function fromBase64(text: string) {
   return bytes
 }
 
-/** What `attachment.get` answers: a blob held in the file, its bytes in base64. */
-type StoredBlob = { hash: string; name: string; mimeType: string; sizeBytes: number; data: string }
 
 /**
  * A field as the editor reads it: an AI field's configuration from its legacy place in `options`
@@ -86,6 +85,16 @@ function normalizeTable<T extends Pick<DataTable, 'fields'>>(table: T): T {
 export type EngineTableDataSource = TableDataSource & {
   /** Runs `table.<method>` and answers its result; the methods in `READS` refresh nothing. */
   command<T>(method: string, params?: Record<string, unknown>): Promise<T>
+  /**
+   * The notice an attachment added now is refused with (the host keeps no assets), or null when
+   * the host keeps them (`assets.ts`).
+   */
+  attachmentsUnavailable(): string | null
+  /**
+   * Keeps bytes in the host's asset store and answers the attachment value naming them
+   * (`kition-asset:<sha256>`); refused when the host keeps no assets.
+   */
+  addAttachment(params: { name: string; mimeType: string; bytes: Uint8Array | ArrayBuffer }): Promise<DataAttachment>
   observe(revision: number): void
   /** The shell opened the document again from its file (it changed on disk): everything is read again. */
   reopened(revision: number): void
@@ -128,16 +137,17 @@ function own<T extends { documentId?: number }>({ documentId: _documentId, ...pa
  * The table editor's data over the kit's engine (`TableDataSource`): each member is the engine
  * command `table.<method>`, which runs the same `kition-table-api` request Kition's runtime
  * routes run, so the editor gets the answers it gets in Kition. The engine holds one document,
- * `path`, which `documents.*` answer. Attachments are blobs held in the file
- * (`attachment.add`, `attachment.get`, bytes in base64): the editor shows them from object
- * URLs and uploads into the file, with nothing outside the document.
+ * `path`, which `documents.*` answer. Attachments are assets the host keeps (`assets`, Kit UI
+ * protocol section 7k: `kition-asset:<sha256>` values, the bytes in the host's store, never in the
+ * file): the editor shows them from object URLs and uploads into the host's store; a host that
+ * keeps no assets takes no attachment.
  *
  * `onChange` reports what the editor did not do through this source: changes imported from
  * co-editors (the engine queues their `TableChange`s), or, when the document moved otherwise (an
  * Undo from the shell, an agent's command), a `resync`. `observe(revision)` is told every engine
  * revision the shell sees.
  */
-export function createWorkerTableDataSource(engine: TableEngineAccess, path: string, history: RecordHistorySource = {}) {
+export function createWorkerTableDataSource(engine: TableEngineAccess, path: string, history: RecordHistorySource = {}, assets?: TableAssets) {
   const listeners = new Set<ChangeListener>()
   /** The editor's arrangement, told after every change to the document. */
   const gridListeners = new Set<() => void>()
@@ -243,14 +253,8 @@ export function createWorkerTableDataSource(engine: TableEngineAccess, path: str
       upsert: ({ documentId: _documentId, dashboardId, id: _id, ...dashboard }) => call('dashboard.set', { ...dashboard, dashboardId }),
     },
     attachments: {
-      read: async ({ hash }) => {
-        const blob = await call<StoredBlob>('attachment.get', { hash })
-        return { data: fromBase64(blob.data), mimeType: blob.mimeType, name: blob.name }
-      },
-      put: async ({ tableId, file }) => {
-        const data = toBase64(new Uint8Array(await file.arrayBuffer()))
-        return call<DataAttachment>('attachment.add', { tableId, name: file.name, mimeType: file.type, data })
-      },
+      read: ({ hash }) => readAttachment(assets, hash),
+      put: async ({ file }) => keepAttachment(assets, { name: file.name, mimeType: file.type, bytes: await file.arrayBuffer() }),
     },
     onChange(_documentId, listener) {
       listeners.add(listener)
@@ -298,6 +302,8 @@ export function createWorkerTableDataSource(engine: TableEngineAccess, path: str
       opticalSizing: (sizing) => engine.invoke<boolean>('gridOpticalSizing', sizing),
     },
     command: <T>(method: string, params?: Record<string, unknown>) => call<T>(method, params),
+    attachmentsUnavailable: () => (keepsAttachments(assets) ? null : (assets?.unavailable ?? UNAVAILABLE)),
+    addAttachment: (params) => keepAttachment(assets, params),
     observe(revision) {
       if (seen === revision) return
       const first = seen == null

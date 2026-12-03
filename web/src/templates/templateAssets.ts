@@ -76,8 +76,8 @@ export async function loadTemplateAssetManifest(
 }
 
 /**
- * Stores each asset in the document as an attachment of `tableId` (a blob held in the file, through
- * `put`), and answers the attachment for each asset id.
+ * Stores each asset as an attachment of `tableId` (kept in the host's asset store, through `put`),
+ * and answers the attachment for each asset id.
  */
 export async function storeTemplateAttachments({
   manifest,
