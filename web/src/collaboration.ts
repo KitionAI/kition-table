@@ -221,6 +221,18 @@ export class TableCollaboration {
       await grant.done
       return this.acquire(key)
     }
+    // A grant taken earlier (a cell editor's, from entry to commit) may have expired while the
+    // connection was down and someone else may hold it now: confirm it before writing (L2).
+    if (grant && this.coordinated && (await grant.ready.catch(() => false))) {
+      const still = await kitLeases(this.host).reconfirm(key)
+      if (!still.granted) {
+        const refused = still as Extract<LeaseOutcome, { granted: false }>
+        this.host.notify(refused.reason === 'held' && refused.holder
+          ? { level: 'info', title: `${refused.holder.name} is editing this cell` }
+          : { level: 'warning', title: 'The other editors cannot be reached: this cell was not changed' })
+        throw new LeaseRefused()
+      }
+    }
     if (!grant) {
       const ready = deferred<boolean>()
       const hold = deferred<void>()
