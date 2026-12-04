@@ -29,16 +29,18 @@ try {
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(`${origin}/dev.html?modes=menus&locale=en-US`)
   const kit = await (await page.waitForSelector('#kit')).contentFrame()
-  // The table is open and its commands are in: the footer counts the records, and the export button is drawn.
+  // The table is open and its commands are in: the footer counts the records, and File ▸ Export is there.
   await kit.locator('.data-inline-footer').filter({ hasText: /\d+ records?/ }).first().waitFor({ state: 'visible', timeout: 60000 })
-  await kit.locator('.kui-frame-top [data-kit-ui-id="command:file.export"]').first().waitFor({ state: 'visible', timeout: 30000 })
+  await kit.locator('.kui-frame-top [data-kit-ui-id="menu:File"]').first().click()
+  await kit.locator('.kui-popover [data-kit-ui-id="menu:File/Export"]').first().waitFor({ state: 'visible', timeout: 30000 })
+  await kit.locator('.kui-app').first().press('Escape')
   const results = await checkCommonEditor(kit, { exports: manifest.exports.length })
   for (const result of results) step(`${manifest.id} ${result.step}`, result.ok, result.detail)
-  // The File menu is there, with Import…, Export… and Properties… (CM-S1), and Properties… opens
+  // The File menu is there, with Import…, Export ▸ (the table has two formats) and Properties… (CM-S1), and Properties… opens
   // the shared properties dialog with the table's facts (CM-S10).
   await kit.locator('.kui-frame-top [data-kit-ui-id="menu:File"]').first().click()
   const rows = await kit.locator('.kui-popover [role="menuitem"]').evaluateAll((items) => items.map((row) => (row.querySelector('.kui-menu-label')?.textContent ?? row.textContent ?? '').trim()))
-  step('the File menu has Import…, Export… and Properties…', ['Import…', 'Export…', 'Properties…'].every((label) => rows.some((row) => row.startsWith(label))), JSON.stringify(rows))
+  step('the File menu has Import…, Export ▸ and Properties…', ['Import…', 'Properties…'].every((label) => rows.some((row) => row.startsWith(label))) && rows.includes('Export'), JSON.stringify(rows))
   await kit.locator('.kui-popover [role="menuitem"]').filter({ hasText: 'Properties…' }).first().click()
   const facts = kit.getByRole('dialog').filter({ hasText: 'Records' })
   const shown = await facts.first().waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false)

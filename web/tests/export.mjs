@@ -1,5 +1,5 @@
 // Export in a real browser, through the development host: node tests/export.mjs [chromium|webkit]
-// The frame's export dialog (KitCommon CM-F: the top bar's export button, File ▸ Export…) asks the
+// The frame's export dialog (KitCommon CM-F: File ▸ Export ▸ by format) asks the
 // engine for each table's file (`file.export`, base64) and the host writes it as a new file beside
 // the document (`host/write` mode `export`): the editor says it exported only when the host
 // answers, names the file the host wrote, and shows the host's error in the dialog when it refuses.
