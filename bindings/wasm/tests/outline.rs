@@ -49,11 +49,12 @@ fn reads_only_and_takes_no_parameters() {
     assert!(error.contains("tableId"), "a parameter it does not take is refused by name: {error}");
 }
 
-/// kit.json names the command, so a host finds the outline without knowing the kit.
+/// kit.json names no outline: the editor's own sidebar lists the tables, so a host does not list
+/// them under the file (owner 2026-12-03, approved 2026-12-04); agents still run `file.outline`.
 #[test]
-fn the_manifest_names_the_outline_command() {
+fn the_manifest_names_no_outline_for_the_host() {
     let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
-    assert_eq!(manifest["outline"], json!({ "command": "file.outline" }));
+    assert!(manifest.get("outline").is_none(), "kit.json names no outline: {}", manifest["outline"]);
 }
 
 /// The view of every item is one the editor reads (`web/src/shown.ts`: `tables/<integer>` or

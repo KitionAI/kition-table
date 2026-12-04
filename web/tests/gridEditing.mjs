@@ -890,8 +890,9 @@ try {
     const draws = await page.evaluate(() => window.__ktableGrid.view.overlayDraws)
     await page.waitForTimeout(300)
     const later = await page.evaluate(() => window.__ktableGrid.view.overlayDraws)
-    const spinner = await brandIn(at.x, at.y, 24)
-    step('the regenerate button asks for its cell; a spinner turns over it', asked?.recordId === recordId && asked?.fieldId === made.ids.summary && later - draws >= 5 && spinner > 0, JSON.stringify({ asked, draws: later - draws, spinner }))
+    // The spinner turns in the regenerate button at the cell's top right (owner 2026-12-03).
+    const spinner = await brandIn(button.x, button.y, 16)
+    step('the regenerate button asks for its cell; a spinner turns in the button', asked?.recordId === recordId && asked?.fieldId === made.ids.summary && later - draws >= 5 && spinner > 0, JSON.stringify({ asked, draws: later - draws, spinner }))
     await page.evaluate(() => window.__ktableGrid.editing.setGenerating([]))
   })
 
