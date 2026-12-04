@@ -662,8 +662,11 @@ export class GridEditing {
   private async store(recordId: number, field: DataField, original: string, text: string) {
     if (text === original) return
     const value = coerceValue(field, text)
-    const textBase = field.type === 'long_text' ? { [field.name]: original } : undefined
-    await this.write(() => this.data.update(recordId, { [field.name]: value }, textBase), cells([recordId]))
+    const values = { [field.name]: value }
+    // A long text's edit names the text it started from (merged with co-editors' edits); other
+    // cells are written as they are, with no base.
+    const update = field.type === 'long_text' ? () => this.data.update(recordId, values, { [field.name]: original }) : () => this.data.update(recordId, values)
+    await this.write(update, cells([recordId]))
   }
 
   /** A popup's value: written when it changed. */
