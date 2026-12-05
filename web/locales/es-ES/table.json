@@ -190,7 +190,9 @@
     "noDate": "Sin fecha",
     "galleryCover": "Portada de galería",
     "cover": "Portada",
-    "empty": "Vacío"
+    "empty": "Vacío",
+    "gridFailed": "No se puede mostrar la cuadrícula",
+    "tryAgain": "Reintentar"
   },
   "fieldConfigPanel": {
     "editField": "Editar campo",

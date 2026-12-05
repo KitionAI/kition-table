@@ -624,6 +624,19 @@
     @apply opacity-100;
   }
 
+  /* The grid's place when it cannot be shown: why, and a way to try again. */
+  .data-inline-grid-failure {
+    @apply absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-card px-6 text-center text-sm text-muted-foreground dark:bg-background;
+  }
+
+  .data-inline-grid-failure strong {
+    @apply text-base font-semibold text-foreground;
+  }
+
+  .data-inline-grid-failure span {
+    @apply max-w-[520px] break-words font-mono text-xs;
+  }
+
   .data-inline-state {
     @apply flex h-full items-center justify-center gap-2 text-sm text-muted-foreground;
   }

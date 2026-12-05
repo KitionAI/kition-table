@@ -190,7 +190,9 @@
     "noDate": "Aucune date",
     "galleryCover": "Couverture de la galerie",
     "cover": "Couverture",
-    "empty": "Vide"
+    "empty": "Vide",
+    "gridFailed": "Impossible d’afficher la grille",
+    "tryAgain": "Réessayer"
   },
   "fieldConfigPanel": {
     "editField": "Modifier le champ",

@@ -188,7 +188,9 @@
     "noDate": "Без даты",
     "galleryCover": "Обложка галереи",
     "cover": "Обложка",
-    "empty": "Пусто"
+    "empty": "Пусто",
+    "gridFailed": "Не удалось показать таблицу",
+    "tryAgain": "Повторить"
   },
   "fieldConfigPanel": {
     "editField": "Изменить поле",

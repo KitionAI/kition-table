@@ -189,7 +189,9 @@
     "noDate": "No date",
     "galleryCover": "Gallery cover",
     "cover": "Cover",
-    "empty": "Empty"
+    "empty": "Empty",
+    "gridFailed": "The grid could not be shown",
+    "tryAgain": "Try again"
   },
   "fieldConfigPanel": {
     "editField": "Edit field",

@@ -29,9 +29,6 @@ export const FAMILIES: Record<Face, string> = {
   [Face.Mono]: 'KitionTableMono',
 }
 
-/** What a face whose file could not be loaded is drawn in (widths then differ a little from the engine's). */
-export const FALLBACK_FAMILY = 'system-ui, sans-serif'
-
 const FILE_OF: Partial<Record<Face, string>> = {
   [Face.Sans]: FONT_FILES.sans,
   [Face.Fallback]: FONT_FILES.fallback,
@@ -130,8 +127,6 @@ export class GridFonts {
   private readonly loaded = new Set<Face>()
   private readonly loading = new Map<Face, Promise<void>>()
   private readonly failed = new Set<Face>()
-  /** Faces whose file could not be loaded (a missing or unreadable `fonts/`): their runs are drawn in `FALLBACK_FAMILY`. */
-  private readonly unavailable = new Set<Face>()
 
   /** `fontsBase` is the package's `fonts/` folder as a URL; `onLoad` runs when a lazy face arrives. */
   constructor(
@@ -139,24 +134,16 @@ export class GridFonts {
     private readonly onLoad: (face: Face) => void,
   ) {}
 
-  /**
-   * Loads Inter, which the first frame waits for. A face that cannot be loaded does not stop the
-   * grid: its text is drawn in the platform's sans-serif (`family`) rather than not at all.
-   */
+  /** Loads Inter, which the first frame waits for. */
   async start(): Promise<void> {
-    await this.load(Face.Sans).catch((error: unknown) => console.warn('grid: Inter could not be loaded; the grid draws its text in a system font', error))
+    await this.load(Face.Sans)
   }
 
   /** Whether runs in `face` can be drawn now; asks for the face when it is not loaded yet. */
   ready(face: Face): boolean {
-    if (this.loaded.has(face) || this.unavailable.has(face)) return true
+    if (this.loaded.has(face)) return true
     if (!this.loading.has(face) && !this.failed.has(face)) void this.load(face).then(() => this.onLoad(face), () => undefined)
     return false
-  }
-
-  /** The CSS family runs in `face` are drawn in: its own, or `FALLBACK_FAMILY` when its file could not be loaded. */
-  family(face: Face): string {
-    return this.unavailable.has(face) ? FALLBACK_FAMILY : FAMILIES[face]
   }
 
   /** Whether tofu boxes can be drawn now: the engine has every face (a box may be a character a lazy face has). */
@@ -178,16 +165,23 @@ export class GridFonts {
     let pending = this.loading.get(face)
     if (!pending) {
       pending = (async () => {
-        const response = await fetch(new URL(file, this.fontsBase))
-        if (!response.ok) throw new Error(`${file}: HTTP ${response.status}`)
+        const url = new URL(file, this.fontsBase)
+        // Without its font the grid has no text: the error names the file, which the page shows in the grid's place.
+        const response = await fetch(url).catch((error: unknown) => {
+          throw new Error(`The grid's font ${url.href} could not be loaded: ${error instanceof Error ? error.message : String(error)}`)
+        })
+        if (!response.ok) throw new Error(`The grid's font ${url.href} could not be loaded: HTTP ${response.status}`)
         const font = new FontFace(FAMILIES[face], await response.arrayBuffer(), { weight: '100 900' })
-        await font.load()
+        await font.load().catch((error: unknown) => {
+          throw new Error(`The grid's font ${url.href} is not a font the page can read: ${error instanceof Error ? error.message : String(error)}`)
+        })
         document.fonts.add(font)
         this.loaded.add(face)
       })()
+      // A failed load is tried again only when asked again (the grid's Try again), never by a draw.
       pending.catch(() => {
         this.failed.add(face)
-        this.unavailable.add(face)
+        this.loading.delete(face)
       })
       this.loading.set(face, pending)
     }

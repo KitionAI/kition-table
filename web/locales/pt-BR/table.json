@@ -190,7 +190,9 @@
     "noDate": "Sem data",
     "galleryCover": "Capa da galeria",
     "cover": "Capa",
-    "empty": "Vazio"
+    "empty": "Vazio",
+    "gridFailed": "Não foi possível mostrar a grade",
+    "tryAgain": "Tentar novamente"
   },
   "fieldConfigPanel": {
     "editField": "Editar campo",

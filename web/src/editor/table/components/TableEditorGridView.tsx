@@ -2,7 +2,7 @@ import { GridCollaboration } from '../../../GridCollaboration'
 import { LeaseRefused } from '../../../collaboration'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { isMac } from '@kition/sdk/editor'
+import { Button, isMac } from '@kition/sdk/editor'
 import type { DataAttachment, DataField } from '../../types/dataDocument'
 import { type GridSkin, useGridSkin } from '../../lib/gridSkin'
 import type { GridCellSelection } from '../lib/tableEditorShared'
@@ -57,7 +57,20 @@ export type GridViewProps = {
 }
 
 /** The grid as the page holds it while the editor shows a table view. */
-type Mounted = { view: GridCanvas; source: ArrangedSource; interaction: GridInteraction; editing: GridEditing; search: SearchHighlight }
+type Mounted = {
+  view: GridCanvas
+  source: ArrangedSource
+  interaction: GridInteraction
+  editing: GridEditing
+  search: SearchHighlight
+  /** Shows why the grid cannot be shown (null: it can again). */
+  report: (failure: string | null) => void
+}
+
+/** An error as one line for the person: its message, else its text. */
+function failureText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
 
 /**
  * The table view's grid: the engine lays out the editor's arrangement and
@@ -66,7 +79,7 @@ type Mounted = { view: GridCanvas; source: ArrangedSource; interaction: GridInte
  * editor's menus and drawer read the one record they show.
  */
 export function GridView(props: GridViewProps) {
-  const { i18n } = useTranslation('table')
+  const { t, i18n } = useTranslation('table')
   const dataSource = useTableDataSource()
   const host = useTableHost()
   const notify = useTableNotify()
@@ -81,6 +94,8 @@ export function GridView(props: GridViewProps) {
   const mounted = useRef<Mounted | null>(null)
   const [overlay, setOverlay] = useState<Mounted | null>(null)
   const [popup, setPopup] = useState<CellPopup | null>(null)
+  // Why the grid cannot be shown (its layout or its drawing failed): shown in its place, never a blank grid.
+  const [failure, setFailure] = useState<string | null>(null)
   const configKey = JSON.stringify(props.config)
   const fieldsKey = useMemo(() => JSON.stringify(props.fields.map((field) => [field.id, field.name, field.type, field.order, field.readonly, field.options ?? null, field.ai_config ?? null])), [props.fields])
   const { documentId, tableId, viewId, readOnly } = props
@@ -166,9 +181,10 @@ export function GridView(props: GridViewProps) {
     })
     editing.attach(interaction)
     const search = new SearchHighlight(interaction, (params) => dataSource.grid.hits(params))
-    mount.current = { view, source, interaction, editing, search }
+    mount.current = { view, source, interaction, editing, search, report: setFailure }
     mounted.current = mount.current
     setOverlay(mount.current)
+    const unfail = view.onFailure((error) => setFailure(error == null ? null : failureText(error)))
 
     // A write of the grid's own: its records' bands are fetched again (a new axis, if the write
     // moved a record, comes through the editor's arrangement); a write to the columns lays out again.
@@ -211,6 +227,7 @@ export function GridView(props: GridViewProps) {
     const unsubscribeAI = aiCellStore.subscribeAll(generating)
     generating()
     return () => {
+      unfail()
       unsubscribe()
       unwatch()
       unsubscribeAI()
@@ -222,6 +239,7 @@ export function GridView(props: GridViewProps) {
       mounted.current = null
       setOverlay(null)
       setPopup(null)
+      setFailure(null)
     }
   }, [dataSource, documentId, tableId, viewId, readOnly])
 
@@ -247,6 +265,13 @@ export function GridView(props: GridViewProps) {
       <div ref={element} className="absolute inset-0" data-testid="table-grid" />
       {overlay && dataSource.collaboration && <GridCollaboration session={dataSource.collaboration} tableId={tableId} viewId={viewId} grid={overlay.interaction} editing={overlay.editing} />}
       <GridCellPopup popup={popup} locale={i18n.language} />
+      {failure != null && (
+        <div role="alert" className="data-inline-grid-failure" data-testid="table-grid-failure">
+          <strong>{t('views.gridFailed')}</strong>
+          <span>{failure}</span>
+          <Button size="sm" variant="secondary" onClick={() => void relayout(mounted.current)}>{t('views.tryAgain')}</Button>
+        </div>
+      )}
     </div>
   )
 }
@@ -254,12 +279,20 @@ export function GridView(props: GridViewProps) {
 /** Each grid's layouts, one after another (a later one starts from the source's latest target). */
 const layouts = new WeakMap<Mounted, Promise<void>>()
 
-/** Lays the source's target out (the first time, loading Inter with it); bands of an arrangement laid out again go. */
+/**
+ * Lays the source's target out (the first time, loading Inter with it); bands of an arrangement
+ * laid out again go. A failure is shown in the grid's place (`Mounted.report`), and a layout that
+ * succeeds takes it away.
+ */
 function relayout(mount: Mounted | null): Promise<void> {
   if (!mount) return Promise.resolve()
   const next = (layouts.get(mount) ?? Promise.resolve())
     .then(() => layOut(mount))
-    .catch((error: unknown) => console.error('grid: the layout failed', error))
+    .then(() => mount.report(null))
+    .catch((error: unknown) => {
+      console.error('grid: the layout failed', error)
+      mount.report(failureText(error))
+    })
   layouts.set(mount, next)
   return next
 }

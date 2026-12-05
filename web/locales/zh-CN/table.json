@@ -188,7 +188,9 @@
     "noDate": "无日期",
     "galleryCover": "画廊封面",
     "cover": "封面",
-    "empty": "空"
+    "empty": "空",
+    "gridFailed": "无法显示表格",
+    "tryAgain": "重试"
   },
   "fieldConfigPanel": {
     "editField": "编辑字段",

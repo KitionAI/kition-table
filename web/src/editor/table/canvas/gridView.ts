@@ -47,6 +47,8 @@ const JUMP_JITTER_MS = 0.5
 type Jump = { v: number; frame: number; span: number; at: number; y: (frames: number) => number }
 /** The tallest or widest scroll extent the view lays out; larger grids map onto it. */
 export const MAX_SCROLL_PX = 15_000_000
+/** Band requests failing in a row after which the page is told (`GridView.onFailure`). */
+const FAILED_REQUESTS = 3
 /** Scroll speed (CSS px per second) from which the view prefetches two screens ahead, not one. */
 const FAST_SCROLL = 3000
 /** How soon a moving view with nothing to fetch looks again (ms). */
@@ -160,6 +162,9 @@ export class GridView {
   private readonly axesListeners = new Set<(opened: GridOpened) => void>()
   private readonly frameListeners = new Set<() => void>()
   private readonly imageListeners = new Set<(images: ImageEntry[]) => void>()
+  private readonly failureListeners = new Set<(error: unknown) => void>()
+  /** Band requests that failed in a row (not counting an arrangement laid out meanwhile). */
+  private failedRequests = 0
   /** The pictures asked for (decoded or not), by image key. */
   private readonly pictures = new Set<number>()
   /** What the latest `open` answered. */
@@ -252,6 +257,16 @@ export class GridView {
   onFrame(listener: () => void): () => void {
     this.frameListeners.add(listener)
     return () => this.frameListeners.delete(listener)
+  }
+
+  /**
+   * Calls `listener` with the error when the engine keeps failing to draw the grid's bands
+   * (`FAILED_REQUESTS` requests in a row), and with null once a request succeeds again; answers how
+   * to stop. The page shows the error rather than an empty grid.
+   */
+  onFailure(listener: (error: unknown) => void): () => void {
+    this.failureListeners.add(listener)
+    return () => this.failureListeners.delete(listener)
   }
 
   /** Decodes the pictures the bands show (once each) and draws again as each one comes. */
@@ -618,6 +633,8 @@ export class GridView {
       .then((bytes) => {
         const ms = performance.now() - started
         const batch = decodeBatch(bytes)
+        if (this.failedRequests >= FAILED_REQUESTS) for (const listener of this.failureListeners) listener(null)
+        this.failedRequests = 0
         this.stats?.requests.push({ bands: keys.length, ms, bytes: batch.bytes })
         if (draft) this.perDraft = 0.7 * this.perDraft + 0.3 * Math.max(0.1, (ms - this.perRequest) / keys.length)
         this.received += batch.bytes
@@ -646,7 +663,11 @@ export class GridView {
         // What the engine sent may not be here: ask for everything again.
         this.resources.renewSession()
         // The engine laid out a newer arrangement meanwhile (its axes are on their way): expected.
-        if (!/is laid out for arrangement/.test(String(error))) console.error('grid: gridBands failed', error)
+        if (!/is laid out for arrangement/.test(String(error))) {
+          console.error('grid: gridBands failed', error)
+          this.failedRequests += 1
+          if (this.failedRequests >= FAILED_REQUESTS) for (const listener of this.failureListeners) listener(error)
+        }
       })
       .finally(() => {
         this.inFlight = false
