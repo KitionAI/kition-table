@@ -200,7 +200,9 @@ export class GridView {
     this.overlay = document.createElement('canvas')
     this.overlay.dataset.ktableGridOverlay = 'true'
     for (const canvas of [this.content, this.overlay]) canvas.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none'
-    this.element.append(this.scroller, this.content, this.overlay)
+    // The scroll container lies over the canvases (it is transparent, and they take no pointer
+    // events), so an overlay scroll bar is drawn over the grid, not under it.
+    this.element.append(this.content, this.overlay, this.scroller)
     host.append(this.element)
 
     const onScroll = () => this.onScroll()

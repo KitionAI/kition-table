@@ -136,7 +136,7 @@ export function play(target: PlayTarget, list: DisplayList, resources: GridResou
           break
         }
         toDocument()
-        const wanted = `${op.weight} ${op.size}px ${FAMILIES[op.face]}`
+        const wanted = `${op.weight} ${op.size}px ${fonts ? fonts.family(op.face) : FAMILIES[op.face]}`
         if (font !== wanted) {
           ctx.font = wanted
           font = wanted
