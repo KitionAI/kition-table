@@ -4,7 +4,8 @@
 //! One line per live table, field, view, record and link (by id), the order of each list, the
 //! links by source and by target, and the field dependency graph. Rows' times are the replica's
 //! (`createdAt`, `updatedAt`); actors are left out (a projection stamps the one that wrote);
-//! views' configurations are read from the replica by both and are left out too.
+//! views' configurations are read from the replica by both and are left out too. Rows that
+//! are deleted are left out: an index keeps only their ids.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -14,7 +15,7 @@ use rusqlite::Connection;
 
 use super::Index;
 use crate::kdm::project;
-use crate::{Result, file};
+use crate::{Result, TableFile, file};
 
 /// The index as text (see the module documentation).
 pub fn dump(index: &Index) -> String {
@@ -103,6 +104,12 @@ pub fn sql_dump(replica: &Replica) -> Result<String> {
     project::rebuild(&tx, replica, 0)?;
     tx.commit()?;
     projection_dump(&conn, replica)
+}
+
+/// What the relational projection of an open file holds now, as [`dump`] writes an index: for
+/// comparing it with the file's own index ([`TableFile::index`]) after writes.
+pub fn file_sql_dump(file: &TableFile) -> Result<String> {
+    projection_dump(file.conn(), file.replica())
 }
 
 fn projection_dump(conn: &Connection, replica: &Replica) -> Result<String> {

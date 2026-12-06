@@ -141,7 +141,7 @@ struct Reader {
     reads: Reads,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 struct TableInfo {
     derived: HashSet<String>,
     /// Formulas of the table naming each field name.
@@ -150,7 +150,7 @@ struct TableInfo {
 }
 
 /// The document's derived-field dependencies, from the live field rows.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub(crate) struct Graph {
     tables: HashMap<i64, TableInfo>,
     /// Readers by link field id.
@@ -875,7 +875,7 @@ fn mark(nodes: &HashMap<i64, Node>, graph: &Graph, id: i64, changed: &HashSet<St
 
 /// Each cycle's canonical label (its smallest `record:field` member), by record and field name,
 /// as kept in `kition_meta` between projections.
-fn cycle_labels(cycles: &HashMap<i64, HashMap<String, usize>>) -> BTreeMap<String, BTreeMap<String, String>> {
+pub(crate) fn cycle_labels(cycles: &HashMap<i64, HashMap<String, usize>>) -> BTreeMap<String, BTreeMap<String, String>> {
     let mut smallest: HashMap<usize, (i64, &str)> = HashMap::new();
     for (record, names) in cycles {
         for (name, cycle) in names {
@@ -906,7 +906,7 @@ fn circular(component: &[usize], adjacency: &[Vec<usize>]) -> bool {
     component.len() > 1 || component.first().is_some_and(|i| adjacency.get(*i).is_some_and(|next| next.contains(i)))
 }
 
-pub(super) fn is_derived(field: &Field) -> bool {
+pub(crate) fn is_derived(field: &Field) -> bool {
     matches!(field.field_type.as_str(), "formula" | "lookup" | "rollup" | "link_to_record")
 }
 

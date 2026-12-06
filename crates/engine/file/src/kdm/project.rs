@@ -53,7 +53,7 @@
 //!   projected list of dashboards is kept in `kition_meta` to notice reorders).
 
 pub(crate) mod derive;
-mod positions;
+pub(crate) mod positions;
 
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -279,11 +279,11 @@ struct Plan {
 
 /// A table's live fields as projected, in order.
 pub(crate) struct TableSchema {
-    fields: Vec<Field>,
+    pub(crate) fields: Vec<Field>,
     /// Stored (not computed) fields: name by object id.
     stored: HashMap<String, String>,
     /// Stored fields `(name, id)` in name order, for history.
-    stored_by_name: Vec<(String, i64)>,
+    pub(crate) stored_by_name: Vec<(String, i64)>,
     /// Stored fields' names in field object id order, the order a record's stored values are
     /// written in.
     stored_in_id_order: Vec<String>,
@@ -2018,28 +2018,28 @@ impl<'a> Projector<'a> {
     }
 }
 
-fn is_derived_type(field_type: &str) -> bool {
+pub(crate) fn is_derived_type(field_type: &str) -> bool {
     matches!(field_type, "formula" | "lookup" | "rollup" | "link_to_record")
 }
 
 /// A `Link` object's ends.
-fn read_link(replica: &Replica, id: &ObjectId) -> Result<LinkData> {
+pub(crate) fn read_link(replica: &Replica, id: &ObjectId) -> Result<LinkData> {
     let end = |name: &str| -> Result<ObjectId> { Ok(ObjectId::from_string(replica.get(id, name)?.as_str().unwrap_or_default())) };
     Ok(LinkData { id: id.clone(), from: end("from")?, field: end("field")?, to: end("to")? })
 }
 
 /// A view's registers and column layout; widths and visibility keyed by field object id.
-struct ViewRow {
-    title: String,
-    view_type: String,
-    locked: bool,
-    config: Value,
-    widths: HashMap<String, i64>,
-    hidden: HashMap<String, bool>,
+pub(crate) struct ViewRow {
+    pub(crate) title: String,
+    pub(crate) view_type: String,
+    pub(crate) locked: bool,
+    pub(crate) config: Value,
+    pub(crate) widths: HashMap<String, i64>,
+    pub(crate) hidden: HashMap<String, bool>,
 }
 
 /// Reads one view without building the document's record index (as [`ModelView::view`] does).
-fn read_view(replica: &Replica, id: &ObjectId) -> Result<ViewRow> {
+pub(crate) fn read_view(replica: &Replica, id: &ObjectId) -> Result<ViewRow> {
     let text = |field: &str| -> Result<String> { Ok(replica.get(id, field)?.as_str().unwrap_or_default().to_owned()) };
     Ok(ViewRow {
         title: text("title")?,
@@ -2052,7 +2052,7 @@ fn read_view(replica: &Replica, id: &ObjectId) -> Result<ViewRow> {
 }
 
 /// The items of a list naming existing objects, first occurrence only, as readers see them.
-fn live(replica: &Replica, id: &ObjectId, field: &str) -> Result<Vec<ObjectId>> {
+pub(crate) fn live(replica: &Replica, id: &ObjectId, field: &str) -> Result<Vec<ObjectId>> {
     let mut seen = HashSet::new();
     Ok(replica.list(id, field)?.into_iter().filter(|item| replica.exists(item) && seen.insert(item.clone())).collect())
 }
@@ -2066,7 +2066,7 @@ fn latest_row(conn: &Connection, table: &str, kdm_id: &str) -> Result<Option<i64
 }
 
 /// A JSON document column: `null` is `{}`.
-fn json_text(value: &Value) -> String {
+pub(crate) fn json_text(value: &Value) -> String {
     if value.is_null() { "{}".to_owned() } else { value.to_string() }
 }
 

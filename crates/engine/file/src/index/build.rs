@@ -30,7 +30,12 @@ impl Index {
         let mut builder = Builder { replica, view: ModelView::new(replica), index: Index::default(), schemas: HashMap::new() };
         builder.structure()?;
         builder.derive()?;
-        Ok(builder.index)
+        let mut index = builder.index;
+        index.kept_base.clone_from(&index.base);
+        index.dashboards = Some(Index::dashboards_of(replica, index.base.as_ref())?);
+        index.init_view_states(replica)?;
+        index.next_link = index.next_link.max(1);
+        Ok(index)
     }
 }
 
@@ -262,10 +267,8 @@ impl Builder<'_> {
                 let Some(to) = self.index.record_ids.id(&link.to).and_then(|id| self.index.record(id)).map(|row| (row.id, row.table)) else {
                     continue;
                 };
-                let id = self.index.link_ids.assign(&link.id);
-                self.index.links.insert(id, LinkRow { id, object: link.id, from_table: from.1, from: from.0, field, to_table: to.1, to: to.0 });
-                self.index.links_from.entry((from.0, field)).or_default().push(id);
-                self.index.links_to.entry(to.0).or_default().push(id);
+                let id = self.index.take_link_id();
+                self.index.insert_link(LinkRow { id, object: link.id, from_table: from.1, from: from.0, field, to_table: to.1, to: to.0 });
             }
         }
         Ok(())
@@ -277,6 +280,7 @@ impl Builder<'_> {
         let cycles = if graph.has_cycles() { derive::cycles(self, &graph)? } else { HashMap::new() };
         let seeds: HashMap<i64, Vec<Seed>> = self.index.records.iter().flatten().map(|row| (row.id, vec![Seed::All])).collect();
         derive::propagate(self, &graph, &cycles, seeds)?;
+        self.index.cycle_labels = derive::cycle_labels(&cycles);
         self.index.deps = graph;
         Ok(())
     }

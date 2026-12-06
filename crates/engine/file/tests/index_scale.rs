@@ -5,10 +5,12 @@
 //! the plan's gates (section 4), without enforcing them: a gate missed changes the design, it is
 //! not a reason to fail CI on a shared, noisy machine.
 //!
-//! There is no `Index::apply` yet (stage 6), so an edit is measured as the replica's transaction
-//! plus a full `Index::build` after it: the cost of keeping the index current without an
-//! incremental apply. There is no container yet either (stage 3): "write" is the replica's
-//! content (`Replica::content_snapshot`, what `content.json` will hold), not the `.ktable` ZIP.
+//! An edit is measured as the replica's transaction plus a full `Index::build` after it (the cost
+//! of keeping the index current without an incremental apply), and, since stage 6a, plus
+//! `Index::apply` of the transaction's changes instead: one cell, a 1,000-cell paste, and one
+//! table, field or view edit (a table renamed, a field's title changed, a field added, a view
+//! renamed, a column widened). "write" is the replica's content (`Replica::content_snapshot`,
+//! what `content.json` holds), not the `.ktable` ZIP.
 //!
 //! Run in release (debug is much slower and not representative):
 //!
@@ -26,7 +28,7 @@ use kition_kdm::{ActorId, DocId, ObjectId, Origin, Replica};
 use kition_table_file::index::Index;
 use kition_table_file::kdm::model::{self, BaseSpec};
 use kition_table_file::kdm::schema;
-use kition_table_file::{FieldSpec, TableSpec};
+use kition_table_file::{FieldPatch, FieldSpec, TablePatch, TableSpec, ViewPatch, ViewSpec};
 use serde_json::{Map, Value};
 
 const FIELD_COUNT: usize = 10;
@@ -99,6 +101,10 @@ struct Timings {
     paste_build: Duration,
     write: Duration,
     written: usize,
+    /// `Index::apply` after each edit (the transaction not included), with each edit's
+    /// transaction: one cell, a paste, a table renamed, a field's title, a field added, a view
+    /// renamed, a column widened.
+    applied: Vec<(&'static str, Duration, Duration)>,
 }
 
 /// A field's text in a record's values.
@@ -167,12 +173,50 @@ fn bench_size(count: usize) -> Timings {
     let paste_build = start.elapsed();
     drop(index);
 
-    // Write: the document's content (`content.json`), not yet in a container.
+    // The same edits and table, field and view edits, each applied to the index it changes.
+    let mut index = ok(Index::build(&replica));
+    let view =
+        ok(model::transact(&mut replica, &person, |tx| model::create_view(tx, &table, &ViewSpec { title: "Grid 2".into(), ..ViewSpec::default() })));
+    let changes = replica.take_changes();
+    ok(index.apply(&replica, &changes));
+    let pasted: Vec<(ObjectId, Map<String, Value>)> =
+        records.iter().skip(PASTE_CELLS).take(PASTE_CELLS).map(|record| (record.clone(), cell(&field_1, "pasted again"))).collect();
+    type Edit<'e> = Box<dyn FnOnce(&mut kition_kdm::Tx<'_>) -> kition_table_file::Result<()> + 'e>;
+    let edits: Vec<(&'static str, Edit<'_>)> = vec![
+        ("one cell", Box::new(|tx| model::set_cells(tx, &table, &first, &cell(&field_0, "edited again")))),
+        ("1,000-cell paste", Box::new(|tx| model::set_cells_many(tx, &table, &pasted))),
+        (
+            "table renamed",
+            Box::new(|tx| model::update_table(tx, &table, &TablePatch { title: Some("Things".into()), ..TablePatch::default() }, None)),
+        ),
+        ("field title", Box::new(|tx| model::update_field(tx, &field_1, &FieldPatch { title: Some("Group".into()), ..FieldPatch::default() }))),
+        (
+            "field added",
+            Box::new(|tx| {
+                model::create_field(tx, &table, &FieldSpec { title: "Extra".into(), field_type: "text".into(), ..FieldSpec::default() }).map(|_| ())
+            }),
+        ),
+        ("view renamed", Box::new(|tx| model::update_view(tx, &view, &ViewPatch { title: Some("Wide".into()), ..ViewPatch::default() }))),
+        ("column widened", Box::new(|tx| model::set_view_width(tx, &view, &field_0, 320))),
+    ];
+    let mut applied = Vec::new();
+    for (label, edit) in edits {
+        let start = Instant::now();
+        ok(model::transact(&mut replica, &person, edit));
+        let transaction = start.elapsed();
+        let changes = replica.take_changes();
+        let start = Instant::now();
+        ok(index.apply(&replica, &changes));
+        applied.push((label, transaction, start.elapsed()));
+    }
+    drop(index);
+
+    // Write: the document's content (`content.json`), not in a container.
     let start = Instant::now();
     let bytes = ok(replica.content_snapshot());
     let write = start.elapsed();
 
-    Timings { records: count, load, build, query, matched, edit, edit_build, paste, paste_build, write, written: bytes.len() }
+    Timings { records: count, load, build, query, matched, edit, edit_build, paste, paste_build, write, written: bytes.len(), applied }
 }
 
 #[test]
@@ -207,9 +251,14 @@ fn index_scale() {
         );
     }
     println!();
-    println!(
-        "(\"+ build\": a full Index::build after the transaction; there is no Index::apply yet. \"write content\": Replica::content_snapshot, no container yet.)"
-    );
+    println!("(\"+ build\": a full Index::build after the transaction. \"write content\": Replica::content_snapshot.)");
+    println!();
+    println!("{:>8} | {:>17} | {:>11} | {:>11}", "records", "edit", "tx", "Index::apply");
+    for t in &rows {
+        for (label, transaction, apply) in &t.applied {
+            println!("{:>8} | {:>17} | {:>11.2?} | {:>11.2?}", t.records, label, transaction, apply);
+        }
+    }
     println!();
 
     // The plan's gates (section 4), native; the page is 2-3 times slower.
@@ -219,6 +268,10 @@ fn index_scale() {
                 gate("build at 10k", t.build, Duration::from_millis(500), "build the index per table, lazily");
                 gate("edit at 10k (tx + build)", t.edit + t.edit_build, Duration::from_millis(16), "Index::apply must be incremental");
                 gate("1,000-cell paste at 10k (tx + build)", t.paste + t.paste_build, Duration::from_millis(100), "Index::apply must be incremental");
+                for (label, transaction, apply) in &t.applied {
+                    let limit = if *label == "1,000-cell paste" { Duration::from_millis(100) } else { Duration::from_millis(16) };
+                    gate(&format!("{label} at 10k (tx + apply)"), *transaction + *apply, limit, "Index::apply must touch less");
+                }
             }
             100_000 => {
                 gate("build at 100k", t.build, Duration::from_secs(3), "build the index per table, lazily");

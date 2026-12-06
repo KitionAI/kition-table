@@ -84,6 +84,11 @@ pub struct TableFile {
     /// The entries of the file it was opened from that this build does not know (no package
     /// asset among them), written back by every save of the same document (M25).
     pub(crate) extra: Vec<(String, Vec<u8>)>,
+    /// The document's in-memory index, kept beside the relational projection: every write is
+    /// applied to both (plan 2026-12-06-table-no-sqlite, stage 6).
+    pub(crate) index: crate::index::Index,
+    /// What the index reported for the last write ([`TableFile::take_index_change`]).
+    pub(crate) index_change: Option<TableChange>,
 }
 
 impl std::fmt::Debug for TableFile {
@@ -110,7 +115,7 @@ impl TableFile {
             store::set_projected_position(&tx, position)?;
             tx.commit()?;
         }
-        Self::attach(conn)
+        Self::attach(conn, None)
     }
 
     /// Creates a document whose replica is the document `changes` holds (a full export, or a
@@ -154,7 +159,7 @@ impl TableFile {
                 return Err(TableFileError::invalid("the session could not be copied"));
             }
         }
-        let mut file = Self::attach(conn)?;
+        let mut file = Self::attach(conn, Some(self.index.clone()))?;
         file.extra = self.extra.clone();
         file.read_only = self.read_only.clone();
         Ok(file)
@@ -178,21 +183,28 @@ impl TableFile {
             tx.commit()?;
         }
         let head = store::head(&conn)?;
-        let mut file = Self::with_replica(conn, head, replica)?;
+        let mut file = Self::with_replica(conn, head, replica, None)?;
         file.extra = extra;
         Ok(file)
     }
 
     /// Loads the stored replica and the store's head together (one read transaction).
-    fn attach(conn: Connection) -> Result<Self> {
+    /// `index` is the replica's index when the caller has it (else it is built).
+    fn attach(conn: Connection, index: Option<crate::index::Index>) -> Result<Self> {
         let (head, replica) = load_consistent(&conn)?;
-        Self::with_replica(conn, head, replica)
+        Self::with_replica(conn, head, replica, index)
     }
 
     /// A handle on the session database `conn`, whose store holds `replica` at `head`.
-    fn with_replica(conn: Connection, head: store::Head, replica: Replica) -> Result<Self> {
+    fn with_replica(conn: Connection, head: store::Head, replica: Replica, index: Option<crate::index::Index>) -> Result<Self> {
         let base = find_base(&conn, &replica)?;
+        let index = match index {
+            Some(index) => index,
+            None => crate::index::Index::build(&replica)?,
+        };
         Ok(Self {
+            index,
+            index_change: None,
             since: replica.version(),
             // Built by the first write that repairs: it reads every object.
             repair_index: RepairIndex::default(),
@@ -210,6 +222,17 @@ impl TableFile {
             passed: 0,
             extra: Vec::new(),
         })
+    }
+
+    /// The document's in-memory index, kept beside the relational projection.
+    pub fn index(&self) -> &crate::index::Index {
+        &self.index
+    }
+
+    /// What applying the last write to the index reported (the relational projection's report
+    /// is what the write answered), once.
+    pub fn take_index_change(&mut self) -> Option<TableChange> {
+        self.index_change.take()
     }
 
     /// Why this handle refuses writes; `None` when it accepts them.

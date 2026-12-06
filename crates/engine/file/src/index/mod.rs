@@ -8,8 +8,13 @@
 //! answers what a rebuild of the relational projection into an empty file writes, ids included
 //! (`tests/index_build.rs` compares [`dump`] with [`sql_dump`]).
 //!
-//! Nothing reads it in production yet: the relational projection is still the live one.
+//! [`Index::apply`] keeps it current after a write, from what the write changed, as the
+//! relational projection's `project_changes` keeps its rows: only what the change names is
+//! touched. A [`crate::TableFile`] holds one beside its relational projection and applies every
+//! write to both. Nothing reads it in production yet: the relational projection is still the live
+//! one.
 
+mod apply;
 mod build;
 mod derive;
 mod dump;
@@ -21,20 +26,27 @@ use std::collections::{BTreeMap, HashMap};
 
 use kition_kdm::ObjectId;
 
-pub use self::dump::{dump, sql_dump};
+pub use self::dump::{dump, file_sql_dump, sql_dump};
 pub use self::ids::IdMap;
 pub use self::rows::{FieldRow, LinkRow, RecordRow, TableRow, ViewRow};
 use crate::kdm::project::derive::Graph;
 
 /// See the module documentation.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct Index {
     base: Option<ObjectId>,
+    /// The base an apply keeps while it is still a Base and no other Base changed; once found,
+    /// it is not forgotten when the document has no base for a while.
+    kept_base: Option<ObjectId>,
     table_ids: IdMap,
     field_ids: IdMap,
     view_ids: IdMap,
     record_ids: IdMap,
-    link_ids: IdMap,
+    /// Live link rows by link object.
+    link_rows: HashMap<ObjectId, i64>,
+    /// The id the next link row gets: a link row is never revived, a link shown again gets a new
+    /// one.
+    next_link: i64,
     tables: BTreeMap<i64, TableRow>,
     /// Live tables in the base's order.
     table_order: Vec<i64>,
@@ -53,6 +65,23 @@ pub struct Index {
     /// Link ids by target record, in link order.
     links_to: HashMap<i64, Vec<i64>>,
     deps: Graph,
+    /// The base's dashboards (their object ids, as JSON) when last applied, to notice a reorder.
+    dashboards: Option<String>,
+    /// The last names of deleted fields, which view configurations naming them keep.
+    gone_field_names: HashMap<i64, String>,
+    /// Each view's configuration and column layout as applied, deleted views' too.
+    view_state: HashMap<i64, ViewState>,
+    /// The `(record, field)` cycles last derived, by record id: field name to cycle label.
+    cycle_labels: BTreeMap<String, BTreeMap<String, String>>,
+}
+
+/// What a view's change is noticed by: its configuration with fields by name and id
+/// (`view_refs::config_from_kdm`), and its column layout by field id: visible, width, position,
+/// frozen.
+#[derive(Debug, Default, Clone, PartialEq)]
+struct ViewState {
+    config: String,
+    layout: BTreeMap<i64, (bool, i64, i64, bool)>,
 }
 
 impl Index {
@@ -77,8 +106,9 @@ impl Index {
         &self.record_ids
     }
 
-    pub fn link_ids(&self) -> &IdMap {
-        &self.link_ids
+    /// The id of a link's row, while readers show the link.
+    pub fn link_id(&self, link: &ObjectId) -> Option<i64> {
+        self.link_rows.get(link).copied()
     }
 
     /// The live tables in order.

@@ -126,6 +126,10 @@ impl TableFile {
         // A store that lacks changes of this handle (the file was replaced by an older copy) gets
         // them back in a write of their own first, so a failing step can never discard them.
         let resynced = self.resync(now)?;
+        if resynced.is_some() {
+            // The projection was rebuilt in place: so is the index, keeping its ids.
+            self.index.apply_all(&self.replica)?;
+        }
         let mut since = self.since.clone();
         let mut head = self.head.borrow().clone();
         let outcome = (|| {
@@ -160,16 +164,26 @@ impl TableFile {
         })();
         match outcome {
             Ok(None) => Err(TableFileError::invalid("the ktable file was replaced during the write; try again")),
-            Ok(Some((value, change, repaired, written_head))) => {
+            Ok(Some((value, change, repaired, written_head, changed))) => {
                 self.since = self.replica.version();
                 *self.head.get_mut() = written_head;
                 if self.base.is_none() {
                     self.base = ModelView::new(&self.replica).base();
                 }
-                let change = match resynced {
-                    Some(earlier) => merge_changes(earlier, change),
-                    None => change,
+                // The index takes the same changes the projection took.
+                let indexed = match self.index.apply(&self.replica, &changed) {
+                    Ok(indexed) => indexed,
+                    Err(err) => {
+                        self.index_change = None;
+                        self.index.apply_all(&self.replica)?;
+                        return Err(err);
+                    }
                 };
+                let (change, indexed) = match resynced {
+                    Some(earlier) => (merge_changes(earlier, change), merge_changes(self.index.everything(), indexed)),
+                    None => (change, indexed),
+                };
+                self.index_change = Some(indexed);
                 self.last_change = Some(change.clone());
                 Ok((value, change, repaired))
             }
@@ -267,6 +281,10 @@ impl TableFile {
         self.floor = replica.version();
         self.session_start = replica.version();
         self.replica = replica;
+        if !same {
+            self.index.apply_all(&self.replica)?;
+        }
+        self.index_change = Some(self.index.everything());
         self.last_change = Some(change.clone());
         Ok(change)
     }
@@ -627,7 +645,7 @@ fn write_in<R>(
     in_step: InStep<R>,
     stamp: Option<(&Origin, times::Before)>,
     step: impl FnOnce(&mut Replica) -> Result<R>,
-) -> Result<(R, TableChange, bool, store::Head)> {
+) -> Result<(R, TableChange, bool, store::Head, Changes)> {
     // Changes imported by the catch-up were projected by the handle that stored them; projecting
     // them again is harmless and keeps this write's change complete.
     let mut changed = replica.take_changes();
@@ -671,7 +689,7 @@ fn write_in<R>(
         }
     }
     if since.includes(&replica.version()) && changed.is_empty() {
-        return Ok((value, TableChange::default(), repaired, head.clone()));
+        return Ok((value, TableChange::default(), repaired, head.clone(), changed));
     }
     store::append(conn, replica, since, label, now)?;
     let change = project::project_changes(conn, replica, &changed, actor, now)?;
@@ -680,7 +698,7 @@ fn write_in<R>(
     }
     let stored = store::stored_position(conn)?;
     store::set_projected_position(conn, stored)?;
-    Ok((value, change, repaired, store::head(conn)?))
+    Ok((value, change, repaired, store::head(conn)?, changed))
 }
 
 /// This kit's repair of a draft's merge, in the merge's own change: the full pass
