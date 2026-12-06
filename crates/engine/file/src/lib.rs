@@ -36,8 +36,8 @@ pub use kdm::ops::{CellEdit, CreateAt, TableOp};
 pub use kdm::project::TableChange;
 pub use links::LinkRef;
 pub use source::{
-    Attachment, AttachmentSpec, FIELD_TYPES, Field, FieldPatch, FieldSpec, Record, Table, TablePatch, TableSpec, VIEW_TYPES, View, ViewPatch,
-    ViewSpec,
+    Attachment, AttachmentSpec, FIELD_TYPES, Field, FieldPatch, FieldSpec, ObjectKind, Record, Table, TablePatch, TableSpec, VIEW_TYPES, View,
+    ViewPatch, ViewSpec,
 };
 pub use view_config::{FilterRule, FilterTree, FilterTreeChild, ViewField, ViewFieldPatch, ViewGroup, ViewSort};
 

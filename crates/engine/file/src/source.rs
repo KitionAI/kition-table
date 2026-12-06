@@ -825,3 +825,113 @@ fn lookup_object(conn: &Connection, kind: IdKind, id: i64) -> Result<Option<Obje
         IdKind::Field => any_object(conn, "kition_fields", id),
     }
 }
+
+/// The kinds of object that have a local integer address next to their tool id (the replica's
+/// object id; a record's `row_key`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ObjectKind {
+    Table,
+    Field,
+    View,
+    Record,
+}
+
+impl ObjectKind {
+    /// The kind of a replica object type (`Table`, `Field`, `View`, `Record`); `None` for any other.
+    pub fn from_type(ty: &str) -> Option<Self> {
+        Some(match ty {
+            "Table" => Self::Table,
+            "Field" => Self::Field,
+            "View" => Self::View,
+            "Record" => Self::Record,
+            _ => return None,
+        })
+    }
+
+    fn rows(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Table => ("kition_tables", "kdm_id"),
+            Self::Field => ("kition_fields", "kdm_id"),
+            Self::View => ("kition_views", "kdm_id"),
+            Self::Record => ("kition_records", "row_key"),
+        }
+    }
+}
+
+/// Local addresses: the integer ids of the relational API and the tool ids they stand for.
+impl TableFile {
+    /// The local id of the object whose tool id is `tool_id`: the live one if there is one, else
+    /// the most recent deleted one.
+    pub fn local_id(&self, kind: ObjectKind, tool_id: &str) -> Option<i64> {
+        let (table, column) = kind.rows();
+        self.conn
+            .query_row(&format!("SELECT id FROM {table} WHERE {column} = ?1 ORDER BY deleted_at IS NOT NULL, id DESC LIMIT 1"), [tool_id], |row| {
+                row.get(0)
+            })
+            .optional()
+            .ok()
+            .flatten()
+    }
+
+    /// The local id of the live object whose tool id is `tool_id`.
+    pub fn live_local_id(&self, kind: ObjectKind, tool_id: &str) -> Option<i64> {
+        let (table, column) = kind.rows();
+        self.conn
+            .query_row(&format!("SELECT id FROM {table} WHERE {column} = ?1 AND deleted_at IS NULL"), [tool_id], |row| row.get(0))
+            .optional()
+            .ok()
+            .flatten()
+    }
+
+    /// The tool id of the object at local id `id`, deleted or not.
+    pub fn tool_id(&self, kind: ObjectKind, id: i64) -> Option<String> {
+        let (table, column) = kind.rows();
+        self.conn.query_row(&format!("SELECT {column} FROM {table} WHERE id = ?1"), [id], |row| row.get(0)).optional().ok().flatten()
+    }
+
+    /// The local id of the table the live field, view or record at local id `id` belongs to.
+    pub fn owner_table(&self, kind: ObjectKind, id: i64) -> Option<i64> {
+        if kind == ObjectKind::Table {
+            return None;
+        }
+        let (table, _) = kind.rows();
+        self.conn
+            .query_row(&format!("SELECT table_id FROM {table} WHERE id = ?1 AND deleted_at IS NULL"), [id], |row| row.get(0))
+            .optional()
+            .ok()
+            .flatten()
+    }
+
+    /// The tool id of the live table the live field, view or record with tool id `tool_id`
+    /// belongs to.
+    pub fn owner_table_tool_id(&self, kind: ObjectKind, tool_id: &str) -> Option<String> {
+        if kind == ObjectKind::Table {
+            return None;
+        }
+        let (table, column) = kind.rows();
+        self.conn
+            .query_row(
+                &format!(
+                    "SELECT t.kdm_id FROM {table} child JOIN kition_tables t ON t.id = child.table_id \
+                     WHERE child.{column} = ?1 AND child.deleted_at IS NULL AND t.deleted_at IS NULL"
+                ),
+                [tool_id],
+                |row| row.get(0),
+            )
+            .optional()
+            .ok()
+            .flatten()
+    }
+
+    /// Gives the session's storage its free space back when more than `free_percent` percent of
+    /// it is free. Answers whether it did. Every object and every local id stays as it was.
+    pub fn compact_if_sparse(&self, free_percent: i64) -> Result<bool> {
+        let pages: i64 = self.conn.query_row("PRAGMA page_count", [], |row| row.get(0))?;
+        let free: i64 = self.conn.query_row("PRAGMA freelist_count", [], |row| row.get(0))?;
+        if pages == 0 || free * 100 <= pages * free_percent {
+            return Ok(false);
+        }
+        self.conn.execute_batch("VACUUM")?;
+        Ok(true)
+    }
+}

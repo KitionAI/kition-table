@@ -19,7 +19,7 @@
 //! so and names the `file.read` step that lists the rest (`next`).
 
 use kition_table_arrange::Arrangement;
-use kition_table_file::{Field, FilterTree, Record, Table, TableFile, View};
+use kition_table_file::{Field, FilterTree, ObjectKind, Record, Table, TableFile, View};
 use serde_json::{Map, Value, json};
 
 use crate::error;
@@ -215,10 +215,7 @@ fn cell(file: &TableFile, field: &Field, value: Option<&Value>) -> Value {
     if field.field_type == "link_to_record" {
         let linked = value.as_array().into_iter().flatten().map(|item| {
             let key = item.get("row_key").and_then(Value::as_str).unwrap_or_default();
-            let id = file
-                .conn()
-                .query_row("SELECT id FROM kition_records WHERE row_key = ?1 AND deleted_at IS NULL", [key], |row| row.get::<_, i64>(0))
-                .ok();
+            let id = file.live_local_id(ObjectKind::Record, key);
             json!({ "id": id, "tool_id": key, "display": item.get("display").cloned().unwrap_or(Value::Null) })
         });
         return Value::Array(linked.collect());

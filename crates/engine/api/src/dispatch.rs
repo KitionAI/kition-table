@@ -1,5 +1,6 @@
 //! [`handle`]: one entry point for every request, by method name.
 
+use kition_table_file::ObjectKind;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
@@ -139,7 +140,7 @@ pub fn handle(file: &mut TableFile, doc: &DocRef, method: &str, params: &Value) 
             let view_id = p.view(file)?;
             let field_id = p.id("fieldId")?;
             // A column of the view is a field of its table.
-            if owner_of(file, "kition_fields", field_id).is_some_and(|table| Some(table) != owner_of(file, "kition_views", view_id)) {
+            if file.owner_table(ObjectKind::Field, field_id).is_some_and(|table| Some(table) != file.owner_table(ObjectKind::View, view_id)) {
                 return Err(ApiError::not_found("View Field not found"));
             }
             view_config::patch_view_field(file, view_id, field_id, request)
@@ -251,7 +252,7 @@ impl Params<'_> {
     /// view of another table is not found, rather than written through a table it is not in.
     fn view(&self, file: &TableFile) -> ApiResult<i64> {
         let (table_id, view_id) = (self.id("tableId")?, self.id("viewId")?);
-        if file.get_view(table_id, view_id).is_err() && owner_of(file, "kition_views", view_id).is_some() {
+        if file.get_view(table_id, view_id).is_err() && file.owner_table(ObjectKind::View, view_id).is_some() {
             return Err(ApiError::not_found("View does not exist"));
         }
         Ok(view_id)
@@ -264,9 +265,4 @@ impl Params<'_> {
     fn body<T: DeserializeOwned>(&self) -> ApiResult<T> {
         serde_json::from_value(Value::Object(self.0.clone())).map_err(|_| ApiError::InvalidBody)
     }
-}
-
-/// The live table a live view or field (`kind`: its projection table) belongs to.
-fn owner_of(file: &TableFile, kind: &str, id: i64) -> Option<i64> {
-    file.conn().query_row(&format!("SELECT table_id FROM {kind} WHERE id = ?1 AND deleted_at IS NULL"), [id], |row| row.get(0)).ok()
 }

@@ -157,14 +157,7 @@ pub const VACUUM_FREE_PERCENT: i64 = 25;
 /// Answers whether it did. Only free space goes: every row, and every row id the format relies
 /// on (every table has an explicit `INTEGER PRIMARY KEY`), stays as it was.
 pub fn vacuum_if_sparse(file: &TableFile) -> Result<bool, String> {
-    let conn = file.conn();
-    let pages: i64 = conn.query_row("PRAGMA page_count", [], |row| row.get(0)).map_err(error)?;
-    let free: i64 = conn.query_row("PRAGMA freelist_count", [], |row| row.get(0)).map_err(error)?;
-    if pages == 0 || free * 100 <= pages * VACUUM_FREE_PERCENT {
-        return Ok(false);
-    }
-    conn.execute_batch("VACUUM").map_err(error)?;
-    Ok(true)
+    file.compact_if_sparse(VACUUM_FREE_PERCENT).map_err(error)
 }
 
 /// Where a document is in its edit history, so that undoing back to the saved state makes it

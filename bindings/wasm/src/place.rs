@@ -6,25 +6,17 @@ use std::collections::BTreeMap;
 
 use kition_kdm::ObjectId;
 use kition_kit::{KitCommand, Premise, Under, Within};
-use kition_table_file::TableFile;
+use kition_table_file::{ObjectKind, TableFile};
 use serde_json::{Value, json};
 
 use crate::params;
 
 pub fn resolve(file: &TableFile, ty: &str, value: &Value) -> Option<String> {
-    let (table, column) = match ty {
-        "Table" => ("kition_tables", "kdm_id"),
-        "Field" => ("kition_fields", "kdm_id"),
-        "View" => ("kition_views", "kdm_id"),
-        "Record" => ("kition_records", "row_key"),
+    let kind = match ty {
         "Dashboard" | "Link" => return value.as_str().map(str::to_owned),
-        _ => return None,
+        ty => ObjectKind::from_type(ty)?,
     };
-    if let Some(id) = value.as_i64().or_else(|| value.as_str()?.parse().ok()) {
-        file.conn().query_row(&format!("SELECT {column} FROM {table} WHERE id = ?1"), [id], |r| r.get(0)).ok()
-    } else {
-        value.as_str().map(str::to_owned)
-    }
+    if let Some(id) = value.as_i64().or_else(|| value.as_str()?.parse().ok()) { file.tool_id(kind, id) } else { value.as_str().map(str::to_owned) }
 }
 
 /// The premise contract of a raw cell write, `map.set` or `map.remove` of a record's `cells`

@@ -1,28 +1,16 @@
 //! Tool UUIDs at the command boundary; projection integers remain local addresses.
 
 use kition_kit::{KitCommand, Within};
-use kition_table_file::TableFile;
+use kition_table_file::{ObjectKind, TableFile};
 use serde_json::{Value, json};
-
-pub fn row(ty: &str) -> Option<(&'static str, &'static str)> {
-    Some(match ty {
-        "Table" => ("kition_tables", "kdm_id"),
-        "Field" => ("kition_fields", "kdm_id"),
-        "View" => ("kition_views", "kdm_id"),
-        "Record" => ("kition_records", "row_key"),
-        _ => return None,
-    })
-}
 
 pub fn local(file: &TableFile, ty: &str, value: &Value) -> Result<i64, String> {
     if let Some(id) = value.as_i64().or_else(|| value.as_str()?.parse().ok()) {
         return Ok(id);
     }
-    let (table, column) = row(ty).ok_or_else(|| format!("no local address for {ty}"))?;
+    let kind = ObjectKind::from_type(ty).ok_or_else(|| format!("no local address for {ty}"))?;
     let id = value.as_str().ok_or_else(|| format!("{ty} address must be a tool UUID or local integer"))?;
-    file.conn()
-        .query_row(&format!("SELECT id FROM {table} WHERE {column} = ?1 ORDER BY deleted_at IS NOT NULL, id DESC LIMIT 1"), [id], |r| r.get(0))
-        .map_err(|_| format!("not found: {ty} {id}"))
+    file.local_id(kind, id).ok_or_else(|| format!("not found: {ty} {id}"))
 }
 
 fn visit(value: &mut Value, path: &[&str], f: &mut impl FnMut(&mut Value) -> Result<(), String>) -> Result<(), String> {
@@ -55,7 +43,7 @@ pub fn normalize(file: &TableFile, command: &KitCommand, params: &Value) -> Resu
         if command.name_params.iter().any(|(name, _)| name == path) {
             continue;
         }
-        let Some(ty) = types.first().filter(|ty| row(ty).is_some()) else { continue };
+        let Some(ty) = types.first().filter(|ty| ObjectKind::from_type(ty).is_some()) else { continue };
         let key = path.rsplit('.').next().unwrap_or(path);
         let record_key = matches!(key, "rowKey" | "rowKeys" | "row_keys" | "target_row_keys" | "before" | "after");
         visit(&mut out, &path.split('.').collect::<Vec<_>>(), &mut |value| {
@@ -78,7 +66,7 @@ pub fn normalize(file: &TableFile, command: &KitCommand, params: &Value) -> Resu
             }
             Value::Object(map) => {
                 for (key, value) in map {
-                    if let Some(ty) = crate::params::kind(key).and_then(|types| types.first()).filter(|ty| row(ty).is_some()) {
+                    if let Some(ty) = crate::params::kind(key).and_then(|types| types.first()).filter(|ty| ObjectKind::from_type(ty).is_some()) {
                         if !value.is_null() {
                             *value = json!(local(file, ty, value)?);
                         }

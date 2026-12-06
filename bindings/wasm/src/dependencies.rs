@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use kition_kdm::ObjectId;
 use kition_kit::{Covered, CoveredAsk, CoveredAt};
-use kition_table_file::{Field, TableFile};
+use kition_table_file::{Field, ObjectKind, TableFile};
 use serde_json::{Value, json};
 
 use crate::place::{Needs, resolve};
@@ -717,10 +717,10 @@ pub(crate) fn derived(file: &TableFile, ids: &[Value], names: &[String]) -> Vec<
 
 pub(crate) fn owner(file: &TableFile, id: &str) -> Value {
     let ty = file.replica().object_type(&ObjectId::from_string(id)).ok();
-    let Some((table, column)) = ty.as_deref().and_then(crate::address::row).filter(|(table, _)| *table != "kition_tables") else {
+    let Some(kind) = ty.as_deref().and_then(ObjectKind::from_type) else {
         return Value::Null;
     };
-    file.conn().query_row(&format!("SELECT t.kdm_id FROM {table} child JOIN kition_tables t ON t.id = child.table_id WHERE child.{column} = ?1 AND child.deleted_at IS NULL AND t.deleted_at IS NULL"),[id],|row|row.get::<_,String>(0)).map(Value::String).unwrap_or(Value::Null)
+    file.owner_table_tool_id(kind, id).map(Value::String).unwrap_or(Value::Null)
 }
 
 pub(crate) fn covered(file: &TableFile, selected: &Selection, asks: &[CoveredAsk]) -> Result<CoveredAt, String> {
