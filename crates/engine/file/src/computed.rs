@@ -12,7 +12,7 @@ use crate::source::{self, Field};
 use crate::{Result, TableFileError};
 
 /// A link field's target table and that table's primary field, or `None` when unresolvable.
-type LinkTarget = Option<(i64, Option<Field>)>;
+pub(crate) type LinkTarget = Option<(i64, Option<Field>)>;
 
 /// Which inputs a derived value may not read: `hidden(record, name)` names the cycle of
 /// `(record, field name)`, if it is on one. A field on a cycle reads the fields of its own cycle
@@ -25,27 +25,81 @@ fn missing(error: &TableFileError) -> bool {
     matches!(error, TableFileError::NotFound | TableFileError::Invalid(_))
 }
 
-/// Computes derived values from the relational rows of one connection: link chips, lookups and
-/// rollups read the linked records' stored `values_json`. Field and link-target reads are cached
-/// for the deriver's lifetime, so use one per pass during which fields do not change.
-pub(crate) struct Deriver<'c> {
-    conn: &'c Connection,
+/// Where derived values read the document: the relational projection (a [`Connection`]) or the
+/// in-memory [`crate::index::Index`]. Every read is of live rows only, and record values are their
+/// compact JSON text (`values_json`).
+pub(crate) trait DeriveSource {
+    /// A live field by id, any table; `None` when there is none.
+    fn derive_field(&self, field_id: i64) -> Result<Option<Field>>;
+
+    /// The link field's target table and that table's primary field; `None` when the field, its
+    /// target table, or the table's primary field reference cannot be resolved.
+    fn link_target(&self, field_id: i64) -> Result<LinkTarget>;
+
+    /// `(id, row_key, values)` of the live records `from_record` (of `from_table`) links to
+    /// through `field_id` in the `target` table, in link order.
+    fn link_rows(&self, from_table: i64, from_record: i64, field_id: i64, target: i64) -> Result<Vec<(i64, String, String)>>;
+
+    /// `(id, values)` of the live records `record` links to through `link_field`, in link order
+    /// when `ordered` (else in the order the source keeps them).
+    fn linked_values(&self, record: i64, link_field: i64, ordered: bool) -> Result<Vec<(i64, String)>>;
+}
+
+impl DeriveSource for Connection {
+    fn derive_field(&self, field_id: i64) -> Result<Option<Field>> {
+        match source::field_by_id(self, field_id) {
+            Ok(field) => Ok(Some(field)),
+            Err(error) if missing(&error) => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
+    fn link_target(&self, field_id: i64) -> Result<LinkTarget> {
+        match links::resolve_link_target(self, field_id) {
+            Ok(target) => Ok(Some(target)),
+            Err(error) if missing(&error) => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
+    fn link_rows(&self, from_table: i64, from_record: i64, field_id: i64, target: i64) -> Result<Vec<(i64, String, String)>> {
+        links::link_rows(self, from_table, from_record, field_id, target)
+    }
+
+    fn linked_values(&self, record: i64, link_field: i64, ordered: bool) -> Result<Vec<(i64, String)>> {
+        let order = if ordered { " ORDER BY l.id ASC" } else { "" };
+        let mut statement = self.prepare_cached(&format!(
+            "SELECT r.id, r.values_json FROM kition_record_links l JOIN kition_records r ON r.id = l.to_record_id \
+             WHERE l.from_record_id = ?1 AND l.from_field_id = ?2 AND r.deleted_at IS NULL{order}"
+        ))?;
+        let rows = statement
+            .query_map(params![record, link_field], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)))?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+}
+
+/// Computes derived values from a [`DeriveSource`]: link chips, lookups and rollups read the
+/// linked records' stored values. Field and link-target reads are cached for the deriver's
+/// lifetime, so use one per pass during which fields do not change, always with the same source.
+pub(crate) struct Deriver {
     /// A link field whose target cannot be resolved derives `[]` instead of failing the record.
     lenient: bool,
     fields: RefCell<HashMap<i64, Option<Field>>>,
     targets: RefCell<HashMap<i64, LinkTarget>>,
 }
 
-impl<'c> Deriver<'c> {
-    pub(crate) fn new(conn: &'c Connection, lenient: bool) -> Self {
-        Self { conn, lenient, fields: RefCell::new(HashMap::new()), targets: RefCell::new(HashMap::new()) }
+impl Deriver {
+    pub(crate) fn new(lenient: bool) -> Self {
+        Self { lenient, fields: RefCell::new(HashMap::new()), targets: RefCell::new(HashMap::new()) }
     }
 
     /// The record's values with its derived fields recomputed in field order (a formula sees the
     /// values derived before it), and whether anything changed. A field on a cycle ([`Hidden`])
     /// reads the other fields of its cycle as missing.
-    pub(crate) fn recompute_hiding(
+    pub(crate) fn recompute_hiding<S: DeriveSource + ?Sized>(
         &self,
+        source: &S,
         fields: &[Field],
         record_id: i64,
         values: &Map<String, Value>,
@@ -56,9 +110,9 @@ impl<'c> Deriver<'c> {
         for field in fields {
             let cycle = hidden(record_id, &field.name);
             let computed = match field.field_type.as_str() {
-                "lookup" => self.lookup(record_id, field, cycle, hidden),
-                "rollup" => self.rollup(record_id, field, cycle, hidden),
-                "link_to_record" => self.link_refs(record_id, field, cycle, hidden),
+                "lookup" => self.lookup(source, record_id, field, cycle, hidden),
+                "rollup" => self.rollup(source, record_id, field, cycle, hidden),
+                "link_to_record" => self.link_refs(source, record_id, field, cycle, hidden),
                 "formula" => {
                     let result = match cycle {
                         None => compute_formula(&field.formula, &next),
@@ -89,40 +143,39 @@ impl<'c> Deriver<'c> {
     }
 
     /// A live field by id, any table; `None` when there is none.
-    fn field(&self, field_id: i64) -> Result<Option<Field>> {
+    fn field<S: DeriveSource + ?Sized>(&self, source: &S, field_id: i64) -> Result<Option<Field>> {
         if let Some(found) = self.fields.borrow().get(&field_id) {
             return Ok(found.clone());
         }
-        let found = match source::field_by_id(self.conn, field_id) {
-            Ok(field) => Some(field),
-            Err(error) if missing(&error) => None,
-            Err(error) => return Err(error),
-        };
+        let found = source.derive_field(field_id)?;
         self.fields.borrow_mut().insert(field_id, found.clone());
         Ok(found)
     }
 
-    fn link_target(&self, field_id: i64) -> Result<LinkTarget> {
+    fn link_target<S: DeriveSource + ?Sized>(&self, source: &S, field_id: i64) -> Result<LinkTarget> {
         if let Some(found) = self.targets.borrow().get(&field_id) {
             return Ok(found.clone());
         }
-        let found = match links::resolve_link_target(self.conn, field_id) {
-            Ok(target) => Some(target),
-            Err(error) if missing(&error) => None,
-            Err(error) => return Err(error),
-        };
+        let found = source.link_target(field_id)?;
         self.targets.borrow_mut().insert(field_id, found.clone());
         Ok(found)
     }
 
-    fn link_refs(&self, record_id: i64, field: &Field, cycle: Option<usize>, hidden: Hidden<'_>) -> Result<Value> {
-        let Some((target, primary)) = self.link_target(field.id)? else {
+    fn link_refs<S: DeriveSource + ?Sized>(
+        &self,
+        source: &S,
+        record_id: i64,
+        field: &Field,
+        cycle: Option<usize>,
+        hidden: Hidden<'_>,
+    ) -> Result<Value> {
+        let Some((target, primary)) = self.link_target(source, field.id)? else {
             if self.lenient {
                 return Ok(Value::Array(Vec::new()));
             }
             return Err(TableFileError::invalid("link field target cannot be resolved"));
         };
-        let rows = links::link_rows(self.conn, field.table_id, record_id, field.id, target)?;
+        let rows = source.link_rows(field.table_id, record_id, field.id, target)?;
         Ok(Value::Array(
             rows.into_iter()
                 .map(|(to, row_key, values)| {
@@ -139,22 +192,16 @@ impl<'c> Deriver<'c> {
 
     /// The values of the live records `record_id` links to through `link_field_id`, without the
     /// fields of `cycle`.
-    fn linked_values(
+    fn linked_values<S: DeriveSource + ?Sized>(
         &self,
+        source: &S,
         record_id: i64,
         link_field_id: i64,
         ordered: bool,
         cycle: Option<usize>,
         hidden: Hidden<'_>,
     ) -> Result<Vec<Map<String, Value>>> {
-        let order = if ordered { " ORDER BY l.id ASC" } else { "" };
-        let mut statement = self.conn.prepare_cached(&format!(
-            "SELECT r.id, r.values_json FROM kition_record_links l JOIN kition_records r ON r.id = l.to_record_id \
-             WHERE l.from_record_id = ?1 AND l.from_field_id = ?2 AND r.deleted_at IS NULL{order}"
-        ))?;
-        let rows = statement
-            .query_map(params![record_id, link_field_id], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)))?
-            .collect::<std::result::Result<Vec<_>, _>>()?;
+        let rows = source.linked_values(record_id, link_field_id, ordered)?;
         Ok(rows
             .iter()
             .map(|(to, raw)| {
@@ -167,17 +214,17 @@ impl<'c> Deriver<'c> {
             .collect())
     }
 
-    fn lookup(&self, record_id: i64, field: &Field, cycle: Option<usize>, hidden: Hidden<'_>) -> Result<Value> {
+    fn lookup<S: DeriveSource + ?Sized>(&self, source: &S, record_id: i64, field: &Field, cycle: Option<usize>, hidden: Hidden<'_>) -> Result<Value> {
         let link_field_id = json::int_option(&field.options, "link_field_id");
         let target_field_id = json::int_option(&field.options, "target_field_id");
         if link_field_id == 0 || target_field_id == 0 {
             return Ok(Value::Null);
         }
-        let Some(target) = self.field(target_field_id)? else {
+        let Some(target) = self.field(source, target_field_id)? else {
             return Ok(Value::Null);
         };
         let collected: Vec<Value> = self
-            .linked_values(record_id, link_field_id, true, cycle, hidden)?
+            .linked_values(source, record_id, link_field_id, true, cycle, hidden)?
             .into_iter()
             .filter_map(|mut values| values.remove(&target.name).filter(|v| !v.is_null()))
             .collect();
@@ -187,16 +234,16 @@ impl<'c> Deriver<'c> {
         Ok(Value::Array(collected))
     }
 
-    fn rollup(&self, record_id: i64, field: &Field, cycle: Option<usize>, hidden: Hidden<'_>) -> Result<Value> {
+    fn rollup<S: DeriveSource + ?Sized>(&self, source: &S, record_id: i64, field: &Field, cycle: Option<usize>, hidden: Hidden<'_>) -> Result<Value> {
         let link_field_id = json::int_option(&field.options, "link_field_id");
         let target_field_id = json::int_option(&field.options, "target_field_id");
         let aggregation = field.options.get("aggregation").and_then(Value::as_str).unwrap_or_default();
         if link_field_id == 0 || aggregation.is_empty() {
             return Ok(Value::Null);
         }
-        let target_name = self.field(target_field_id)?.map(|f| f.name).unwrap_or_default();
+        let target_name = self.field(source, target_field_id)?.map(|f| f.name).unwrap_or_default();
         let values: Vec<Value> = self
-            .linked_values(record_id, link_field_id, false, cycle, hidden)?
+            .linked_values(source, record_id, link_field_id, false, cycle, hidden)?
             .into_iter()
             .filter_map(
                 |mut values| {

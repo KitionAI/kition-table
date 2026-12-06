@@ -52,7 +52,7 @@
 //! - Dashboards are not relational; [`TableChange::dashboards`] says when they changed (the
 //!   projected list of dashboards is kept in `kition_meta` to notice reorders).
 
-mod derive;
+pub(crate) mod derive;
 mod positions;
 
 use std::cell::Cell;
@@ -278,6 +278,57 @@ pub(crate) struct TableSchema {
     stored_in_id_order: Vec<String>,
     /// A formula comes before another derived field, so it may read a value derived after it.
     forward_formulas: bool,
+}
+
+impl TableSchema {
+    /// The schema of a table's live fields, in order, each with its object id (`None`: a row that
+    /// projects no object, whose cells are not read).
+    pub(crate) fn new(rows: Vec<(Field, Option<String>)>) -> Self {
+        let mut fields = Vec::with_capacity(rows.len());
+        let mut stored = HashMap::new();
+        let mut stored_by_name = Vec::new();
+        for (field, kdm) in rows {
+            if !is_computed(&field.field_type)
+                && let Some(kdm) = kdm
+            {
+                stored.insert(kdm, field.name.clone());
+                stored_by_name.push((field.name.clone(), field.id));
+            }
+            fields.push(field);
+        }
+        stored_by_name.sort();
+        let mut by_id: Vec<(&String, &String)> = stored.iter().collect();
+        by_id.sort();
+        let stored_in_id_order = by_id.into_iter().map(|(_, name)| name.clone()).collect();
+        let forward_formulas = fields
+            .iter()
+            .position(|field| field.field_type == "formula")
+            .is_some_and(|first| fields.iter().skip(first).any(|field| is_derived_type(&field.field_type)));
+        Self { fields, stored, stored_by_name, stored_in_id_order, forward_formulas }
+    }
+}
+
+/// A record's stored cells by field name: the cells of `schema`'s stored fields, in the record's
+/// cell order (by field object id), as plain values ([`cells::decode`]).
+pub(crate) fn stored_values(replica: &Replica, schema: &TableSchema, record: &ObjectId) -> Result<Map<String, Value>> {
+    let mut values = Map::new();
+    let Ok(cells) = replica.map_entries(record, "cells") else {
+        return Ok(values);
+    };
+    for (key, value) in cells {
+        if let Some(name) = schema.stored.get(&key) {
+            values.insert(name.clone(), cells::decode(replica, &value));
+        }
+    }
+    Ok(values)
+}
+
+/// The derived-field dependencies of the relational projection in `conn` (which must hold the
+/// projection of `replica`), as derivation reads them: for comparing with
+/// [`crate::index::Index`]'s.
+pub(crate) fn projected_graph(conn: &Connection, replica: &Replica) -> Result<derive::Graph> {
+    let mut projector = Projector::new(conn, replica, "", 0, true)?;
+    derive::graph(&mut projector)
 }
 
 struct FieldRow {
@@ -1668,45 +1719,17 @@ impl<'a> Projector<'a> {
             "SELECT {FIELD_COLUMNS}, kdm_id FROM kition_fields WHERE table_id = ?1 AND deleted_at IS NULL \
              ORDER BY position ASC, id ASC"
         ))?;
-        let rows = statement.query_map([table_id], |row| Ok((field_from_row(row)?, row.get::<_, Option<String>>(17)?)))?;
-        let mut fields = Vec::new();
-        let mut stored = HashMap::new();
-        let mut stored_by_name = Vec::new();
-        for row in rows {
-            let (field, kdm) = row?;
-            if !is_computed(&field.field_type)
-                && let Some(kdm) = kdm
-            {
-                stored.insert(kdm, field.name.clone());
-                stored_by_name.push((field.name.clone(), field.id));
-            }
-            fields.push(field);
-        }
-        stored_by_name.sort();
-        let mut by_id: Vec<(&String, &String)> = stored.iter().collect();
-        by_id.sort();
-        let stored_in_id_order = by_id.into_iter().map(|(_, name)| name.clone()).collect();
-        let forward_formulas = fields
-            .iter()
-            .position(|field| field.field_type == "formula")
-            .is_some_and(|first| fields.iter().skip(first).any(|field| is_derived_type(&field.field_type)));
-        let schema = Rc::new(TableSchema { fields, stored, stored_by_name, stored_in_id_order, forward_formulas });
+        let rows = statement
+            .query_map([table_id], |row| Ok((field_from_row(row)?, row.get::<_, Option<String>>(17)?)))?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        let schema = Rc::new(TableSchema::new(rows));
         self.schemas.insert(table_id, Rc::clone(&schema));
         Ok(schema)
     }
 
     /// A record's stored cells by field name.
     fn stored_values(&self, schema: &TableSchema, record: &ObjectId) -> Result<Map<String, Value>> {
-        let mut values = Map::new();
-        let Ok(cells) = self.replica.map_entries(record, "cells") else {
-            return Ok(values);
-        };
-        for (key, value) in cells {
-            if let Some(name) = schema.stored.get(&key) {
-                values.insert(name.clone(), cells::decode(self.replica, &value));
-            }
-        }
-        Ok(values)
+        stored_values(self.replica, schema, record)
     }
 
     // -----------------------------------------------------------------------

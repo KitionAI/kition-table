@@ -16,6 +16,7 @@ mod file;
 mod history;
 pub mod identity;
 pub mod ids;
+pub mod index;
 mod json;
 pub mod kdm;
 mod links;
