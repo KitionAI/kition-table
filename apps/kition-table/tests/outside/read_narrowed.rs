@@ -28,7 +28,9 @@ async fn a_record_deleted_by_id_does_not_rest_on_where_it_is() {
         } else {
             f.colleague("edit.transact", json!({"ops":[{"op":"records.move","tableId":1,"rowKeys":[two],"before":one}]}));
             f.write(basis, "record.delete", json!({"tableId":table,"recordId":two})).await.unwrap();
-            assert!(f.disk().file().get_record(1, 2).is_err());
+            // The ids of a file opened again follow creation order (plan D7): the deleted record
+            // is looked for by its row key.
+            assert!(f.disk().file().list_records(1).unwrap().iter().all(|record| json!(record.row_key) != two));
         }
         f.kits.shutdown().await;
     }

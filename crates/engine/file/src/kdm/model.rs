@@ -12,7 +12,7 @@
 //!
 //! Every function here only stages operations: run them inside [`transact`] (or
 //! [`kition_kdm::Replica::transact`]) so a failure anywhere leaves the document unchanged. Object
-//! ids are UUID v7 except a record's, which is its `row_key` (a UUID v4). Options and configs
+//! ids are UUID v7 (a record's is its `row_key`). Options and configs
 //! name tables and fields by object id; see [`super::options`] for the relational form.
 //!
 //! Lists can hold an id more than once after a merge (two replicas inserting one object); the

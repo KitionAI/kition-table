@@ -1,11 +1,10 @@
 //! [`Index::build`]: the index of a replica, as a rebuild of the relational projection into an
 //! empty file writes it.
 //!
-//! Ids are given out in the order that rebuild inserts rows: tables in the base's order; fields,
-//! then views, table by table in that order (an object two tables list belongs to the first);
-//! records table by table in object id order (a record two tables list ends in the later one,
-//! keeping its id); links by `(from record, field)` in object id order, each group in link
-//! order. Positions count from 1 along each list. Derived values are computed by the same code
+//! Tables, fields, views and records get their ids in creation order ([`super::order`]), as the
+//! rebuild gives them (an object two tables list belongs to the first; a record two tables list
+//! ends in the later one, keeping its id); links get theirs in the order that rebuild inserts
+//! them: by `(from record, field)` in object id order, each group in link order. Positions count from 1 along each list. Derived values are computed by the same code
 //! as the projection's ([`derive::propagate`]), every record seeded.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -61,6 +60,19 @@ impl Builder<'_> {
     fn structure(&mut self) -> Result<()> {
         let replica = self.replica;
         self.index.base = self.view.base();
+        let order = super::order::creation_ids(replica)?;
+        for (ids, numbered) in [
+            (&mut self.index.table_ids, &order.tables),
+            (&mut self.index.field_ids, &order.fields),
+            (&mut self.index.view_ids, &order.views),
+            (&mut self.index.record_ids, &order.records),
+        ] {
+            let mut objects: Vec<(&ObjectId, &i64)> = numbered.iter().collect();
+            objects.sort_by_key(|(_, id)| **id);
+            for (object, _) in objects {
+                ids.assign(object);
+            }
+        }
         let tables = match &self.index.base {
             Some(base) => live(replica, base, "tables")?,
             None => Vec::new(),

@@ -14,6 +14,7 @@ mod build;
 mod derive;
 mod dump;
 mod ids;
+pub(crate) mod order;
 mod rows;
 
 use std::collections::{BTreeMap, HashMap};

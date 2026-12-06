@@ -63,9 +63,10 @@ pub fn object() -> ObjectId {
     ObjectId::from_string(id.to_string())
 }
 
-/// A new record id (a UUID v4, as records always had).
+/// A new record id: a UUID v7 like every other object's, so records, too, are numbered in the
+/// order they were made when a document opens ([`crate::index::order`]).
 pub fn record() -> ObjectId {
-    ObjectId::from_string(uuid().to_string())
+    object()
 }
 
 /// A new document id.

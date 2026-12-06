@@ -125,6 +125,16 @@ pub fn project_changes(conn: &Connection, replica: &Replica, changed: &Changes, 
 pub fn rebuild(conn: &Connection, replica: &Replica, now: i64) -> Result<()> {
     unknown_rows(conn, replica)?;
     let mut projector = Projector::new(conn, replica, "", now, true)?;
+    // Into an empty database, rows get the ids a document's open gives: creation order.
+    let empty: i64 = conn.query_row(
+        "SELECT (SELECT COUNT(*) FROM kition_tables) + (SELECT COUNT(*) FROM kition_fields) + (SELECT COUNT(*) FROM kition_views) \
+         + (SELECT COUNT(*) FROM kition_records)",
+        [],
+        |row| row.get(0),
+    )?;
+    if empty == 0 {
+        projector.assigned = Some(crate::index::order::creation_ids(replica)?);
+    }
     let outcome = projector.run(Plan { full: true, base: true, dashboards: true, ..Plan::default() });
     LAST_RECOMPUTES.with(|count| count.set(projector.recomputed));
     outcome.map_err(unrepaired)
@@ -395,9 +405,34 @@ struct Projector<'a> {
     recomputed: u64,
     /// What changed, when the projection is of changes: the cells written in records.
     changes: Option<&'a Changes>,
+    /// The ids new rows get, when the projection is a rebuild into an empty database
+    /// ([`crate::index::order`]); else they take the next one.
+    assigned: Option<crate::index::order::CreationIds>,
+}
+
+/// The kinds of row [`Projector::assigned_id`] numbers.
+#[derive(Clone, Copy)]
+enum Kind {
+    Table,
+    Field,
+    View,
+    Record,
 }
 
 impl<'a> Projector<'a> {
+    /// The id a new row of `object` gets: its creation-order id in a rebuild into an empty
+    /// database, else none (the next one).
+    fn assigned_id(&self, kind: Kind, object: &ObjectId) -> Option<i64> {
+        let assigned = self.assigned.as_ref()?;
+        let ids = match kind {
+            Kind::Table => &assigned.tables,
+            Kind::Field => &assigned.fields,
+            Kind::View => &assigned.views,
+            Kind::Record => &assigned.records,
+        };
+        ids.get(object).copied()
+    }
+
     fn new(conn: &'a Connection, replica: &'a Replica, actor: &'a str, now: i64, rebuild: bool) -> Result<Self> {
         let document_id = file::get_meta(conn, "document_id")?.ok_or_else(|| TableFileError::invalid("ktable file has no document_id"))?;
         Ok(Self {
@@ -429,6 +464,7 @@ impl<'a> Projector<'a> {
             underived: None,
             recomputed: 0,
             changes: None,
+            assigned: None,
         })
     }
 
@@ -773,9 +809,18 @@ impl<'a> Projector<'a> {
             return Ok(id);
         }
         self.conn.execute(
-            "INSERT INTO kition_tables (document_id, name, title, description, position, meta_json, created_at, updated_at, kdm_id) \
-             VALUES (?1, ?2, ?3, ?4, 0, ?5, ?6, ?6, ?7)",
-            params![self.document_id, table.name, table.title, table.description, meta, self.now, table.id.as_str()],
+            "INSERT INTO kition_tables (document_id, name, title, description, position, meta_json, created_at, updated_at, kdm_id, id) \
+             VALUES (?1, ?2, ?3, ?4, 0, ?5, ?6, ?6, ?7, ?8)",
+            params![
+                self.document_id,
+                table.name,
+                table.title,
+                table.description,
+                meta,
+                self.now,
+                table.id.as_str(),
+                self.assigned_id(Kind::Table, &table.id)
+            ],
         )?;
         Ok(self.conn.last_insert_rowid())
     }
@@ -1100,9 +1145,9 @@ impl<'a> Projector<'a> {
         }
         // Everything but the name is written by the update that follows.
         self.conn.execute(
-            "INSERT INTO kition_fields (document_id, table_id, name, title, type, position, options_json, created_at, updated_at, kdm_id) \
-             VALUES (?1, ?2, ?3, '', '', 0, '', ?4, ?4, ?5)",
-            params![self.document_id, table_id, wanted.name, self.now, field.as_str()],
+            "INSERT INTO kition_fields (document_id, table_id, name, title, type, position, options_json, created_at, updated_at, kdm_id, id) \
+             VALUES (?1, ?2, ?3, '', '', 0, '', ?4, ?4, ?5, ?6)",
+            params![self.document_id, table_id, wanted.name, self.now, field.as_str(), self.assigned_id(Kind::Field, field)],
         )?;
         Ok((self.conn.last_insert_rowid(), false))
     }
@@ -1271,9 +1316,19 @@ impl<'a> Projector<'a> {
                         }
                         None => {
                             self.conn.execute(
-                                "INSERT INTO kition_views (document_id, table_id, title, type, position, locked, config_json, created_at, updated_at, kdm_id) \
-                                 VALUES (?1, ?2, ?3, ?4, 0, ?5, ?6, ?7, ?7, ?8)",
-                                params![self.document_id, table_id, data.title, data.view_type, data.locked, config, self.now, view.as_str()],
+                                "INSERT INTO kition_views (document_id, table_id, title, type, position, locked, config_json, created_at, updated_at, kdm_id, id) \
+                                 VALUES (?1, ?2, ?3, ?4, 0, ?5, ?6, ?7, ?7, ?8, ?9)",
+                                params![
+                                    self.document_id,
+                                    table_id,
+                                    data.title,
+                                    data.view_type,
+                                    data.locked,
+                                    config,
+                                    self.now,
+                                    view.as_str(),
+                                    self.assigned_id(Kind::View, view)
+                                ],
                             )?;
                             self.conn.last_insert_rowid()
                         }
@@ -1585,10 +1640,21 @@ impl<'a> Projector<'a> {
         }
         self.conn
             .prepare_cached(
-                "INSERT INTO kition_records (document_id, table_id, row_key, position, values_json, created_by, updated_by, created_at, updated_at) \
-                 VALUES (?1, ?2, ?3, ?4, ?9, ?5, ?6, ?7, ?8)",
+                "INSERT INTO kition_records (document_id, table_id, row_key, position, values_json, created_by, updated_by, created_at, updated_at, id) \
+                 VALUES (?1, ?2, ?3, ?4, ?9, ?5, ?6, ?7, ?8, ?10)",
             )?
-            .execute(params![self.document_id, table_id, record.as_str(), position, created_by, self.actor, created_at, self.now, values])?;
+            .execute(params![
+                self.document_id,
+                table_id,
+                record.as_str(),
+                position,
+                created_by,
+                self.actor,
+                created_at,
+                self.now,
+                values,
+                self.assigned_id(Kind::Record, record)
+            ])?;
         Ok(self.conn.last_insert_rowid())
     }
 

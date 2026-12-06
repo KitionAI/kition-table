@@ -47,8 +47,13 @@ fn large() -> (TableDocument, i64) {
             .collect();
         call(&mut doc, "edit.transact", json!({ "ops": [{ "op": "records.create", "tableId": table_id, "records": records }] }));
     }
+    let tool_id = doc.file().tool_id(kition_table_file::ObjectKind::Table, table_id).unwrap();
     let bytes = doc.saved_bytes().unwrap();
-    (TableDocument::open("Large.ktable", &bytes).unwrap(), table_id)
+    let opened = TableDocument::open("Large.ktable", &bytes).unwrap();
+    // The ids of a file opened again follow creation order (plan D7): the starter table deleted
+    // before the save leaves no gap, so the table is found by its tool id.
+    let table_id = opened.file().live_local_id(kition_table_file::ObjectKind::Table, &tool_id).unwrap();
+    (opened, table_id)
 }
 
 /// How long one run of `run` takes, in seconds.

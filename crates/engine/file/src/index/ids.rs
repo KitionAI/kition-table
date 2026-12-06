@@ -1,7 +1,7 @@
 //! Integer ids of one kind of object, local to an [`super::Index`].
 //!
 //! The API names tables, fields, views, records and links by `i64` ids. They are given out when
-//! the document is opened, in document order (see [`super::Index::build`]), and never reused: an
+//! the document is opened, in creation order (see [`super::order`]), and never reused: an
 //! object that is deleted keeps its id, so it gets the same one back when an undo restores it.
 
 use std::collections::HashMap;
