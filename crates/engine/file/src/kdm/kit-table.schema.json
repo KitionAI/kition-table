@@ -18,8 +18,8 @@
         "icon": { "kind": "string" },
         "color": { "kind": "string" },
         "meta": { "kind": "json", "optional": true },
-        "createdAt": { "kind": "string", "readOnly": true, "optional": true },
-        "updatedAt": { "kind": "string", "readOnly": true, "optional": true },
+        "createdAt": { "kind": "string", "readOnly": true, "optional": true, "bookkeeping": true },
+        "updatedAt": { "kind": "string", "readOnly": true, "optional": true, "bookkeeping": true },
         "tables": { "kind": "list", "of": "Table" },
         "dashboards": { "kind": "list", "of": "Dashboard" }
       }
@@ -33,8 +33,8 @@
         "title": { "kind": "string" },
         "description": { "kind": "string", "optional": true },
         "meta": { "kind": "json", "optional": true },
-        "createdAt": { "kind": "string", "readOnly": true, "optional": true },
-        "updatedAt": { "kind": "string", "readOnly": true, "optional": true },
+        "createdAt": { "kind": "string", "readOnly": true, "optional": true, "bookkeeping": true },
+        "updatedAt": { "kind": "string", "readOnly": true, "optional": true, "bookkeeping": true },
         "primaryField": { "kind": "ref", "of": "Field", "optional": true },
         "fields": { "kind": "list", "of": "Field" },
         "views": { "kind": "list", "of": "View" },
@@ -57,8 +57,8 @@
         "choices": { "kind": "list", "of": "Choice" },
         "otherChoices": { "kind": "list", "of": "Choice" },
         "meta": { "kind": "json", "optional": true },
-        "createdAt": { "kind": "string", "readOnly": true, "optional": true },
-        "updatedAt": { "kind": "string", "readOnly": true, "optional": true }
+        "createdAt": { "kind": "string", "readOnly": true, "optional": true, "bookkeeping": true },
+        "updatedAt": { "kind": "string", "readOnly": true, "optional": true, "bookkeeping": true }
       }
     },
     "Choice": {
@@ -91,8 +91,8 @@
         "hiddenFields": { "kind": "map" },
         "layout": { "kind": "map" },
         "widths": { "kind": "map" },
-        "createdAt": { "kind": "string", "readOnly": true, "optional": true },
-        "updatedAt": { "kind": "string", "readOnly": true, "optional": true }
+        "createdAt": { "kind": "string", "readOnly": true, "optional": true, "bookkeeping": true },
+        "updatedAt": { "kind": "string", "readOnly": true, "optional": true, "bookkeeping": true }
       }
     },
     "Filter": {
@@ -134,7 +134,7 @@
         "cells": { "kind": "map" },
         "createdAt": { "kind": "integer", "readOnly": true, "optional": true, "display": { "kind": "time", "perSecond": 1000 } },
         "createdBy": { "kind": "string", "readOnly": true, "optional": true },
-        "updatedAt": { "kind": "string", "readOnly": true, "optional": true }
+        "updatedAt": { "kind": "string", "readOnly": true, "optional": true, "bookkeeping": true }
       }
     },
     "CellText": {

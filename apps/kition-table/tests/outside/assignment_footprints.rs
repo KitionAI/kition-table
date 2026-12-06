@@ -23,12 +23,7 @@ async fn text_assignment_footprints_state_identical_assignments_once() {
     let mut keys: Vec<_> = records.iter().map(|r| r.row_key.clone()).collect();
     keys.sort();
     assert_eq!(ids, keys);
-    // Each record keeps when it was written (`updatedAt`, kdm::times): the same time for all.
-    let written = kition_table_file::kdm::times::text(f.disk().file().get_record(1, records[0].id).unwrap().updated_at);
-    assert_eq!(
-        footprint[0]["edits"],
-        json!([{"field":format!("cells.{}", title.as_str().unwrap()),"after":"Same edit"},{"field":"updatedAt","after":written}])
-    );
+    assert_eq!(footprint[0]["edits"], json!([{"field":format!("cells.{}", title.as_str().unwrap()),"after":"Same edit"}]));
     println!("text receipt {} bytes for all 200 UUIDs", answer["changes"].to_string().len());
     let basis = f.basis().await;
     let answer = f
