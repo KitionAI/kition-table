@@ -6,19 +6,22 @@
 //! aside), a field's type is a lower camelCase word, a record's `createdAt` is an ISO 8601 UTC
 //! time, an attachment is the shared asset reference `{"asset":"kition-asset:<sha256>","mime",…}`
 //! with nothing beside it but the kit's `packed` when the document's package carries the bytes,
-//! and a document link is a `kdm.Link`; and the
-//! content holds no value of another kind or shape than the schema declares (the conformance
-//! check's violations). The commands and the API keep their words: every value reads back as it
-//! was written, and an attachment whose bytes the session holds reads as `kition-blob:`. Every
-//! committed `.ktable` (written by the generators) stores no `null`, no snake_case member, only the
-//! stored field type words and ISO record times.
+//! and a document link is a `kdm.Link`. The schema describes every value the table stores
+//! (`KitModel` M31), and the content holds exactly what it describes: the conformance check is
+//! clean for that document, read back from its bytes too. The commands and the API keep their
+//! words: every value reads back as it was written, and an attachment whose bytes the session holds
+//! reads as `kition-blob:`. Every committed `.ktable` (written by the generators) stores no `null`,
+//! no snake_case member, only the stored field type words and ISO record times, and conforms to the
+//! schema. The minimal file of `docs/format.md` is what the kit stores for a new document with one
+//! record, its ids and times aside.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use base64::Engine as _;
 use kition_kit::KitDocument;
 use kition_kit::kdm::asset::is_asset_ref_value;
 use kition_table_kit::TableDocument;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
+use std::collections::{HashMap, VecDeque};
 
 /// A command's result (what its answer holds under `result`).
 fn run(doc: &mut TableDocument, command: &str, params: Value) -> Value {
@@ -124,6 +127,24 @@ fn every_value() -> (TableDocument, Value) {
     run(&mut doc, "tableView.setSorts", at(json!({ "items": [{ "field_id": points, "direction": "desc" }] })));
     run(&mut doc, "tableView.setGroups", at(json!({ "items": [{ "field_id": stage, "direction": "asc" }] })));
     run(&mut doc, "tableView.setField", at(json!({ "fieldId": points, "visible": false, "width": 120 })));
+    run(&mut doc, "tableView.setField", at(json!({ "fieldId": title, "position": 0, "frozen": true })));
+    run(
+        &mut doc,
+        "field.add",
+        json!({ "tableId": tasks, "name": "effort", "title": "Effort", "type": "number", "options": { "column_tone": "blue", "description": "Days of work" } }),
+    );
+    run(
+        &mut doc,
+        "dashboard.set",
+        json!({ "dashboardId": "d2", "title": "Lists", "order": 2, "source_table_id": tasks,
+            "layout": [{ "widget_id": "w3", "x": 0, "y": 0, "w": 12, "h": 4 }],
+            "widgets": [
+                { "id": "w3", "title": "Open tasks", "type": "table", "description": "What is left",
+                    "query": { "aggregation": "count", "columns": ["title", "points"], "limit": 5,
+                        "filters": [{ "field_name": "done", "operator": "falsy" }, { "field_name": "stage", "operator": "equals", "value": "Open" }] },
+                    "config": { "value_label": "Open", "color": "purple", "category_order": ["Open"] } },
+            ] }),
+    );
     run(
         &mut doc,
         "dashboard.set",
@@ -201,7 +222,40 @@ fn a_document_using_every_value_stores_them_by_the_stored_value_rules() {
     assert!(cells.contains(&&json!({ "kind": "link", "target": { "path": "notes/Plan.md" } })), "a document link is a kdm.Link: {cells:?}");
 
     let report = kition_kit::kdm::testing::conformance(doc.file().replica()).unwrap();
-    assert!(report.violations.is_empty(), "{report}");
+    assert!(report.is_clean(), "{report}");
+}
+
+/// The schema describes every value a table stores (`KitModel` M31): nothing is undescribed, every
+/// type it names resolves, and the document using every value holds what the schema describes, the
+/// view's columns, a dashboard's widgets with their places, queries and settings, the editor's own
+/// options and the attachments as `Attachment`s among them. Read back from its saved bytes, it
+/// conforms too.
+#[test]
+fn a_document_using_every_value_conforms_to_the_schema() {
+    let (doc, _) = every_value();
+    let content: Value = serde_json::from_slice(&doc.file().replica().content_snapshot().unwrap()).unwrap();
+    let objects = content["objects"].as_object().unwrap();
+    let held = |ty: &str, field: &str| objects.values().any(|object| object["$type"] == ty && object.get(field).is_some());
+    for (ty, field) in [
+        ("View", "config"),
+        ("View", "hiddenFields"),
+        ("View", "layout"),
+        ("View", "widths"),
+        ("Filter", "value"),
+        ("Field", "options"),
+        ("Dashboard", "config"),
+        ("Widget", "query"),
+        ("Widget", "settings"),
+        ("Widget", "layout"),
+        ("Record", "cells"),
+    ] {
+        assert!(held(ty, field), "a {ty} with `{field}`");
+    }
+    let report = kition_kit::kdm::testing::conformance(doc.file().replica()).unwrap();
+    assert!(report.is_clean(), "{report}");
+    let back = kition_table_file::TableFile::open_bytes(&doc.saved_bytes().unwrap()).unwrap();
+    let report = kition_kit::kdm::testing::conformance(back.replica()).unwrap();
+    assert!(report.is_clean(), "read back from its .ktable:\n{report}");
 }
 
 #[test]
@@ -261,6 +315,10 @@ fn every_committed_file_stores_its_values_by_the_stored_value_rules() {
         let content: Value = serde_json::from_slice(&doc.replica().content_snapshot().unwrap()).unwrap();
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
         breaks(&content, &name, &mut found);
+        let report = kition_kit::kdm::testing::conformance(doc.replica()).unwrap();
+        if !report.is_clean() {
+            found.push(format!("{}: does not conform to the schema (KitModel M31):\n{report}", path.display()));
+        }
         for object in content["objects"].as_object().unwrap().values() {
             if object["$type"] == "Field" && !object["type"].as_str().is_some_and(|word| stored_types.contains(&word)) {
                 found.push(format!("{name}: a field of type {}", object["type"]));
@@ -270,5 +328,111 @@ fn every_committed_file_stores_its_values_by_the_stored_value_rules() {
             }
         }
     }
-    assert!(found.is_empty(), "{found:#?}");
+    assert!(found.is_empty(), "{}", found.join("\n"));
+}
+
+/// The JSON block of `docs/format.md`'s "A minimal file" section.
+fn minimal_file_on_the_format_page() -> Value {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/format.md");
+    let page = std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+    let section = page.split_once("## A minimal file").map_or("", |(_, rest)| rest);
+    let block = section.split_once("```json\n").and_then(|(_, rest)| rest.split_once("\n```")).map(|(block, _)| block);
+    let block = block.unwrap_or_else(|| panic!("docs/format.md: no ```json block under \"A minimal file\""));
+    serde_json::from_str(block).unwrap_or_else(|error| panic!("docs/format.md: the minimal file is not JSON: {error}"))
+}
+
+/// `value` with every string and member name that `ids` names replaced by its pair.
+fn rename(value: &Value, ids: &HashMap<String, String>) -> Value {
+    match value {
+        Value::String(text) => Value::String(ids.get(text).cloned().unwrap_or_else(|| text.clone())),
+        Value::Array(items) => Value::Array(items.iter().map(|item| rename(item, ids)).collect()),
+        Value::Object(members) => {
+            Value::Object(members.iter().map(|(key, member)| (ids.get(key).cloned().unwrap_or_else(|| key.clone()), rename(member, ids))).collect())
+        }
+        other => other.clone(),
+    }
+}
+
+/// `stored` (a `content.json`) with the ids the kit minted replaced by the page's, paired by where
+/// they stand (the document's id, the base, every list in order, every reference, every cell by
+/// its field), and each time a write stamped (`createdAt`, `updatedAt`) replaced by the page's
+/// once it is checked to be an ISO 8601 UTC time: the kit mints new ones for every document.
+fn as_on_the_page(stored: &Value, page: &Value) -> Value {
+    let objects = |content: &Value| content["objects"].as_object().cloned().unwrap_or_default();
+    let (ours, theirs) = (objects(stored), objects(page));
+    let base = |objects: &Map<String, Value>| objects.iter().find(|(_, object)| object["$type"] == "Base").map(|(id, _)| id.clone());
+    let mut ids: HashMap<String, String> = HashMap::new();
+    if let (Some(ours), Some(theirs)) = (stored["docId"].as_str(), page["docId"].as_str()) {
+        ids.insert(ours.to_owned(), theirs.to_owned());
+    }
+    let mut queue: VecDeque<(String, String)> = base(&ours).zip(base(&theirs)).into_iter().collect();
+    let pair = |queue: &mut VecDeque<(String, String)>, left: &Value, right: &Value| {
+        if let (Some(left), Some(right)) = (left.as_str(), right.as_str())
+            && ours.contains_key(left)
+        {
+            queue.push_back((left.to_owned(), right.to_owned()));
+        }
+    };
+    let mut records = Vec::new();
+    loop {
+        while let Some((left, right)) = queue.pop_front() {
+            if ids.contains_key(&left) {
+                continue;
+            }
+            ids.insert(left.clone(), right.clone());
+            let (Some(Value::Object(object)), Some(other)) = (ours.get(&left), theirs.get(&right)) else { continue };
+            for (name, value) in object {
+                match value {
+                    Value::Array(items) => items.iter().zip(other[name].as_array().into_iter().flatten()).for_each(|(l, r)| pair(&mut queue, l, r)),
+                    Value::String(_) => pair(&mut queue, value, &other[name]),
+                    _ => {}
+                }
+            }
+            if object.contains_key("cells") {
+                records.push((left, right));
+            }
+        }
+        for (left, right) in std::mem::take(&mut records) {
+            let theirs_cells = &theirs[&right]["cells"];
+            for (field, value) in ours[&left]["cells"].as_object().into_iter().flatten() {
+                let Some(field) = ids.get(field) else { continue };
+                match value {
+                    Value::Array(items) => {
+                        items.iter().zip(theirs_cells[field].as_array().into_iter().flatten()).for_each(|(l, r)| pair(&mut queue, l, r))
+                    }
+                    _ => pair(&mut queue, value, &theirs_cells[field]),
+                }
+            }
+        }
+        if queue.is_empty() {
+            break;
+        }
+    }
+    let mut out = rename(stored, &ids);
+    for (id, object) in out["objects"].as_object_mut().into_iter().flatten() {
+        for member in ["createdAt", "updatedAt"] {
+            let Some(time) = object.get(member).and_then(Value::as_str).map(str::to_owned) else { continue };
+            let millis = kition_table_file::kdm::times::millis(&json!(time)).unwrap_or_else(|| panic!("{id} {member}: {time}"));
+            assert_eq!(time, kition_table_file::kdm::times::text(millis), "{id} {member}: an ISO 8601 UTC time");
+            if let Some(theirs) = page["objects"][id.as_str()].get(member).filter(|value| value.is_string()) {
+                object[member] = theirs.clone();
+            }
+        }
+    }
+    out
+}
+
+/// The minimal file `docs/format.md` shows is what the kit stores for a new document (the starter
+/// table) with one record, but for the ids and times it mints; and it conforms to the schema.
+#[test]
+fn the_minimal_file_on_the_format_page_is_what_the_kit_stores() {
+    let mut doc = TableDocument::create("Plan.ktable", 0, 0).unwrap();
+    run(&mut doc, "record.add", json!({ "tableId": 1, "values": { "title": "Write the plan", "status": "To do" } }));
+    let stored: Value = serde_json::from_slice(&doc.file().replica().content_snapshot().unwrap()).unwrap();
+    let page = minimal_file_on_the_format_page();
+    let stored = as_on_the_page(&stored, &page);
+    let pretty = serde_json::to_string_pretty(&stored).unwrap_or_default();
+    assert!(stored == page, "docs/format.md's minimal file is not what the kit stores; the kit stores:\n{pretty}");
+    let report = kition_kit::kdm::testing::conformance(doc.file().replica()).unwrap();
+    assert!(report.is_clean(), "{report}");
 }

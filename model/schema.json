@@ -17,7 +17,7 @@
         "description": { "kind": "string" },
         "icon": { "kind": "string" },
         "color": { "kind": "string" },
-        "meta": { "kind": "json", "optional": true },
+        "meta": { "kind": "json", "optional": true, "valueKind": "any", "description": "The host's own data about the document, stored as it was given: the kit reads nothing in it, and its member names are the host's." },
         "createdAt": { "kind": "string", "readOnly": true, "optional": true, "bookkeeping": true },
         "updatedAt": { "kind": "string", "readOnly": true, "optional": true, "bookkeeping": true },
         "tables": { "kind": "list", "of": "Table" },
@@ -32,7 +32,7 @@
         "name": { "kind": "string", "sample": false },
         "title": { "kind": "string" },
         "description": { "kind": "string", "optional": true },
-        "meta": { "kind": "json", "optional": true },
+        "meta": { "kind": "json", "optional": true, "valueKind": "any", "description": "The host's own data about the table, stored as it was given: the kit reads nothing in it, and its member names are the host's." },
         "createdAt": { "kind": "string", "readOnly": true, "optional": true, "bookkeeping": true },
         "updatedAt": { "kind": "string", "readOnly": true, "optional": true, "bookkeeping": true },
         "primaryField": { "kind": "ref", "of": "Field", "optional": true },
@@ -51,12 +51,12 @@
         "type": { "kind": "enum", "values": ["text", "longText", "number", "date", "datetime", "singleSelect", "multiSelect", "checkbox", "url", "attachment", "documentLink", "formula", "ai", "rating", "user", "linkToRecord", "lookup", "rollup", "button", "createdTime", "lastModifiedTime", "createdBy", "lastModifiedBy", "autoNumber"] },
         "required": { "kind": "boolean", "label": "required" },
         "readonly": { "kind": "boolean", "label": "read only" },
-        "options": { "kind": "json", "optional": true },
+        "options": { "kind": "json", "optional": true, "type": "FieldOptions", "description": "The settings the field's type reads. A select's choices are not here: they are the field's `choices`." },
         "formula": { "kind": "string", "optional": true },
         "aiPrompt": { "kind": "text" },
         "choices": { "kind": "list", "of": "Choice" },
         "otherChoices": { "kind": "list", "of": "Choice" },
-        "meta": { "kind": "json", "optional": true },
+        "meta": { "kind": "json", "optional": true, "valueKind": "any", "description": "The host's own data about the field, stored as it was given: the kit reads nothing in it, and its member names are the host's." },
         "createdAt": { "kind": "string", "readOnly": true, "optional": true, "bookkeeping": true },
         "updatedAt": { "kind": "string", "readOnly": true, "optional": true, "bookkeeping": true }
       }
@@ -84,13 +84,35 @@
         "type": { "kind": "enum", "values": ["grid", "kanban", "calendar", "gallery"] },
         "title": { "kind": "string" },
         "locked": { "kind": "boolean", "label": "locked" },
-        "config": { "kind": "json", "optional": true, "members": { "frozenColumnCount": { "optional": true, "minimum": 0, "maximum": 9223372036854775807, "multipleOf": 1 }, "rowHeight": { "kind": "string", "optional": true }, "coverField": { "kind": "string", "optional": true } } },
+        "config": {
+          "kind": "json",
+          "optional": true,
+          "description": "The view's settings that change as a unit. Its filters, sorts, groups and columns are its own objects and maps.",
+          "members": {
+            "frozenColumnCount": { "optional": true, "minimum": 0, "maximum": 9223372036854775807, "multipleOf": 1, "description": "How many columns from the left stay in place when the grid scrolls." },
+            "rowHeight": { "kind": "string", "optional": true, "values": ["short", "medium", "tall", "extraTall"], "description": "The height of the grid's rows; left out, `short`." },
+            "coverField": { "kind": "string", "optional": true, "description": "The object id of the attachment field whose first picture a gallery or board card shows." },
+            "*": { "kind": "any", "optional": true, "description": "A setting the kit does not read, stored as it was written." }
+          }
+        },
         "filters": { "kind": "list", "of": "Filter" },
         "sorts": { "kind": "list", "of": "Sort" },
         "groups": { "kind": "list", "of": "Group" },
-        "hiddenFields": { "kind": "map" },
-        "layout": { "kind": "map" },
-        "widths": { "kind": "map" },
+        "hiddenFields": { "kind": "map", "description": "The hidden columns: a field's object id to its place among them, from 0.", "entries": { "*": { "kind": "integer", "optional": true, "description": "The column's place among the hidden columns." } } },
+        "layout": {
+          "kind": "map",
+          "description": "The columns' order and freezing in the view: a field's object id to its place.",
+          "entries": {
+            "*": {
+              "optional": true,
+              "members": {
+                "position": { "kind": "integer", "optional": true, "description": "The column's place, from 0." },
+                "frozen": { "kind": "boolean", "optional": true, "description": "Whether the column stays in place when the grid scrolls." }
+              }
+            }
+          }
+        },
+        "widths": { "kind": "map", "description": "The columns' widths: a field's object id to its width, 40 to 1200 pixels. A column without an entry has the grid's default width.", "entries": { "*": { "kind": "integer", "unit": "px", "optional": true } } },
         "createdAt": { "kind": "string", "readOnly": true, "optional": true, "bookkeeping": true },
         "updatedAt": { "kind": "string", "readOnly": true, "optional": true, "bookkeeping": true }
       }
@@ -104,7 +126,17 @@
         "conjunction": { "kind": "string", "optional": true },
         "field": { "kind": "ref", "of": "Field", "optional": true },
         "operator": { "kind": "string", "optional": true },
-        "value": { "kind": "json", "optional": true }
+        "value": {
+          "kind": "json",
+          "optional": true,
+          "description": "A condition's value to compare the field's value with: a text, a number, true or false, or a list of them (`isAnyOf`); left out by `isEmpty` and `isNotEmpty`.",
+          "oneOf": [
+            { "kind": "string" },
+            { "kind": "number" },
+            { "kind": "boolean" },
+            { "kind": "array", "items": { "oneOf": [{ "kind": "string" }, { "kind": "number" }, { "kind": "boolean" }] } }
+          ]
+        }
       }
     },
     "Sort": {
@@ -131,7 +163,7 @@
       },
       "derived": { "owner": { "description": "Owning table UUID", "premiseOnly": true } },
       "fields": {
-        "cells": { "kind": "map" },
+        "cells": { "kind": "map", "description": "The record's values: a field's object id to the record's value in that field.", "entries": { "*": { "type": "Cell", "optional": true } } },
         "createdAt": { "kind": "string", "readOnly": true, "optional": true },
         "createdBy": { "kind": "string", "readOnly": true, "optional": true },
         "updatedAt": { "kind": "string", "readOnly": true, "optional": true, "bookkeeping": true }
@@ -158,7 +190,7 @@
       "label": "name",
       "fields": {
         "name": { "kind": "string" },
-        "config": { "kind": "json", "optional": true },
+        "config": { "kind": "json", "optional": true, "type": "DashboardConfig" },
         "widgets": { "kind": "list", "of": "Widget" }
       }
     },
@@ -169,10 +201,170 @@
         "key": { "kind": "string" },
         "title": { "kind": "string", "optional": true },
         "type": { "kind": "string", "optional": true },
-        "query": { "kind": "json", "optional": true },
-        "settings": { "kind": "json", "optional": true },
-        "layout": { "kind": "json", "optional": true }
+        "query": { "kind": "json", "optional": true, "type": "WidgetQuery" },
+        "settings": { "kind": "json", "optional": true, "type": "WidgetSettings" },
+        "layout": { "kind": "json", "optional": true, "type": "WidgetPlace" }
       }
     }
+  },
+  "definitions": {
+    "FieldOptions": {
+      "description": "A field's settings, each read by the field types named in its description. A member the kit does not read (an editor's own) is stored as it was written.",
+      "members": {
+        "targetTable": { "kind": "string", "optional": true, "description": "linkToRecord: the object id of the table whose records the field links to." },
+        "allowMultiple": { "kind": "boolean", "optional": true, "description": "linkToRecord, user: `false` allows one linked record or person per cell; left out, many." },
+        "symmetricField": { "kind": "string", "optional": true, "description": "linkToRecord: the object id of the target table's link field that links back." },
+        "linkField": { "kind": "string", "optional": true, "description": "lookup, rollup: the object id of this table's linkToRecord field to follow." },
+        "targetField": { "kind": "string", "optional": true, "description": "lookup, rollup: the object id of the linked records' field to read; a rollup without it counts the linked records." },
+        "multiValueMode": { "values": ["list", "concat"], "optional": true, "description": "lookup: the values as a list (left out: `list`) or joined into one text." },
+        "aggregation": { "values": ["count", "sum", "avg", "max", "min", "and", "or", "concat"], "optional": true, "description": "rollup: how the linked values combine." },
+        "max": { "kind": "integer", "optional": true, "description": "rating: the highest rating, 1 to 10; left out, 5." },
+        "icon": { "values": ["star", "heart", "thumbs"], "optional": true, "description": "rating: the symbol shown; left out, `star`." },
+        "dateFormat": {
+          "values": ["yearMonthDaySlash", "yearMonthDayTimeSlash", "yearMonthDayTimeZoneSlash", "yearMonthDayDash", "yearMonthDayTimeDash", "yearMonthDayTimeZoneDash", "monthDayDash", "monthDayYearSlash", "dayMonthYearSlash"],
+          "optional": true,
+          "description": "date, datetime: how the value is shown; the stored value does not change."
+        },
+        "showAs": { "values": ["text", "markdown"], "optional": true, "description": "longText: the text shown as written or as rendered Markdown." },
+        "label": { "kind": "string", "optional": true, "description": "button: the button's text; left out, the field's title." },
+        "action": { "type": "ButtonAction", "optional": true, "description": "button: what a press does." },
+        "aiConfig": { "type": "AiConfig", "optional": true, "description": "ai, and a text, longText or attachment field the host's model fills: what the model does." },
+        "startAt": { "kind": "integer", "optional": true, "description": "autoNumber: the first number." },
+        "columnTone": { "kind": "string", "optional": true, "description": "The colour the editor gives the column, by name." },
+        "description": { "kind": "string", "optional": true, "description": "What the field is for, as the editor shows it." },
+        "*": { "kind": "any", "optional": true, "description": "A member the kit does not read, stored as it was written." }
+      }
+    },
+    "ButtonAction": {
+      "description": "What a button does, told apart by `kind`.",
+      "tag": "kind",
+      "variants": {
+        "openUrl": { "members": { "url": { "kind": "string", "description": "The web address it opens." } } },
+        "runWorkflow": { "members": { "workflowId": { "oneOf": [{ "kind": "string" }, { "kind": "number" }], "description": "The host's workflow it runs." } } }
+      }
+    },
+    "AiConfig": {
+      "description": "What the host's model does for an AI field. The instruction of the action is the field's `aiPrompt` text, not a member here. A member the kit does not read is stored as it was written.",
+      "members": {
+        "kind": {
+          "values": ["summarize", "translate", "extract", "improve", "customize", "classify", "textGeneration", "imageGeneration", "imageCustomization"],
+          "optional": true,
+          "description": "The action."
+        },
+        "sourceField": { "kind": "string", "optional": true, "description": "The object id of the field it reads; `customize`, `textGeneration` and `imageCustomization` need none." },
+        "sourceFieldName": { "kind": "string", "optional": true, "description": "The name of the field it reads, when it names it by name." },
+        "targetLanguage": { "kind": "string", "optional": true, "description": "translate: the language to write." },
+        "categories": { "items": { "kind": "string" }, "optional": true, "description": "classify: the categories, two or more." },
+        "maxWords": { "kind": "integer", "optional": true, "description": "The most words of an answer." },
+        "enabled": { "kind": "boolean", "optional": true, "description": "`false` turns the action off; left out, it is on." },
+        "autoUpdate": { "kind": "boolean", "optional": true, "description": "Whether the field runs again when its source changes." },
+        "runtimeModel": { "kind": "string", "optional": true, "description": "The model the field asks the host for." },
+        "aspectRatio": { "kind": "string", "optional": true, "description": "imageGeneration, imageCustomization: the picture's shape, such as `16:9`." },
+        "imageUseCase": {
+          "values": ["coverIllustration", "inlineIllustration", "infographicDiagram", "productShowcase", "iconBrand", "other"],
+          "optional": true,
+          "description": "imageGeneration, imageCustomization: what the picture is for; left out, `inlineIllustration`."
+        },
+        "imageSize": { "values": ["1024x1024", "1024x1536", "1536x1024"], "optional": true, "description": "imageGeneration, imageCustomization: width by height in pixels." },
+        "imageCount": { "kind": "integer", "optional": true, "description": "imageGeneration, imageCustomization: how many pictures to make." },
+        "imageQuality": { "values": ["low", "medium", "high"], "optional": true, "description": "imageGeneration, imageCustomization: the quality asked for; left out, `low`." },
+        "*": { "kind": "any", "optional": true, "description": "A member the kit does not read, stored as it was written." }
+      }
+    },
+    "Cell": {
+      "description": "A record's value in one field. Most fields store the value itself, which the kit does not check against the field's type: a text, a number, `true` or `false`, a date as written, a list. A singleSelect stores the object id of one of the field's `Choice`s, a multiSelect a list of them, a longText the object id of the `CellText` holding its text, an attachment field a list of attachments, a documentLink a `kdm.Link`. The kit writes no cell for a computed field (formula, lookup, rollup, autoNumber, the created and modified times and people) and none for a linkToRecord field, whose links are `Link` objects.",
+      "oneOf": [
+        { "kind": "string" },
+        { "kind": "number" },
+        { "kind": "boolean" },
+        { "kind": "array", "items": { "type": "Cell" } },
+        { "type": "CellObject" }
+      ]
+    },
+    "CellObject": {
+      "description": "An object in a cell: an attachment (it holds `asset`), a document link (it holds `target`), or another object stored as it was written, such as an attachment named by a web address (`{\"url\", \"name\", \"mimeType\"}`).",
+      "variants": {
+        "asset": { "type": "Attachment" },
+        "target": { "type": "kdm.Link" },
+        "*": { "kind": "object" }
+      }
+    },
+    "Attachment": {
+      "description": "A file in an attachment cell: the shared asset reference, with the kit's own `packed` beside it when the document's package carries the bytes.",
+      "type": "kdm.AssetRef",
+      "members": {
+        "packed": {
+          "const": true,
+          "optional": true,
+          "description": "The bytes were added where no host keeps assets (`attachment.add`), so the saved document is a package that carries them under `assets/<sha256>`, and every session opened from it holds them. Left out of a reference to an asset a host keeps."
+        }
+      }
+    },
+    "DashboardConfig": {
+      "description": "What a dashboard keeps as a unit. Its widgets' places are each widget's `layout`. A member the kit does not read is stored as it was written.",
+      "members": {
+        "order": { "kind": "number", "optional": true, "description": "Its place among the dashboards, smallest first." },
+        "sourceTable": { "kind": "string", "optional": true, "description": "The object id of the table its widgets read." },
+        "layout": { "const": [], "optional": true, "description": "Present, and always empty, when the dashboard has a layout: the places are in its widgets." },
+        "*": { "kind": "any", "optional": true, "description": "A member the kit does not read, stored as it was written." }
+      }
+    },
+    "WidgetQuery": {
+      "description": "What a widget shows of its dashboard's table, with fields by object id. A member the kit does not read is stored as it was written.",
+      "members": {
+        "aggregation": { "values": ["count", "countTrue"], "optional": true, "description": "`count` counts the records; `countTrue` the records whose `field` holds a true value. Left out, `count`." },
+        "field": { "kind": "string", "optional": true, "description": "The object id of the field `countTrue` reads." },
+        "groupByField": { "kind": "string", "optional": true, "description": "The object id of the field whose values are the chart's categories." },
+        "filters": {
+          "items": {
+            "members": {
+              "field": { "kind": "string", "optional": true, "description": "The object id of the field it reads." },
+              "operator": { "values": ["equals", "notEquals", "truthy", "falsy"], "optional": true, "description": "The comparison; another word keeps every record." },
+              "value": { "kind": "any", "optional": true, "description": "The value `equals` and `notEquals` compare with." },
+              "*": { "kind": "any", "optional": true, "description": "A member the kit does not read, stored as it was written." }
+            }
+          },
+          "optional": true,
+          "description": "The records it counts: those every filter keeps."
+        },
+        "columns": { "items": { "kind": "string" }, "optional": true, "description": "A `table` widget's columns: field object ids, in order." },
+        "limit": { "kind": "integer", "optional": true, "description": "A `table` widget's most rows; left out, 10." },
+        "*": { "kind": "any", "optional": true, "description": "A member the kit does not read, stored as it was written." }
+      }
+    },
+    "WidgetSettings": {
+      "description": "The rest of a widget as it was written, beside its `title`, `type` and `query`.",
+      "members": {
+        "id": { "kind": "string", "optional": true, "description": "The widget's id as it was written (its `key`)." },
+        "description": { "kind": "string", "optional": true, "description": "What the widget shows, in words." },
+        "config": {
+          "optional": true,
+          "description": "How the widget shows its answer.",
+          "members": {
+            "valueLabel": { "kind": "string", "optional": true, "description": "A `metric` widget's label." },
+            "color": { "kind": "string", "optional": true, "description": "The colour of its marks." },
+            "categoryOrder": { "items": { "kind": "string" }, "optional": true, "description": "A chart's categories in the order shown." },
+            "*": { "kind": "any", "optional": true, "description": "A member the kit does not read, stored as it was written." }
+          }
+        },
+        "*": { "kind": "any", "optional": true, "description": "A member the kit does not read, stored as it was written." }
+      }
+    },
+    "WidgetPlace": {
+      "description": "A widget's place on its dashboard's grid.",
+      "members": {
+        "x": { "kind": "number", "unit": "gridColumn", "description": "Its left edge." },
+        "y": { "kind": "number", "unit": "gridRow", "description": "Its top edge." },
+        "w": { "kind": "number", "unit": "gridColumn", "description": "Its width." },
+        "h": { "kind": "number", "unit": "gridRow", "description": "Its height." },
+        "minW": { "kind": "number", "unit": "gridColumn", "optional": true, "description": "The narrowest it may be made." },
+        "minH": { "kind": "number", "unit": "gridRow", "optional": true, "description": "The lowest it may be made." },
+        "*": { "kind": "any", "optional": true, "description": "A member the kit does not read, stored as it was written." }
+      }
+    }
+  },
+  "units": {
+    "gridColumn": { "description": "one column of a dashboard's grid, which is 12 columns across, the first column 0" },
+    "gridRow": { "description": "one row of a dashboard's grid, 80 pixels high, the first row 0" }
   }
 }

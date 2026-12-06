@@ -13,7 +13,7 @@ these third-party libraries. Versions are the ones `Cargo.lock` and `web/pnpm-lo
 
 | Library | Version | License | Where |
 |---|---|---|---|
-| [SQLite](https://sqlite.org) | as bundled by libsqlite3-sys and sqlite-wasm-rs | Public domain | Engine: the `.ktable` file format |
+| [SQLite](https://sqlite.org) | as bundled by libsqlite3-sys and sqlite-wasm-rs | Public domain | Engine: the open document's index, in memory |
 | [rusqlite](https://github.com/rusqlite/rusqlite) / libsqlite3-sys | 0.38.0 / 0.36.0 | MIT | Engine (native and headless) |
 | [sqlite-wasm-rs](https://github.com/Spxg/sqlite-wasm-rs) | 0.5.5 | MIT | Engine (WebAssembly) |
 | `kition-tessera-icons` ([kition-tessera](https://github.com/KitionAI/kition-tessera)) | pinned by commit | Apache-2.0; its `lucide:` icons are [Lucide](https://lucide.dev) path data, ISC (Feather-derived ones MIT, Copyright (c) 2013-present Cole Bemis); texts in [NOTICE](../NOTICE) | Engine: the picture renderer |

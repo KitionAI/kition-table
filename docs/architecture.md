@@ -8,7 +8,7 @@ and the headless kit fit together. How to build and test it is in [development.m
 | Path | What |
 |---|---|
 | `kit.json` | The kit manifest (KHP 1.0 and Kition platform fields) |
-| `crates/engine/file` | `kition-table-file`: the `.ktable` file, SQLite holding the document's KDM replica and its relational projection (derived values, history, blobs, dashboards) |
+| `crates/engine/file` | `kition-table-file`: the `.ktable` file (the shared Kition document container), the document's KDM replica, and the session's in-memory index of it (an SQLite database in memory for now: derived values, record history, attachment bytes, dashboards) |
 | `crates/engine/api` | `kition-table-api`: the request layer, `handle(file, method, params)` |
 | `crates/engine/time` | `kition-time`: millisecond timestamps that build for wasm32 |
 | `crates/engine/arrange` | `kition-table-arrange`: the view model, which records a view shows and in what order (filter, sorts, groups, search), kept up to date edit by edit: the editor's views (extras `gridOpen`, `gridSync`, `gridHits`, `gridSummary`, `gridStats`), the agent's `read` and the picture |
@@ -27,16 +27,18 @@ and the headless kit fit together. How to build and test it is in [development.m
 
 - **One engine.** The engine is Rust. It implements the Kition SDK's `KitDocument` contract on the
   SDK's Kit Data Model (a plain object store with an ordered change log): a `.ktable` file holds
-  the document's content (`content.json`, DEFLATE-compressed, in the `kition_kdm` row; no history)
-  and a relational projection of it in SQLite; the session keeps its change log, and the host
-  stores the replica's snapshot and a snapshot per checkpoint. `bindings/wasm` keeps passing
+  the document's content (`content.json`; no history), and the session works it out into an index
+  in memory when the document opens; the session keeps its change log, and the host stores the
+  replica's snapshot and a snapshot per checkpoint. `bindings/wasm` keeps passing
   `kition_kit::testing::check_contract`; the contract and the platform are the Kition SDK's, and
   change there, not here.
 - **The saved file.** A saved `.ktable` holds the table's content, not its history (the Kition SDK's
-  data model, 7.3 and 7.4): its `kition_kdm` row holds `content.json`
-  (`Replica::content_snapshot`) DEFLATE-compressed at a fixed level, beside the relational
-  projection (`save` writes `TableFile::content_bytes`), with no change rows, origin log, record
-  history, deleted rows or free pages. The session keeps its change log; the host stores the
+  data model, 7.3 and 7.4): it is the Kition document container (`KitModel` M25 to M27), a ZIP of
+  `mimetype` (`application/vnd.kition.table+zip`), `meta.json` and `content.json`
+  (`Replica::content_snapshot`), with no change log, origin log, record history or deleted
+  object; a document whose attachment bytes the session holds is saved as a package, the bytes
+  under `assets/<sha256>` (`save` writes `TableFile::content_bytes`). What `content.json` holds,
+  value by value, is in [format.md](format.md). The session keeps its change log; the host stores the
   snapshot and its checkpoints, and a record's history before the session is told between
   consecutive checkpoints. Only files of schema version 1 are read.
 - **In the page.** The editor (`web/`) is built on the SDK's `@kition/sdk/editor`. The engine runs
@@ -102,16 +104,17 @@ cell from the view closes its editor, discards its draft and reports the removal
 and the detail drawer expose their visible records and fields to the same SDK overlay.
 Coordinated view controls read the current configuration under the grant before writing.
 
-An ordered checkpoint rebuilds the SQLite projection in document order and includes the blobs
-referenced by its records. Attachment names and MIME types come from the agreed attachment
+An ordered checkpoint is the document's content in document order, packed with the attachment
+bytes its records name that the session holds. Attachment names and MIME types come from the agreed attachment
 values. A local upload waiting for a cell assignment has no effect on checkpoint bytes.
 
 ### Attachments
 
 An attachment is an asset the host keeps (Kit UI protocol section 7k, `asset.put` and
-`asset.get`): the editor puts a file's bytes in the host's store and the cell holds
-`{ url: "kition-asset:<sha256>", name, mimeType, sizeBytes, sha256 }`. The file and its checkpoints
-hold only that reference. Every add path (the cell's add button, drop and paste, the record
+`asset.get`): the editor puts a file's bytes in the host's store, and the commands and the editor
+see the attachment as `{ url: "kition-asset:<sha256>", name, mimeType, sizeBytes, sha256 }`. The
+file and its checkpoints hold only the shared asset reference (`{ "asset": "kition-asset:<sha256>",
+"mime", "name", "size" }`, `KitModel` M30). Every add path (the cell's add button, drop and paste, the record
 drawer, a table from files, template pictures, an AI image field's results) goes through the data
 source (`web/src/assets.ts`); every view reads the bytes back through `TableAssetScope` and
 `attachments.read`. A host without these services takes no attachment: adding one is refused

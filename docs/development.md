@@ -54,9 +54,8 @@ pnpm dev                                           # http://localhost:5189/dev.h
 The Rust crates of the [Kition SDK](https://github.com/KitionAI/kition-sdk) and Kition Tessera are
 git dependencies pinned by commit in `Cargo.toml`; Cargo fetches them.
 
-Run Cargo from the repository: `.cargo/config.toml` compiles SQLite with its `sqlite_dbpage`
-table, which saving reads the document's pages through. A build without it saves nothing (the
-error names the setting).
+Run Cargo from the repository: `.cargo/config.toml` sets how the bundled SQLite is compiled. SQLite
+is the engine's index of the open document, in memory only; a `.ktable` file holds no database.
 
 ## Fonts
 
