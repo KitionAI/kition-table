@@ -76,13 +76,17 @@ async fn creation_receipts_replay_with_required_defaults() {
                 continue;
             }
         };
-        let forward = kition_env::read_snapshot(&env, &source, &std::fs::read(dir.path().join(&source)).unwrap()).await.unwrap().canonical();
-        let replayed = kition_env::read_snapshot(&env, &target, &std::fs::read(dir.path().join(&target)).unwrap()).await.unwrap().canonical();
+        let forward_snapshot = kition_env::read_snapshot(&env, &source, &std::fs::read(dir.path().join(&source)).unwrap()).await.unwrap();
+        let replayed_snapshot = kition_env::read_snapshot(&env, &target, &std::fs::read(dir.path().join(&target)).unwrap()).await.unwrap();
+        let (forward, replayed) = (forward_snapshot.canonical(), replayed_snapshot.canonical());
         let (made, remade) = (created["id"].as_str().unwrap(), replay["changes"]["created"][0]["id"].as_str().unwrap());
         assert!(forward["objects"][made].as_object().is_some_and(|object| !object.is_empty()), "{ty}: {forward}");
         println!("{ty} created {}", forward["objects"][made]);
-        if forward["objects"][made] != replayed["objects"][remade] {
-            failures.push(format!("{ty}: replayed {} differs from created {}", replayed["objects"][remade], forward["objects"][made]));
+        // Bookkeeping times (KitModel M4d) are not part of what a write did.
+        let (forward_content, replayed_content) = (forward_snapshot.content(), replayed_snapshot.content());
+        if forward_content["objects"][made] != replayed_content["objects"][remade] {
+            failures
+                .push(format!("{ty}: replayed {} differs from created {}", replayed_content["objects"][remade], forward_content["objects"][made]));
         }
         assert_eq!(made, remade, "{ty}: the replay keeps the receipt's id");
         let changes = kition_kit::kdm::reread::diff_paired(&schema, &forward, &replayed).to_json();
