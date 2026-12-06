@@ -1,10 +1,10 @@
 //! `file.identity` and `file.fork` (Kit Process Protocol section 5.6, KitModel M7a)
-//! through the real `kition-table` process: a `.ktable` embeds its replica (`kition_kdm`'s
-//! snapshot and the change rows after it), so a byte copy of a file is the same document. A host
-//! reads the identity a file carries without opening it, and forks a file into a new document: a
-//! new docId (in the replica and in the file's `document_id` and recorded docId), the same tables,
-//! fields, views and records with their object ids and values, the attachments its records name,
-//! and no change rows, origin log, record history, deleted rows or other history.
+//! through the real `kition-table` process: a `.ktable` embeds its document's content
+//! (`content.json`, with the document's id, and `meta.json`'s copy of it), so a byte copy of a
+//! file is the same document. A host reads the identity a file carries without opening it, and
+//! forks a file into a new document: a new docId (in the content and in `meta.json`), the same
+//! tables, fields, views and records with their object ids and values, the attachments its
+//! records name, and no change log, origin log, record history, deleted object or other history.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
@@ -14,6 +14,7 @@ use std::time::Duration;
 use base64::Engine as _;
 use kition_kit::KitDocument;
 use kition_kit_host::{ClientError, HeadlessKit, LaunchOptions};
+use kition_table_file::container;
 use kition_table_kit::TableDocument;
 use serde_json::{Value, json};
 
@@ -86,16 +87,15 @@ fn holds(bytes: &[u8], needle: &str) -> bool {
     bytes.windows(needle.len()).any(|window| window == needle.as_bytes())
 }
 
-/// The rows a query over the file at `path` counts.
-fn count(path: &Path, sql: &str) -> i64 {
-    let conn = rusqlite::Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
-    conn.query_row(sql, [], |row| row.get(0)).unwrap()
+/// The parts of the file at `path`.
+fn parts(path: &Path) -> container::Container {
+    container::read(&std::fs::read(path).unwrap()).unwrap()
 }
 
-/// A `kition_meta` value of the file at `path`.
-fn meta(path: &Path, key: &str) -> String {
-    let conn = rusqlite::Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
-    conn.query_row("SELECT value FROM kition_meta WHERE key = ?1", [key], |row| row.get(0)).unwrap()
+/// The names of the entries the file at `path` holds besides `mimetype`, `meta.json` and
+/// `content.json`.
+fn entries(path: &Path) -> Vec<String> {
+    parts(path).extra.into_iter().map(|(name, _)| name).collect()
 }
 
 /// What the kit said about a refusal (`error.data.detail`).
@@ -109,16 +109,16 @@ async fn a_table_tells_its_identity_and_forks_into_a_new_document_without_histor
     let (bytes, kept, gone) = table();
     std::fs::write(dir.join("Plan.ktable"), &bytes).unwrap();
     let source = dir.join("Plan.ktable");
-    assert_eq!(count(&source, "SELECT COUNT(*) FROM kition_kdm_changes"), 0, "a saved table holds no change row");
-    assert_eq!(count(&source, "SELECT COUNT(*) FROM kition_records WHERE deleted_at IS NOT NULL"), 0, "nor a deleted row");
-    assert_eq!(count(&source, "SELECT COUNT(*) FROM kition_record_history"), 0, "nor record history");
+    let package = format!("assets/{kept}");
+    assert_eq!(entries(&source), vec![package.clone()], "a saved table holds its content and the attachment its record names, no change log");
+    assert!(!holds(&parts(&source).content, SECRET), "nor a deleted record");
     let kit = launch(&dir).await;
     assert!(kit.serves("file.identity"), "{}", kit.capabilities());
 
     // The identity the file carries, read without opening it, and the same for a byte copy.
     let source_id = kit.identity("Plan.ktable", LIMIT).await.unwrap().doc_id.expect("a table file has an identity");
     assert_eq!(TableDocument::open("Plan.ktable", &bytes).unwrap().doc_id(), source_id, "the replica's id");
-    assert_eq!(meta(&source, "kdm_doc_id"), source_id, "the file records the same document");
+    assert_eq!(parts(&source).meta.doc_id, source_id, "the file records the same document");
     std::fs::copy(&source, dir.join("Copy.ktable")).unwrap();
     assert_eq!(kit.identity("Copy.ktable", LIMIT).await.unwrap().doc_id.as_deref(), Some(source_id.as_str()), "a byte copy is the same document");
 
@@ -147,22 +147,19 @@ async fn a_table_tells_its_identity_and_forks_into_a_new_document_without_histor
     // The fork's file: the new id everywhere the file names its document, no history of any kind,
     // and the blob its records name, not the one only the deleted record named.
     let forked = dir.join("Fork.ktable");
-    assert_eq!(meta(&forked, "kdm_doc_id"), fork_id, "the file records the fork's id");
-    assert_eq!(meta(&forked, "document_id"), fork_id);
-    assert_eq!(count(&forked, "SELECT COUNT(*) FROM kition_documents WHERE id <> (SELECT value FROM kition_meta WHERE key = 'document_id')"), 0);
-    assert_eq!(count(&forked, "SELECT COUNT(*) FROM kition_kdm_changes"), 0, "a fork has no change rows");
-    assert_eq!(count(&forked, "SELECT COUNT(*) FROM kition_record_history"), 0, "no record history");
-    assert_eq!(count(&forked, "SELECT COUNT(*) FROM sqlite_master WHERE name = 'kition_change_log'"), 0, "no change log");
-    assert_eq!(count(&forked, "SELECT COUNT(*) FROM sqlite_master WHERE name = 'kition_kdm_origins'"), 0, "no origin log");
-    assert_eq!(count(&forked, "SELECT COUNT(*) FROM kition_records WHERE deleted_at IS NOT NULL"), 0, "no deleted rows");
-    assert_eq!(count(&forked, "PRAGMA freelist_count"), 0, "no free pages");
-    let blobs = |path: &Path| {
-        let conn = rusqlite::Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
-        let mut statement = conn.prepare("SELECT hash FROM kition_blobs ORDER BY hash").unwrap();
-        statement.query_map([], |row| row.get::<_, String>(0)).unwrap().collect::<Result<Vec<_>, _>>().unwrap()
-    };
-    assert!(!blobs(&source).contains(&gone), "a saved table keeps only the blobs its records name");
-    assert_eq!(blobs(&forked), vec![kept.clone()], "the fork keeps the blob its records name");
+    let fork_parts = parts(&forked);
+    assert_eq!(fork_parts.meta.doc_id, fork_id, "the file records the fork's id");
+    let content = String::from_utf8(fork_parts.content.clone()).unwrap();
+    assert!(
+        content.starts_with(&format!("{{\"kdm\":1,\"kit\":\"kit.table\",\"docId\":\"{fork_id}\"")),
+        "the content is the fork's: {}",
+        &content[..120]
+    );
+    assert!(!holds(&fork_parts.content, &source_id), "no earlier identity in the content");
+    assert!(!holds(serde_json::to_string(&fork_parts.meta).unwrap().as_bytes(), &source_id), "nor in meta.json");
+    assert!(!holds(&fork_parts.content, SECRET), "no deleted record");
+    assert!(!entries(&source).contains(&format!("assets/{gone}")), "a saved table keeps only the attachments its records name");
+    assert_eq!(entries(&forked), vec![package.clone()], "the fork keeps the attachment its records name, and no change log or history");
 
     // The fork edits, saves and opens again as any table, under its own id, with its attachment.
     let fork_bytes = std::fs::read(&forked).unwrap();
@@ -179,8 +176,8 @@ async fn a_table_tells_its_identity_and_forks_into_a_new_document_without_histor
     assert_eq!(rows.as_array().map(Vec::len), Some(3), "the two records kept and the new one: {rows}");
 
     // No history: the deleted record's text is in neither file.
-    assert!(!holds(&bytes, SECRET), "a saved table holds no history");
-    assert!(!holds(&fork_bytes, SECRET), "deleted content does not travel");
+    assert!(!holds(&bytes, SECRET) && !holds(&container::read(&bytes).unwrap().content, SECRET), "a saved table holds no history");
+    assert!(!holds(&fork_bytes, SECRET) && !holds(&container::read(&fork_bytes).unwrap().content, SECRET), "deleted content does not travel");
 
     // A fork of a fork is a third document with the same content.
     let again = kit.fork("Fork.ktable", "Again.ktable", LIMIT).await.unwrap().doc_id.expect("the second fork's identity");
@@ -206,12 +203,20 @@ async fn an_unsaved_table_has_no_identity_and_bytes_that_are_no_table_are_refuse
     assert_eq!(fork.doc_id, None);
     assert_eq!(std::fs::read(dir.join("NewCopy.ktable")).unwrap(), b"", "a file without a replica forks unchanged");
 
-    // Bytes that are not a table are refused, never answered with no identity: text, and an
-    // SQLite database that is no `.ktable`.
+    // Bytes that are not a table are refused, never answered with no identity: text, an SQLite
+    // database (what an earlier build wrote), and another kit's Kition document file.
     std::fs::write(dir.join("Text.ktable"), b"words a person wrote elsewhere").unwrap();
-    let other = dir.join("Other.ktable");
-    rusqlite::Connection::open(&other).unwrap().execute_batch("CREATE TABLE notes (text TEXT); INSERT INTO notes VALUES ('hello');").unwrap();
-    for name in ["Text", "Other"] {
+    let mut database = b"SQLite format 3\0".to_vec();
+    database.resize(4096, 0);
+    std::fs::write(dir.join("Other.ktable"), database).unwrap();
+    let board = container::Format { media_type: "application/vnd.kition.board+zip", name: "kition.board", kit: "kit.board", ..container::KTABLE };
+    let theirs = container::Container {
+        meta: container::Meta { kdm: 1, schema_version: 1, doc_id: "0193a5c4-0000-7000-8000-000000000001".into(), ..Default::default() },
+        content: b"{}".to_vec(),
+        extra: Vec::new(),
+    };
+    std::fs::write(dir.join("Board.ktable"), board.write(&theirs).unwrap()).unwrap();
+    for name in ["Text", "Other", "Board"] {
         let copy = format!("{name}Copy.ktable");
         for refused in
             [kit.identity(&format!("{name}.ktable"), LIMIT).await.unwrap_err(), kit.fork(&format!("{name}.ktable"), &copy, LIMIT).await.unwrap_err()]

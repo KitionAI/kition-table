@@ -111,11 +111,11 @@ features:
     cases: [table.collab.merge-inside/schema-freeze, table.collab.merge-inside/view-and-dashboard-items]
     since: "2026-11-23"
   - id: table.file.content-only
-    title: "A saved .ktable holds the table's content, not its history (content.json, the KDM content encoding, DEFLATE-compressed in the kition_kdm row; no version, change log, record history, deleted rows or free pages)"
+    title: "A saved .ktable holds the table's content, not its history (the Kition document file: content.json, the KDM content encoding; no version, change log, record history or deleted rows)"
     dimension: [data-safety, collab]
     priority: P0
     status: has
-    paths: [crates/engine/file/src/content.rs, crates/engine/file/src/kdm/store.rs, bindings/wasm/src/lib.rs, bindings/wasm/tests/content_file.rs, apps/kition-table/tests/content_file.rs, crates/engine/file/tests/samples.rs]
+    paths: [crates/engine/file/src/content.rs, crates/engine/file/src/container.rs, bindings/wasm/src/lib.rs, bindings/wasm/tests/content_file.rs, apps/kition-table/tests/content_file.rs, crates/engine/file/tests/samples.rs]
     cases: [table.file.content-only/no-history]
     since: "2026-11-23"
   - id: table.collab.drafts

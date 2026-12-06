@@ -1,27 +1,21 @@
-//! `TableFile` on the KDM: every mutation is one stored change and one undo step, writes from
-//! several handles on one line of changes reach each other, and failures leave file and memory
-//! consistent.
+//! `TableFile` on the KDM: every mutation is one stored change and one undo step, a copy's
+//! changes taken in are repaired by later undos, and failures leave the session's store and
+//! memory consistent.
 
 #![allow(clippy::disallowed_methods, reason = "native timing tests read the clock")]
 
-use std::fs;
-use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use kition_kdm::Origin;
 use kition_table_file::kdm::store;
 use kition_table_file::{
-    CellEdit, CreateOptions, FieldPatch, FieldSpec, FilterRule, FilterTree, FilterTreeChild, MergeOutcome, TableFile, TableOp, TablePatch, TableSpec,
+    CellEdit, CreateOptions, FieldPatch, FieldSpec, FilterRule, FilterTree, FilterTreeChild, TableFile, TableOp, TablePatch, TableSpec,
     ViewFieldPatch, ViewPatch, ViewSort, ViewSpec,
 };
 use serde_json::{Map, Value, json};
 
 fn ok<T, E: std::fmt::Display>(result: Result<T, E>) -> T {
     result.unwrap_or_else(|err| panic!("unexpected error: {err}"))
-}
-
-fn temp() -> tempfile::TempDir {
-    tempfile::tempdir().unwrap_or_else(|err| panic!("tempdir: {err}"))
 }
 
 fn values(value: Value) -> Map<String, Value> {
@@ -32,15 +26,15 @@ fn field(title: &str, field_type: &str) -> FieldSpec {
     FieldSpec { title: title.into(), field_type: field_type.into(), ..FieldSpec::default() }
 }
 
-fn create(dir: &Path, name: &str) -> (PathBuf, TableFile) {
-    let path = dir.join(name);
-    let mut file = ok(TableFile::create(&path, &CreateOptions { title: "Doc".into(), ..CreateOptions::default() }));
+fn create() -> TableFile {
+    let mut file = ok(TableFile::create_in_memory(&CreateOptions { title: "Doc".into(), ..CreateOptions::default() }));
     file.set_origin(Origin::person("user:test"));
-    (path, file)
+    file
 }
 
-fn open(path: &Path) -> TableFile {
-    let mut file = ok(TableFile::open(path));
+/// The document saved, and its file opened again.
+fn reopen(file: &TableFile) -> TableFile {
+    let mut file = ok(TableFile::open_bytes(&ok(file.content_bytes())));
     file.set_origin(Origin::person("user:test"));
     file
 }
@@ -58,13 +52,6 @@ fn tasks(file: &mut TableFile) -> (i64, i64) {
     }));
     let record = ok(file.create_record(table.id, &values(json!({ "title": "Write" }))));
     (table.id, record.id)
-}
-
-/// Replaces `path` with `source` the way a sync tool does: a new file renamed over it.
-fn replace_with(path: &Path, source: &Path) {
-    let staging = path.with_extension("incoming");
-    ok(fs::copy(source, &staging));
-    ok(fs::rename(&staging, path));
 }
 
 /// Everything the relational API reads, by integer id.
@@ -95,8 +82,7 @@ fn picture(file: &TableFile) -> Value {
 
 #[test]
 fn every_mutation_is_one_change_row_and_one_undo_step() {
-    let dir = temp();
-    let (_, mut file) = create(dir.path(), "steps.ktable");
+    let mut file = create();
     let mut rows = change_rows(&file);
     let mut undo_steps = 0;
     let mut step = |file: &TableFile, undoable: bool, what: &str| {
@@ -202,8 +188,7 @@ fn every_mutation_is_one_change_row_and_one_undo_step() {
 
 #[test]
 fn undo_of_create_table_removes_it_and_redo_restores_the_same_ids() {
-    let dir = temp();
-    let (_, mut file) = create(dir.path(), "undo.ktable");
+    let mut file = create();
     let table = ok(file.create_table(&TableSpec {
         title: "Tasks".into(),
         fields: vec![field("Title", "text"), field("Notes", "long_text")],
@@ -226,28 +211,8 @@ fn undo_of_create_table_removes_it_and_redo_restores_the_same_ids() {
 }
 
 #[test]
-fn two_handles_on_one_file_keep_each_others_writes() {
-    let dir = temp();
-    let (path, mut file) = create(dir.path(), "two.ktable");
-    let (table_id, record_id) = tasks(&mut file);
-    let mut second = open(&path);
-    let created = ok(file.create_record(table_id, &values(json!({ "title": "From one" }))));
-    // `second` has not seen the record `file` created; its write must not drop it.
-    ok(second.update_record(table_id, record_id, &values(json!({ "status": "late" })), None));
-    let keys: Vec<String> = ok(second.list_records(table_id)).into_iter().map(|record| record.row_key).collect();
-    assert!(keys.contains(&created.row_key));
-    ok(file.update_record(table_id, created.id, &values(json!({ "status": "early" })), None));
-    file.close();
-    second.close();
-    let reopened = open(&path);
-    assert_eq!(ok(reopened.get_record(table_id, record_id)).values.get("status"), Some(&json!("late")));
-    assert_eq!(ok(reopened.get_record(table_id, created.id)).values.get("status"), Some(&json!("early")));
-}
-
-#[test]
 fn a_failed_append_leaves_file_and_replica_consistent() {
-    let dir = temp();
-    let (path, mut file) = create(dir.path(), "fail.ktable");
+    let mut file = create();
     let (table_id, record_id) = tasks(&mut file);
     let state = ok(file.replica().state_hash());
     let rows = change_rows(&file);
@@ -264,16 +229,14 @@ fn a_failed_append_leaves_file_and_replica_consistent() {
     ok(file.update_record(table_id, record_id, &values(json!({ "status": "kept" })), None));
     assert_eq!(change_rows(&file), rows + 1);
     let state = ok(file.replica().state_hash());
-    file.close();
-    let reopened = open(&path);
+    let reopened = reopen(&file);
     assert_eq!(ok(reopened.replica().state_hash()), state);
     assert_eq!(ok(reopened.get_record(table_id, record_id)).values.get("status"), Some(&json!("kept")));
 }
 
 #[test]
 fn a_thousand_cell_edits_are_one_change_row() {
-    let dir = temp();
-    let (path, mut file) = create(dir.path(), "bulk.ktable");
+    let mut file = create();
     let (table_id, _) = tasks(&mut file);
     let rows: Vec<Map<String, Value>> = (0..1000).map(|index| values(json!({ "title": format!("Row {index}") }))).collect();
     let start = Instant::now();
@@ -296,15 +259,13 @@ fn a_thousand_cell_edits_are_one_change_row() {
     let (done, _) = ok(file.undo());
     assert!(done);
     assert!(ok(file.list_records(table_id)).iter().all(|record| record.values.get("status").is_none()), "one undo step reverts every edit");
-    file.close();
-    let reopened = open(&path);
+    let reopened = reopen(&file);
     assert_eq!(ok(reopened.count_records(table_id)), 1001);
 }
 
 #[test]
 fn reopening_after_compaction_reads_the_same() {
-    let dir = temp();
-    let (path, mut file) = create(dir.path(), "compact.ktable");
+    let mut file = create();
     let (table_id, record_id) = tasks(&mut file);
     for index in 0..520 {
         ok(file.update_record(table_id, record_id, &values(json!({ "status": format!("v{index}") })), None));
@@ -314,67 +275,18 @@ fn reopening_after_compaction_reads_the_same() {
     assert!(change_rows(&file) < 500);
     let before = picture(&file);
     let state = ok(file.replica().state_hash());
-    file.close();
-    let mut reopened = open(&path);
+    let mut reopened = reopen(&file);
     assert_eq!(picture(&reopened), before);
     assert_eq!(ok(reopened.replica().state_hash()), state);
     ok(reopened.update_record(table_id, record_id, &values(json!({ "status": "after" })), None));
-    reopened.close();
-    let again = open(&path);
+    let again = reopen(&reopened);
     assert_eq!(ok(again.get_record(table_id, record_id)).values.get("status"), Some(&json!("after")));
 }
 
 #[test]
-fn reopen_merging_switches_to_another_document() {
-    let dir = temp();
-    let (path, mut file) = create(dir.path(), "mine.ktable");
-    tasks(&mut file);
-    assert_eq!(ok(file.reopen_merging()), MergeOutcome::Unchanged);
-    let (other_path, mut other) = create(dir.path(), "theirs.ktable");
-    ok(other.create_table(&TableSpec { title: "Elsewhere".into(), ..TableSpec::default() }));
-    other.close();
-    replace_with(&path, &other_path);
-    assert!(file.changed_on_disk());
-    assert_eq!(ok(file.reopen_merging()), MergeOutcome::DifferentDocument);
-    let titles: Vec<String> = ok(file.list_tables()).into_iter().map(|table| table.title).collect();
-    assert_eq!(titles, vec!["Elsewhere".to_owned()]);
-    assert!(!file.changed_on_disk());
-}
-
-#[test]
-fn reopen_merging_an_identical_copy_is_unchanged() {
-    let dir = temp();
-    let (path, mut file) = create(dir.path(), "same.ktable");
-    tasks(&mut file);
-    let copy = dir.path().join("copy.ktable");
-    ok(fs::copy(&path, &copy));
-    replace_with(&path, &copy);
-    assert!(file.changed_on_disk());
-    assert_eq!(ok(file.reopen_merging()), MergeOutcome::Unchanged);
-    assert!(!file.changed_on_disk());
-}
-
-#[test]
-fn changed_on_disk_notices_a_copy_over_but_not_own_writes() {
-    let dir = temp();
-    let (path, mut file) = create(dir.path(), "watched.ktable");
-    assert!(!file.changed_on_disk());
-    let (table_id, record_id) = tasks(&mut file);
-    ok(file.update_record(table_id, record_id, &values(json!({ "status": "x" })), None));
-    assert!(!file.changed_on_disk());
-    let (other, other_file) = create(dir.path(), "other.ktable");
-    other_file.close();
-    replace_with(&path, &other);
-    assert!(file.changed_on_disk());
-}
-
-/// Timings of one-record writes into a growing table (each one transaction): run with
-/// `--release --ignored --nocapture`.
-#[test]
 #[ignore]
 fn sequential_write_timings() {
-    let dir = temp();
-    let (_, mut file) = create(dir.path(), "timings.ktable");
+    let mut file = create();
     let (table_id, record_id) = tasks(&mut file);
     let start = Instant::now();
     for index in 0..2000 {
@@ -395,75 +307,28 @@ fn sequential_write_timings() {
         ok(file.create_records(table_id, chunk));
     }
     println!("10,000 rows in batches of 500: {:?}", start.elapsed());
-    let path = file.path().to_path_buf();
-    file.close();
+    let bytes = ok(file.content_bytes());
     let start = Instant::now();
-    let reopened = open(&path);
+    let reopened = ok(TableFile::open_bytes(&bytes));
     println!("open with {} records: {:?}", ok(reopened.count_records(table_id)), start.elapsed());
 }
 
 // ---------------------------------------------------------------------------
-// Review fixes: read-only files, store identity, document ids, resync, repair after undo.
-
-fn set_read_only(path: &Path, read_only: bool) {
-    let mut permissions = ok(fs::metadata(path)).permissions();
-    permissions.set_readonly(read_only);
-    ok(fs::set_permissions(path, permissions));
-}
-
-fn assert_refused<T: std::fmt::Debug>(result: kition_table_file::Result<T>) {
-    assert!(matches!(result, Err(kition_table_file::TableFileError::ReadOnly(_))), "expected a read-only refusal, got {result:?}");
-}
-
-#[test]
-fn a_read_only_file_opens_read_only() {
-    let dir = temp();
-    let (path, mut file) = create(dir.path(), "new.ktable");
-    let (table_id, record_id) = tasks(&mut file);
-    file.close();
-    set_read_only(&path, true);
-    let mut file = open(&path);
-    assert!(file.read_only().is_some());
-    assert_eq!(ok(file.list_records(table_id)).len(), 1);
-    assert_refused(file.delete_record(table_id, record_id));
-    set_read_only(&path, false);
-}
-
-#[test]
-fn changes_missing_from_an_older_copy_survive_a_failed_write() {
-    let dir = temp();
-    let (path, mut file) = create(dir.path(), "older.ktable");
-    let (table_id, record_id) = tasks(&mut file);
-    file.close();
-    let older = dir.path().join("older-copy.ktable");
-    ok(fs::copy(&path, &older));
-
-    let mut here = open(&path);
-    ok(here.update_record(table_id, record_id, &values(json!({ "status": "only here" })), None));
-    // The file goes back to the older copy, in place: it lacks the edit above.
-    ok(fs::copy(&older, &path));
-    let failed = here.transact(&[TableOp::RecordsMove { table_id, row_keys: vec!["no-such-record".into()], before: None }]);
-    assert!(failed.is_err());
-    here.close();
-
-    let again = open(&path);
-    assert_eq!(
-        ok(again.get_record(table_id, record_id)).values.get("status"),
-        Some(&json!("only here")),
-        "the edit the older copy lacked was stored again"
-    );
-}
+// Review fixes: repair after undo.
 
 #[test]
 fn an_undo_that_revives_a_taken_name_is_repaired() {
-    let dir = temp();
-    let (path, mut first) = create(dir.path(), "names.ktable");
+    let mut first = create();
     let (table_id, _) = tasks(&mut first);
     let status = ok(first.list_fields(table_id)).into_iter().find(|field| field.name == "status").unwrap_or_else(|| panic!("a status field"));
     ok(first.delete_field(table_id, status.id));
-    let mut second = open(&path);
+    // Another copy of the document takes the name, and its change reaches this one.
+    let mut second = ok(TableFile::create_from_replica_in_memory(&ok(first.export_replica_changes(&kition_kdm::Version::empty()))));
+    second.set_origin(Origin::person("user:other"));
     let taken = ok(second.create_field(table_id, &field("Status", "text")));
     assert_eq!(taken.name, "status");
+    let since = first.replica_version();
+    ok(first.import_replica_changes(&ok(second.export_replica_changes(&since))));
     let (done, _) = ok(first.undo());
     assert!(done);
     let mut names: Vec<String> = ok(first.list_fields(table_id)).into_iter().map(|field| field.name).collect();

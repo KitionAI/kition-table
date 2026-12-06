@@ -1,13 +1,11 @@
-//! Attachments held in the file as content-addressed blobs (`kition_table_file::blobs`): stored,
-//! read back, kept through saves and reopens, carried to another copy of the document beside
-//! the replica changes that reference them, and absent from files that never stored one.
-
-use std::path::Path;
+//! Attachments the session holds as content-addressed blobs (`kition_table_file::blobs`): stored,
+//! read back, kept through saves and reopens (a file saved with them is a package carrying the
+//! bytes its content names under `assets/<sha256>`), carried to another copy of the document
+//! beside the replica changes that reference them, and absent from files that never stored one.
 
 use kition_kdm::{Origin, Version};
 use kition_table_file::blobs::{self, blob_url};
-use kition_table_file::{CreateOptions, FieldSpec, SCHEMA_VERSION, TableFile, TableSpec};
-use rusqlite::{Connection, OptionalExtension};
+use kition_table_file::{CreateOptions, FieldSpec, SCHEMA_VERSION, TableFile, TableSpec, container};
 use serde_json::{Map, Value, json};
 
 fn ok<T, E: std::fmt::Display>(result: Result<T, E>) -> T {
@@ -43,19 +41,17 @@ fn photos(file: &mut TableFile) -> (i64, i64, String) {
     (table.id, record.id, files)
 }
 
-fn has_blob_table(path: &Path) -> bool {
-    let conn = ok(Connection::open(path));
-    ok(conn.query_row("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'kition_blobs'", [], |row| row.get::<_, String>(0)).optional())
-        .is_some()
+/// The names of the entries a saved file holds besides `mimetype`, `meta.json` and `content.json`.
+fn extra_entries(bytes: &[u8]) -> Vec<String> {
+    ok(container::read(bytes)).extra.into_iter().map(|(name, _)| name).collect()
 }
 
 #[test]
 fn a_stored_blob_reads_back_and_survives_a_reopen() {
-    let dir = ok(tempfile::tempdir());
-    let path = dir.path().join("photos.ktable");
-    let mut file = ok(TableFile::create(&path, &CreateOptions::default()));
+    let mut file = ok(TableFile::create_in_memory(&CreateOptions::default()));
     let (table_id, record_id, files) = photos(&mut file);
-    assert!(!has_blob_table(&path), "a file without blobs has no blob table");
+    assert!(ok(file.blob_hashes()).is_empty());
+    assert!(extra_entries(&ok(file.content_bytes())).is_empty(), "a file without blobs is no package");
 
     let bytes = picture(3);
     let info = ok(file.put_blob(&bytes, "image/png", "beach.png"));
@@ -64,25 +60,27 @@ fn a_stored_blob_reads_back_and_survives_a_reopen() {
     // The same bytes again are the same blob, under their first name.
     assert_eq!(ok(file.put_blob(&bytes, "image/png", "copy.png")).name, "beach.png");
     assert_eq!(ok(file.blob_hashes()), vec![info.hash.clone()]);
+    assert!(extra_entries(&ok(file.content_bytes())).is_empty(), "a blob no record names is not packed");
 
     let value = json!([blobs::attachment_value(&info, "beach.png")]);
     let record = ok(file.update_record(table_id, record_id, &values(json!({ files.clone(): value.clone() })), None));
     assert_eq!(record.values[&files], value);
-    // Storing a blob is this handle's own write: the handle keeps its undo history.
-    assert!(!file.changed_on_disk());
+    // Storing a blob is no edit: the handle keeps its undo history.
     assert!(file.can_undo());
-    file.close();
+    let saved = ok(file.content_bytes());
+    assert_eq!(extra_entries(&saved), vec![format!("assets/{}", info.hash)], "the package carries the blob its record names");
 
-    let file = ok(TableFile::open(&path));
+    let file = ok(TableFile::open_bytes(&saved));
     let blob = ok(file.blob(&info.hash)).unwrap_or_else(|| panic!("the blob is kept"));
     assert_eq!(blob.bytes, bytes);
     assert_eq!(blob.info, info);
     assert_eq!(ok(file.get_record(table_id, record_id)).values[&files][0]["url"], json!(blob_url(&info.hash)));
-    // Blobs need no schema change: the file stays at the one schema this kit reads.
+    // Blobs need no schema change: the document stays at the one schema this kit reads.
     assert_eq!(ok(file.info()).schema_version, SCHEMA_VERSION);
     assert_eq!(SCHEMA_VERSION, 1);
     assert_eq!(ok(file.blob(&blobs::blob_hash(b"other"))), None);
     assert_eq!(ok(file.blob("not a hash")), None);
+    assert_eq!(ok(file.content_bytes()), saved, "saved again unchanged, the same bytes");
 }
 
 #[test]
@@ -95,7 +93,7 @@ fn blobs_round_trip_through_bytes_in_memory() {
     assert_eq!(info.mime, "image/png", "an untyped blob is typed by its signature");
     ok(file.update_record(table_id, record_id, &values(json!({ files: [blobs::attachment_value(&info, "")] })), None));
 
-    let reopened = ok(TableFile::open_bytes(&ok(file.to_bytes())));
+    let reopened = ok(TableFile::open_bytes(&ok(file.content_bytes())));
     assert_eq!(ok(reopened.blob(&info.hash)).map(|blob| blob.bytes), Some(bytes));
     assert_eq!(ok(reopened.all_blobs_section()), ok(file.all_blobs_section()));
 }
@@ -113,29 +111,10 @@ fn bad_blobs_are_refused() {
 }
 
 #[test]
-fn a_read_only_file_refuses_blobs_and_reads_none() {
-    let dir = ok(tempfile::tempdir());
-    let path = dir.path().join("locked.ktable");
-    ok(TableFile::create(&path, &CreateOptions::default())).close();
-    let mut permissions = ok(std::fs::metadata(&path)).permissions();
-    permissions.set_readonly(true);
-    ok(std::fs::set_permissions(&path, permissions.clone()));
-    let mut file = ok(TableFile::open(&path));
-    assert!(file.read_only().is_some());
-    assert!(file.put_blob(&picture(1), "image/png", "a.png").is_err());
-    assert!(ok(file.blob_hashes()).is_empty());
-    file.close();
-    #[allow(clippy::permissions_set_readonly_false)]
-    permissions.set_readonly(false);
-    ok(std::fs::set_permissions(&path, permissions));
-}
-
-#[test]
 fn two_copies_sync_a_blob_attachment_beside_its_change() {
-    let dir = ok(tempfile::tempdir());
-    let mut here = ok(TableFile::create(&dir.path().join("here.ktable"), &CreateOptions::default()));
+    let mut here = ok(TableFile::create_in_memory(&CreateOptions::default()));
     let (table_id, record_id, files) = photos(&mut here);
-    let mut there = ok(TableFile::create_from_replica(&dir.path().join("there.ktable"), &ok(here.export_replica_changes(&Version::empty()))));
+    let mut there = ok(TableFile::create_from_replica_in_memory(&ok(here.export_replica_changes(&Version::empty()))));
     there.set_origin(Origin::person("user:other"));
     let since = there.replica_version();
 

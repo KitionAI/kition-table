@@ -324,9 +324,6 @@ fn save_vacuums_a_sparse_database_and_keeps_every_edit() {
     let (vacuumed, free) = free_pages(&doc);
     assert_eq!(free, 0);
     assert!(vacuumed < pages);
-    // The file holds the content of the vacuumed session's database, and no free page either.
-    let page_size = doc.file().conn().query_row("PRAGMA page_size", [], |row| row.get::<_, i64>(0)).unwrap();
-    assert!(bytes.len() as i64 <= vacuumed * page_size && bytes.len() as i64 % page_size == 0, "{} bytes", bytes.len());
     let saved = TableDocument::open("Tasks.ktable", &bytes).unwrap();
     assert_eq!(free_pages(&saved).1, 0, "the file has no free page");
     let mut reopened = TableDocument::open("Tasks.ktable", &bytes).unwrap();

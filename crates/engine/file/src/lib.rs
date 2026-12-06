@@ -1,15 +1,19 @@
-//! The `.ktable` table document format.
+//! The `.ktable` table document.
 //!
-//! A `.ktable` file is a self-contained SQLite database holding one data
-//! document: its tables, fields, views, view configuration, records, record
-//! links, and history. Attachments are assets the host keeps, which records name by hash (see
-//! [`assets`]); blobs held in the file ([`blobs`]) are what `attachment.add` still writes for a
-//! caller without a host. Every timestamp is Unix milliseconds.
+//! A `.ktable` file is the Kition document file ([`container`], KitModel M25 to M27): a ZIP whose
+//! `content.json` is the table document's KDM content (its tables, fields, views, view
+//! configuration, records and record links), with no history. A [`TableFile`] is a document open
+//! for editing, held in memory: the replica, and its relational projection in an in-memory SQLite
+//! database. Attachments are assets the host keeps, which records name by hash (see [`assets`]);
+//! blobs the session holds ([`blobs`]) are what `attachment.add` still writes for a caller
+//! without a host, and a file saved with them is a package carrying their bytes. Every timestamp
+//! is Unix milliseconds.
 
 pub mod assets;
 pub mod blobs;
 mod bulk;
 mod computed;
+pub mod container;
 mod content;
 mod dashboards;
 mod file;
@@ -32,7 +36,7 @@ pub use file::{CreateOptions, FORMAT, FORMAT_VERSION, Info, SCHEMA_VERSION, Tabl
 pub use history::{HistoryAction, HistoryEntry};
 pub use json::internal_name;
 pub use kdm::changes::{RecordChange, RecordChanges};
-pub use kdm::commit::{MergeOutcome, ReplicaImport};
+pub use kdm::commit::ReplicaImport;
 pub use kdm::ops::{CellEdit, CreateAt, TableOp};
 pub use kdm::project::TableChange;
 pub use links::LinkRef;
@@ -47,17 +51,13 @@ pub enum TableFileError {
     /// Worded like the legacy driver's message, which API responses expose.
     #[error("sql: no rows in result set")]
     NotFound,
-    #[error("ktable file already exists")]
-    Exists,
     #[error("{0}")]
     Invalid(String),
     #[error("invalid filter tree: {0}")]
     InvalidFilterTree(String),
-    #[error("ktable schema version {0} is newer than supported version {SCHEMA_VERSION}")]
-    Newer(i64),
     #[error("kdm: {0}")]
     Kdm(String),
-    /// The handle was opened read-only (see [`TableFile::open`]); it refuses every write.
+    /// The handle refuses every write.
     #[error("ktable file is read-only: {0}")]
     ReadOnly(String),
     #[error(transparent)]

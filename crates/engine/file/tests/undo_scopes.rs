@@ -16,8 +16,8 @@ fn agent() -> Origin {
     Origin::agent("agent:test")
 }
 
-fn file(dir: &tempfile::TempDir) -> TableFile {
-    let mut file = ok(TableFile::create(&dir.path().join("scopes.ktable"), &CreateOptions { title: "Doc".into(), ..CreateOptions::default() }));
+fn file() -> TableFile {
+    let mut file = ok(TableFile::create_in_memory(&CreateOptions { title: "Doc".into(), ..CreateOptions::default() }));
     file.set_origin(person());
     file
 }
@@ -36,8 +36,7 @@ fn titles(file: &TableFile) -> Vec<String> {
 
 #[test]
 fn the_persons_undo_keeps_the_agents_edit() {
-    let dir = ok(tempfile::tempdir());
-    let mut file = file(&dir);
+    let mut file = file();
     let mine = table(&mut file, person(), "Mine");
     let theirs = table(&mut file, agent(), "Theirs");
     assert!(ok(file.undo()).0, "the person's handle undoes the person's step");
@@ -48,8 +47,7 @@ fn the_persons_undo_keeps_the_agents_edit() {
 
 #[test]
 fn an_agent_scope_undo_takes_back_the_agents_edit() {
-    let dir = ok(tempfile::tempdir());
-    let mut file = file(&dir);
+    let mut file = file();
     table(&mut file, agent(), "Theirs");
     assert!(!file.can_undo(), "the person has no step");
     assert!(file.can_step_in(UndoScope::Agent, true));
@@ -65,8 +63,7 @@ fn an_agent_scope_undo_takes_back_the_agents_edit() {
 
 #[test]
 fn an_agent_undo_under_the_persons_later_step_keeps_the_persons_edit() {
-    let dir = ok(tempfile::tempdir());
-    let mut file = file(&dir);
+    let mut file = file();
     table(&mut file, agent(), "Theirs");
     let mine = table(&mut file, person(), "Mine");
     file.set_origin(agent());

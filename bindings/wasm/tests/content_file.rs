@@ -1,7 +1,7 @@
 //! A `.ktable` file holds the document's content, not its history (kition-sdk data model 7.3 and
-//! 7.4; feature `table.file.content-only`): its store holds the replica's content (`content.json`,
-//! compressed) and no change row, and neither it nor any other byte of the file holds deleted or
-//! overwritten content; an unchanged table saves to the same bytes; a file opened alone is the
+//! 7.4; feature `table.file.content-only`): it is the Kition document file whose `content.json`
+//! is the replica's content, with no other entry (no change log), and neither it nor any other
+//! byte of the file holds deleted or overwritten content; an unchanged table saves to the same bytes; a file opened alone is the
 //! same document, with its ids, and edits; undo after a save takes back the last edit; a file
 //! opens on top of a stored replica, by its state.
 //!
@@ -11,7 +11,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use kition_kit::KitDocument;
-use kition_table_file::TableFile;
+use kition_table_file::{TableFile, container};
 use kition_table_kit::TableDocument;
 use serde_json::{Value, json};
 
@@ -45,9 +45,13 @@ fn host_save(doc: &mut TableDocument) -> Vec<u8> {
     doc.save(None).unwrap()
 }
 
-/// The store of the file `bytes`: its snapshot and how many change rows follow it.
+/// The content of the file `bytes` (`content.json`) and how many entries it holds besides its
+/// content, its description and the assets a package carries; the file opens.
 fn stored(bytes: &[u8]) -> (Vec<u8>, i64) {
-    TableFile::open_bytes(bytes).unwrap().stored_replica().unwrap()
+    TableFile::open_bytes(bytes).unwrap();
+    let parts = container::read(bytes).unwrap();
+    let others = parts.extra.iter().filter(|(name, _)| !container::is_packed(name)).count();
+    (parts.content, others as i64)
 }
 
 /// A table whose change log holds typed-then-deleted text in a long text, a deleted record and an
@@ -82,7 +86,7 @@ fn an_unchanged_table_saves_to_the_same_bytes() {
     let version = doc.file().replica_version();
     let first = host_save(&mut doc);
     let (content, changes) = stored(&first);
-    assert_eq!(changes, 0, "no change row");
+    assert_eq!(changes, 0, "no other entry");
     for needle in NEEDLES {
         assert!(!contains(&first, needle), "the file holds {needle}");
         assert!(!contains(&content, needle), "the content holds {needle}");
@@ -105,7 +109,12 @@ fn an_unchanged_table_saves_to_the_same_bytes() {
         "a content file of {} bytes: its content {} bytes; the session's database {} bytes, its snapshot {} bytes",
         first.len(),
         content.len(),
-        doc.file().to_bytes().unwrap().len(),
+        {
+            let conn = doc.file().conn();
+            let pages: i64 = conn.query_row("PRAGMA page_count", [], |row| row.get(0)).unwrap();
+            let size: i64 = conn.query_row("PRAGMA page_size", [], |row| row.get(0)).unwrap();
+            pages * size
+        },
         doc.snapshot().unwrap().len()
     );
 }

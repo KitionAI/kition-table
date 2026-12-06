@@ -28,19 +28,8 @@ use super::ops::{CreateAt, TableOp};
 use super::project::{self, TableChange};
 use super::read::ModelView;
 use super::{repair, store};
-use crate::file::{self, FileIdentity};
+use crate::file;
 use crate::{Result, TableFile, TableFileError};
-
-/// What [`TableFile::reopen_merging`] found.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum MergeOutcome {
-    /// Nothing differed: the handle is on the file's current content.
-    Unchanged,
-    /// The file held the same document; both sides' changes are now in the file and the handle.
-    Merged(TableChange),
-    /// The file now holds another document; the handle switched to it wholesale.
-    DifferentDocument,
-}
 
 /// How a write's catch-up with the store went.
 enum CatchUp {
@@ -148,7 +137,6 @@ impl TableFile {
             Ok(Some((value, change, repaired, written_head))) => {
                 self.since = self.replica.version();
                 *self.head.get_mut() = written_head;
-                self.identity = FileIdentity::of(&self.path);
                 if self.base.is_none() {
                     self.base = ModelView::new(&self.replica).base();
                 }
@@ -252,7 +240,6 @@ impl TableFile {
         self.floor = replica.version();
         self.session_start = replica.version();
         self.replica = replica;
-        self.identity = FileIdentity::of(&self.path);
         self.last_change = Some(change.clone());
         Ok(change)
     }
@@ -493,71 +480,13 @@ impl TableFile {
         self.replica.end_undo_group();
     }
 
-    /// Whether the file on disk is no longer the one this handle last opened or wrote: replaced
-    /// (another inode), or written by someone else (size or modification time).
-    pub fn changed_on_disk(&self) -> bool {
-        FileIdentity::of(&self.path) != self.identity
-    }
-
-    /// Opens the file at this handle's path afresh and moves the handle onto it. When it holds
-    /// the same document, every change this handle has that the file lacks is merged into it
-    /// (imported, repaired, projected, appended); when it holds another document, the handle
-    /// simply switches to it. Undo history does not survive.
-    pub fn reopen_merging(&mut self) -> Result<MergeOutcome> {
-        if !self.changed_on_disk() {
-            return Ok(MergeOutcome::Unchanged);
-        }
-        let mut fresh = TableFile::open(&self.path)?;
-        fresh.origin = self.origin.clone();
-        if fresh.replica.doc_id() != self.replica.doc_id() {
-            *self = fresh;
-            return Ok(MergeOutcome::DifferentDocument);
-        }
-        let ours = self.replica.version();
-        let theirs = fresh.replica.version();
-        let file_lacks = !theirs.includes(&ours);
-        let we_lack = !ours.includes(&theirs);
-        if !file_lacks && !we_lack {
-            *self = fresh;
-            return Ok(MergeOutcome::Unchanged);
-        }
-        let mut change = TableChange::default();
-        if file_lacks {
-            let bytes = self.replica.export_changes(&theirs)?;
-            let import = Origin::new(OriginKind::Import, "import");
-            fresh.origin = import.clone();
-            let merged = fresh.write(&import.encode(), false, no_step, |replica| {
-                let changed = replica.import_changes(&bytes)?;
-                repair::run(replica, &changed)?;
-                Ok(())
-            });
-            fresh.origin = self.origin.clone();
-            change = merged?.1;
-        }
-        if we_lack {
-            // This handle's state is behind the file's: whatever the file holds may differ.
-            change = everything(&fresh.conn)?;
-        }
-        let old_records = live_record_keys(&self.conn)?;
-        let new_records = live_record_keys(&fresh.conn)?;
-        for key in old_records.difference(&new_records) {
-            change.records_deleted.push(key.clone());
-        }
-        change.records_deleted.sort();
-        change.records_deleted.dedup();
-        fresh.last_change = Some(change.clone());
-        *self = fresh;
-        Ok(MergeOutcome::Merged(change))
-    }
-
     /// Compacts the change log ([`store::compact`]) when it is past the fixed limits
     /// ([`store::log_is_large`]), for a document held in memory whose bytes are about to be
     /// saved: writes let the log grow to a share of the snapshot, and the saved file would make
-    /// every open replay it. Answers whether it compacted. Does nothing for a file on disk (its
-    /// writes compact), a read-only or stale handle, a store another handle wrote since this one,
-    /// or a projection behind the store.
+    /// every open replay it. Answers whether it compacted. Does nothing for a read-only or stale
+    /// handle, a store written since this handle last read it, or a projection behind the store.
     pub fn compact_log(&self) -> Result<bool> {
-        if !self.path.as_os_str().is_empty() || self.read_only.is_some() || self.stale {
+        if self.read_only.is_some() || self.stale {
             return Ok(false);
         }
         if store::head(&self.conn)? != *self.head.borrow() || !store::log_is_large(&self.conn)? {

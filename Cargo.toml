@@ -27,6 +27,8 @@ kition-table-picture = { path = "crates/view/picture" }
 kition-kit = { git = "https://github.com/KitionAI/kition-sdk", rev = "108e3509e1566a0ea48cb5518701f72d399af4bc" }
 kition-headless = { git = "https://github.com/KitionAI/kition-sdk", rev = "108e3509e1566a0ea48cb5518701f72d399af4bc" }
 kition-kdm = { git = "https://github.com/KitionAI/kition-sdk", rev = "108e3509e1566a0ea48cb5518701f72d399af4bc" }
+# The Kition document file (KitModel M25 to M27): the `.ktable` container.
+kition-container = { git = "https://github.com/KitionAI/kition-sdk", rev = "108e3509e1566a0ea48cb5518701f72d399af4bc" }
 # The Kit Protocol server types: the headless executable's `file.identity` error, and what the
 # headless tests drive.
 kition-kit-server = { git = "https://github.com/KitionAI/kition-sdk", rev = "108e3509e1566a0ea48cb5518701f72d399af4bc" }
@@ -44,8 +46,6 @@ base64 = "0.22"
 calamine = { version = "0.30", features = ["dates"] }
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 csv = "1"
-# The content row of a saved `.ktable` holds `content.json` DEFLATE-compressed (raw, fixed level).
-flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 # The preview's PNG (`file.render`), the version kition-headless already brings.
 png = "0.17"
 # The headless picture's attachment thumbnails (with png): JPEG and WebP decoders.
@@ -73,7 +73,6 @@ kurbo = "0.13"
 vello_cpu = { version = "0.2", default-features = false, features = ["std", "u8_pipeline"] }
 tempfile = "3"
 thiserror = "2"
-tracing = "0.1"
 url = "2"
 # Line breaks (UAX #14) of the grid's wrapped text, as kition-note and kition-doc break.
 unicode-linebreak = "0.1"

@@ -1,11 +1,11 @@
 //! # kition-table-kit
 //!
-//! The Table engine for Kition's in-page editor: a Kition table document (`.ktable`, a
-//! self-contained SQLite file holding its own KDM replica) opened in memory, edited, and saved,
-//! from JavaScript (WebAssembly) on the Kition SDK.
+//! The Table engine for Kition's in-page editor: a Kition table document (`.ktable`, the Kition
+//! document file holding its KDM content) opened in memory, edited, and saved, from JavaScript
+//! (WebAssembly) on the Kition SDK.
 //!
-//! The engine is Kition's own: `kition-table-file` (the file format, SQLite compiled into the
-//! module) and `kition-table-api` (the data-document requests, answered with exactly the JSON
+//! The engine is Kition's own: `kition-table-file` (the file and the document's session, SQLite
+//! compiled into the module for its in-memory projection) and `kition-table-api` (the data-document requests, answered with exactly the JSON
 //! Kition's runtime routes answer). [`TableDocument`] implements `KitDocument` (contract 1) over
 //! them:
 //!
@@ -23,12 +23,13 @@
 //!   manifest's `agent.render`) the same of a diagnostic's target, a table, a view or a range of
 //!   its rows as PNG at a scale and size budget (KHP A39); the editor never draws with them.
 //! - `save` answers the document's content, not its history (kition-sdk data model 7.3 and 7.4;
-//!   `kition_table_file`'s `content`): the file holds the replica's content (`content.json`,
-//!   compressed), the live rows of the projection and the blobs they name. The session keeps its
+//!   `kition_table_file`'s `content`): the file holds the replica's content (`content.json`), and a
+//!   package also the bytes of the blobs it names (`assets/<sha256>`). The session keeps its
 //!   change log; the host stores the replica's snapshot and its checkpoints.
-//! - Attachments are blobs held in the file (`kition_table_file::blobs`): `attachment.add` stores a
-//!   file's bytes and answers the attachment value naming them, `attachment.get` answers a
-//!   blob's bytes, so an embedding application shows and adds pictures with nothing but the file.
+//! - Attachments are blobs the session holds (`kition_table_file::blobs`): `attachment.add`
+//!   stores a file's bytes and answers the attachment value naming them, `attachment.get` answers
+//!   a blob's bytes, and a save carries them in the package, so an embedding application shows
+//!   and adds pictures with nothing but the file.
 //!   The replica's blob members (`blobs`, `blobsSince`, `addBlobs`) carry them to co-editors
 //!   beside the changes that name them.
 
@@ -434,16 +435,15 @@ impl TableDocument {
         let Some(origin) = as_origin.or_else(|| method_origin(method)) else {
             return self.run(method, &params);
         };
-        let backup = if method == "file.runImport" { Some((self.file.to_bytes().map_err(error)?, self.file.replica_version())) } else { None };
+        let backup = if method == "file.runImport" { Some((self.file.session_copy().map_err(error)?, self.file.replica_version())) } else { None };
         let history = backup.as_ref().map(|_| self.history.clone());
         let previous = self.file.origin().clone();
         self.file.set_origin(origin);
         let answer = self.run(method, &params);
         self.file.set_origin(previous.clone());
-        if let (Err(_), Some((bytes, version)), Some(history)) = (&answer, backup, history)
+        if let (Err(_), Some((mut file, version)), Some(history)) = (&answer, backup, history)
             && self.file.replica_version() != version
         {
-            let mut file = TableFile::open_bytes(&bytes).map_err(error)?;
             file.set_origin(previous);
             self.file = file;
             self.history = history;

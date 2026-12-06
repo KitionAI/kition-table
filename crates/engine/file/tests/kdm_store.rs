@@ -2,7 +2,6 @@
 
 #![allow(clippy::disallowed_methods, reason = "native timing tests read the clock")]
 
-use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -33,27 +32,24 @@ const SCHEMA: &str = r#"{
     }
 }"#;
 
-fn temp() -> tempfile::TempDir {
-    tempfile::tempdir().unwrap_or_else(|err| panic!("tempdir: {err}"))
-}
-
-/// A file with the KDM tables and no replica stored yet, as the store's callers start from.
+/// A session database with the KDM tables and no replica stored yet, as the store's callers start
+/// from.
 struct RawFile {
-    conn: Connection,
+    file: TableFile,
 }
 
 impl RawFile {
     fn conn(&self) -> &Connection {
-        &self.conn
+        self.file.conn()
     }
 }
 
-/// A fresh `.ktable` file with the KDM tables and columns installed and no replica stored: files
-/// are created with a replica, so its store is emptied first.
-fn create_file(dir: &Path) -> RawFile {
-    let path = dir.join("doc.ktable");
-    TableFile::create(&path, &CreateOptions { title: "Test".into(), ..Default::default() }).unwrap_or_else(|err| panic!("create: {err}")).close();
-    let conn = Connection::open(&path).unwrap_or_else(|err| panic!("open: {err}"));
+/// A new document's session database with the KDM tables and columns installed and no replica
+/// stored: documents are created with a replica, so its store is emptied first.
+fn create_file() -> RawFile {
+    let file =
+        TableFile::create_in_memory(&CreateOptions { title: "Test".into(), ..Default::default() }).unwrap_or_else(|err| panic!("create: {err}"));
+    let conn = file.conn();
     conn.execute_batch(
         "DELETE FROM kition_kdm;
          DELETE FROM kition_kdm_changes;
@@ -61,8 +57,8 @@ fn create_file(dir: &Path) -> RawFile {
          DELETE FROM kition_meta WHERE key LIKE 'kdm\\_%' ESCAPE '\\';",
     )
     .unwrap_or_else(|err| panic!("empty the store: {err}"));
-    store::ensure_tables(&conn).unwrap_or_else(|err| panic!("ensure_tables: {err}"));
-    RawFile { conn }
+    store::ensure_tables(conn).unwrap_or_else(|err| panic!("ensure_tables: {err}"));
+    RawFile { file }
 }
 
 fn schema() -> Arc<Schema> {
@@ -130,9 +126,8 @@ fn column_names(conn: &Connection, table: &str) -> Vec<String> {
 
 #[test]
 fn ensure_tables_is_idempotent_and_keeps_existing_data() {
-    let dir = temp();
-    let file = TableFile::create(&dir.path().join("doc.ktable"), &CreateOptions { title: "Test".into(), ..Default::default() })
-        .unwrap_or_else(|err| panic!("create: {err}"));
+    let file =
+        TableFile::create_in_memory(&CreateOptions { title: "Test".into(), ..Default::default() }).unwrap_or_else(|err| panic!("create: {err}"));
     let conn = file.conn();
     let document_id = ok(file.info()).document_id;
     conn.execute(
@@ -165,8 +160,7 @@ fn ensure_tables_is_idempotent_and_keeps_existing_data() {
 
 #[test]
 fn save_initial_then_load_round_trips() {
-    let dir = temp();
-    let file = create_file(dir.path());
+    let file = create_file();
     let conn = file.conn();
     let (replica, _base) = seed_replica(schema(), actor(1), 3);
 
@@ -178,8 +172,7 @@ fn save_initial_then_load_round_trips() {
 
 #[test]
 fn save_initial_fails_when_a_row_already_exists() {
-    let dir = temp();
-    let file = create_file(dir.path());
+    let file = create_file();
     let conn = file.conn();
     let (replica, _base) = seed_replica(schema(), actor(1), 1);
     with_tx(conn, |tx| store::save_initial(tx, &replica, 1_000));
@@ -189,8 +182,7 @@ fn save_initial_fails_when_a_row_already_exists() {
 
 #[test]
 fn appended_changes_reload_to_the_same_state() {
-    let dir = temp();
-    let file = create_file(dir.path());
+    let file = create_file();
     let conn = file.conn();
     let (mut replica, base) = seed_replica(schema(), actor(1), 2);
     with_tx(conn, |tx| store::save_initial(tx, &replica, 1_000));
@@ -212,8 +204,7 @@ fn appended_changes_reload_to_the_same_state() {
 
 #[test]
 fn append_with_no_new_changes_is_a_no_op() {
-    let dir = temp();
-    let file = create_file(dir.path());
+    let file = create_file();
     let conn = file.conn();
     let (replica, _base) = seed_replica(schema(), actor(1), 1);
     with_tx(conn, |tx| store::save_initial(tx, &replica, 1_000));
@@ -227,8 +218,7 @@ fn append_with_no_new_changes_is_a_no_op() {
 
 #[test]
 fn append_is_a_no_op_when_since_is_ahead_of_the_replica() {
-    let dir = temp();
-    let file = create_file(dir.path());
+    let file = create_file();
     let conn = file.conn();
     let (replica, base) = seed_replica(schema(), actor(1), 1);
     with_tx(conn, |tx| store::save_initial(tx, &replica, 1_000));
@@ -248,8 +238,7 @@ fn append_is_a_no_op_when_since_is_ahead_of_the_replica() {
 
 #[test]
 fn compact_snapshots_and_clears_the_change_log() {
-    let dir = temp();
-    let file = create_file(dir.path());
+    let file = create_file();
     let conn = file.conn();
     let (mut replica, base) = seed_replica(schema(), actor(1), 2);
     with_tx(conn, |tx| store::save_initial(tx, &replica, 1_000));
@@ -279,8 +268,7 @@ fn compact_snapshots_and_clears_the_change_log() {
 
 #[test]
 fn seq_keeps_increasing_across_compaction() {
-    let dir = temp();
-    let file = create_file(dir.path());
+    let file = create_file();
     let conn = file.conn();
     let (mut replica, base) = seed_replica(schema(), actor(1), 1);
     with_tx(conn, |tx| store::save_initial(tx, &replica, 1_000));
@@ -309,8 +297,7 @@ fn seq_keeps_increasing_across_compaction() {
 
 #[test]
 fn append_and_compact_refuse_a_replica_of_another_document() {
-    let dir = temp();
-    let file = create_file(dir.path());
+    let file = create_file();
     let conn = file.conn();
     let (replica, _base) = seed_replica(schema(), actor(1), 1);
     with_tx(conn, |tx| store::save_initial(tx, &replica, 1_000));
@@ -327,8 +314,7 @@ fn append_and_compact_refuse_a_replica_of_another_document() {
 
 #[test]
 fn a_rolled_back_transaction_leaves_no_change_row() {
-    let dir = temp();
-    let file = create_file(dir.path());
+    let file = create_file();
     let conn = file.conn();
     let (mut replica, base) = seed_replica(schema(), actor(1), 1);
     with_tx(conn, |tx| store::save_initial(tx, &replica, 1_000));
@@ -352,8 +338,7 @@ fn a_rolled_back_transaction_leaves_no_change_row() {
 
 #[test]
 fn corrupted_change_bytes_error_instead_of_panicking() {
-    let dir = temp();
-    let file = create_file(dir.path());
+    let file = create_file();
     let conn = file.conn();
     let (mut replica, base) = seed_replica(schema(), actor(1), 1);
     with_tx(conn, |tx| store::save_initial(tx, &replica, 1_000));
@@ -371,8 +356,7 @@ fn corrupted_change_bytes_error_instead_of_panicking() {
 
 #[test]
 fn corrupted_snapshot_bytes_error_instead_of_panicking() {
-    let dir = temp();
-    let file = create_file(dir.path());
+    let file = create_file();
     let conn = file.conn();
     let (replica, _base) = seed_replica(schema(), actor(1), 1);
     with_tx(conn, |tx| store::save_initial(tx, &replica, 1_000));
@@ -385,8 +369,7 @@ fn corrupted_snapshot_bytes_error_instead_of_panicking() {
 
 #[test]
 fn a_gap_in_the_change_log_is_detected_on_load() {
-    let dir = temp();
-    let file = create_file(dir.path());
+    let file = create_file();
     let conn = file.conn();
     let (mut replica, base) = seed_replica(schema(), actor(1), 1);
     // The stored snapshot only ever holds the seed content: nothing from the two transactions
@@ -415,8 +398,7 @@ fn insert_dummy_change(conn: &Connection, bytes: usize) {
 
 #[test]
 fn should_compact_reports_too_many_rows_or_too_many_bytes() {
-    let dir = temp();
-    let file = create_file(dir.path());
+    let file = create_file();
     let conn = file.conn();
     let (replica, _base) = seed_replica(schema(), actor(1), 1);
     with_tx(conn, |tx| store::save_initial(tx, &replica, 1_000));
@@ -442,8 +424,7 @@ fn should_compact_reports_too_many_rows_or_too_many_bytes() {
 
 #[test]
 fn projected_position_round_trips_through_kition_meta() {
-    let dir = temp();
-    let file = create_file(dir.path());
+    let file = create_file();
     let conn = file.conn();
     assert_eq!(ok(store::projected_position(conn)), (0, 0));
     ok(store::set_projected_position(conn, (3, 42)));
@@ -454,8 +435,7 @@ fn projected_position_round_trips_through_kition_meta() {
 
 #[test]
 fn a_non_numeric_projected_position_is_an_error_not_zero() {
-    let dir = temp();
-    let file = create_file(dir.path());
+    let file = create_file();
     let conn = file.conn();
     conn.execute("INSERT INTO kition_meta (key, value) VALUES ('kdm_projected_seq', 'not-a-number')", [])
         .unwrap_or_else(|err| panic!("insert: {err}"));
@@ -464,15 +444,13 @@ fn a_non_numeric_projected_position_is_an_error_not_zero() {
 
 #[test]
 fn stored_position_is_zero_before_the_replica_is_saved() {
-    let dir = temp();
-    let file = create_file(dir.path());
+    let file = create_file();
     assert_eq!(ok(store::stored_position(file.conn())), (0, 0));
 }
 
 #[test]
 fn load_is_none_before_the_replica_is_saved() {
-    let dir = temp();
-    let file = create_file(dir.path());
+    let file = create_file();
     assert!(ok(store::load(file.conn(), schema(), actor(1))).is_none());
 }
 
@@ -482,8 +460,7 @@ fn load_is_none_before_the_replica_is_saved() {
 #[test]
 #[ignore = "prints timings; not a correctness check"]
 fn large_replica_timings() {
-    let dir = temp();
-    let file = create_file(dir.path());
+    let file = create_file();
     let conn = file.conn();
     let (mut replica, base) = seed_replica(schema(), actor(1), 10_000);
 

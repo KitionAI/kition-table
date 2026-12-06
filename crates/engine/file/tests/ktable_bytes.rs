@@ -1,9 +1,5 @@
-//! Documents held in memory: `open_bytes` reads the bytes `TableFile` writes to disk,
-//! `create_in_memory` makes a new one, and `to_bytes` answers bytes `TableFile::open` reads
-//! back natively, edits included.
-
-use std::fs;
-use std::path::Path;
+//! Documents held in memory: `create_in_memory` makes a new one, `content_bytes` answers its
+//! `.ktable` file, and `open_bytes` reads that file back, edits included.
 
 use kition_kdm::Origin;
 use kition_table_file::{CreateOptions, FieldSpec, TableFile, TableSpec};
@@ -11,10 +7,6 @@ use serde_json::{Map, Value, json};
 
 fn ok<T, E: std::fmt::Display>(result: Result<T, E>) -> T {
     result.unwrap_or_else(|err| panic!("unexpected error: {err}"))
-}
-
-fn temp() -> tempfile::TempDir {
-    tempfile::tempdir().unwrap_or_else(|err| panic!("tempdir: {err}"))
 }
 
 fn values(value: Value) -> Map<String, Value> {
@@ -42,28 +34,19 @@ fn rows(file: &TableFile, table_id: i64) -> Vec<Map<String, Value>> {
     ok(file.list_records(table_id)).into_iter().map(|record| record.values).collect()
 }
 
-fn write(path: &Path, bytes: &[u8]) {
-    ok(fs::write(path, bytes));
-}
-
 #[test]
-fn bytes_written_on_disk_open_in_memory_and_edits_reopen_natively() {
-    let dir = temp();
-    let path = dir.path().join("Tasks.ktable");
-    let mut file = ok(TableFile::create(&path, &CreateOptions::default()));
+fn a_saved_file_opens_in_memory_and_its_edits_open_again() {
+    let mut file = ok(TableFile::create_in_memory(&CreateOptions::default()));
     let (table_id, title, status) = tasks(&mut file, 50);
     let doc_id = file.replica().doc_id();
     let before = rows(&file, table_id);
-    file.close();
-    let on_disk = ok(fs::read(&path));
+    let on_disk = ok(file.content_bytes());
 
     let mut memory = ok(TableFile::open_bytes(&on_disk));
     memory.set_origin(Origin::person("user:test"));
-    assert_eq!(memory.path(), Path::new(""));
     assert_eq!(memory.read_only(), None);
     assert_eq!(memory.replica().doc_id(), doc_id);
     assert_eq!(rows(&memory, table_id), before);
-    assert!(!memory.changed_on_disk());
 
     // Edit in memory: a new record, a changed one, and an undone change.
     ok(memory.create_record(table_id, &values(json!({ &title: "Added", &status: "new" }))));
@@ -78,35 +61,31 @@ fn bytes_written_on_disk_open_in_memory_and_edits_reopen_natively() {
     assert!(edited.iter().any(|row| row.get(&title) == Some(&json!("Added"))));
     assert!(!edited.iter().any(|row| row.get(&title) == Some(&json!("Undone"))));
 
-    // The file on disk is untouched; the saved bytes open natively with the edits, writable.
-    assert_eq!(ok(fs::read(&path)), on_disk);
-    let saved = dir.path().join("Saved.ktable");
-    write(&saved, &ok(memory.to_bytes()));
-    let mut native = ok(TableFile::open(&saved));
+    // The first file's bytes are untouched; the saved bytes open with the edits, writable.
+    assert_eq!(ok(file.content_bytes()), on_disk);
+    let saved = ok(memory.content_bytes());
+    let mut native = ok(TableFile::open_bytes(&saved));
     assert_eq!(native.read_only(), None);
     assert_eq!(native.replica().doc_id(), doc_id);
     assert_eq!(rows(&native, table_id), edited);
     ok(native.create_record(table_id, &values(json!({ &title: "Native" }))));
     assert_eq!(ok(native.count_records(table_id)), 52);
-    native.close();
 
-    // And back into memory once more.
-    let again = ok(TableFile::open_bytes(&ok(fs::read(&saved))));
+    // And saved and opened once more.
+    let again = ok(TableFile::open_bytes(&ok(native.content_bytes())));
     assert_eq!(ok(again.count_records(table_id)), 52);
 }
 
 #[test]
 fn a_document_created_in_memory_saves_as_a_ktable_file() {
-    let dir = temp();
     let mut memory = ok(TableFile::create_in_memory(&CreateOptions { title: "Plan".into(), ..CreateOptions::default() }));
-    assert_eq!(memory.path(), Path::new(""));
     let (table_id, _, _) = tasks(&mut memory, 3);
     let info = ok(memory.info());
     let tables = ok(memory.list_tables());
 
-    let path = dir.path().join("Plan.ktable");
-    write(&path, &ok(memory.to_bytes()));
-    let native = ok(TableFile::open(&path));
+    let bytes = ok(memory.content_bytes());
+    assert!(kition_table_file::container::sniff(&bytes), "a Kition document file");
+    let native = ok(TableFile::open_bytes(&bytes));
     assert_eq!(native.read_only(), None);
     assert_eq!(ok(native.info()).document_id, info.document_id);
     assert_eq!(ok(native.info()).title, "Plan");

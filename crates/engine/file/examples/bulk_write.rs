@@ -73,7 +73,7 @@ fn built(rows: usize) -> Result<TableFile, String> {
             .collect();
         file.transact(&[TableOp::RecordsCreate { table_id: table.id, at: None, records }]).map_err(text)?;
     }
-    TableFile::open_bytes(&file.to_bytes().map_err(text)?).map_err(text)
+    TableFile::open_bytes(&file.content_bytes().map_err(text)?).map_err(text)
 }
 
 fn main() -> Result<(), String> {

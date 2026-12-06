@@ -2,9 +2,9 @@ format: 1
 id: table.file.content-only/no-history
 feature: table.file.content-only
 intent: >-
-  A saved .ktable holds the table's content, not its history: its kition_kdm row holds
-  content.json (no version, lineage, actor or origin) with no change row, and neither it nor any
-  byte of the file holds deleted or overwritten content, each found in the session's change log
+  A saved .ktable holds the table's content, not its history: it is the Kition document file
+  whose content.json (no version, lineage, actor or origin) has no change log beside it, and
+  neither it nor any byte of the file holds deleted or overwritten content, each found in the session's change log
   first; an unchanged table saves the same bytes; the file opened alone keeps its document id and
   object ids and edits; undo after a save takes back the last edit; a file opens on the replica a
   host stored; an agent's headless run saves content alone.

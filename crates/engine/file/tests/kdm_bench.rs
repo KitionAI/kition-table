@@ -12,7 +12,6 @@
 
 #![allow(clippy::disallowed_methods, reason = "native timing tests read the clock")]
 
-use std::path::Path;
 use std::time::{Duration, Instant};
 
 use kition_kdm::Origin;
@@ -50,12 +49,12 @@ fn one_cell(field: &str, value: &str) -> Map<String, Value> {
     Map::from_iter([(field.to_owned(), Value::from(value))])
 }
 
-/// Builds a fresh `.ktable` at `path` with one table, [`FIELD_COUNT`] fields, and `count`
+/// Builds a new document and saves it: one table, [`FIELD_COUNT`] fields, and `count`
 /// records, created in chunks of [`CREATE_CHUNK`] (each its own `transact`) under a `system`
 /// origin, so the bulk load itself is not undo history. Returns the table id and every created
 /// row key, in creation order.
-fn build(path: &Path, count: usize) -> (i64, Vec<String>) {
-    let mut file = ok(TableFile::create(path, &CreateOptions::default()));
+fn build(count: usize) -> (Vec<u8>, i64, Vec<String>) {
+    let mut file = ok(TableFile::create_in_memory(&CreateOptions::default()));
     file.set_origin(Origin::system("bench-setup"));
     let table = ok(file.create_table(&TableSpec { name: "Items".into(), fields: field_specs(), ..Default::default() }));
     let mut row_keys = Vec::with_capacity(count);
@@ -67,8 +66,7 @@ fn build(path: &Path, count: usize) -> (i64, Vec<String>) {
         row_keys.extend(ids);
         created += chunk;
     }
-    file.close();
-    (table.id, row_keys)
+    (ok(file.content_bytes()), table.id, row_keys)
 }
 
 #[derive(Debug, Default)]
@@ -85,13 +83,12 @@ struct Timings {
     rebuild: Duration,
 }
 
-fn bench_size(dir: &Path, count: usize) -> Timings {
-    let path = dir.join(format!("bench-{count}.ktable"));
-    let (table_id, row_keys) = build(&path, count);
+fn bench_size(count: usize) -> Timings {
+    let (bytes, table_id, row_keys) = build(count);
 
-    // Plain open.
+    // Plain open of the saved file.
     let start = Instant::now();
-    let mut file = ok(TableFile::open(&path));
+    let mut file = ok(TableFile::open_bytes(&bytes));
     let open = start.elapsed();
     file.set_origin(Origin::person("bench"));
 
@@ -129,9 +126,7 @@ fn bench_size(dir: &Path, count: usize) -> Timings {
 
     // Importing a peer's change: a second replica of the document (another copy of the file)
     // edits one cell; this handle imports what it lacks, as a co-editing sync room relays it.
-    let peer_path = dir.join(format!("bench-{count}-peer.ktable"));
-    ok(std::fs::write(&peer_path, ok(file.to_bytes())));
-    let mut peer = ok(TableFile::open(&peer_path));
+    let mut peer = ok(TableFile::create_from_replica_in_memory(&ok(file.export_replica_changes(&kition_kdm::Version::empty()))));
     peer.set_origin(Origin::person("peer"));
     let before = file.replica_version();
     ok(peer.transact(&[TableOp::CellsSet {
@@ -139,7 +134,6 @@ fn bench_size(dir: &Path, count: usize) -> Timings {
         records: vec![CellEdit { row_key: row_keys[3].clone(), values: one_cell("field_3", "from the peer") }],
     }]));
     let changes = ok(peer.export_replica_changes(&before));
-    peer.close();
     let start = Instant::now();
     let imported = ok(file.import_replica_changes(&changes));
     let import = start.elapsed();
@@ -154,22 +148,19 @@ fn bench_size(dir: &Path, count: usize) -> Timings {
     ok(project::rebuild(file.conn(), file.replica(), now));
     let rebuild = start.elapsed();
 
-    file.close();
-
     Timings { records: count, open, edit, paste_1000, undo_first, undo_later, redo, import, compact, rebuild }
 }
 
 #[test]
 #[ignore]
 fn kdm_bench() {
-    let dir = tempfile::tempdir().unwrap_or_else(|err| panic!("{err}"));
     // `KDM_BENCH_SIZES=10000,50000` measures other sizes.
     let sizes: Vec<usize> = std::env::var("KDM_BENCH_SIZES")
         .ok()
         .map(|sizes| sizes.split(',').filter_map(|size| size.trim().parse().ok()).collect())
         .filter(|sizes: &Vec<usize>| !sizes.is_empty())
         .unwrap_or_else(|| vec![10_000, 100_000]);
-    let rows: Vec<Timings> = sizes.into_iter().map(|size| bench_size(dir.path(), size)).collect();
+    let rows: Vec<Timings> = sizes.into_iter().map(bench_size).collect();
 
     println!();
     println!(

@@ -2,7 +2,7 @@
 //! kit's `kit.json` declares it: the same document the in-page editor runs (`kition-table-kit`,
 //! Kition's table engine), with the object model (`model.describe`, `model.batch`) over the
 //! document's own replica, and the identity a file carries (`file.identity`, `file.fork`:
-//! a `.ktable` embeds its replica, [`TableFiles`]). Kition's agent edits tables through Kition's
+//! a `.ktable` embeds its document's content, [`TableFiles`]). Kition's agent edits tables through Kition's
 //! runtime instead; this executable is for other hosts, scripts, and the conformance suite.
 
 use std::sync::Arc;
@@ -15,9 +15,10 @@ use kition_kit_server::{ErrorReason, RpcError};
 const SANDBOXED: &[&str] = &["file.previewImport", "file.runImport"];
 
 /// Where a `.ktable` file keeps the table document's replica (`file.identity` and
-/// `file.fork`, Kit Process Protocol section 5.6): `kition_kdm`'s snapshot and the change rows
-/// after it. A fork's file is the new document's file with the source's blobs its records name, and
-/// none of the source's history (`kition_table_file::identity::replace_replica`).
+/// `file.fork`, Kit Process Protocol section 5.6): its `content.json`, the document's content. A
+/// fork's file is the source's file around the new document's content, with the attachments a
+/// package carries that the content names, and none of the source's identity
+/// (`kition_table_file::identity::replace_replica`).
 struct TableFiles;
 
 fn unsupported(error: impl std::fmt::Display) -> RpcError {

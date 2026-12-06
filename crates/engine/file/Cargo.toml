@@ -1,6 +1,6 @@
 [package]
 name = "kition-table-file"
-description = "The .ktable table document format: a self-contained SQLite file with tables, fields, views, records, links, and history."
+description = "The .ktable table document: the Kition document file (a ZIP of the KDM content) and the engine that edits it."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,17 +11,16 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+kition-container = { workspace = true }
 kition-kdm = { workspace = true }
 kition-time = { workspace = true }
 
-flate2 = { workspace = true }
 rusqlite = { workspace = true }
 schemars = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
 thiserror = { workspace = true }
-tracing = { workspace = true }
 uuid = { workspace = true }
 
 [features]

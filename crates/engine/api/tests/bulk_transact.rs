@@ -39,7 +39,7 @@ fn document() -> (Vec<u8>, i64, Vec<String>) {
         file.transact(&[TableOp::RecordsCreate { table_id: table.id, at: None, records }]).unwrap();
     }
     let keys = file.list_record_values(table.id, &[]).unwrap().into_iter().map(|record| record.row_key).collect();
-    (file.to_bytes().unwrap(), table.id, keys)
+    (file.content_bytes().unwrap(), table.id, keys)
 }
 
 fn open(bytes: &[u8]) -> TableFile {

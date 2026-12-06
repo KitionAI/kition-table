@@ -1,26 +1,24 @@
-//! Attachments held inside the file: content-addressed blobs.
+//! Attachment bytes the session holds: content-addressed blobs.
 //!
 //! An attachment cell holds a list of attachment values. A value whose `url` is
-//! `kition-blob:<sha256>` ([`blob_url`]) names a blob this file holds in `kition_blobs`, keyed by
-//! the lowercase hex SHA-256 of its bytes, with the MIME type and name it was stored with. Such a
-//! file needs nothing outside itself to show its attachments: a kit embedded in another
-//! application reads them from the file, and a co-editor receives them with the changes that
+//! `kition-blob:<sha256>` ([`blob_url`]) names a blob the session holds in `kition_blobs`, keyed by
+//! the lowercase hex SHA-256 of its bytes, with the MIME type and name it was stored with. A
+//! document saved with such blobs is a package ([`crate::container`]): the file carries the bytes
+//! of the blobs its content names under `assets/<sha256>`, and a session opened from it holds
+//! them again, so a kit embedded in another application, with no host to keep assets, shows its
+//! attachments with nothing but the file. A co-editor receives them with the changes that
 //! reference them (the KDM change carries the hash as text, the bytes travel beside it in a blob
-//! section, see [`encode_blob_section`]). Older values that name a workspace path keep working;
-//! Kition's runtime turns them into blobs when it writes them again.
+//! section, see [`encode_blob_section`]).
 //!
-//! Blobs are file bookkeeping, not part of the table document: storing one is a plain SQL write,
-//! never an undo step, and nothing deletes them (undo may bring back a value that names one).
-//! The table is made by the first blob a file stores, so a file without blobs is byte for byte
-//! what an older build writes; an older build opens a file with blobs, keeps them, and shows such
-//! an attachment by its name.
+//! Blobs are session bookkeeping, not part of the table document: storing one is a plain SQL
+//! write, never an undo step, and nothing deletes them (undo may bring back a value that names
+//! one). The table is made by the first blob a session stores.
 
 use rusqlite::{OptionalExtension, params};
 use serde::Serialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use crate::file::FileIdentity;
 use crate::{Result, TableFile, TableFileError};
 
 /// The URL scheme of an attachment value that names a blob of its file.
@@ -191,19 +189,13 @@ impl TableFile {
         Ok(self.conn.query_row("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'kition_blobs'", [], |_| Ok(())).optional()?.is_some())
     }
 
-    /// Runs a blob write, keeping this handle's view of the file's identity when the file was
-    /// its own before the write: a blob is this handle's own write, not someone else's change to
-    /// merge.
+    /// Runs a blob write in one transaction.
     fn write_blobs<T>(&mut self, write: impl FnOnce(&rusqlite::Connection) -> Result<T>) -> Result<T> {
         self.writable()?;
-        let own = !self.changed_on_disk();
         let tx = rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;
         tx.execute_batch(CREATE_TABLE)?;
         let value = write(&tx)?;
         tx.commit()?;
-        if own {
-            self.identity = FileIdentity::of(&self.path);
-        }
         Ok(value)
     }
 

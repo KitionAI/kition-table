@@ -2,9 +2,6 @@
 //! of changes, as the editor's page and drafts do: `replica_version`,
 //! `export_replica_changes(since)`, and `import_replica_changes(changes)`, taken in order.
 
-use std::fs;
-use std::path::{Path, PathBuf};
-
 use kition_kdm::{Origin, Version};
 use kition_table_file::{CreateOptions, FieldSpec, TableChange, TableFile, TableSpec, ViewSpec};
 use serde_json::{Map, Value, json};
@@ -21,18 +18,18 @@ fn field(title: &str, field_type: &str) -> FieldSpec {
     FieldSpec { title: title.into(), field_type: field_type.into(), ..FieldSpec::default() }
 }
 
-fn open(path: &Path) -> TableFile {
-    let mut file = ok(TableFile::open(path));
+/// A new handle (its own replica actor, no undo history) on the document `changes` holds.
+fn join(changes: &[u8]) -> TableFile {
+    let mut file = ok(TableFile::create_from_replica_in_memory(changes));
     file.set_origin(Origin::person("user:test"));
     file
 }
 
-/// One document in two files, `here.ktable` and its copy `there.ktable`, each opened by its own
-/// handle (its own replica actor), with a table "Tasks" (Title, Status) and one record. Answers
-/// the table and record ids, which the copy shares.
-fn two_copies(dir: &Path) -> (PathBuf, TableFile, TableFile, i64, i64) {
-    let path = dir.join("here.ktable");
-    let mut file = ok(TableFile::create(&path, &CreateOptions { title: "Shared".into(), ..CreateOptions::default() }));
+/// One document in two copies, `here` and `there`, each held by its own handle (its own replica
+/// actor) on the same line of changes, with a table "Tasks" (Title, Status) and one record.
+/// Answers the table and record ids, which the copies share.
+fn two_copies() -> (TableFile, TableFile, i64, i64) {
+    let mut file = ok(TableFile::create_in_memory(&CreateOptions { title: "Shared".into(), ..CreateOptions::default() }));
     file.set_origin(Origin::person("user:test"));
     let table = ok(file.create_table(&TableSpec {
         title: "Tasks".into(),
@@ -40,10 +37,8 @@ fn two_copies(dir: &Path) -> (PathBuf, TableFile, TableFile, i64, i64) {
         ..TableSpec::default()
     }));
     let record = ok(file.create_record(table.id, &values(json!({ "title": "Write" }))));
-    file.close();
-    let other = dir.join("there.ktable");
-    ok(fs::copy(&path, &other));
-    (path, open(&dir.join("here.ktable")), open(&other), table.id, record.id)
+    let everything = ok(file.export_replica_changes(&Version::empty()));
+    (join(&everything), join(&everything), table.id, record.id)
 }
 
 /// Sends everything `from` has that `to` lacks, as the relay does.
@@ -75,8 +70,7 @@ fn records(file: &TableFile, table_id: i64) -> Vec<(String, Map<String, Value>)>
 
 #[test]
 fn an_import_is_not_an_undo_step() {
-    let dir = tempfile::tempdir().unwrap_or_else(|err| panic!("{err}"));
-    let (_, mut here, mut there, table_id, record_id) = two_copies(dir.path());
+    let (mut here, mut there, table_id, record_id) = two_copies();
 
     ok(here.update_record(table_id, record_id, &values(json!({ "status": "mine" })), None));
     send(&here, &mut there);
@@ -100,8 +94,7 @@ fn an_import_is_not_an_undo_step() {
 
 #[test]
 fn export_since_a_version_holds_only_newer_changes() {
-    let dir = tempfile::tempdir().unwrap_or_else(|err| panic!("{err}"));
-    let (_, mut here, mut there, table_id, record_id) = two_copies(dir.path());
+    let (mut here, mut there, table_id, record_id) = two_copies();
     let before = here.replica_version();
     let everything_before = ok(here.export_replica_changes(&Version::empty()));
 
@@ -128,10 +121,8 @@ fn export_since_a_version_holds_only_newer_changes() {
 
 #[test]
 fn changes_of_another_document_are_refused() {
-    let dir = tempfile::tempdir().unwrap_or_else(|err| panic!("{err}"));
-    let (_, here, _, _, _) = two_copies(dir.path());
-    let stranger_path = dir.path().join("stranger.ktable");
-    let mut stranger = ok(TableFile::create(&stranger_path, &CreateOptions::default()));
+    let (here, _, _, _) = two_copies();
+    let mut stranger = ok(TableFile::create_in_memory(&CreateOptions::default()));
     let before = stranger.replica_version();
     let changes = ok(here.export_replica_changes(&Version::empty()));
     assert!(stranger.import_replica_changes(&changes).is_err());
@@ -141,15 +132,13 @@ fn changes_of_another_document_are_refused() {
 
 #[test]
 fn a_file_created_from_an_export_is_the_same_document() {
-    let dir = tempfile::tempdir().unwrap_or_else(|err| panic!("{err}"));
-    let (_, mut here, _, table_id, record_id) = two_copies(dir.path());
+    let (mut here, _, table_id, record_id) = two_copies();
     ok(here.create_field(table_id, &field("Owner", "text")));
     ok(here.create_view(table_id, &ViewSpec { title: "Board".into(), view_type: "kanban".into(), config: Value::Null }));
     ok(here.update_record(table_id, record_id, &values(json!({ "status": "shared" })), None));
 
     let everything = ok(here.export_replica_changes(&Version::empty()));
-    let joined_path = dir.path().join("Shared").join("joined.ktable");
-    let mut joined = ok(TableFile::create_from_replica(&joined_path, &everything));
+    let mut joined = ok(TableFile::create_from_replica_in_memory(&everything));
     joined.set_origin(Origin::person("user:joiner"));
 
     assert_eq!(joined.replica().doc_id(), here.replica().doc_id());
@@ -172,20 +161,13 @@ fn a_file_created_from_an_export_is_the_same_document() {
     assert_eq!(ok(joined.replica().state_hash()), ok(here.replica().state_hash()));
     assert_eq!(records(&joined, joined_table.id), records(&here, table_id));
 
-    // Stored: the created file reopens as the same document.
-    joined.close();
-    let reopened = open(&joined_path);
+    // Saved: the created document's file opens as the same document.
+    let reopened = ok(TableFile::open_bytes(&ok(joined.content_bytes())));
     assert_eq!(reopened.replica().doc_id(), here.replica().doc_id());
     assert_eq!(records(&reopened, joined_table.id), records(&here, table_id));
 }
 
 #[test]
-fn creating_from_an_export_refuses_an_existing_path_and_bad_bytes() {
-    let dir = tempfile::tempdir().unwrap_or_else(|err| panic!("{err}"));
-    let (path, here, _, _, _) = two_copies(dir.path());
-    let everything = ok(here.export_replica_changes(&Version::empty()));
-    assert!(matches!(TableFile::create_from_replica(&path, &everything), Err(kition_table_file::TableFileError::Exists)));
-    let bad = dir.path().join("bad.ktable");
-    assert!(TableFile::create_from_replica(&bad, b"not a kdm export").is_err());
-    assert!(!bad.exists(), "refused bytes leave no file behind");
+fn creating_from_an_export_refuses_bad_bytes() {
+    assert!(TableFile::create_from_replica_in_memory(b"not a kdm export").is_err());
 }

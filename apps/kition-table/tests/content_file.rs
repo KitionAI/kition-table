@@ -1,14 +1,14 @@
 //! An agent's run through the kit's headless executable saves the table's content, not its
 //! history (feature `table.file.content-only`): the file the run writes holds the content
-//! (`content.json`: no version, no origin) and no change row, and neither it nor any byte of the
-//! file holds what the run overwrote.
+//! (`content.json`: no version, no origin) and no other entry (no change log), and neither it nor
+//! any byte of the file holds what the run overwrote.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 use std::path::PathBuf;
 
 use kition_kits::tools::{self, CallOptions, Guard};
 use kition_kits::{KitDefinition, KitManager};
-use kition_table_file::TableFile;
+use kition_table_file::{TableFile, container};
 use kition_table_kit::{KitDocument, TableDocument};
 use serde_json::json;
 
@@ -33,8 +33,9 @@ async fn an_agent_run_saves_sealed_content() {
     assert!(!bytes.windows(OVERWRITTEN.len()).any(|window| window == OVERWRITTEN.as_bytes()), "the file holds the overwritten title");
     let file = TableFile::open_bytes(&bytes).unwrap();
     assert_eq!(file.get_record(1, 1).unwrap().values["title"], "From the agent");
-    let (content, changes) = file.stored_replica().unwrap();
-    assert_eq!(changes, 0, "no change row");
+    let parts = container::read(&bytes).unwrap();
+    assert!(parts.extra.is_empty(), "no other entry: {:?}", parts.extra.iter().map(|(name, _)| name).collect::<Vec<_>>());
+    let content = parts.content;
     assert!(!content.windows(OVERWRITTEN.len()).any(|window| window == OVERWRITTEN.as_bytes()), "the content holds the overwritten title");
     let state: serde_json::Value = serde_json::from_slice(&content).unwrap();
     for key in ["version", "lineage", "origin", "changes"] {

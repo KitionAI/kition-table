@@ -314,8 +314,7 @@ fn a_record_two_tables_list_ends_in_the_later_one() {
 
 #[test]
 fn a_document_written_through_the_file_agrees() {
-    let dir = tempfile::tempdir().unwrap_or_else(|err| panic!("{err}"));
-    let mut file = ok(TableFile::create(&dir.path().join("t.ktable"), &CreateOptions { title: "T".into(), ..CreateOptions::default() }));
+    let mut file = ok(TableFile::create_in_memory(&CreateOptions { title: "T".into(), ..CreateOptions::default() }));
     let people = ok(file.create_table(&table_spec("People", vec![primary("Name"), field("Age", "number")])));
     let tasks = ok(file.create_table(&table_spec("Tasks", vec![primary("Title")])));
     let owner = ok(file.create_field(tasks.id, &FieldSpec { options: json!({ "target_table_id": people.id }), ..field("Owner", "link_to_record") }));

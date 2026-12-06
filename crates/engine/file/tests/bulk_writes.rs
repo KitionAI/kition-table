@@ -84,7 +84,7 @@ fn all_cleared(file: &TableFile, table: i64) -> bool {
 fn a_column_cleared_pasted_and_filled_undoes_redoes_and_converges() {
     let (mut file, table, keys) = table(3_000);
     let original = cells(&file, table);
-    let mut peer = TableFile::open_bytes(&file.to_bytes().unwrap()).unwrap();
+    let mut peer = TableFile::create_from_replica_in_memory(&file.export_replica_changes(&kition_kdm::Version::empty()).unwrap()).unwrap();
 
     // A clear of both columns in every record, as one undo step.
     set_cells(&mut file, table, &keys, |_| json!({ "amount": null, "notes": null }));
@@ -140,7 +140,7 @@ fn projected_as_rebuilt(file: &TableFile) {
 #[test]
 fn cells_a_write_changes_are_projected_as_the_whole_record_is() {
     let (mut file, table, keys) = table(40);
-    let mut peer = TableFile::open_bytes(&file.to_bytes().unwrap()).unwrap();
+    let mut peer = TableFile::create_from_replica_in_memory(&file.export_replica_changes(&kition_kdm::Version::empty()).unwrap()).unwrap();
     let steps: Vec<Box<dyn Fn(usize) -> Value>> = vec![
         Box::new(|index| if index % 3 == 0 { json!({ "amount": null }) } else { json!({ "amount": index as f64 + 0.5 }) }),
         Box::new(|index| if index % 2 == 0 { json!({ "amount": index, "notes": null }) } else { json!({ "title": null }) }),

@@ -91,9 +91,10 @@ fn object(value: Value) -> Map<String, Value> {
     value.as_object().cloned().unwrap_or_default()
 }
 
-/// A new schema-3 file; with `kdm`, also the KDM tables and columns.
-fn new_file(dir: &Path, name: &str, kdm: bool) -> TableFile {
-    let file = ok(TableFile::create(&dir.join(name), &CreateOptions { title: "Test".into(), ..Default::default() }));
+/// A new document (held in memory: the folder and the name are what a file on disk once took);
+/// with `kdm`, also the KDM tables and columns.
+fn new_file(_dir: &Path, _name: &str, kdm: bool) -> TableFile {
+    let file = ok(TableFile::create_in_memory(&CreateOptions { title: "Test".into(), ..Default::default() }));
     if kdm {
         ok(store::ensure_tables(file.conn()));
     }

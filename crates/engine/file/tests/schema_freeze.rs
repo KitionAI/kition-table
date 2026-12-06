@@ -11,9 +11,6 @@
 //! - a field's AI prompt is its `aiPrompt` text;
 //! - a view config names fields by object id, and never stores the editor's search.
 
-use std::fs;
-use std::path::Path;
-
 use kition_kdm::{ObjectId, Origin};
 use kition_table_file::kdm::model::{CELL_TEXT, CHOICE};
 use kition_table_file::{CreateOptions, FieldPatch, FieldSpec, TableFile, TableSpec, ViewPatch};
@@ -31,17 +28,17 @@ fn field(title: &str, field_type: &str) -> FieldSpec {
     FieldSpec { title: title.into(), field_type: field_type.into(), ..FieldSpec::default() }
 }
 
-fn open(path: &Path) -> TableFile {
-    let mut file = ok(TableFile::open(path));
+/// A new handle (its own replica actor, no undo history) on the document `changes` holds.
+fn join(changes: &[u8]) -> TableFile {
+    let mut file = ok(TableFile::create_from_replica_in_memory(changes));
     file.set_origin(Origin::person("user:test"));
     file
 }
 
-/// One document in two files, each opened by its own handle: a table "Tasks" (Title; Status, a
+/// One document in two copies, each held by its own handle: a table "Tasks" (Title; Status, a
 /// select of To do and Done; Notes, a long text; Summary, an AI field with a prompt) and one
 /// record. Answers both handles and the table, record and field ids, which the copies share.
 struct Copies {
-    _dir: tempfile::TempDir,
     here: TableFile,
     there: TableFile,
     table: i64,
@@ -51,9 +48,7 @@ struct Copies {
 }
 
 fn copies() -> Copies {
-    let dir = tempfile::tempdir().unwrap_or_else(|err| panic!("{err}"));
-    let path = dir.path().join("here.ktable");
-    let mut file = ok(TableFile::create(&path, &CreateOptions { title: "Shared".into(), ..CreateOptions::default() }));
+    let mut file = ok(TableFile::create_in_memory(&CreateOptions { title: "Shared".into(), ..CreateOptions::default() }));
     file.set_origin(Origin::person("user:test"));
     let table = ok(file.create_table(&TableSpec {
         title: "Tasks".into(),
@@ -68,10 +63,8 @@ fn copies() -> Copies {
     let record = ok(file.create_record(table.id, &values(json!({ "title": "Write", "status": "To do", "notes": "hello world" }))));
     let id = |name: &str| table.fields.iter().find(|field| field.name == name).map(|field| field.id).unwrap_or_else(|| panic!("{name}"));
     let (status, summary) = (id("status"), id("summary"));
-    file.close();
-    let other = dir.path().join("there.ktable");
-    ok(fs::copy(&path, &other));
-    Copies { here: open(&path), there: open(&other), table: table.id, record: record.id, status, summary, _dir: dir }
+    let everything = ok(file.export_replica_changes(&kition_kdm::Version::empty()));
+    Copies { here: join(&everything), there: join(&everything), table: table.id, record: record.id, status, summary }
 }
 
 impl Copies {

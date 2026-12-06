@@ -17,8 +17,8 @@ TSV and XLSX import · MCP tools for agents
 
 </div>
 
-A Kition Table document is one `.ktable` file: a SQLite database holding its tables, their typed
-fields and records, the views over them, and dashboards. The same Rust engine runs the editor in
+A Kition Table document is one `.ktable` file: a ZIP holding the document's content (its tables,
+their typed fields and records, the views over them, and dashboards) and nothing of its history. The same Rust engine runs the editor in
 the browser, compiled to WebAssembly, and serves agents headless, so a person and an agent work
 on the same file. Every write an agent makes names what it read; a write that rests on something
 someone else has since changed is refused instead of silently lost, and a write about something
@@ -85,7 +85,7 @@ Every sample is built with Table's own commands. [See all of them](https://githu
 
 | Format | Extensions | MIME type | Role |
 | --- | --- | --- | --- |
-| ktable | .ktable | `application/vnd.kition.table+sqlite3` | edit |
+| ktable | .ktable | `application/vnd.kition.table+zip` | edit |
 
 New files are named `Untitled table.ktable` and hold one starter table. Tables export to CSV and
 Markdown; CSV, TSV and XLSX files import with type inference.

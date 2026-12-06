@@ -25,7 +25,7 @@
       "extensions": [
         "ktable"
       ],
-      "mime": "application/vnd.kition.table+sqlite3",
+      "mime": "application/vnd.kition.table+zip",
       "role": "edit"
     }
   ],

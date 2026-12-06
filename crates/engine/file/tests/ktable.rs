@@ -1,8 +1,7 @@
 //! Behavior of the `.ktable` format, ported from the legacy suite. Files written before the
 //! schema freeze are not read (no migration).
 
-use std::path::{Path, PathBuf};
-
+use kition_table_file::container::{self, Container};
 use kition_table_file::{
     AttachmentSpec, CreateOptions, FieldPatch, FieldSpec, FilterRule, FilterTree, FilterTreeChild, Record, SCHEMA_VERSION, TableFile, TableFileError,
     TablePatch, TableSpec, ViewFieldPatch, ViewPatch, ViewSort, ViewSpec,
@@ -13,10 +12,8 @@ fn temp() -> tempfile::TempDir {
     tempfile::tempdir().unwrap_or_else(|err| panic!("tempdir: {err}"))
 }
 
-fn create(dir: &Path, name: &str) -> (PathBuf, TableFile) {
-    let path = dir.join(name);
-    let file = TableFile::create(&path, &CreateOptions { title: "Test".into(), ..Default::default() }).unwrap_or_else(|err| panic!("create: {err}"));
-    (path, file)
+fn create() -> TableFile {
+    TableFile::create_in_memory(&CreateOptions { title: "Test".into(), ..Default::default() }).unwrap_or_else(|err| panic!("create: {err}"))
 }
 
 fn ok<T>(result: kition_table_file::Result<T>) -> T {
@@ -35,25 +32,32 @@ fn primary(name: &str) -> FieldSpec {
     FieldSpec { primary: true, required: true, ..field(name, "text") }
 }
 
+/// The document saved and opened again.
+fn reopen(file: &TableFile) -> TableFile {
+    ok(TableFile::open_bytes(&ok(file.content_bytes())))
+}
+
+/// The refusal `bytes` get, which must be [`TableFileError::Invalid`] naming `code` first.
+fn refused_with(bytes: &[u8], code: &str) {
+    match TableFile::open_bytes(bytes) {
+        Err(TableFileError::Invalid(message)) => assert!(message.starts_with(&format!("{code}: ")), "{code}: {message}"),
+        other => panic!("{code}: {other:?}"),
+    }
+}
+
 #[test]
 fn create_initializes_metadata_and_schema() {
-    let dir = temp();
-    let path = dir.path().join("topics.ktable");
-    let file = ok(TableFile::create(
-        &path,
-        &CreateOptions {
-            title: "Topics".into(),
-            document_id: "doc_test".into(),
-            description: "Ideas".into(),
-            created_at: Some(1_778_574_600_000),
-            ..Default::default()
-        },
-    ));
+    let file = ok(TableFile::create_in_memory(&CreateOptions {
+        title: "Topics".into(),
+        document_id: "doc_test".into(),
+        description: "Ideas".into(),
+        created_at: Some(1_778_574_600_000),
+        ..Default::default()
+    }));
     let info = ok(file.info());
-    assert_eq!(info.path, path);
     assert_eq!(info.document_id, "doc_test");
     assert_eq!(info.title, "Topics");
-    assert_eq!(info.format, "kition-table");
+    assert_eq!(info.format, "kition.table");
     assert_eq!(info.format_version, 1);
     assert_eq!(info.schema_version, SCHEMA_VERSION);
     assert_eq!(info.created_at, 1_778_574_600_000);
@@ -64,7 +68,7 @@ fn create_initializes_metadata_and_schema() {
             .map_err(TableFileError::from));
         assert_eq!(count, 1, "{table}");
     }
-    // Nothing ever wrote a change log: the file has none.
+    // Nothing ever wrote a change log: the session has none.
     let count: i64 = ok(file
         .conn()
         .query_row("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='kition_change_log'", [], |r| r.get(0))
@@ -73,41 +77,127 @@ fn create_initializes_metadata_and_schema() {
 }
 
 #[test]
-fn title_defaults_to_file_stem_and_extension_is_added() {
-    let dir = temp();
-    let file = ok(TableFile::create(&dir.path().join("calendar"), &CreateOptions::default()));
-    assert!(file.path().ends_with("calendar.ktable"));
-    assert_eq!(ok(file.info()).title, "calendar");
-}
-
-#[test]
 fn reopen_preserves_document() {
-    let dir = temp();
-    let (path, file) = create(dir.path(), "calendar.ktable");
+    let file = create();
     let id = ok(file.info()).document_id;
-    file.close();
-    let reopened = ok(TableFile::open(&path));
+    let reopened = reopen(&file);
     assert_eq!(ok(reopened.info()).document_id, id);
 }
 
+/// A file of a newer container (`formatVersion`) or of content of a newer schema is refused as
+/// too new.
 #[test]
-fn create_rejects_existing_path_and_open_rejects_newer_schema() {
-    let dir = temp();
-    let (path, file) = create(dir.path(), "existing.ktable");
-    assert!(matches!(TableFile::create(&path, &CreateOptions::default()), Err(TableFileError::Exists)));
-    ok(file.set_meta("schema_version", "999"));
-    file.close();
-    assert!(matches!(TableFile::open(&path), Err(TableFileError::Newer(999))));
+fn open_rejects_a_newer_file() {
+    let file = create();
+    let bytes = ok(file.content_bytes());
+    let mut parts = container::read(&bytes).unwrap_or_else(|err| panic!("{err}"));
+    let content = String::from_utf8(parts.content.clone()).unwrap_or_else(|err| panic!("{err}"));
+    assert!(content.contains("\"schemaVersion\":1,"), "{content}");
+    parts.content = content.replacen("\"schemaVersion\":1,", "\"schemaVersion\":999,", 1).into_bytes();
+    refused_with(&container::write(&parts).unwrap_or_else(|err| panic!("{err}")), "too-new");
+    // `formatVersion` 2: the bytes of `meta.json` say so (the writer always writes 1). The same
+    // file with its own `meta.json` opens.
+    assert_eq!(ok(TableFile::open_bytes(&zip_with_meta(&bytes, str::to_owned))).replica().doc_id(), file.replica().doc_id());
+    let newer = zip_with_meta(&bytes, |meta| meta.replacen("\"formatVersion\": 1", "\"formatVersion\": 2", 1));
+    assert_ne!(newer, zip_with_meta(&bytes, str::to_owned));
+    refused_with(&newer, "too-new");
 }
 
+/// `bytes` (a `.ktable` file) with its `meta.json` text (as the container writes it) changed by
+/// `change`, written again with every entry stored (no compressor needed).
+fn zip_with_meta(bytes: &[u8], change: impl Fn(&str) -> String) -> Vec<u8> {
+    let parts = container::read(bytes).unwrap_or_else(|err| panic!("{err}"));
+    let meta = serde_json::to_string_pretty(&parts.meta).unwrap_or_else(|err| panic!("{err}"));
+    let changed = change(&meta);
+    stored_zip(&[("mimetype", container::MIME.as_bytes()), ("meta.json", changed.as_bytes()), ("content.json", &parts.content)])
+}
+
+/// A ZIP of `entries`, each stored (no compression), with the fixed date.
+fn stored_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut central = Vec::new();
+    for (name, data) in entries {
+        let crc = crc32(data);
+        let offset = out.len() as u32;
+        let header = |signature: u32, central: bool| {
+            let mut h = Vec::new();
+            h.extend_from_slice(&signature.to_le_bytes());
+            if central {
+                h.extend_from_slice(&20u16.to_le_bytes());
+            }
+            h.extend_from_slice(&20u16.to_le_bytes());
+            h.extend_from_slice(&0u16.to_le_bytes());
+            h.extend_from_slice(&0u16.to_le_bytes());
+            h.extend_from_slice(&0u16.to_le_bytes());
+            h.extend_from_slice(&0x21u16.to_le_bytes());
+            h.extend_from_slice(&crc.to_le_bytes());
+            h.extend_from_slice(&(data.len() as u32).to_le_bytes());
+            h.extend_from_slice(&(data.len() as u32).to_le_bytes());
+            h.extend_from_slice(&(name.len() as u16).to_le_bytes());
+            h.extend_from_slice(&0u16.to_le_bytes());
+            if central {
+                h.extend_from_slice(&0u16.to_le_bytes());
+                h.extend_from_slice(&0u16.to_le_bytes());
+                h.extend_from_slice(&0u16.to_le_bytes());
+                h.extend_from_slice(&0u32.to_le_bytes());
+                h.extend_from_slice(&offset.to_le_bytes());
+            }
+            h.extend_from_slice(name.as_bytes());
+            h
+        };
+        out.extend(header(0x0403_4b50, false));
+        out.extend_from_slice(data);
+        central.extend(header(0x0201_4b50, true));
+    }
+    let start = out.len() as u32;
+    out.extend_from_slice(&central);
+    out.extend_from_slice(&0x0605_4b50u32.to_le_bytes());
+    out.extend_from_slice(&[0, 0, 0, 0]);
+    out.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+    out.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+    out.extend_from_slice(&(central.len() as u32).to_le_bytes());
+    out.extend_from_slice(&start.to_le_bytes());
+    out.extend_from_slice(&0u16.to_le_bytes());
+    out
+}
+
+fn crc32(data: &[u8]) -> u32 {
+    let mut crc = !0u32;
+    for byte in data {
+        crc ^= u32::from(*byte);
+        for _ in 0..8 {
+            crc = if crc & 1 == 1 { (crc >> 1) ^ 0xEDB8_8320 } else { crc >> 1 };
+        }
+    }
+    !crc
+}
+
+/// A file of another format (another kit's container, a `meta.json` naming another format or
+/// kit, content of another kit's schema) is refused, and so is a file whose `meta.json` names
+/// another document than its content.
 #[test]
-fn open_rejects_missing_file_and_foreign_format() {
-    let dir = temp();
-    assert!(TableFile::open(&dir.path().join("missing.ktable")).is_err());
-    let (path, file) = create(dir.path(), "x.ktable");
-    ok(file.set_meta("format", "other"));
-    file.close();
-    assert!(matches!(TableFile::open(&path), Err(TableFileError::Invalid(_))));
+fn open_rejects_a_foreign_format() {
+    let file = create();
+    let bytes = ok(file.content_bytes());
+    let parts = container::read(&bytes).unwrap_or_else(|err| panic!("{err}"));
+    let board = container::Format { media_type: "application/vnd.kition.board+zip", name: "kition.board", kit: "kit.board", ..container::KTABLE };
+    refused_with(&board.write(&parts).unwrap_or_else(|err| panic!("{err}")), "not-a-table");
+    let own = zip_with_meta(&bytes, str::to_owned);
+    let other_format = zip_with_meta(&bytes, |meta| meta.replacen("\"kition.table\"", "\"kition.other\"", 1));
+    let other_kit = zip_with_meta(&bytes, |meta| meta.replacen("\"kit.table\"", "\"kit.other\"", 1));
+    assert!(own != other_format && own != other_kit);
+    refused_with(&other_format, "not-a-table");
+    refused_with(&other_kit, "damaged");
+    let content = String::from_utf8(parts.content.clone()).unwrap_or_else(|err| panic!("{err}"));
+    let other_kit = Container { content: content.replacen("\"kit\":\"kit.table\"", "\"kit\":\"kit.board\"", 1).into_bytes(), ..parts.clone() };
+    assert_ne!(other_kit.content, parts.content);
+    refused_with(&container::write(&other_kit).unwrap_or_else(|err| panic!("{err}")), "not-a-table");
+    let mut other_document = parts.clone();
+    other_document.meta.doc_id = "00000000-0000-4000-8000-000000000000".into();
+    refused_with(&container::write(&other_document).unwrap_or_else(|err| panic!("{err}")), "damaged");
+    let mut damaged = bytes.clone();
+    damaged.truncate(bytes.len() / 2);
+    assert!(matches!(TableFile::open_bytes(&damaged), Err(TableFileError::Invalid(_))));
 }
 
 /// No migration: a file written before the schema freeze (an older relational schema without a
@@ -135,9 +225,9 @@ fn files_from_before_the_schema_freeze_are_refused_untouched() {
     }
     for path in &paths {
         let before = std::fs::read(path).unwrap_or_else(|err| panic!("{err}"));
-        let refused = TableFile::open(path);
+        let refused = TableFile::open_bytes(&before);
         assert!(matches!(refused, Err(TableFileError::Invalid(_))), "{}: {refused:?}", path.display());
-        assert!(TableFile::open_bytes(&before).is_err(), "the bytes of {} are refused", path.display());
+        refused_with(&before, "not-a-table");
         assert_eq!(std::fs::read(path).unwrap_or_else(|err| panic!("{err}")), before, "{} is left as it was", path.display());
     }
 }
@@ -146,8 +236,7 @@ fn files_from_before_the_schema_freeze_are_refused_untouched() {
 /// migration): the projection's unique table names hold for live rows only.
 #[test]
 fn a_deleted_tables_name_can_be_reused_and_two_live_tables_still_collide() {
-    let dir = temp();
-    let (_, file) = create(dir.path(), "names.ktable");
+    let file = create();
     let document = ok(file.info()).document_id;
     let deleted = "INSERT INTO kition_tables (document_id, name, title, created_at, updated_at, deleted_at) VALUES (?1, 'reused', 'Gone', 1, 1, 2)";
     assert!(file.conn().execute(deleted, [&document]).is_ok());
@@ -159,8 +248,7 @@ fn a_deleted_tables_name_can_be_reused_and_two_live_tables_still_collide() {
 
 #[test]
 fn create_table_with_defaults_and_custom_schema() {
-    let dir = temp();
-    let (_, mut file) = create(dir.path(), "t.ktable");
+    let mut file = create();
     let table = ok(file.create_table(&TableSpec { title: "Untitled table".into(), ..Default::default() }));
     assert_eq!(table.name, "untitled_table");
     assert_eq!(table.order, 1);
@@ -191,8 +279,7 @@ fn create_table_with_defaults_and_custom_schema() {
 
 #[test]
 fn record_crud_validation_and_history() {
-    let dir = temp();
-    let (path, mut file) = create(dir.path(), "r.ktable");
+    let mut file = create();
     let table = ok(file.create_table(&TableSpec {
         title: "Tasks".into(),
         fields: vec![primary("title"), field("status", "single_select")],
@@ -227,17 +314,16 @@ fn record_crud_validation_and_history() {
     assert_eq!(history[0].action, "delete");
 
     let kept = ok(file.create_record(table.id, &values(json!({"title": "Persist"}))));
-    file.close();
-    let reopened = ok(TableFile::open(&path));
+    let reopened = reopen(&file);
     let records: Vec<Record> = ok(reopened.list_records(table.id));
-    assert_eq!(records.iter().map(|r| r.id).collect::<Vec<_>>(), vec![kept.id]);
+    // Integer ids are given in document order when a file opens (the deleted record has none).
+    assert_eq!(records.iter().map(|r| r.row_key.clone()).collect::<Vec<_>>(), vec![kept.row_key.clone()]);
     assert_eq!(ok(reopened.count_records(table.id)), 1);
 }
 
 #[test]
 fn keyset_pagination_on_position() {
-    let dir = temp();
-    let (_, mut file) = create(dir.path(), "p.ktable");
+    let mut file = create();
     let table = ok(file.create_table(&TableSpec::default()));
     for title in ["a", "b", "c"] {
         ok(file.create_record(table.id, &values(json!({"title": title}))));
@@ -248,8 +334,7 @@ fn keyset_pagination_on_position() {
 
 #[test]
 fn update_and_delete_schema() {
-    let dir = temp();
-    let (_, mut file) = create(dir.path(), "s.ktable");
+    let mut file = create();
     let table = ok(file.create_table(&TableSpec { fields: vec![primary("name"), field("notes", "long_text")], ..Default::default() }));
     let notes = table.fields[1].clone();
 
@@ -307,8 +392,7 @@ fn update_and_delete_schema() {
 
 #[test]
 fn update_view_with_the_config_it_reads_writes_nothing() {
-    let dir = temp();
-    let (_, mut file) = create(dir.path(), "v.ktable");
+    let mut file = create();
     let table = ok(file.create_table(&TableSpec { fields: vec![primary("name")], ..Default::default() }));
     let view = ok(file.create_view(table.id, &ViewSpec::default()));
     assert_eq!(view.config, Map::new(), "a view without a config reads as {{}}");
@@ -332,8 +416,7 @@ fn update_view_with_the_config_it_reads_writes_nothing() {
 
 #[test]
 fn create_field_at_order_and_duplicate() {
-    let dir = temp();
-    let (_, mut file) = create(dir.path(), "f.ktable");
+    let mut file = create();
     let table = ok(file.create_table(&TableSpec { fields: vec![primary("a"), field("b", "text"), field("c", "text")], ..Default::default() }));
     let inserted = ok(file.create_field(table.id, &FieldSpec { order: Some(2), ..field("x", "number") }));
     assert_eq!(inserted.order, 2);
@@ -350,8 +433,7 @@ fn create_field_at_order_and_duplicate() {
 
 #[test]
 fn attachments() {
-    let dir = temp();
-    let (_, file) = create(dir.path(), "a.ktable");
+    let file = create();
     assert!(file.add_attachment(&AttachmentSpec::default()).is_err());
     let attachment = ok(file.add_attachment(&AttachmentSpec {
         path: ".kition/assets/x.png".into(),
@@ -370,12 +452,10 @@ struct Linked {
     tasks: i64,
     link: i64,
     projects: Vec<Record>,
-    _dir: tempfile::TempDir,
 }
 
 fn linked() -> Linked {
-    let dir = temp();
-    let (_, mut file) = create(dir.path(), "links.ktable");
+    let mut file = create();
     let projects = ok(file.create_table(&TableSpec {
         title: "Projects".into(),
         fields: vec![primary("name"), field("budget", "number")],
@@ -404,12 +484,12 @@ fn linked() -> Linked {
         ok(file.create_record(projects.id, &values(json!({"name": "Alpha", "budget": 100.0})))),
         ok(file.create_record(projects.id, &values(json!({"name": "Beta", "budget": 250})))),
     ];
-    Linked { file, tasks: tasks.id, link: link.id, projects: records, _dir: dir }
+    Linked { file, tasks: tasks.id, link: link.id, projects: records }
 }
 
 #[test]
 fn links_lookups_and_rollups() {
-    let Linked { mut file, tasks, link, projects, _dir } = linked();
+    let Linked { mut file, tasks, link, projects } = linked();
     let task = ok(file.create_record(tasks, &values(json!({"title": "Build"}))));
     assert_eq!(task.values.get("budget_sum"), Some(&json!(0)));
     assert_eq!(task.values.get("project_name"), Some(&json!("")));
@@ -444,7 +524,7 @@ fn links_lookups_and_rollups() {
 
 #[test]
 fn single_link_fields_reject_multiple_targets() {
-    let Linked { mut file, tasks, projects, _dir, .. } = linked();
+    let Linked { mut file, tasks, projects, .. } = linked();
     let single = ok(file.create_field(
         tasks,
         &FieldSpec { options: json!({"target_table_id": projects[0].table_id, "allow_multiple": false}), ..field("owner", "link_to_record") },
@@ -456,8 +536,7 @@ fn single_link_fields_reject_multiple_targets() {
 
 #[test]
 fn formulas_evaluate_on_write() {
-    let dir = temp();
-    let (_, mut file) = create(dir.path(), "formula.ktable");
+    let mut file = create();
     let table = ok(file.create_table(&TableSpec {
         fields: vec![
             primary("name"),
@@ -479,8 +558,7 @@ fn formulas_evaluate_on_write() {
 
 #[test]
 fn bulk_delete_and_copy() {
-    let dir = temp();
-    let (_, mut file) = create(dir.path(), "bulk.ktable");
+    let mut file = create();
     let table = ok(file.create_table(&TableSpec::default()));
     let records: Vec<Record> = ["a", "b", "c"].into_iter().map(|title| ok(file.create_record(table.id, &values(json!({"title": title}))))).collect();
 
@@ -501,8 +579,7 @@ fn bulk_delete_and_copy() {
 
 #[test]
 fn view_configuration() {
-    let dir = temp();
-    let (_, mut file) = create(dir.path(), "views.ktable");
+    let mut file = create();
     let table = ok(file.create_table(&TableSpec { fields: vec![primary("name"), field("n", "number")], ..Default::default() }));
     let view = table.views[0].id;
     let name = table.fields[0].id;
@@ -554,8 +631,7 @@ fn view_configuration() {
 
 #[test]
 fn dashboards_round_trip_through_the_relational_api() {
-    let dir = temp();
-    let (_, mut file) = create(dir.path(), "dashboards.ktable");
+    let mut file = create();
     let table = ok(file.create_table(&TableSpec { fields: vec![primary("name")], ..Default::default() }));
 
     assert_eq!(ok(file.list_dashboards()), Vec::new());
@@ -583,8 +659,7 @@ fn dashboards_round_trip_through_the_relational_api() {
 
 #[test]
 fn import_dashboards_moves_legacy_dashboards_in_as_one_transaction() {
-    let dir = temp();
-    let (_, mut file) = create(dir.path(), "import-dashboards.ktable");
+    let mut file = create();
     let table = ok(file.create_table(&TableSpec { fields: vec![primary("name")], ..Default::default() }));
 
     ok(file.import_dashboards(&[
@@ -628,8 +703,8 @@ fn files_of_another_format_are_refused_untouched() {
     }
     for path in [&kition, &other] {
         let before = std::fs::read(path).unwrap_or_else(|err| panic!("{err}"));
-        assert!(TableFile::open(path).is_err(), "{} is refused", path.display());
         assert!(TableFile::open_bytes(&before).is_err(), "the bytes of {} are refused", path.display());
+        refused_with(&before, "not-a-table");
         assert_eq!(std::fs::read(path).unwrap_or_else(|err| panic!("{err}")), before, "{} is left as it was", path.display());
     }
 }

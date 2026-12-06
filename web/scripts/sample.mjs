@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Writes public/sample/Sample.ktable for the development host (dev.html): a small task list made
-// by the built engine (public/engine), so it is exactly a file the kit writes.
+// by the built engine (public/engine), so it is exactly a file the kit writes: the Kition document
+// file, a ZIP whose first entry is the stored `mimetype` naming the table's media type.
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -21,7 +22,13 @@ for (const [title, status, notes] of [
 ]) {
   call('record.add', { tableId: table.id, values: { [fields.Title]: title, [fields.Status]: status, [fields.Notes]: notes } })
 }
+const bytes = doc.save()
+const MEDIA_TYPE = 'application/vnd.kition.table+zip'
+const head = Buffer.from(bytes.subarray(0, 38 + MEDIA_TYPE.length)).toString('latin1')
+if (!head.startsWith('PK\u0003\u0004') || head.slice(30) !== `mimetype${MEDIA_TYPE}`) {
+  throw new Error('the engine did not write a .ktable (the Kition document file)')
+}
 fs.mkdirSync(path.join(web, 'public', 'sample'), { recursive: true })
-fs.writeFileSync(path.join(web, 'public', 'sample', 'Sample.ktable'), doc.save())
+fs.writeFileSync(path.join(web, 'public', 'sample', 'Sample.ktable'), bytes)
 doc.free()
 console.log('wrote public/sample/Sample.ktable')
