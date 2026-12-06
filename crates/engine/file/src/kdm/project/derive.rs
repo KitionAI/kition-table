@@ -354,16 +354,15 @@ impl Projector<'_> {
     }
 
     /// Writes a record row's `values_json` (`encoded`), stamped with this projection's actor when
-    /// the record's object changed, and reports the record upserted.
+    /// the record's object changed, and reports the record upserted. Its `updated_at` is the
+    /// replica's ([`super::times`]), which a recompute does not change.
     pub(super) fn write_values(&mut self, id: i64, table: i64, key: &str, encoded: &str) -> Result<()> {
         if self.touched.contains(&id) {
             self.conn
-                .prepare_cached("UPDATE kition_records SET values_json = ?1, updated_by = ?2, updated_at = ?3 WHERE id = ?4")?
-                .execute(params![encoded, self.actor, self.now, id])?;
+                .prepare_cached("UPDATE kition_records SET values_json = ?1, updated_by = ?2 WHERE id = ?3")?
+                .execute(params![encoded, self.actor, id])?;
         } else {
-            self.conn
-                .prepare_cached("UPDATE kition_records SET values_json = ?1, updated_at = ?2 WHERE id = ?3")?
-                .execute(params![encoded, self.now, id])?;
+            self.conn.prepare_cached("UPDATE kition_records SET values_json = ?1 WHERE id = ?2")?.execute(params![encoded, id])?;
         }
         self.out.upserted.push((table, key.to_owned()));
         Ok(())

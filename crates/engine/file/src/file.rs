@@ -250,14 +250,16 @@ impl TableFile {
             .query_row("SELECT title FROM kition_documents WHERE id = ?1 AND deleted_at IS NULL", [&document_id], |row| row.get::<_, String>(0))
             .optional()?
             .unwrap_or_default();
+        // The base's times, which the file keeps; a base without them has the session's.
+        let times = self.base.as_ref().and_then(|base| crate::kdm::times::of(&self.replica, base).ok()).filter(|times| times.created_at != 0);
         Ok(Info {
             document_id,
             title,
             format: get("format"),
             format_version: atoi(&get("format_version")),
             schema_version: atoi(&get("schema_version")),
-            created_at: atoi(&get("created_at")),
-            updated_at: atoi(&get("updated_at")),
+            created_at: times.map_or_else(|| atoi(&get("created_at")), |times| times.created_at),
+            updated_at: times.map_or_else(|| atoi(&get("updated_at")), |times| times.updated_at),
         })
     }
 
@@ -394,7 +396,18 @@ fn initialize_document(conn: &mut Connection, options: &CreateOptions) -> Result
     set_meta(&tx, "schema_version", &SCHEMA_VERSION.to_string())?;
     tx.commit()?;
     let doc_id = DocId::parse(&document_id).unwrap_or_default();
-    Ok((doc_id, BaseSpec { title, description: options.description.clone(), icon: options.icon.clone(), color: options.color.clone(), meta }))
+    Ok((
+        doc_id,
+        BaseSpec {
+            title,
+            description: options.description.clone(),
+            icon: options.icon.clone(),
+            color: options.color.clone(),
+            meta,
+            created_at: Some(created),
+            updated_at: Some(updated),
+        },
+    ))
 }
 
 pub(crate) fn set_meta(conn: &Connection, key: &str, value: &str) -> Result<()> {

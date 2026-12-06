@@ -20,6 +20,7 @@ use crate::kdm::options::options_from_kdm;
 use crate::kdm::project::derive::{self, DeriveHost, Seed};
 use crate::kdm::project::{self, TableSchema};
 use crate::kdm::read::{LinkData, ModelView};
+use crate::kdm::times;
 use crate::source::Field;
 use crate::{Result, json};
 
@@ -97,6 +98,7 @@ impl Builder<'_> {
                     meta_json: json_text(&data.meta),
                     primary_field: None,
                     position: position(at),
+                    times: times::of(replica, table)?,
                 },
             );
             self.index.table_order.push(id);
@@ -123,6 +125,7 @@ impl Builder<'_> {
         }
         for ((field, table), data) in owned.iter().zip(field_data) {
             let id = self.index.field_ids.id(field).unwrap_or_default();
+            let times = times::of(replica, field)?;
             let options = options_from_kdm(&data.options, |object| self.index.table_ids.id(object).or_else(|| self.index.field_ids.id(object)));
             let options_json = json_text(&options);
             let meta_json = json_text(&data.meta);
@@ -141,6 +144,8 @@ impl Builder<'_> {
                     formula: data.formula,
                     ai_prompt: data.ai_prompt,
                     meta: json::object(&meta_json),
+                    created_at: times.created_at,
+                    updated_at: times.updated_at,
                     ..Field::default()
                 },
                 options_json,
@@ -188,8 +193,9 @@ impl Builder<'_> {
                 let text = |field: &str| -> Result<String> { Ok(replica.get(view, field)?.as_str().unwrap_or_default().to_owned()) };
                 let (title, view_type) = (text("title")?, text("type")?);
                 let locked = replica.get(view, "locked")? == Value::Bool(true);
+                let times = times::of(replica, view)?;
                 let id = self.index.view_ids.assign(view);
-                self.index.views.insert(id, ViewRow { id, object: view.clone(), table: owner_id, title, view_type, locked, position: 0 });
+                self.index.views.insert(id, ViewRow { id, object: view.clone(), table: owner_id, title, view_type, locked, position: 0, times });
             }
             listed_views.insert(table.clone(), views);
         }
@@ -212,10 +218,19 @@ impl Builder<'_> {
             let schema = self.derive_schema(table_id)?;
             for (at, record) in live(replica, table, "records")?.iter().enumerate() {
                 let values = Value::Object(project::stored_values(replica, &schema, record)?).to_string();
-                let created_at = replica.get(record, "createdAt")?.as_i64().unwrap_or_default();
+                let times = times::of(replica, record)?;
                 let created_by = replica.get(record, "createdBy")?.as_str().unwrap_or_default().to_owned();
                 let id = self.index.record_ids.assign(record);
-                let row = RecordRow { id, key: record.clone(), table: table_id, position: position(at), created_at, created_by, values };
+                let row = RecordRow {
+                    id,
+                    key: record.clone(),
+                    table: table_id,
+                    position: position(at),
+                    created_at: times.created_at,
+                    updated_at: times.updated_at,
+                    created_by,
+                    values,
+                };
                 let slot = usize::try_from(id - 1).unwrap_or(usize::MAX);
                 if self.index.records.len() <= slot {
                     self.index.records.resize(slot + 1, None);

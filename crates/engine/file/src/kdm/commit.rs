@@ -27,7 +27,7 @@ use super::model;
 use super::ops::{CreateAt, TableOp};
 use super::project::{self, TableChange};
 use super::read::ModelView;
-use super::{repair, store};
+use super::{repair, store, times};
 use crate::file;
 use crate::{Result, TableFile, TableFileError};
 
@@ -66,8 +66,15 @@ impl TableFile {
 
     /// [`TableFile::commit`] with another origin.
     pub(crate) fn commit_as<R>(&mut self, origin: &Origin, f: impl FnOnce(&mut Tx<'_>) -> Result<R>) -> Result<(R, TableChange)> {
+        self.commit_with(origin, true, f)
+    }
+
+    /// [`TableFile::commit_as`]; with `stamp`, the objects it changed get the times of the write
+    /// ([`times::stamp`]), unless `origin` is an `import`.
+    fn commit_with<R>(&mut self, origin: &Origin, stamp: bool, f: impl FnOnce(&mut Tx<'_>) -> Result<R>) -> Result<(R, TableChange)> {
         let label = origin.encode();
-        self.write(&label, false, no_step, |replica| model::transact(replica, origin, f)).map(|(value, change, _)| (value, change))
+        let stamp = stamped(origin, stamp);
+        self.write(&label, false, no_step, stamp, |replica| model::transact(replica, origin, f)).map(|(value, change, _)| (value, change))
     }
 
     /// In a live session two writers can be first to type into a sparse long-text
@@ -82,7 +89,7 @@ impl TableFile {
             return self.commit(edit);
         }
         let origin = self.origin.clone();
-        self.write(&origin.encode(), false, no_step, |replica| {
+        self.write(&origin.encode(), false, no_step, stamped(&origin, true), |replica| {
             model::transact(replica, &Origin::system("cell-text"), prepare)?;
             model::transact(replica, &origin, edit)
         })
@@ -99,13 +106,15 @@ impl TableFile {
     /// changed is repaired before it is stored: in the undo step the step recorded when
     /// `in_step` finds one in its value (a draft's merge: [`repair::run_since_in_step`], the
     /// value's scope then the step's after the repair), else in a `system:repair` change of its
-    /// own. Answers the step's value, what the write projected, and whether the repair wrote
-    /// anything.
+    /// own. With `stamp` (a local write's origin), what it changed gets the write's times
+    /// ([`times::stamp`]). Answers the step's value, what the write projected, and whether the
+    /// repair wrote anything.
     fn write<R>(
         &mut self,
         label: &str,
         repair_after: bool,
         in_step: InStep<R>,
+        stamp: Option<Origin>,
         step: impl FnOnce(&mut Replica) -> Result<R>,
     ) -> Result<(R, TableChange, bool)> {
         self.writable()?;
@@ -127,8 +136,25 @@ impl TableFile {
                 // the handle left it, so the next write resyncs.
                 return Ok(None);
             }
-            let written =
-                write_in(&tx, &mut self.replica, &mut self.repair_index, &start, &since, &head, label, &actor, now, repair_after, in_step, step)?;
+            let stamp = match &stamp {
+                Some(origin) => Some((origin, times::Before::read(&self.replica, self.base.as_ref())?)),
+                None => None,
+            };
+            let written = write_in(
+                &tx,
+                &mut self.replica,
+                &mut self.repair_index,
+                &start,
+                &since,
+                &head,
+                label,
+                &actor,
+                now,
+                repair_after,
+                in_step,
+                stamp,
+                step,
+            )?;
             tx.commit()?;
             Ok(Some(written))
         })();
@@ -167,8 +193,9 @@ impl TableFile {
     /// write: for writes the model has no function for, such as a file's state written over the
     /// replica (`kition_kit::session::write_state`, when a file read again was saved from changes
     /// this replica lacks).
+    /// The write brings the times it writes: nothing is stamped.
     pub fn transact_as<R>(&mut self, origin: &Origin, f: impl FnOnce(&mut Tx<'_>) -> Result<R>) -> Result<(R, TableChange)> {
-        self.commit_as(origin, f)
+        self.commit_with(origin, false, f)
     }
 
     /// Takes a draft's changes (made on another replica of this document, forked from it) in as
@@ -186,7 +213,7 @@ impl TableFile {
         self.writable()?;
         let label = origin.encode();
         let previous = std::mem::replace(&mut self.origin, origin.clone());
-        let written = self.write(&label, true, merge_step, |replica| Ok(replica.merge_changes_repaired(changes, origin, repair_merged)?.scope));
+        let written = self.write(&label, true, merge_step, None, |replica| Ok(replica.merge_changes_repaired(changes, origin, repair_merged)?.scope));
         self.origin = previous;
         written.map(|(scope, change, _)| (change, scope))
     }
@@ -429,7 +456,7 @@ impl TableFile {
         self.writable()?;
         let label = self.origin.clone().with_label("undo").encode();
         // An undo can bring back what others changed meanwhile (a name since taken): repaired.
-        let (outcome, change, _) = self.write(&label, true, no_step, |replica| Ok(replica.undo_in(scope)?))?;
+        let (outcome, change, _) = self.write(&label, true, no_step, None, |replica| Ok(replica.undo_in(scope)?))?;
         self.passed = outcome.passed.len();
         Ok((outcome.is_done(), change))
     }
@@ -443,7 +470,7 @@ impl TableFile {
     pub fn redo_in(&mut self, scope: UndoScope) -> Result<(bool, TableChange)> {
         self.writable()?;
         let label = self.origin.clone().with_label("redo").encode();
-        let (outcome, change, _) = self.write(&label, true, no_step, |replica| Ok(replica.redo_in(scope)?))?;
+        let (outcome, change, _) = self.write(&label, true, no_step, None, |replica| Ok(replica.redo_in(scope)?))?;
         self.passed = outcome.passed.len();
         Ok((outcome.is_done(), change))
     }
@@ -526,7 +553,7 @@ impl TableFile {
         let ordered = live.is_some();
         let import = Origin::new(OriginKind::Import, IMPORT_PRINCIPAL);
         let previous = std::mem::replace(&mut self.origin, import.clone());
-        let written = self.write(&import.encode(), !ordered, no_step, |replica| {
+        let written = self.write(&import.encode(), !ordered, no_step, None, |replica| {
             if let Some(request) = live {
                 request.apply(replica, repair_merged)?;
             } else {
@@ -558,6 +585,11 @@ pub struct ReplicaImport {
 /// that step ([`TableFile::write`]): `None` for a write whose repair is a change of its own.
 type InStep<R> = fn(&mut R) -> Option<&mut Option<UndoScope>>;
 
+/// The origin whose write is stamped ([`times::stamp`]): a local write's, never an import's.
+fn stamped(origin: &Origin, stamp: bool) -> Option<Origin> {
+    (stamp && origin.kind != OriginKind::Import).then(|| origin.clone())
+}
+
 /// A write whose repair, if any, is a `system:repair` change of its own.
 fn no_step<R>(_: &mut R) -> Option<&mut Option<UndoScope>> {
     None
@@ -577,6 +609,9 @@ fn merge_step(scope: &mut Option<UndoScope>) -> Option<&mut Option<UndoScope>> {
 /// before it is repaired, since every stored write is (local model writes keep the rules, and
 /// imports, undo, and redo are repaired here). After a step that recorded an undo step `in_step`
 /// names, the repair joins that step ([`repair::run_since_in_step`]).
+///
+/// With `stamp` (a local write's origin, and the base's and tables' own members before it), what
+/// the step changed gets the times of the write, before it is stored ([`times::stamp`]).
 #[allow(clippy::too_many_arguments)]
 fn write_in<R>(
     conn: &Connection,
@@ -590,6 +625,7 @@ fn write_in<R>(
     now: i64,
     repair_after: bool,
     in_step: InStep<R>,
+    stamp: Option<(&Origin, times::Before)>,
     step: impl FnOnce(&mut Replica) -> Result<R>,
 ) -> Result<(R, TableChange, bool, store::Head)> {
     // Changes imported by the catch-up were projected by the handle that stored them; projecting
@@ -616,7 +652,24 @@ fn write_in<R>(
         repaired = wrote;
         changed.extend(Changes::from(fixed));
     }
+    let stamped_only = match stamp {
+        Some((origin, before)) => {
+            let from = replica.version();
+            times::stamp(replica, &stepped, &before, origin, now)?;
+            let stamped = replica.take_changes();
+            index.advance(&from, replica, &structural(&stamped));
+            stamped.into_objects()
+        }
+        None => BTreeSet::new(),
+    };
     changed.extend(stepped);
+    // An object the step changed is projected whole or from its cells, its times read from the
+    // replica either way; one changed only by the stamp (the field of a renamed choice) is added.
+    for id in stamped_only {
+        if !changed.objects().contains(&id) {
+            changed.insert_object(id);
+        }
+    }
     if since.includes(&replica.version()) && changed.is_empty() {
         return Ok((value, TableChange::default(), repaired, head.clone()));
     }

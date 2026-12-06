@@ -2,9 +2,9 @@
 //! tests that check the two agree, line for line.
 //!
 //! One line per live table, field, view, record and link (by id), the order of each list, the
-//! links by source and by target, and the field dependency graph. Row times and actors are left
-//! out (a projection stamps the time it ran); views' configurations are read from the replica by
-//! both and are left out too.
+//! links by source and by target, and the field dependency graph. Rows' times are the replica's
+//! (`createdAt`, `updatedAt`); actors are left out (a projection stamps the one that wrote);
+//! views' configurations are read from the replica by both and are left out too.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -20,7 +20,18 @@ use crate::{Result, file};
 pub fn dump(index: &Index) -> String {
     let mut out = String::new();
     for row in index.tables.values() {
-        table_line(&mut out, row.id, row.object.as_str(), &row.name, &row.title, &row.description, row.position, row.primary_field, &row.meta_json);
+        table_line(
+            &mut out,
+            row.id,
+            row.object.as_str(),
+            &row.name,
+            &row.title,
+            &row.description,
+            row.position,
+            row.primary_field,
+            &row.meta_json,
+            [row.times.created_at, row.times.updated_at],
+        );
     }
     order_line(&mut out, "tables", 0, &index.table_order);
     for row in index.fields.values() {
@@ -40,14 +51,25 @@ pub fn dump(index: &Index) -> String {
                 formula: &f.formula,
                 ai_prompt: &f.ai_prompt,
                 meta: &row.meta_json,
+                times: [f.created_at, f.updated_at],
             },
         );
     }
     for row in index.views.values() {
-        view_line(&mut out, row.id, row.object.as_str(), row.table, &row.title, &row.view_type, row.locked, row.position);
+        view_line(
+            &mut out,
+            row.id,
+            row.object.as_str(),
+            row.table,
+            &row.title,
+            &row.view_type,
+            row.locked,
+            row.position,
+            [row.times.created_at, row.times.updated_at],
+        );
     }
     for row in index.records.iter().flatten() {
-        record_line(&mut out, row.id, row.table, row.key.as_str(), row.position, row.created_at, &row.created_by, &row.values);
+        record_line(&mut out, row.id, row.table, row.key.as_str(), row.position, [row.created_at, row.updated_at], &row.created_by, &row.values);
     }
     let empty = Vec::new();
     for table in index.tables.keys() {
@@ -86,7 +108,7 @@ pub fn sql_dump(replica: &Replica) -> Result<String> {
 fn projection_dump(conn: &Connection, replica: &Replica) -> Result<String> {
     let mut out = String::new();
     let mut statement = conn.prepare(
-        "SELECT id, kdm_id, name, title, description, position, primary_field_id, meta_json FROM kition_tables \
+        "SELECT id, kdm_id, name, title, description, position, primary_field_id, meta_json, created_at, updated_at FROM kition_tables \
          WHERE deleted_at IS NULL ORDER BY id",
     )?;
     let mut rows = statement.query([])?;
@@ -96,7 +118,18 @@ fn projection_dump(conn: &Connection, replica: &Replica) -> Result<String> {
         let object: Option<String> = row.get(1)?;
         let (name, title, description): (String, String, String) = (row.get(2)?, row.get(3)?, row.get(4)?);
         let meta: String = row.get(7)?;
-        table_line(&mut out, id, object.as_deref().unwrap_or_default(), &name, &title, &description, row.get(5)?, row.get(6)?, &meta);
+        table_line(
+            &mut out,
+            id,
+            object.as_deref().unwrap_or_default(),
+            &name,
+            &title,
+            &description,
+            row.get(5)?,
+            row.get(6)?,
+            &meta,
+            [row.get(8)?, row.get(9)?],
+        );
         tables.push(id);
     }
     let order = |sql: &str, table: Option<i64>| -> Result<Vec<i64>> {
@@ -110,7 +143,7 @@ fn projection_dump(conn: &Connection, replica: &Replica) -> Result<String> {
     order_line(&mut out, "tables", 0, &order("SELECT id FROM kition_tables WHERE deleted_at IS NULL ORDER BY position, id", None)?);
     let mut statement = conn.prepare(
         "SELECT id, kdm_id, table_id, name, title, type, required, unique_value, readonly, is_primary, position, options_json, formula, \
-         ai_prompt, meta_json FROM kition_fields WHERE deleted_at IS NULL ORDER BY id",
+         ai_prompt, meta_json, created_at, updated_at FROM kition_fields WHERE deleted_at IS NULL ORDER BY id",
     )?;
     let mut rows = statement.query([])?;
     while let Some(row) = rows.next()? {
@@ -132,11 +165,13 @@ fn projection_dump(conn: &Connection, replica: &Replica) -> Result<String> {
                 formula,
                 ai_prompt,
                 meta,
+                times: [row.get(15)?, row.get(16)?],
             },
         );
     }
-    let mut statement =
-        conn.prepare("SELECT id, kdm_id, table_id, title, type, locked, position FROM kition_views WHERE deleted_at IS NULL ORDER BY id")?;
+    let mut statement = conn.prepare(
+        "SELECT id, kdm_id, table_id, title, type, locked, position, created_at, updated_at FROM kition_views WHERE deleted_at IS NULL ORDER BY id",
+    )?;
     let mut rows = statement.query([])?;
     while let Some(row) = rows.next()? {
         let object: Option<String> = row.get(1)?;
@@ -150,15 +185,16 @@ fn projection_dump(conn: &Connection, replica: &Replica) -> Result<String> {
             &view_type,
             row.get::<_, i64>(5)? != 0,
             row.get(6)?,
+            [row.get(7)?, row.get(8)?],
         );
     }
     let mut statement = conn.prepare(
-        "SELECT id, table_id, row_key, position, created_at, created_by, values_json FROM kition_records WHERE deleted_at IS NULL ORDER BY id",
+        "SELECT id, table_id, row_key, position, created_at, created_by, values_json, updated_at FROM kition_records WHERE deleted_at IS NULL ORDER BY id",
     )?;
     let mut rows = statement.query([])?;
     while let Some(row) = rows.next()? {
         let (key, created_by, values): (String, String, String) = (row.get(2)?, row.get(5)?, row.get(6)?);
-        record_line(&mut out, row.get(0)?, row.get(1)?, &key, row.get(3)?, row.get(4)?, &created_by, &values);
+        record_line(&mut out, row.get(0)?, row.get(1)?, &key, row.get(3)?, [row.get(4)?, row.get(7)?], &created_by, &values);
     }
     for table in &tables {
         let of = |kind: &str| format!("SELECT id FROM {kind} WHERE table_id = ?1 AND deleted_at IS NULL ORDER BY position, id");
@@ -190,10 +226,22 @@ fn projection_dump(conn: &Connection, replica: &Replica) -> Result<String> {
 }
 
 #[allow(clippy::too_many_arguments, reason = "one line of a dump, column by column")]
-fn table_line(out: &mut String, id: i64, object: &str, name: &str, title: &str, description: &str, position: i64, primary: Option<i64>, meta: &str) {
+fn table_line(
+    out: &mut String,
+    id: i64,
+    object: &str,
+    name: &str,
+    title: &str,
+    description: &str,
+    position: i64,
+    primary: Option<i64>,
+    meta: &str,
+    [created, updated]: [i64; 2],
+) {
     let _ = writeln!(
         out,
-        "table {id} object={object} name={name:?} title={title:?} description={description:?} position={position} primary={primary:?} meta={meta}"
+        "table {id} object={object} name={name:?} title={title:?} description={description:?} position={position} primary={primary:?} meta={meta} \
+         created_at={created} updated_at={updated}"
     );
 }
 
@@ -211,27 +259,46 @@ struct FieldLine<'a> {
     formula: &'a str,
     ai_prompt: &'a str,
     meta: &'a str,
+    /// created, updated
+    times: [i64; 2],
 }
 
 fn field_line(out: &mut String, f: &FieldLine<'_>) {
     let [required, unique, readonly, primary] = f.flags;
+    let [created, updated] = f.times;
     let _ = writeln!(
         out,
         "field {} object={} table={} name={:?} title={:?} type={} required={required} unique={unique} readonly={readonly} primary={primary} \
-         position={} options={} formula={:?} ai_prompt={:?} meta={}",
+         position={} options={} formula={:?} ai_prompt={:?} meta={} created_at={created} updated_at={updated}",
         f.id, f.object, f.table, f.name, f.title, f.field_type, f.position, f.options, f.formula, f.ai_prompt, f.meta
     );
 }
 
 #[allow(clippy::too_many_arguments, reason = "one line of a dump, column by column")]
-fn view_line(out: &mut String, id: i64, object: &str, table: i64, title: &str, view_type: &str, locked: bool, position: i64) {
-    let _ = writeln!(out, "view {id} object={object} table={table} title={title:?} type={view_type} locked={locked} position={position}");
+fn view_line(
+    out: &mut String,
+    id: i64,
+    object: &str,
+    table: i64,
+    title: &str,
+    view_type: &str,
+    locked: bool,
+    position: i64,
+    [created, updated]: [i64; 2],
+) {
+    let _ = writeln!(
+        out,
+        "view {id} object={object} table={table} title={title:?} type={view_type} locked={locked} position={position} created_at={created} \
+         updated_at={updated}"
+    );
 }
 
 #[allow(clippy::too_many_arguments, reason = "one line of a dump, column by column")]
-fn record_line(out: &mut String, id: i64, table: i64, key: &str, position: i64, created_at: i64, created_by: &str, values: &str) {
-    let _ =
-        writeln!(out, "record {id} table={table} key={key} position={position} created_at={created_at} created_by={created_by:?} values={values}");
+fn record_line(out: &mut String, id: i64, table: i64, key: &str, position: i64, [created, updated]: [i64; 2], created_by: &str, values: &str) {
+    let _ = writeln!(
+        out,
+        "record {id} table={table} key={key} position={position} created_at={created} updated_at={updated} created_by={created_by:?} values={values}"
+    );
 }
 
 fn link_line(out: &mut String, id: i64, object: &str, [from_table, from, field, to_table, to]: [i64; 5]) {

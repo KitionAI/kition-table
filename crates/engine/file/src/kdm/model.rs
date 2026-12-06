@@ -63,6 +63,10 @@ pub struct BaseSpec {
     pub icon: String,
     pub color: String,
     pub meta: Value,
+    /// When the document was made and last changed, Unix milliseconds: the base's
+    /// `createdAt` and `updatedAt` ([`super::times`]); left out when `None`.
+    pub created_at: Option<i64>,
+    pub updated_at: Option<i64>,
 }
 
 /// The objects [`create_table`] created, in list order.
@@ -122,6 +126,11 @@ pub fn create_base(tx: &mut Tx<'_>, spec: &BaseSpec) -> Result<ObjectId> {
         "color": spec.color.trim(),
     }));
     put_json(&mut fields, "meta", &spec.meta)?;
+    if let Some(created) = spec.created_at {
+        for (member, value) in super::times::members(BASE, created, spec.updated_at.unwrap_or(created)) {
+            fields.insert(member.to_owned(), value);
+        }
+    }
     Ok(tx.create_with_id(BASE, &crate::ids::object(), fields)?)
 }
 
@@ -726,8 +735,10 @@ pub fn create_records(
 /// Gives every object what a create gives it and a raw model create may leave out (the
 /// schema's `optional` fields of [`TABLE`], [`FIELD`] and [`RECORD`]): a table's `description`
 /// and a field's `formula` are `""` (a receipt leaves empty strings out of a created object's
-/// values), and a record without `createdAt` gets the time now and `created_by`, as
-/// [`create_records`] gives them. Writes nothing when every object has them.
+/// values), a record without `createdAt` gets the time now and `created_by`, as
+/// [`create_records`] gives them, and every object of the base, a table, a field, a view or a
+/// record without its times gets those of a create now ([`super::times::settle`]). Writes nothing
+/// when every object has them.
 pub fn settle_created(tx: &mut Tx<'_>, created_by: &str) -> Result<()> {
     for (ty, fields) in [(TABLE, &["description"][..]), (FIELD, &["formula"][..])] {
         for id in tx.objects_of_type(ty) {
@@ -746,6 +757,7 @@ pub fn settle_created(tx: &mut Tx<'_>, created_by: &str) -> Result<()> {
             }
         }
     }
+    super::times::settle(tx, kition_time::now_millis())?;
     Ok(())
 }
 

@@ -8,6 +8,7 @@ pub mod project;
 pub mod read;
 pub mod repair;
 pub mod store;
+pub mod times;
 pub mod view_refs;
 pub mod view_store;
 pub mod widgets;

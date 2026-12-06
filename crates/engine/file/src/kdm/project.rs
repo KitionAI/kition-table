@@ -69,6 +69,7 @@ use super::cells;
 use super::model::{BASE, CELL_TEXT, CHOICE, DASHBOARD, FIELD, LINK, RECORD, TABLE, VIEW, is_computed};
 use super::options::options_from_kdm;
 use super::read::{LinkData, ModelView};
+use super::times::{self, Times};
 use super::view_refs;
 use crate::computed::formula_references;
 use crate::history::{HistoryAction, HistoryWrite, insert_history};
@@ -344,6 +345,7 @@ pub(crate) fn projected_graph(conn: &Connection, replica: &Replica) -> Result<de
 struct FieldRow {
     id: i64,
     table_id: i64,
+    times: Times,
     name: String,
     title: String,
     field_type: String,
@@ -648,29 +650,30 @@ impl<'a> Projector<'a> {
         let text = |field: &str| -> Result<String> { Ok(self.replica.get(id, field)?.as_str().unwrap_or_default().to_owned()) };
         let (title, description, icon, color) = (text("title")?, text("description")?, text("icon")?, text("color")?);
         let meta = json_text(&self.replica.get(id, "meta")?);
-        let current: Option<(String, String, String, String, String, bool)> = self
+        let times = times::of(self.replica, id)?;
+        let current: Option<(String, String, String, String, String, i64, bool)> = self
             .conn
             .query_row(
-                "SELECT title, description, icon, color, meta_json, deleted_at IS NULL FROM kition_documents WHERE id = ?1",
+                "SELECT title, description, icon, color, meta_json, updated_at, deleted_at IS NULL FROM kition_documents WHERE id = ?1",
                 [&self.document_id],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?)),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?, row.get(6)?)),
             )
             .optional()?;
-        let wanted = (title.clone(), description.clone(), icon.clone(), color.clone(), meta.clone(), true);
+        let wanted = (title.clone(), description.clone(), icon.clone(), color.clone(), meta.clone(), times.updated_at, true);
         match current {
             Some(current) if current == wanted => {}
             Some(_) => {
                 self.conn.execute(
                     "UPDATE kition_documents SET title = ?1, description = ?2, icon = ?3, color = ?4, meta_json = ?5, \
                      updated_at = ?6, deleted_at = NULL WHERE id = ?7",
-                    params![title, description, icon, color, meta, self.now, self.document_id],
+                    params![title, description, icon, color, meta, times.updated_at, self.document_id],
                 )?;
             }
             None => {
                 self.conn.execute(
                     "INSERT INTO kition_documents (id, title, description, icon, color, meta_json, created_at, updated_at) \
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)",
-                    params![self.document_id, title, description, icon, color, meta, self.now],
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                    params![self.document_id, title, description, icon, color, meta, times.created_at, times.updated_at],
                 )?;
             }
         }
@@ -738,10 +741,11 @@ impl<'a> Projector<'a> {
         let mut fresh: HashSet<i64> = HashSet::new();
         for table in &data {
             let meta = json_text(&table.meta);
+            let times = times::of(self.replica, &table.id)?;
             let id = match self.table_ids.get(&table.id) {
                 Some(id) => *id,
                 None => {
-                    let id = self.revive_or_insert_table(table, &meta)?;
+                    let id = self.revive_or_insert_table(table, &meta, times)?;
                     self.table_ids.insert(table.id.clone(), id);
                     self.out.tables.insert(id);
                     self.reconcile.insert(table.id.clone());
@@ -752,10 +756,10 @@ impl<'a> Projector<'a> {
             let updated = self
                 .conn
                 .prepare_cached(
-                    "UPDATE kition_tables SET name = ?1, title = ?2, description = ?3, meta_json = ?4, updated_at = ?5 \
-                     WHERE id = ?6 AND (name != ?1 OR title != ?2 OR description != ?3 OR meta_json != ?4)",
+                    "UPDATE kition_tables SET name = ?1, title = ?2, description = ?3, meta_json = ?4, created_at = ?5, updated_at = ?6 \
+                     WHERE id = ?7 AND (name != ?1 OR title != ?2 OR description != ?3 OR meta_json != ?4 OR created_at != ?5 OR updated_at != ?6)",
                 )?
-                .execute(params![table.name, table.title, table.description, meta, self.now, id])?;
+                .execute(params![table.name, table.title, table.description, meta, times.created_at, times.updated_at, id])?;
             if updated > 0 {
                 self.out.tables.insert(id);
             }
@@ -799,25 +803,26 @@ impl<'a> Projector<'a> {
         Ok(moved)
     }
 
-    fn revive_or_insert_table(&self, table: &super::read::TableData, meta: &str) -> Result<i64> {
+    fn revive_or_insert_table(&self, table: &super::read::TableData, meta: &str, times: Times) -> Result<i64> {
         if let Some(id) = latest_row(self.conn, "kition_tables", table.id.as_str())? {
             self.conn.execute(
                 "UPDATE kition_tables SET document_id = ?1, name = ?2, title = ?3, description = ?4, \
-                 meta_json = ?5, updated_at = ?6, deleted_at = NULL WHERE id = ?7",
-                params![self.document_id, table.name, table.title, table.description, meta, self.now, id],
+                 meta_json = ?5, created_at = ?6, updated_at = ?7, deleted_at = NULL WHERE id = ?8",
+                params![self.document_id, table.name, table.title, table.description, meta, times.created_at, times.updated_at, id],
             )?;
             return Ok(id);
         }
         self.conn.execute(
             "INSERT INTO kition_tables (document_id, name, title, description, position, meta_json, created_at, updated_at, kdm_id, id) \
-             VALUES (?1, ?2, ?3, ?4, 0, ?5, ?6, ?6, ?7, ?8)",
+             VALUES (?1, ?2, ?3, ?4, 0, ?5, ?6, ?7, ?8, ?9)",
             params![
                 self.document_id,
                 table.name,
                 table.title,
                 table.description,
                 meta,
-                self.now,
+                times.created_at,
+                times.updated_at,
                 table.id.as_str(),
                 self.assigned_id(Kind::Table, &table.id)
             ],
@@ -876,7 +881,7 @@ impl<'a> Projector<'a> {
         {
             let mut statement = self.conn.prepare_cached(
                 "SELECT id, kdm_id, table_id, name, title, type, required, readonly, options_json, formula, ai_prompt, \
-                 meta_json FROM kition_fields WHERE deleted_at IS NULL AND kdm_id IS NOT NULL",
+                 meta_json, created_at, updated_at FROM kition_fields WHERE deleted_at IS NULL AND kdm_id IS NOT NULL",
             )?;
             let found = statement.query_map([], |row| {
                 Ok((
@@ -893,6 +898,7 @@ impl<'a> Projector<'a> {
                         formula: row.get(9)?,
                         ai_prompt: row.get(10)?,
                         meta_json: row.get(11)?,
+                        times: Times { created_at: row.get(12)?, updated_at: row.get(13)? },
                     },
                 ))
             })?;
@@ -993,6 +999,7 @@ impl<'a> Projector<'a> {
                     formula: String::new(),
                     ai_prompt: String::new(),
                     meta_json: String::new(),
+                    times: Times::default(),
                 },
             );
         }
@@ -1012,7 +1019,9 @@ impl<'a> Projector<'a> {
             });
             let options_json = json_text(&options);
             let meta_json = json_text(&wanted.meta);
-            let same = row.table_id == *table_id
+            let times = times::of(self.replica, field)?;
+            let same = row.times == times
+                && row.table_id == *table_id
                 && row.name == wanted.name
                 && row.title == wanted.title
                 && row.field_type == wanted.field_type
@@ -1037,7 +1046,7 @@ impl<'a> Projector<'a> {
             self.conn
                 .prepare_cached(
                     "UPDATE kition_fields SET table_id = ?1, name = ?2, title = ?3, type = ?4, required = ?5, readonly = ?6, \
-                     options_json = ?7, formula = ?8, ai_prompt = ?9, meta_json = ?10, updated_at = ?11 WHERE id = ?12",
+                     options_json = ?7, formula = ?8, ai_prompt = ?9, meta_json = ?10, created_at = ?11, updated_at = ?12 WHERE id = ?13",
                 )?
                 .execute(params![
                     table_id,
@@ -1050,7 +1059,8 @@ impl<'a> Projector<'a> {
                     wanted.formula,
                     wanted.ai_prompt,
                     meta_json,
-                    self.now,
+                    times.created_at,
+                    times.updated_at,
                     row.id
                 ])?;
             self.field_changed(*table_id, affects_values);
@@ -1137,17 +1147,17 @@ impl<'a> Projector<'a> {
     fn revive_or_insert_field(&self, field: &ObjectId, table_id: i64, wanted: &super::read::FieldData) -> Result<(i64, bool)> {
         if let Some(id) = latest_row(self.conn, "kition_fields", field.as_str())? {
             self.conn.execute(
-                "UPDATE kition_fields SET table_id = ?1, name = ?2, options_json = '', updated_at = ?3, \
-                 deleted_at = NULL WHERE id = ?4",
-                params![table_id, wanted.name, self.now, id],
+                "UPDATE kition_fields SET table_id = ?1, name = ?2, options_json = '', created_at = 0, updated_at = 0, \
+                 deleted_at = NULL WHERE id = ?3",
+                params![table_id, wanted.name, id],
             )?;
             return Ok((id, true));
         }
         // Everything but the name is written by the update that follows.
         self.conn.execute(
             "INSERT INTO kition_fields (document_id, table_id, name, title, type, position, options_json, created_at, updated_at, kdm_id, id) \
-             VALUES (?1, ?2, ?3, '', '', 0, '', ?4, ?4, ?5, ?6)",
-            params![self.document_id, table_id, wanted.name, self.now, field.as_str(), self.assigned_id(Kind::Field, field)],
+             VALUES (?1, ?2, ?3, '', '', 0, '', 0, 0, ?4, ?5)",
+            params![self.document_id, table_id, wanted.name, field.as_str(), self.assigned_id(Kind::Field, field)],
         )?;
         Ok((self.conn.last_insert_rowid(), false))
     }
@@ -1185,6 +1195,7 @@ impl<'a> Projector<'a> {
                 continue;
             };
             let primary = self.view.table(&table)?.primary_field;
+            let updated_at = times::of(self.replica, &table)?.updated_at;
             let primary_id = match primary {
                 Some(field) => self.field_ids()?.get(&field).copied(),
                 None => None,
@@ -1194,7 +1205,7 @@ impl<'a> Projector<'a> {
             if current != primary_id {
                 self.conn.execute(
                     "UPDATE kition_tables SET primary_field_id = ?1, updated_at = ?2 WHERE id = ?3",
-                    params![primary_id, self.now, table_id],
+                    params![primary_id, updated_at, table_id],
                 )?;
                 self.out.tables.insert(table_id);
                 self.primary_changed.insert(table_id);
@@ -1290,15 +1301,17 @@ impl<'a> Projector<'a> {
         for (view, table, table_id) in &targets {
             let data = read_view(self.replica, view)?;
             let config = json_text(&self.relational_config(&data.config)?);
+            let times = times::of(self.replica, view)?;
             let id = match rows.get(view) {
                 Some((id, _)) => {
                     let updated = self
                         .conn
                         .prepare_cached(
-                            "UPDATE kition_views SET table_id = ?1, title = ?2, type = ?3, locked = ?4, config_json = ?5, updated_at = ?6 \
-                             WHERE id = ?7 AND (table_id != ?1 OR title != ?2 OR type != ?3 OR locked != ?4 OR config_json != ?5)",
+                            "UPDATE kition_views SET table_id = ?1, title = ?2, type = ?3, locked = ?4, config_json = ?5, created_at = ?6, \
+                             updated_at = ?7 WHERE id = ?8 AND (table_id != ?1 OR title != ?2 OR type != ?3 OR locked != ?4 \
+                             OR config_json != ?5 OR created_at != ?6 OR updated_at != ?7)",
                         )?
-                        .execute(params![table_id, data.title, data.view_type, data.locked, config, self.now, id])?;
+                        .execute(params![table_id, data.title, data.view_type, data.locked, config, times.created_at, times.updated_at, id])?;
                     if updated > 0 {
                         self.out.views.insert(*id);
                     }
@@ -1309,15 +1322,7 @@ impl<'a> Projector<'a> {
                         Some(id) => {
                             self.conn.execute(
                                 "UPDATE kition_views SET document_id = ?1, table_id = ?2, title = ?3, type = ?4, \
-                                 locked = ?5, config_json = ?6, updated_at = ?7, deleted_at = NULL WHERE id = ?8",
-                                params![self.document_id, table_id, data.title, data.view_type, data.locked, config, self.now, id],
-                            )?;
-                            id
-                        }
-                        None => {
-                            self.conn.execute(
-                                "INSERT INTO kition_views (document_id, table_id, title, type, position, locked, config_json, created_at, updated_at, kdm_id, id) \
-                                 VALUES (?1, ?2, ?3, ?4, 0, ?5, ?6, ?7, ?7, ?8, ?9)",
+                                 locked = ?5, config_json = ?6, created_at = ?7, updated_at = ?8, deleted_at = NULL WHERE id = ?9",
                                 params![
                                     self.document_id,
                                     table_id,
@@ -1325,7 +1330,26 @@ impl<'a> Projector<'a> {
                                     data.view_type,
                                     data.locked,
                                     config,
-                                    self.now,
+                                    times.created_at,
+                                    times.updated_at,
+                                    id
+                                ],
+                            )?;
+                            id
+                        }
+                        None => {
+                            self.conn.execute(
+                                "INSERT INTO kition_views (document_id, table_id, title, type, position, locked, config_json, created_at, updated_at, kdm_id, id) \
+                                 VALUES (?1, ?2, ?3, ?4, 0, ?5, ?6, ?7, ?8, ?9, ?10)",
+                                params![
+                                    self.document_id,
+                                    table_id,
+                                    data.title,
+                                    data.view_type,
+                                    data.locked,
+                                    config,
+                                    times.created_at,
+                                    times.updated_at,
                                     view.as_str(),
                                     self.assigned_id(Kind::View, view)
                                 ],
@@ -1414,6 +1438,11 @@ impl<'a> Projector<'a> {
                 continue;
             };
             self.touched.insert(id);
+            // The record's time of change is the replica's: a write stamps it, a recompute does not.
+            let updated_at = times::of(self.replica, &record)?.updated_at;
+            self.conn
+                .prepare_cached("UPDATE kition_records SET updated_at = ?1 WHERE id = ?2 AND updated_at != ?1")?
+                .execute(params![updated_at, id])?;
             if !self.history || self.created.contains(&id) {
                 if self.history {
                     self.write_create_history(id, table_id, &record)?;
@@ -1622,7 +1651,7 @@ impl<'a> Projector<'a> {
     /// (`derive` adds the derived ones): a row written at its full size once, instead of growing
     /// from `{}`, keeps the table's pages full.
     fn revive_or_insert_record(&self, record: &ObjectId, table_id: i64, position: i64, values: &str) -> Result<i64> {
-        let created_at = self.replica.get(record, "createdAt")?.as_i64().unwrap_or(self.now);
+        let times = times::of(self.replica, record)?;
         let created_by = self.replica.get(record, "createdBy")?.as_str().unwrap_or_default().to_owned();
         let existing: Option<i64> = self
             .conn
@@ -1635,7 +1664,7 @@ impl<'a> Projector<'a> {
                     "UPDATE kition_records SET document_id = ?1, table_id = ?2, position = ?3, values_json = ?9, \
                      created_by = ?4, updated_by = ?5, created_at = ?6, updated_at = ?7, deleted_at = NULL WHERE id = ?8",
                 )?
-                .execute(params![self.document_id, table_id, position, created_by, self.actor, created_at, self.now, id, values])?;
+                .execute(params![self.document_id, table_id, position, created_by, self.actor, times.created_at, times.updated_at, id, values])?;
             return Ok(id);
         }
         self.conn
@@ -1650,8 +1679,8 @@ impl<'a> Projector<'a> {
                 position,
                 created_by,
                 self.actor,
-                created_at,
-                self.now,
+                times.created_at,
+                times.updated_at,
                 values,
                 self.assigned_id(Kind::Record, record)
             ])?;

@@ -2,6 +2,7 @@
 
 use kition_kdm::ObjectId;
 
+use crate::kdm::times::Times;
 use crate::source::Field;
 
 /// A live table.
@@ -18,6 +19,7 @@ pub struct TableRow {
     pub primary_field: Option<i64>,
     /// 1-based, following the base's list.
     pub position: i64,
+    pub times: Times,
 }
 
 /// A live field, with its options naming tables and fields by integer id (the relational form,
@@ -25,7 +27,7 @@ pub struct TableRow {
 #[derive(Debug, Clone, PartialEq)]
 pub struct FieldRow {
     pub object: ObjectId,
-    /// The field as the API reads it; its `order` is its position, its times are 0.
+    /// The field as the API reads it; its `order` is its position.
     pub field: Field,
     /// The options as compact JSON text; `{}` when unset.
     pub options_json: String,
@@ -51,6 +53,7 @@ pub struct ViewRow {
     pub locked: bool,
     /// 1-based, following the table's list.
     pub position: i64,
+    pub times: Times,
 }
 
 /// A live record.
@@ -64,6 +67,8 @@ pub struct RecordRow {
     pub position: i64,
     /// Unix milliseconds; 0 when the record has none.
     pub created_at: i64,
+    /// Unix milliseconds; its `created_at` when the record has none.
+    pub updated_at: i64,
     pub created_by: String,
     /// Its stored cells by field name, then its derived values: compact JSON text, as
     /// `values_json` held it.

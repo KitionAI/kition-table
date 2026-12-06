@@ -67,14 +67,52 @@ fn view(doc: &mut TableDocument) -> Value {
 
 /// Saves, reopens and compares; then saves the reopened file and compares once more.
 fn round_trip(doc: &mut TableDocument) -> TableDocument {
-    let before = view(doc);
+    round_trip_with(doc, |_, read| read)
+}
+
+/// [`round_trip`], each document's read passed through `ids` before the comparison.
+fn round_trip_with(doc: &mut TableDocument, ids: fn(&TableDocument, Value) -> Value) -> TableDocument {
+    let read = view(doc);
+    let before = ids(doc, read);
     let bytes = doc.saved_bytes().unwrap();
     let mut back = TableDocument::open("Tasks.ktable", &bytes).unwrap();
-    assert_eq!(view(&mut back), before, "the reopened file differs from the saved one");
+    let read = view(&mut back);
+    assert_eq!(ids(&back, read), before, "the reopened file differs from the saved one");
     let again = back.saved_bytes().unwrap();
     let mut twice = TableDocument::open("Tasks.ktable", &again).unwrap();
-    assert_eq!(view(&mut twice), before, "a second save of the reopened file differs");
+    let read = view(&mut twice);
+    assert_eq!(ids(&twice, read), before, "a second save of the reopened file differs");
     back
+}
+
+/// The read with every field's integer id (a field's `id` in a table's `fields`, and every
+/// `field_id` and `primary_field_id`) replaced by the field's tool id: the ids of a file opened
+/// again follow creation order (plan D7), so a field deleted before the save leaves no gap and
+/// the fields after it are compared by the identity they keep.
+fn field_tool_ids(doc: &TableDocument, read: Value) -> Value {
+    fn tool_id(doc: &TableDocument, id: &Value) -> Value {
+        id.as_i64().and_then(|id| doc.file().tool_id(kition_table_file::ObjectKind::Field, id)).map_or_else(|| id.clone(), Value::from)
+    }
+    fn walk(doc: &TableDocument, value: Value, in_fields: bool) -> Value {
+        match value {
+            Value::Object(map) => Value::Object(
+                map.into_iter()
+                    .map(|(key, value)| {
+                        let value = match key.as_str() {
+                            "field_id" | "primary_field_id" => tool_id(doc, &value),
+                            "id" if in_fields => tool_id(doc, &value),
+                            "fields" => walk(doc, value, true),
+                            _ => walk(doc, value, false),
+                        };
+                        (key, value)
+                    })
+                    .collect(),
+            ),
+            Value::Array(items) => Value::Array(items.into_iter().map(|item| walk(doc, item, in_fields)).collect()),
+            other => other,
+        }
+    }
+    walk(doc, read, false)
 }
 
 #[test]
@@ -98,7 +136,7 @@ fn tables_and_fields_survive_save_and_reopen() {
         edited["document"]["tables"].as_array().unwrap().iter().map(|table| table["title"].as_str().unwrap_or_default().to_owned()).collect();
     assert!(names.contains(&"Persons".to_owned()), "{names:?}");
     assert!(edited.to_string().contains("Points") && !edited.to_string().contains("Points copy"), "{edited}");
-    round_trip(&mut doc);
+    round_trip_with(&mut doc, field_tool_ids);
 }
 
 #[test]

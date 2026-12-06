@@ -148,12 +148,22 @@ async fn a_step_with_on_and_at_part_updates_exactly_that_record_and_the_receipt_
 #[tokio::test(flavor = "multi_thread")]
 async fn a_field_rename_is_reported_with_its_title_before_and_after() {
     let f = Fixture::new();
+    let was = TableDocument::open("Work.ktable", &f.bytes()).unwrap().file().get_field(2, 5).unwrap().updated_at;
     let ran = f.ok("run", json!({ "steps": [{ "command": "field.set", "on": [5], "params": { "tableId": 2, "title": "Packed" } }] })).await;
     let changed = ran["changes"]["changed"].as_array().unwrap();
     assert_eq!(changed.len(), 1, "{ran}");
+    // The rename is the field's write: it keeps when (`updatedAt`, kdm::times).
+    let now = ran["completed"][0]["result"]["result"]["updated_at"].as_i64().unwrap();
+    let time = kition_table_file::kdm::times::text;
     assert_eq!(
         (changed[0]["type"].clone(), changed[0]["edits"].clone()),
-        (json!("Field"), json!([{ "field": "title", "before": "Done", "after": "Packed" }])),
+        (
+            json!("Field"),
+            json!([
+                { "field": "title", "before": "Done", "after": "Packed" },
+                { "field": "updatedAt", "before": time(was), "after": time(now) }
+            ])
+        ),
         "{ran}"
     );
     f.shutdown().await;
