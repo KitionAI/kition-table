@@ -3,9 +3,9 @@
 //!
 //! One line per live table, field, view, record and link (by id), the order of each list, the
 //! links by source and by target, and the field dependency graph. Rows' times are the replica's
-//! (`createdAt`, `updatedAt`); actors are left out (a projection stamps the one that wrote);
-//! views' configurations are read from the replica by both and are left out too. Rows that
-//! are deleted are left out: an index keeps only their ids.
+//! (`createdAt`, `updatedAt`); actors are left out (a projection stamps the one that wrote).
+//! Each live view's configuration (fields by name and id) and column layouts follow its line.
+//! Rows that are deleted are left out: an index keeps only their ids.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -68,6 +68,11 @@ pub fn dump(index: &Index) -> String {
             row.position,
             [row.times.created_at, row.times.updated_at],
         );
+        let state = index.view_state.get(&row.id);
+        config_line(&mut out, row.id, state.map_or("{}", |state| state.config.as_str()));
+        for (field, (visible, width, position, frozen)) in state.map(|state| &state.layout).into_iter().flatten() {
+            layout_line(&mut out, row.id, *field, *visible, [*width, *position], *frozen);
+        }
     }
     for row in index.records.iter().flatten() {
         record_line(&mut out, row.id, row.table, row.key.as_str(), row.position, [row.created_at, row.updated_at], &row.created_by, &row.values);
@@ -110,6 +115,12 @@ pub fn sql_dump(replica: &Replica) -> Result<String> {
 /// comparing it with the file's own index ([`TableFile::index`]) after writes.
 pub fn file_sql_dump(file: &TableFile) -> Result<String> {
     projection_dump(file.conn(), file.replica())
+}
+
+/// What the relational projection in `conn` holds, `replica` being the replica it projects, as
+/// [`dump`] writes an index.
+pub fn connection_sql_dump(conn: &Connection, replica: &Replica) -> Result<String> {
+    projection_dump(conn, replica)
 }
 
 /// Every row of the relational record history (`kition_record_history`) of a [`TableFile`]'s
@@ -184,15 +195,19 @@ fn projection_dump(conn: &Connection, replica: &Replica) -> Result<String> {
         );
     }
     let mut statement = conn.prepare(
-        "SELECT id, kdm_id, table_id, title, type, locked, position, created_at, updated_at FROM kition_views WHERE deleted_at IS NULL ORDER BY id",
+        "SELECT id, kdm_id, table_id, title, type, locked, position, created_at, updated_at, config_json FROM kition_views \
+         WHERE deleted_at IS NULL ORDER BY id",
     )?;
     let mut rows = statement.query([])?;
+    let mut layouts =
+        conn.prepare("SELECT field_id, visible, width, position, frozen FROM kition_view_fields WHERE view_id = ?1 ORDER BY field_id")?;
     while let Some(row) = rows.next()? {
+        let id: i64 = row.get(0)?;
         let object: Option<String> = row.get(1)?;
-        let (title, view_type): (String, String) = (row.get(3)?, row.get(4)?);
+        let (title, view_type, config): (String, String, String) = (row.get(3)?, row.get(4)?, row.get(9)?);
         view_line(
             &mut out,
-            row.get(0)?,
+            id,
             object.as_deref().unwrap_or_default(),
             row.get(2)?,
             &title,
@@ -201,6 +216,11 @@ fn projection_dump(conn: &Connection, replica: &Replica) -> Result<String> {
             row.get(6)?,
             [row.get(7)?, row.get(8)?],
         );
+        config_line(&mut out, id, &config);
+        let mut fields = layouts.query([id])?;
+        while let Some(field) = fields.next()? {
+            layout_line(&mut out, id, field.get(0)?, field.get::<_, i64>(1)? != 0, [field.get(2)?, field.get(3)?], field.get::<_, i64>(4)? != 0);
+        }
     }
     let mut statement = conn.prepare(
         "SELECT id, table_id, row_key, position, created_at, created_by, values_json, updated_at FROM kition_records WHERE deleted_at IS NULL ORDER BY id",
@@ -313,6 +333,14 @@ fn record_line(out: &mut String, id: i64, table: i64, key: &str, position: i64, 
         out,
         "record {id} table={table} key={key} position={position} created_at={created} updated_at={updated} created_by={created_by:?} values={values}"
     );
+}
+
+fn config_line(out: &mut String, view: i64, config: &str) {
+    let _ = writeln!(out, "view {view} config={config}");
+}
+
+fn layout_line(out: &mut String, view: i64, field: i64, visible: bool, [width, position]: [i64; 2], frozen: bool) {
+    let _ = writeln!(out, "view {view} column {field} visible={visible} width={width} position={position} frozen={frozen}");
 }
 
 fn link_line(out: &mut String, id: i64, object: &str, [from_table, from, field, to_table, to]: [i64; 5]) {

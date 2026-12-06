@@ -154,6 +154,8 @@ impl Index {
 
     /// Puts a record row in its slot.
     pub(super) fn put_record(&mut self, row: RecordRow) {
+        self.cells.get_mut().forget(row.id);
+        self.gone_record_tables.remove(&row.id);
         let Ok(slot) = usize::try_from(row.id - 1) else {
             return;
         };
@@ -188,7 +190,10 @@ impl Index {
 
     /// Takes a record row out of its slot.
     fn take_record(&mut self, id: i64) -> Option<RecordRow> {
-        usize::try_from(id).ok().and_then(|id| id.checked_sub(1)).and_then(|at| self.records.get_mut(at)).and_then(Option::take)
+        self.cells.get_mut().forget(id);
+        let row = usize::try_from(id).ok().and_then(|id| id.checked_sub(1)).and_then(|at| self.records.get_mut(at)).and_then(Option::take)?;
+        self.gone_record_tables.insert(id, row.table);
+        Some(row)
     }
 
     /// A view configuration with its fields by name and id, as the projection holds it: a field

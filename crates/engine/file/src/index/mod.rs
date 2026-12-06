@@ -12,22 +12,31 @@
 //! relational projection's `project_changes` keeps its rows: only what the change names is
 //! touched. A [`crate::TableFile`] holds one beside its relational projection and applies every
 //! write to both; [`Index::apply_with_history`] also answers the record history the projection
-//! writes, which the session keeps ([`crate::session::Session`]). Nothing reads either in
-//! production yet: the relational projection is still the live one.
+//! writes, which the session keeps ([`crate::session::Session`]).
+//!
+//! Since stage 7 every read of a [`crate::TableFile`] is answered here ([`read`]): tables, fields,
+//! views with their configuration and column layout, records, links. The relational projection is
+//! still written beside it, and only tests compare it with the index. A table's cells are parsed
+//! from a record's JSON text when they are first read and kept, with their sort keys
+//! ([`Index::record_cells`]), until a write changes the record.
 
 mod apply;
 mod build;
+mod cells;
 mod derive;
 mod dump;
 mod ids;
 pub(crate) mod order;
+mod read;
 mod rows;
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 
 use kition_kdm::ObjectId;
 
-pub use self::dump::{dump, file_sql_dump, file_sql_history, sql_dump};
+pub use self::cells::Cell;
+pub use self::dump::{connection_sql_dump, dump, file_sql_dump, file_sql_history, sql_dump};
 pub use self::ids::IdMap;
 pub use self::rows::{FieldRow, LinkRow, RecordRow, TableRow, ViewRow};
 use crate::kdm::project::derive::Graph;
@@ -35,6 +44,9 @@ use crate::kdm::project::derive::Graph;
 /// See the module documentation.
 #[derive(Debug, Default, Clone)]
 pub struct Index {
+    /// The document id rows name (`document_id` of tables, fields, views and records): the
+    /// replica's, unless the session set its own ([`Index::set_document_id`]).
+    document_id: String,
     base: Option<ObjectId>,
     /// The base an apply keeps while it is still a Base and no other Base changed; once found,
     /// it is not forgotten when the document has no base for a while.
@@ -74,6 +86,10 @@ pub struct Index {
     view_state: HashMap<i64, ViewState>,
     /// The `(record, field)` cycles last derived, by record id: field name to cycle label.
     cycle_labels: BTreeMap<String, BTreeMap<String, String>>,
+    /// The table each deleted record was last in, by record id.
+    gone_record_tables: HashMap<i64, i64>,
+    /// Cells read so far, with their sort keys; a record's go when a write changes it.
+    cells: RefCell<cells::CellCache>,
 }
 
 /// What a view's change is noticed by: its configuration with fields by name and id
@@ -86,6 +102,16 @@ struct ViewState {
 }
 
 impl Index {
+    /// The document id the rows name.
+    pub fn document_id(&self) -> &str {
+        &self.document_id
+    }
+
+    /// Names the rows' document `document_id` (a session's own id, which may not be its KDM id).
+    pub(crate) fn set_document_id(&mut self, document_id: String) {
+        self.document_id = document_id;
+    }
+
     /// The document's base, when it has one.
     pub fn base(&self) -> Option<&ObjectId> {
         self.base.as_ref()
@@ -173,7 +199,19 @@ impl Index {
         self.links_to.get(&record).into_iter().flatten().filter_map(|id| self.links.get(id))
     }
 
+    /// The name a deleted field had when it was deleted.
+    pub fn gone_field_name(&self, id: i64) -> Option<&str> {
+        self.gone_field_names.get(&id).map(String::as_str)
+    }
+
+    /// The table a deleted record was in when it was deleted.
+    pub fn gone_record_table(&self, id: i64) -> Option<i64> {
+        self.gone_record_tables.get(&id).copied()
+    }
+
+    /// A live record, to change: the cells read of it are forgotten.
     fn record_mut(&mut self, id: i64) -> Option<&mut RecordRow> {
+        self.cells.get_mut().forget(id);
         usize::try_from(id).ok().and_then(|id| id.checked_sub(1)).and_then(|at| self.records.get_mut(at)).and_then(Option::as_mut)
     }
 }

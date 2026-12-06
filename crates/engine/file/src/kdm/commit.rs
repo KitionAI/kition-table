@@ -21,14 +21,16 @@ use std::collections::BTreeSet;
 
 use kition_kdm::{Changes, ObjectId, Origin, OriginKind, Replica, Tx, UndoScope, Version};
 use kition_time::now_millis;
-use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior};
+use rusqlite::{Connection, Transaction, TransactionBehavior};
 
 use super::model;
 use super::ops::{CreateAt, TableOp};
+use super::options::IdKind;
 use super::project::{self, TableChange};
 use super::read::ModelView;
 use super::{repair, store, times};
 use crate::file;
+use crate::index::Index;
 use crate::{Result, TableFile, TableFileError};
 
 /// How a write's catch-up with the store went.
@@ -415,13 +417,13 @@ impl TableFile {
     fn resolve_op(&self, op: &TableOp) -> Result<Resolved> {
         Ok(match op {
             TableOp::CellsSet { table_id, records } => {
-                let table = table_object(&self.conn, *table_id)?;
-                let names = field_objects_by_name(&self.conn, *table_id)?;
-                let link_fields = LinkFields::read(&self.conn, *table_id)?;
+                let table = table_object(&self.index, *table_id)?;
+                let names = field_objects_by_name(&self.index, *table_id);
+                let link_fields = LinkFields::read(&self.index, *table_id)?;
                 let mut edits = Vec::with_capacity(records.len());
                 let mut links = Vec::with_capacity(records.len());
                 for edit in records {
-                    let (cells, link_cells) = link_fields.split(&self.conn, &edit.values)?;
+                    let (cells, link_cells) = link_fields.split(&self.index, &edit.values)?;
                     edits.push((ObjectId::from_string(edit.row_key.clone()), by_field_id(&names, &cells)));
                     links.push(link_cells);
                 }
@@ -429,33 +431,33 @@ impl TableFile {
                 Resolved::Cells(table, edits, links, texts)
             }
             TableOp::RecordsCreate { table_id, at, records } => {
-                let table = table_object(&self.conn, *table_id)?;
-                let names = field_objects_by_name(&self.conn, *table_id)?;
+                let table = table_object(&self.index, *table_id)?;
+                let names = field_objects_by_name(&self.index, *table_id);
                 let at = at.as_ref().map(|at| match at {
                     CreateAt::Before(key) => model::Anchor::Before(ObjectId::from_string(key)),
                     CreateAt::After(key) => model::Anchor::After(ObjectId::from_string(key)),
                 });
-                let link_fields = LinkFields::read(&self.conn, *table_id)?;
+                let link_fields = LinkFields::read(&self.index, *table_id)?;
                 let mut rows = Vec::with_capacity(records.len());
                 let mut links = Vec::with_capacity(records.len());
                 for values in records {
-                    let (cells, link_cells) = link_fields.split(&self.conn, values)?;
+                    let (cells, link_cells) = link_fields.split(&self.index, values)?;
                     rows.push(by_field_id(&names, &cells));
                     links.push(link_cells);
                 }
                 Resolved::Create(table, at, rows, links)
             }
             TableOp::RecordsDelete { table_id, row_keys } => {
-                Resolved::Delete(table_object(&self.conn, *table_id)?, row_keys.iter().map(ObjectId::from_string).collect())
+                Resolved::Delete(table_object(&self.index, *table_id)?, row_keys.iter().map(ObjectId::from_string).collect())
             }
             TableOp::RecordsMove { table_id, row_keys, before } => Resolved::Move(
-                table_object(&self.conn, *table_id)?,
+                table_object(&self.index, *table_id)?,
                 row_keys.iter().map(ObjectId::from_string).collect(),
                 before.as_ref().map(ObjectId::from_string),
             ),
             TableOp::FieldsMove { table_id, field_ids, to_index } => Resolved::MoveFields(
-                table_object(&self.conn, *table_id)?,
-                field_ids.iter().map(|id| field_object(&self.conn, *table_id, *id)).collect::<Result<Vec<_>>>()?,
+                table_object(&self.index, *table_id)?,
+                field_ids.iter().map(|id| field_object(&self.index, *table_id, *id)).collect::<Result<Vec<_>>>()?,
                 *to_index,
             ),
         })
@@ -758,38 +760,6 @@ fn merge_changes(mut a: TableChange, b: TableChange) -> TableChange {
     a
 }
 
-/// A change naming every live table, view, and record: for when the state a reader holds may
-/// differ from the file's anywhere.
-fn everything(conn: &Connection) -> Result<TableChange> {
-    let ids = |sql: &str| -> Result<Vec<i64>> {
-        let mut statement = conn.prepare(sql)?;
-        let rows = statement.query_map([], |row| row.get(0))?.collect::<std::result::Result<Vec<i64>, _>>()?;
-        Ok(rows)
-    };
-    let tables = ids("SELECT id FROM kition_tables WHERE deleted_at IS NULL ORDER BY id")?;
-    let views = ids("SELECT id FROM kition_views WHERE deleted_at IS NULL ORDER BY id")?;
-    let mut records: Vec<(i64, String)> = live_record_keys(conn)?.into_iter().collect();
-    records.sort();
-    Ok(TableChange {
-        tables: tables.clone(),
-        schema: tables.clone(),
-        views,
-        records_upserted: records,
-        records_deleted: Vec::new(),
-        records_reordered: tables,
-        dashboards: true,
-    })
-}
-
-fn live_record_keys(conn: &Connection) -> Result<BTreeSet<(i64, String)>> {
-    let mut statement = conn.prepare(
-        "SELECT r.table_id, r.row_key FROM kition_records r JOIN kition_tables t ON t.id = r.table_id \
-         WHERE r.deleted_at IS NULL AND t.deleted_at IS NULL",
-    )?;
-    let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?.collect::<std::result::Result<BTreeSet<_>, _>>()?;
-    Ok(rows)
-}
-
 /// An op with its integer ids and field names resolved to object ids.
 enum Resolved {
     /// With the records' long texts as they read before the write.
@@ -813,11 +783,11 @@ pub(crate) type LinkCells = Vec<(ObjectId, Vec<ObjectId>)>;
 
 /// Takes the link cells out of `values` (keyed by field name); see [`LinkFields::split`].
 pub(crate) fn split_links(
-    conn: &Connection,
+    index: &Index,
     table_id: i64,
     values: &serde_json::Map<String, serde_json::Value>,
 ) -> Result<(serde_json::Map<String, serde_json::Value>, LinkCells)> {
-    LinkFields::read(conn, table_id)?.split(conn, values)
+    LinkFields::read(index, table_id).split(index, values)
 }
 
 /// A table's `link_to_record` fields (name → field object id), read once for a write of many
@@ -825,12 +795,14 @@ pub(crate) fn split_links(
 pub(crate) struct LinkFields(std::collections::HashMap<String, String>);
 
 impl LinkFields {
-    pub(crate) fn read(conn: &Connection, table_id: i64) -> Result<Self> {
-        let mut statement = conn.prepare_cached(
-            "SELECT name, kdm_id FROM kition_fields WHERE table_id = ?1 AND type = 'link_to_record' AND deleted_at IS NULL AND kdm_id IS NOT NULL",
-        )?;
-        let fields = statement.query_map([table_id], |row| Ok((row.get(0)?, row.get(1)?)))?.collect::<std::result::Result<_, _>>()?;
-        Ok(Self(fields))
+    pub(crate) fn read(index: &Index, table_id: i64) -> Self {
+        Self(
+            index
+                .fields(table_id)
+                .filter(|row| row.field.field_type == "link_to_record")
+                .map(|row| (row.field.name.clone(), row.object.to_string()))
+                .collect(),
+        )
     }
 
     /// Takes the link cells out of `values` (keyed by field name). A link field's value lists
@@ -839,7 +811,7 @@ impl LinkFields {
     /// live record, or another kind of value, is [`TableFileError::Invalid`].
     pub(crate) fn split(
         &self,
-        conn: &Connection,
+        index: &Index,
         values: &serde_json::Map<String, serde_json::Value>,
     ) -> Result<(serde_json::Map<String, serde_json::Value>, LinkCells)> {
         use serde_json::Value;
@@ -857,9 +829,9 @@ impl LinkFields {
                     Value::Object(map) => map.get("row_key").and_then(Value::as_str).map(str::to_owned),
                     Value::Number(number) => match number.as_i64() {
                         Some(id) => Some(
-                            conn.prepare_cached("SELECT row_key FROM kition_records WHERE id = ?1 AND deleted_at IS NULL")?
-                                .query_row([id], |row| row.get::<_, String>(0))
-                                .optional()?
+                            index
+                                .record(id)
+                                .map(|row| row.key.to_string())
                                 .ok_or_else(|| TableFileError::invalid(format!("{name}: no record {id} to link to")))?,
                         ),
                         None => None,
@@ -895,85 +867,57 @@ pub(crate) fn link_records(tx: &mut Tx<'_>, records: &[ObjectId], cells: &[LinkC
 }
 
 // ---------------------------------------------------------------------------
-// Integer ids and object ids.
+// Integer ids and object ids, read from the index.
 
-fn object_or_not_found(found: Option<Option<String>>) -> Result<ObjectId> {
-    match found {
-        Some(Some(id)) => Ok(ObjectId::from_string(id)),
-        _ => Err(TableFileError::NotFound),
-    }
+/// The object of a live table.
+pub(crate) fn table_object(index: &Index, table_id: i64) -> Result<ObjectId> {
+    index.table(table_id).map(|row| row.object.clone()).ok_or(TableFileError::NotFound)
 }
 
-/// The object a live table row projects.
-pub(crate) fn table_object(conn: &Connection, table_id: i64) -> Result<ObjectId> {
-    object_or_not_found(
-        conn.prepare_cached("SELECT kdm_id FROM kition_tables WHERE id = ?1 AND deleted_at IS NULL")?
-            .query_row([table_id], |row| row.get(0))
-            .optional()?,
-    )
+/// The object of a live field of the table.
+pub(crate) fn field_object(index: &Index, table_id: i64, field_id: i64) -> Result<ObjectId> {
+    index.field(field_id).filter(|row| row.field.table_id == table_id).map(|row| row.object.clone()).ok_or(TableFileError::NotFound)
 }
 
-/// The object a live field row of the table projects.
-pub(crate) fn field_object(conn: &Connection, table_id: i64, field_id: i64) -> Result<ObjectId> {
-    object_or_not_found(
-        conn.prepare_cached("SELECT kdm_id FROM kition_fields WHERE id = ?1 AND table_id = ?2 AND deleted_at IS NULL")?
-            .query_row([field_id, table_id], |row| row.get(0))
-            .optional()?,
-    )
+/// The object of a live view of the table.
+pub(crate) fn view_object(index: &Index, table_id: i64, view_id: i64) -> Result<ObjectId> {
+    index.view(view_id).filter(|row| row.table == table_id).map(|row| row.object.clone()).ok_or(TableFileError::NotFound)
 }
 
-/// The object a live view row of the table projects.
-pub(crate) fn view_object(conn: &Connection, table_id: i64, view_id: i64) -> Result<ObjectId> {
-    object_or_not_found(
-        conn.prepare_cached("SELECT kdm_id FROM kition_views WHERE id = ?1 AND table_id = ?2 AND deleted_at IS NULL")?
-            .query_row([view_id, table_id], |row| row.get(0))
-            .optional()?,
-    )
+/// The object (its row key) of a live record of the table.
+pub(crate) fn record_object(index: &Index, table_id: i64, record_id: i64) -> Result<ObjectId> {
+    index.record(record_id).filter(|row| row.table == table_id).map(|row| row.key.clone()).ok_or(TableFileError::NotFound)
 }
 
-/// The object (its row key) of a live record row of the table.
-pub(crate) fn record_object(conn: &Connection, table_id: i64, record_id: i64) -> Result<ObjectId> {
-    object_or_not_found(
-        conn.prepare_cached("SELECT row_key FROM kition_records WHERE id = ?1 AND table_id = ?2 AND deleted_at IS NULL")?
-            .query_row([record_id, table_id], |row| row.get(0))
-            .optional()?,
-    )
+/// The id of a live table.
+pub(crate) fn table_id_of(index: &Index, object: &ObjectId) -> Result<i64> {
+    index.table_ids().id(object).filter(|id| index.table(*id).is_some()).ok_or(TableFileError::NotFound)
 }
 
-fn live_id(conn: &Connection, sql: &str, key: &str) -> Result<i64> {
-    conn.prepare_cached(sql)?.query_row([key], |row| row.get(0)).optional()?.ok_or(TableFileError::NotFound)
+/// The id of a live field.
+pub(crate) fn field_id_of(index: &Index, object: &ObjectId) -> Result<i64> {
+    index.field_ids().id(object).filter(|id| index.field(*id).is_some()).ok_or(TableFileError::NotFound)
 }
 
-pub(crate) fn table_id_of(conn: &Connection, object: &ObjectId) -> Result<i64> {
-    live_id(conn, "SELECT id FROM kition_tables WHERE kdm_id = ?1 AND deleted_at IS NULL", object.as_str())
+/// The id of a live view.
+pub(crate) fn view_id_of(index: &Index, object: &ObjectId) -> Result<i64> {
+    index.view_ids().id(object).filter(|id| index.view(*id).is_some()).ok_or(TableFileError::NotFound)
 }
 
-pub(crate) fn field_id_of(conn: &Connection, object: &ObjectId) -> Result<i64> {
-    live_id(conn, "SELECT id FROM kition_fields WHERE kdm_id = ?1 AND deleted_at IS NULL", object.as_str())
-}
-
-pub(crate) fn view_id_of(conn: &Connection, object: &ObjectId) -> Result<i64> {
-    live_id(conn, "SELECT id FROM kition_views WHERE kdm_id = ?1 AND deleted_at IS NULL", object.as_str())
-}
-
-pub(crate) fn record_id_of(conn: &Connection, row_key: &str) -> Result<i64> {
-    live_id(conn, "SELECT id FROM kition_records WHERE row_key = ?1 AND deleted_at IS NULL", row_key)
+/// The id of a live record.
+pub(crate) fn record_id_of(index: &Index, row_key: &str) -> Result<i64> {
+    index.live_record_by_key(row_key).map(|row| row.id).ok_or(TableFileError::NotFound)
 }
 
 /// The table's live fields: object id by name.
-pub(crate) fn field_objects_by_name(conn: &Connection, table_id: i64) -> Result<std::collections::HashMap<String, ObjectId>> {
-    let mut statement =
-        conn.prepare_cached("SELECT name, kdm_id FROM kition_fields WHERE table_id = ?1 AND deleted_at IS NULL AND kdm_id IS NOT NULL")?;
-    let rows = statement
-        .query_map([table_id], |row| Ok((row.get::<_, String>(0)?, ObjectId::from_string(row.get::<_, String>(1)?))))?
-        .collect::<std::result::Result<_, _>>()?;
-    Ok(rows)
+pub(crate) fn field_objects_by_name(index: &Index, table_id: i64) -> std::collections::HashMap<String, ObjectId> {
+    index.fields(table_id).map(|row| (row.field.name.clone(), row.object.clone())).collect()
 }
 
-/// The object id of any table or field row, live or deleted (`None`: no such row, or one the
-/// replica never knew).
-pub(crate) fn any_object(conn: &Connection, table: &str, id: i64) -> Result<Option<ObjectId>> {
-    let found: Option<Option<String>> =
-        conn.prepare_cached(&format!("SELECT kdm_id FROM {table} WHERE id = ?1"))?.query_row([id], |row| row.get(0)).optional()?;
-    Ok(found.flatten().map(ObjectId::from_string))
+/// The object of any table or field, live or deleted (`None`: no such id).
+pub(crate) fn any_object(index: &Index, kind: IdKind, id: i64) -> Option<ObjectId> {
+    match kind {
+        IdKind::Table => index.table_ids().object(id).cloned(),
+        IdKind::Field => index.field_ids().object(id).cloned(),
+    }
 }

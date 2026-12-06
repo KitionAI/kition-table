@@ -31,6 +31,7 @@ impl Index {
         builder.structure()?;
         builder.derive()?;
         let mut index = builder.index;
+        index.document_id = replica.doc_id().to_string();
         index.kept_base.clone_from(&index.base);
         index.dashboards = Some(Index::dashboards_of(replica, index.base.as_ref())?);
         index.init_view_states(replica)?;

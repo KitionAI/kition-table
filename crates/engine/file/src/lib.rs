@@ -12,6 +12,7 @@
 pub mod assets;
 pub mod blobs;
 mod bulk;
+pub mod collate;
 mod computed;
 pub mod container;
 mod content;
