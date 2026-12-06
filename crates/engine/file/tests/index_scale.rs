@@ -51,6 +51,10 @@ fn ok<T, E: std::fmt::Display>(result: Result<T, E>) -> T {
     result.unwrap_or_else(|err| panic!("unexpected error: {err}"))
 }
 
+fn at<T, E: std::fmt::Display>(what: &str, result: Result<T, E>) -> T {
+    result.unwrap_or_else(|err| panic!("{what}: {err}"))
+}
+
 fn field_specs() -> Vec<FieldSpec> {
     (0..FIELD_COUNT)
         .map(|index| FieldSpec {
@@ -111,11 +115,11 @@ fn timed(
 ) {
     for (label, edit) in edits {
         let start = Instant::now();
-        ok(model::transact(replica, person, edit));
+        model::transact(replica, person, edit).unwrap_or_else(|err| panic!("{label}: {err}"));
         let transaction = start.elapsed();
         let changes = replica.take_changes();
         let start = Instant::now();
-        ok(index.apply_with_history(replica, &changes));
+        index.apply_with_history(replica, &changes).unwrap_or_else(|err| panic!("{label}, applied: {err}"));
         applied.push((label, transaction, start.elapsed()));
     }
 }
@@ -254,16 +258,20 @@ fn bench_size(count: usize) -> Timings {
         FieldSpec { name: "name".into(), title: "Name".into(), field_type: "text".into(), primary: true, ..FieldSpec::default() },
         FieldSpec { name: "score".into(), title: "Score".into(), field_type: "number".into(), ..FieldSpec::default() },
     ];
-    let owners_ids = ok(model::transact(&mut replica, &setup, |tx| {
-        model::create_table(tx, &base, &TableSpec { name: "Owners".into(), fields: owner_fields, ..TableSpec::default() }, None)
-    }));
+    let owners_ids = at(
+        "create Owners",
+        model::transact(&mut replica, &setup, |tx| {
+            model::create_table(tx, &base, &TableSpec { name: "Owners".into(), fields: owner_fields, ..TableSpec::default() }, None)
+        }),
+    );
     let owners_table = owners_ids.table.clone();
     let (owner_name, owner_score) = (owners_ids.fields.first().cloned(), owners_ids.fields.get(1).cloned());
     let (owner_name, owner_score) = (owner_name.unwrap_or_else(|| panic!("no name")), owner_score.unwrap_or_else(|| panic!("no score")));
     let owner_rows: Vec<Map<String, Value>> = (0..OWNERS)
         .map(|at| Map::from_iter([(owner_name.to_string(), Value::from(format!("owner {at}"))), (owner_score.to_string(), Value::from(at))]))
         .collect();
-    let owners = ok(model::transact(&mut replica, &setup, |tx| model::create_records(tx, &owners_table, None, &owner_rows, 1, "bench")));
+    let owners =
+        at("create owners", model::transact(&mut replica, &setup, |tx| model::create_records(tx, &owners_table, None, &owner_rows, 1, "bench")));
     let spec = |title: &str, field_type: &str, options: Value, formula: &str| FieldSpec {
         title: title.into(),
         field_type: field_type.into(),
@@ -271,18 +279,23 @@ fn bench_size(count: usize) -> Timings {
         formula: formula.into(),
         ..FieldSpec::default()
     };
-    let link = ok(model::transact(&mut replica, &setup, |tx| {
-        model::create_field(tx, &table, &spec("Owner", "link_to_record", json!({ "target_table": owners_table.as_str() }), ""))
-    }));
+    let link = at(
+        "create the link field",
+        model::transact(&mut replica, &setup, |tx| {
+            model::create_field(tx, &table, &spec("Owner", "link_to_record", json!({ "target_table": owners_table.as_str() }), ""))
+        }),
+    );
     for start in (0..records.len()).step_by(CREATE_CHUNK) {
         let edits: Vec<(ObjectId, Vec<ObjectId>)> = records
             .iter()
             .enumerate()
             .skip(start)
             .take(CREATE_CHUNK)
+            // The record deleted above is linked to nothing.
+            .filter(|(_, record)| **record != last)
             .filter_map(|(at, record)| Some((record.clone(), vec![owners.get(at % OWNERS)?.clone()])))
             .collect();
-        ok(model::transact(&mut replica, &setup, |tx| model::replace_links_many(tx, &link, &edits)));
+        at("link the items", model::transact(&mut replica, &setup, |tx| model::replace_links_many(tx, &link, &edits)));
     }
     let link_options = |target: &ObjectId, aggregation: Option<&str>| {
         let mut options = json!({ "link_field": link.as_str(), "target_field": target.as_str() });
@@ -291,12 +304,15 @@ fn bench_size(count: usize) -> Timings {
         }
         options
     };
-    ok(model::transact(&mut replica, &setup, |tx| {
-        model::create_field(tx, &table, &spec("Owner name", "lookup", link_options(&owner_name, None), ""))?;
-        model::create_field(tx, &table, &spec("Owner score", "rollup", link_options(&owner_score, Some("sum")), ""))?;
-        model::create_field(tx, &table, &spec("Owner count", "rollup", link_options(&owner_name, Some("count")), ""))?;
-        model::create_field(tx, &owners_table, &spec("Double", "formula", Value::Null, "{score} * 2")).map(|_| ())
-    }));
+    at(
+        "create the derived fields",
+        model::transact(&mut replica, &setup, |tx| {
+            model::create_field(tx, &table, &spec("Owner name", "lookup", link_options(&owner_name, None), ""))?;
+            model::create_field(tx, &table, &spec("Owner score", "rollup", link_options(&owner_score, Some("sum")), ""))?;
+            model::create_field(tx, &table, &spec("Owner count", "rollup", link_options(&owner_name, Some("count")), ""))?;
+            model::create_field(tx, &owners_table, &spec("Double", "formula", Value::Null, "{score} * 2")).map(|_| ())
+        }),
+    );
     replica.take_changes();
     drop(index);
     let mut index = ok(Index::build(&replica));
@@ -328,6 +344,15 @@ fn bench_size(count: usize) -> Timings {
     let write = start.elapsed();
 
     Timings { records: count, load, build, query, matched, edit, edit_build, paste, paste_build, write, written: bytes.len(), applied }
+}
+
+/// The benchmark's every step at a tiny size, in the normal test round, so it cannot rot unseen;
+/// nothing about time is checked.
+#[test]
+fn index_scale_runs_at_a_tiny_size() {
+    let t = bench_size(200);
+    assert_eq!(t.records, 200);
+    assert!(t.applied.len() >= 18, "every edit ran: {:?}", t.applied.iter().map(|(label, ..)| *label).collect::<Vec<_>>());
 }
 
 #[test]
