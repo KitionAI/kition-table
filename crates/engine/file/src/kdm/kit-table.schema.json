@@ -48,7 +48,7 @@
       "fields": {
         "name": { "kind": "string", "sample": false },
         "title": { "kind": "string" },
-        "type": { "kind": "enum", "values": ["text", "long_text", "number", "date", "datetime", "single_select", "multi_select", "checkbox", "url", "attachment", "document_link", "formula", "ai", "rating", "user", "link_to_record", "lookup", "rollup", "button", "created_time", "last_modified_time", "created_by", "last_modified_by", "auto_number"] },
+        "type": { "kind": "enum", "values": ["text", "longText", "number", "date", "datetime", "singleSelect", "multiSelect", "checkbox", "url", "attachment", "documentLink", "formula", "ai", "rating", "user", "linkToRecord", "lookup", "rollup", "button", "createdTime", "lastModifiedTime", "createdBy", "lastModifiedBy", "autoNumber"] },
         "required": { "kind": "boolean", "label": "required" },
         "readonly": { "kind": "boolean", "label": "read only" },
         "options": { "kind": "json", "optional": true },
@@ -84,7 +84,7 @@
         "type": { "kind": "enum", "values": ["grid", "kanban", "calendar", "gallery"] },
         "title": { "kind": "string" },
         "locked": { "kind": "boolean", "label": "locked" },
-        "config": { "kind": "json", "optional": true, "members": { "frozen_column_count": { "minimum": 0, "maximum": 9223372036854775807, "multipleOf": 1 } } },
+        "config": { "kind": "json", "optional": true, "members": { "frozenColumnCount": { "optional": true, "minimum": 0, "maximum": 9223372036854775807, "multipleOf": 1 }, "rowHeight": { "kind": "string", "optional": true }, "coverField": { "kind": "string", "optional": true } } },
         "filters": { "kind": "list", "of": "Filter" },
         "sorts": { "kind": "list", "of": "Sort" },
         "groups": { "kind": "list", "of": "Group" },
@@ -132,7 +132,7 @@
       "derived": { "owner": { "description": "Owning table UUID", "premiseOnly": true } },
       "fields": {
         "cells": { "kind": "map" },
-        "createdAt": { "kind": "integer", "readOnly": true, "optional": true, "display": { "kind": "time", "perSecond": 1000 } },
+        "createdAt": { "kind": "string", "readOnly": true, "optional": true },
         "createdBy": { "kind": "string", "readOnly": true, "optional": true },
         "updatedAt": { "kind": "string", "readOnly": true, "optional": true, "bookkeeping": true }
       }

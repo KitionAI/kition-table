@@ -2,8 +2,8 @@
 //! each table, field, view and record, so that a file read back answers the times it was saved
 //! with.
 //!
-//! A time is an ISO 8601 UTC string with milliseconds (`2026-12-06T10:00:00.000Z`), except a
-//! record's `createdAt`, which is still Unix milliseconds. A member that is not set is left out.
+//! A time is an ISO 8601 UTC string with milliseconds (`2026-12-06T10:00:00.000Z`, `KitModel`
+//! M29). A member that is not set is left out.
 //!
 //! `updatedAt` is when a write last changed the object itself: its own members; for a record also
 //! its cells and the texts of its long-text cells, for a field its choices, for a view its
@@ -51,9 +51,9 @@ pub fn millis(value: &Value) -> Option<i64> {
     }
 }
 
-/// `createdAt` of a new object of `ty`.
-fn created_value(ty: &str, millis: i64) -> Value {
-    if ty == RECORD { json!(millis) } else { json!(text(millis)) }
+/// `createdAt` of a new object.
+fn created_value(millis: i64) -> Value {
+    json!(text(millis))
 }
 
 /// An object's times in Unix milliseconds.
@@ -74,18 +74,18 @@ pub fn of(replica: &Replica, id: &ObjectId) -> Result<Times> {
 
 /// The members `createdAt` and `updatedAt` of a new object made at `created` and last changed at
 /// `updated` (the base a new document starts with).
-pub fn members(ty: &str, created: i64, updated: i64) -> [(&'static str, Value); 2] {
-    [(CREATED_AT, created_value(ty, created)), (UPDATED_AT, json!(text(updated)))]
+pub fn members(created: i64, updated: i64) -> [(&'static str, Value); 2] {
+    [(CREATED_AT, created_value(created)), (UPDATED_AT, json!(text(updated)))]
 }
 
 /// Gives `id` the times of a write at `now`: `createdAt` when it has none, and `updatedAt` its
 /// `createdAt` when it had none (it is new), else `now`. Writes only what differs.
 fn stamp_object(tx: &mut Tx<'_>, id: &ObjectId, now: i64) -> kition_kdm::Result<()> {
-    let ty = tx.object_type(id)?;
+    tx.object_type(id)?;
     let created = match millis(&tx.get(id, CREATED_AT)?) {
         Some(created) => created,
         None => {
-            tx.set(id, CREATED_AT, created_value(&ty, now))?;
+            tx.set(id, CREATED_AT, created_value(now))?;
             now
         }
     };

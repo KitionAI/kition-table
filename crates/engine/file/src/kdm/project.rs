@@ -1921,7 +1921,8 @@ impl<'a> Projector<'a> {
         }
         candidates.sort_by(|a, b| a.id.cmp(&b.id));
         candidates.dedup_by(|a, b| a.id == b.id);
-        let single = self.replica.get(field, "options").ok().and_then(|options| options.get("allow_multiple").cloned()) == Some(Value::Bool(false));
+        let single = self.replica.get(field, "options").ok().and_then(|options| super::words::from_stored(&options).get("allow_multiple").cloned())
+            == Some(Value::Bool(false));
         let mut seen = HashSet::new();
         let mut out = Vec::new();
         for link in candidates {

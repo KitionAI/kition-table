@@ -62,7 +62,10 @@ async fn creation_receipts_replay_with_required_defaults() {
         let created = &answer["changes"]["created"][0];
         if ty == "Record" {
             let latest = now_millis();
-            let at = created["values"]["createdAt"].as_i64();
+            // An ISO 8601 UTC time with milliseconds, as the document writes one (KitModel M29).
+            use kition_table_file::kdm::times;
+            let text = created["values"]["createdAt"].as_str();
+            let at = text.and_then(|text| times::millis(&json!(text))).filter(|at| text == Some(times::text(*at).as_str()));
             if !at.is_some_and(|at| (earliest..=latest).contains(&at)) {
                 failures.push(format!("{ty}: createdAt {at:?} is not the time of the create ({earliest}..={latest})"));
             }

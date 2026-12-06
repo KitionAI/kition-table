@@ -1,5 +1,5 @@
-//! Attachments held in the file as blobs (`kition_table_file::blobs`): storing a file's bytes, and
-//! reading a blob back.
+//! Attachments whose bytes the session holds as blobs (`kition_table_file::blobs`; a saved
+//! document carrying them is a package): storing a file's bytes, and reading a blob back.
 //!
 //! The runtime's upload route takes a multipart file and calls [`put`]; a host without HTTP
 //! (a kit's engine) calls `attachment.add` with the bytes in base64. `attachment.get`
@@ -33,8 +33,9 @@ pub struct PutRequest {
     pub data: String,
 }
 
-/// `POST /tables/{tableId}/attachments`: stores `bytes` in the file as a blob and answers the
-/// attachment value an attachment cell holds for it (`url` is `kition-blob:<sha256>`).
+/// `POST /tables/{tableId}/attachments`: stores `bytes` in the session as a blob and answers the
+/// attachment value an attachment cell takes for it (`url` is `kition-blob:<sha256>`; the
+/// document stores it as an asset reference).
 pub fn put(file: &mut TableFile, table_id: i64, bytes: &[u8], name: &str, mime: &str) -> ApiResult<Value> {
     file.get_table(table_id).map_err(|_| ApiError::not_found("Table does not exist"))?;
     if bytes.is_empty() {

@@ -14,10 +14,10 @@ fn schema_words_match_the_tables_domain() {
     for ty in ["Table", "Field"] {
         assert_eq!(schema["types"][ty]["fields"]["name"]["sample"], false);
     }
-    assert_eq!(schema["types"]["Field"]["fields"]["type"]["values"], json!(kition_table_file::FIELD_TYPES));
+    assert_eq!(schema["types"]["Field"]["fields"]["type"]["values"], json!(kition_table_file::kdm::words::stored_field_types()));
     assert_eq!(schema["types"]["View"]["fields"]["type"]["values"], json!(kition_table_file::VIEW_TYPES));
     assert_eq!(schema["types"]["Record"]["fields"]["createdAt"]["readOnly"], true);
-    assert_eq!(schema["types"]["Record"]["fields"]["createdAt"]["display"], json!({"kind":"time","perSecond":1000}));
-    assert_eq!(schema["types"]["View"]["fields"]["config"]["members"]["frozen_column_count"]["minimum"], 0);
+    assert_eq!(schema["types"]["Record"]["fields"]["createdAt"], json!({"kind":"string","readOnly":true,"optional":true}));
+    assert_eq!(schema["types"]["View"]["fields"]["config"]["members"]["frozenColumnCount"]["minimum"], 0);
     kition_kit::kdm::Schema::parse(kition_table_kit::MODEL_SCHEMA).unwrap();
 }

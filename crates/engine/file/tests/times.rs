@@ -50,14 +50,16 @@ fn a_write_stamps_what_it_changed_and_not_the_lists_around_it() {
     let (table_id, name, record_id) = tasks(&mut file);
     let table = object(&file, ObjectKind::Table, table_id);
     let record = object(&file, ObjectKind::Record, record_id);
-    // A new object's times: `updatedAt` is its `createdAt`; a record's `createdAt` is still
-    // milliseconds.
+    // A new object's times: `updatedAt` is its `createdAt`; a record's `createdAt` is an ISO 8601
+    // time too.
     for id in [&table, file.base_object().unwrap_or_else(|| panic!("no base"))] {
         let created = member(&file, id, times::CREATED_AT);
         assert!(created.as_str().is_some_and(|text| text.ends_with('Z') && times::millis(&created).is_some()), "{created}");
         assert_eq!(member(&file, id, times::UPDATED_AT), created);
     }
-    let created = member(&file, &record, times::CREATED_AT).as_i64().unwrap_or_else(|| panic!("a record's createdAt is milliseconds"));
+    let stored = member(&file, &record, times::CREATED_AT);
+    let created = times::millis(&stored).unwrap_or_else(|| panic!("a record has a createdAt: {stored}"));
+    assert_eq!(stored, json!(times::text(created)), "a record's createdAt is an ISO 8601 time");
     assert_eq!(member(&file, &record, times::UPDATED_AT), json!(times::text(created)));
     // The API answers the stored times.
     let row = ok(file.get_table(table_id));

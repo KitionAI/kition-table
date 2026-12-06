@@ -249,7 +249,7 @@ fn a_view_config_names_fields_by_id_and_never_stores_the_search() {
     assert_eq!(stored["sorts"], json!([{ "field": status, "direction": "desc" }]));
     assert_eq!(ok(here.replica().list(&object, "sorts")).len(), 1, "the sorts are Sort objects");
     assert!(register.get("sorts").is_none(), "not in the config register: {register}");
-    assert_eq!(register["cover_field"], json!(status));
+    assert_eq!(register["coverField"], json!(status));
     assert!(register.get("search_query").is_none() && register.get("cover_field_name").is_none());
     assert!(!String::from_utf8_lossy(&ok(here.replica().snapshot())).contains("secret words"), "the search is in no byte of the replica");
     // The API's sorts name the field by its integer id; the document does not.
@@ -414,7 +414,7 @@ fn widgets_added_and_edited_on_both_sides_are_both_kept_and_name_fields_by_id() 
     // The document names the field by its object id.
     let stored: Vec<Value> = c.here.replica().objects_of_type("Widget").iter().map(|id| ok(c.here.replica().get(id, "query"))).collect();
     let status = status_object(&c.here);
-    assert!(stored.iter().all(|query| query["group_by_field"] == json!(status) && query.get("group_by_field_name").is_none()), "{stored:?}");
+    assert!(stored.iter().all(|query| query["groupByField"] == json!(status) && query.get("group_by_field_name").is_none()), "{stored:?}");
 }
 
 #[test]
@@ -441,5 +441,5 @@ fn an_ai_instruction_edited_in_two_places_keeps_both() {
     // The options in the document hold no copy of it.
     let object = c.here.replica().objects_of_type("Field").into_iter().find(|id| ok(c.here.replica().get(id, "name")) == json!("brief"));
     let stored = ok(c.here.replica().get(&object.unwrap_or_else(|| panic!("no brief field")), "options"));
-    assert!(stored["ai_config"].get("prompt").is_none(), "{stored}");
+    assert!(stored["aiConfig"].get("prompt").is_none(), "{stored}");
 }

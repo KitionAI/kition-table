@@ -75,7 +75,7 @@ fn is_select(file: &TableFile, field: &ObjectId) -> bool {
     file.replica()
         .get(field, "type")
         .ok()
-        .and_then(|ty| ty.as_str().map(str::to_owned))
+        .map(|ty| kition_table_file::kdm::words::field_type_of(&ty))
         .is_some_and(|ty| ty == "single_select" || ty == "multi_select")
 }
 

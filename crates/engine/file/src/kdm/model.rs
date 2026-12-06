@@ -28,6 +28,7 @@ use serde_json::{Map, Value, json};
 
 use super::cells::{self, CellKind, Encoder, Texts};
 use super::view_refs;
+use super::words;
 use crate::json::{self, fallback};
 use crate::source::{FIELD_TYPES, FieldPatch, FieldSpec, TablePatch, TableSpec, VIEW_TYPES, ViewPatch, ViewSpec};
 use crate::{Result, TableFileError};
@@ -127,7 +128,7 @@ pub fn create_base(tx: &mut Tx<'_>, spec: &BaseSpec) -> Result<ObjectId> {
     }));
     put_json(&mut fields, "meta", &spec.meta)?;
     if let Some(created) = spec.created_at {
-        for (member, value) in super::times::members(BASE, created, spec.updated_at.unwrap_or(created)) {
+        for (member, value) in super::times::members(created, spec.updated_at.unwrap_or(created)) {
             fields.insert(member.to_owned(), value);
         }
     }
@@ -296,14 +297,14 @@ fn create_field_as(tx: &mut Tx<'_>, table: &ObjectId, spec: &FieldSpec, check_cy
     let mut values = registers(json!({
         "name": name,
         "title": title,
-        "type": field_type,
+        "type": words::stored_field_type(&field_type),
         "required": spec.required,
         "readonly": readonly,
         "formula": spec.formula.trim(),
     }));
     let (options, choices) = cells::split_choices(&object_ids_only(decode_json(&spec.options)?)?);
     let (options, instruction) = split_instruction(options);
-    put_json(&mut values, "options", &options)?;
+    put_json(&mut values, "options", &words::to_stored(&options))?;
     put_json(&mut values, "meta", &spec.meta)?;
     let field = tx.create_with_id(FIELD, &crate::ids::object(), values)?;
     let prompt = instruction.as_deref().map(str::trim).filter(|text| !text.is_empty()).unwrap_or(spec.ai_prompt.trim());
@@ -345,18 +346,19 @@ pub fn update_field(tx: &mut Tx<'_>, field: &ObjectId, patch: &FieldPatch) -> Re
 /// [`TableFileError::Invalid`]).
 pub fn update_field_known(tx: &mut Tx<'_>, field: &ObjectId, patch: &FieldPatch, texts: &Texts) -> Result<()> {
     require(tx, field, FIELD)?;
-    let old_type = string(tx, field, "type")?;
+    let old_type = field_type(tx, field)?;
     if let Some(title) = patch.title.as_deref().map(str::trim)
         && !title.is_empty()
     {
         set_if_changed(tx, field, "title", json!(title))?;
     }
-    let mut field_type = string(tx, field, "type")?;
+    let mut new_type = old_type.clone();
     if let Some(requested) = patch.field_type.as_deref().map(str::trim).filter(|requested| !requested.is_empty()) {
         check_field_type(requested)?;
-        field_type = requested.to_owned();
-        set_if_changed(tx, field, "type", json!(requested))?;
+        new_type = requested.to_owned();
+        set_if_changed(tx, field, "type", json!(words::stored_field_type(requested)))?;
     }
+    let field_type = new_type;
     if let Some(required) = patch.required {
         set_if_changed(tx, field, "required", json!(required))?;
     }
@@ -365,7 +367,7 @@ pub fn update_field_known(tx: &mut Tx<'_>, field: &ObjectId, patch: &FieldPatch,
     if let Some(options) = &patch.options {
         let (options, choices) = cells::split_choices(&object_ids_only(decode_json(options)?)?);
         let (options, instruction) = split_instruction(options);
-        set_if_changed(tx, field, "options", options)?;
+        set_if_changed(tx, field, "options", words::to_stored(&options))?;
         cells::write_choices(tx, field, &choices)?;
         if let Some(instruction) = instruction
             && patch.ai_prompt.is_none()
@@ -445,7 +447,7 @@ pub fn check_acyclic(tx: &Tx<'_>, field: &ObjectId) -> Result<()> {
         return Ok(());
     }
     let derived = |ty: &str| matches!(ty, "formula" | "lookup" | "rollup" | "link_to_record");
-    if !derived(&string(tx, field, "type")?) {
+    if !derived(&field_type(tx, field)?) {
         return Ok(());
     }
     struct Node {
@@ -465,8 +467,8 @@ pub fn check_acyclic(tx: &Tx<'_>, field: &ObjectId) -> Result<()> {
                 nodes.entry(id.clone()).or_insert(Node {
                     table: table.clone(),
                     name: string(tx, id, "name")?,
-                    ty: string(tx, id, "type")?,
-                    options: tx.get(id, "options")?,
+                    ty: field_type(tx, id)?,
+                    options: words::from_stored(&tx.get(id, "options")?),
                     formula: string(tx, id, "formula")?,
                 });
             }
@@ -715,7 +717,7 @@ pub fn create_records(
     let mut encoder = Encoder::default();
     for (index, row) in (start..).zip(rows) {
         let id = crate::ids::record();
-        let values = registers(json!({ "createdAt": now, "createdBy": created_by }));
+        let values = registers(json!({ "createdAt": super::times::text(now), "createdBy": created_by }));
         tx.create_with_id(RECORD, &id, values)?;
         tx.list_insert(table, "records", index, &id)?;
         for (key, value) in row {
@@ -751,7 +753,7 @@ pub fn settle_created(tx: &mut Tx<'_>, created_by: &str) -> Result<()> {
     }
     for id in tx.objects_of_type(RECORD) {
         if tx.get(&id, "createdAt").unwrap_or(Value::Null).is_null() {
-            tx.set(&id, "createdAt", json!(kition_time::now_millis()))?;
+            tx.set(&id, "createdAt", json!(super::times::text(kition_time::now_millis())))?;
             if tx.get(&id, "createdBy").unwrap_or(Value::Null).is_null() {
                 tx.set(&id, "createdBy", json!(created_by))?;
             }
@@ -952,9 +954,9 @@ fn replace_links_mirrored(tx: &mut Tx<'_>, field: &ObjectId, edits: &[(ObjectId,
 /// that links back to `field`'s table.
 fn symmetric_partner(tx: &Tx<'_>, field: &ObjectId) -> Result<Option<ObjectId>> {
     let option = |id: &ObjectId, key: &str| -> Result<Option<ObjectId>> {
-        Ok(tx.get(id, "options")?.get(key).and_then(Value::as_str).filter(|value| !value.is_empty()).map(ObjectId::from_string))
+        Ok(words::from_stored(&tx.get(id, "options")?).get(key).and_then(Value::as_str).filter(|value| !value.is_empty()).map(ObjectId::from_string))
     };
-    let is_link = |id: &ObjectId| -> Result<bool> { Ok(is_a(tx, id, FIELD) && string(tx, id, "type")? == "link_to_record") };
+    let is_link = |id: &ObjectId| -> Result<bool> { Ok(is_a(tx, id, FIELD) && field_type(tx, id)? == "link_to_record") };
     let declared = match option(field, "symmetric_field")? {
         Some(partner) if is_link(&partner)? => Some(partner),
         _ => {
@@ -982,7 +984,7 @@ fn symmetric_partner(tx: &Tx<'_>, field: &ObjectId) -> Result<Option<ObjectId>> 
 /// Replaces the links of one field; answers each change as `(from, to, added)`.
 fn replace_links_once(tx: &mut Tx<'_>, field: &ObjectId, edits: &[(ObjectId, Vec<ObjectId>)]) -> Result<Vec<(ObjectId, ObjectId, bool)>> {
     require(tx, field, FIELD)?;
-    if string(tx, field, "type")? != "link_to_record" {
+    if field_type(tx, field)? != "link_to_record" {
         return Err(TableFileError::invalid(format!("field {} is not link_to_record", string(tx, field, "name")?)));
     }
     let single = is_single_target(tx, field)?;
@@ -1057,7 +1059,7 @@ pub(crate) fn all_links(tx: &Tx<'_>) -> Result<Vec<LinkEnds>> {
 
 /// Whether a link field takes one target (`options.allow_multiple: false`).
 pub(crate) fn is_single_target(tx: &Tx<'_>, field: &ObjectId) -> Result<bool> {
-    Ok(tx.get(field, "options")?.get("allow_multiple") == Some(&Value::Bool(false)))
+    Ok(words::from_stored(&tx.get(field, "options")?).get("allow_multiple") == Some(&Value::Bool(false)))
 }
 
 // ---------------------------------------------------------------------------
@@ -1082,7 +1084,7 @@ pub fn upsert_dashboard(
     require(tx, base, BASE)?;
     let config = object_ids_only(decode_json(&config)?)?;
     let (config, layout) = super::widgets::split_layout(&config);
-    let config = if config.as_object().is_some_and(Map::is_empty) { Value::Null } else { config };
+    let config = if config.as_object().is_some_and(Map::is_empty) { Value::Null } else { words::to_stored(&config) };
     let dashboard = match id {
         Some(id) if tx.exists(id) => {
             require(tx, id, DASHBOARD)?;
@@ -1180,6 +1182,11 @@ pub(crate) fn string(tx: &Tx<'_>, id: &ObjectId, field: &str) -> Result<String> 
     Ok(tx.get(id, field)?.as_str().unwrap_or_default().to_owned())
 }
 
+/// A field's type in the words of commands ([`words::field_type`]).
+pub(crate) fn field_type(tx: &Tx<'_>, field: &ObjectId) -> Result<String> {
+    Ok(words::field_type_of(&tx.get(field, "type")?))
+}
+
 /// `base`, or `base_2`, `base_3`, ... : the first that is not taken.
 pub(crate) fn unique_name(base: &str, taken: &HashSet<String>) -> String {
     let mut name = base.to_owned();
@@ -1208,7 +1215,7 @@ fn names_of(tx: &Tx<'_>, ids: &[ObjectId]) -> Result<HashSet<String>> {
 fn stored_fields(tx: &Tx<'_>, table: &ObjectId) -> Result<HashMap<String, CellKind>> {
     let mut stored = HashMap::new();
     for field in Listing::read(tx, table, "fields")?.ids() {
-        let field_type = string(tx, &field, "type")?;
+        let field_type = field_type(tx, &field)?;
         if !is_computed(&field_type) {
             stored.insert(field.to_string(), CellKind::of(&field_type));
         }

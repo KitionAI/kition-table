@@ -743,7 +743,11 @@ fn repair_fixes_lists_primary_fields_and_links() {
         tx.create("Link", ends.clone())?;
         ends.insert("to".into(), json!(b.as_str()));
         tx.create("Link", ends.clone())?;
-        let record = tx.create_with_id("Record", &ObjectId::from_string("orphan-record"), object(json!({ "createdAt": 1, "createdBy": "" })))?;
+        let record = tx.create_with_id(
+            "Record",
+            &ObjectId::from_string("orphan-record"),
+            object(json!({ "createdAt": "1970-01-01T00:00:00.001Z", "createdBy": "" })),
+        )?;
         ends.insert("to".into(), json!(record.as_str()));
         tx.create("Link", ends)?;
         let field = tx.create(

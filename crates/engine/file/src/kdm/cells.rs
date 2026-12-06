@@ -15,6 +15,10 @@
 //!   merges per character: two replicas typing in one cell both keep their typing.
 //! - A field's AI prompt is its `aiPrompt` text.
 //!
+//! Two kinds of value are stored in the shape every kit stores them (`KitModel` M30, `KitLinks`
+//! LR-S1): an attachment as an asset reference ([`crate::assets::attachment_to_stored`]), and a
+//! document link (a path) as a `kdm.Link`, `{"kind": "link", "target": {"path": ...}}`.
+//!
 //! Readers ([`decode`]) answer the plain values (option names, the text); writers give plain
 //! values and [`Encoder`] stores them. The relational projection, the API and the editor only see
 //! plain values, and a field's options in the projection list its choices by name
@@ -39,6 +43,10 @@ pub enum CellKind {
     Multi,
     /// A `CellText` id (`long_text`).
     LongText,
+    /// Asset references (`attachment`).
+    Attachment,
+    /// A `kdm.Link` (`document_link`).
+    DocumentLink,
 }
 
 impl CellKind {
@@ -47,6 +55,8 @@ impl CellKind {
             "single_select" => Self::Single,
             "multi_select" => Self::Multi,
             "long_text" => Self::LongText,
+            "attachment" => Self::Attachment,
+            "document_link" => Self::DocumentLink,
             _ => Self::Plain,
         }
     }
@@ -122,14 +132,55 @@ pub fn decode(replica: &Replica, raw: &Value) -> Value {
                 _ => raw.clone(),
             }
         }
-        other => other.clone(),
+        other => plain(other),
     }
 }
 
 fn choice_name(replica: &Replica, raw: &Value) -> Value {
     match raw.as_str().map(ObjectId::from_string) {
         Some(id) if replica.object_type(&id).is_ok_and(|ty| ty == CHOICE) => replica.get(&id, "name").unwrap_or(Value::Null),
-        _ => raw.clone(),
+        _ => plain(raw),
+    }
+}
+
+/// The plain value of a stored value that names no object: the attachment value of an asset
+/// reference, the path of a `kdm.Link`, else the value itself.
+fn plain(raw: &Value) -> Value {
+    crate::assets::attachment_from_stored(raw).or_else(|| link_path(raw)).unwrap_or_else(|| raw.clone())
+}
+
+/// The kinds of a `kdm.Link` (`KitLinks` LR-S1).
+const LINK_KINDS: [&str; 4] = ["link", "embed", "card", "media"];
+
+/// The stored form of a document link cell's value: a path (a text that is not empty) as a
+/// `kdm.Link` to it; any other value as it is.
+pub fn link_to_stored(value: &Value) -> Value {
+    match value {
+        Value::String(path) if !path.is_empty() => json!({ "kind": "link", "target": { "path": path } }),
+        other => other.clone(),
+    }
+}
+
+/// What a stored `kdm.Link` names, as a document link cell reads it: its target's path, else its
+/// name or web address. `None` for a value that is no link.
+fn link_path(raw: &Value) -> Option<Value> {
+    let map = raw.as_object()?;
+    let kind = map.get("kind")?.as_str()?;
+    if !LINK_KINDS.contains(&kind) {
+        return None;
+    }
+    let target = map.get("target")?.as_object()?;
+    ["path", "name", "url"].iter().find_map(|key| target.get(*key).filter(|value| value.is_string()).cloned())
+}
+
+/// The stored form of an attachment cell's value: each attachment value that names bytes by hash
+/// as its asset reference; the others as they are.
+pub fn attachments_to_stored(value: &Value) -> Value {
+    let one = |item: &Value| crate::assets::attachment_to_stored(item).unwrap_or_else(|| item.clone());
+    match value {
+        Value::Array(items) => Value::Array(items.iter().map(one).collect()),
+        Value::Object(_) => one(value),
+        other => other.clone(),
     }
 }
 
@@ -405,6 +456,8 @@ impl Encoder {
     ) -> Result<Value> {
         match kind {
             CellKind::Plain => Ok(value.clone()),
+            CellKind::Attachment => Ok(attachments_to_stored(value)),
+            CellKind::DocumentLink => Ok(link_to_stored(value)),
             CellKind::Single => match value {
                 Value::String(name) if !name.is_empty() => Ok(json!(self.choice(tx, field, name)?.as_str())),
                 other => Ok(other.clone()),
@@ -451,7 +504,7 @@ pub(crate) fn prepare_live_texts(tx: &mut Tx<'_>, record: &ObjectId, values: &Ma
             continue;
         }
         let field = ObjectId::from_string(key);
-        if tx.get(&field, "type")? != "long_text" {
+        if super::words::field_type_of(&tx.get(&field, "type")?) != "long_text" {
             continue;
         }
         let current = tx.map_get(record, "cells", key)?;
@@ -495,7 +548,7 @@ pub fn decode_in(tx: &Tx<'_>, raw: &Value, texts: &Texts) -> Result<Value> {
     let name = |raw: &Value| -> Result<Value> {
         match raw.as_str().map(ObjectId::from_string) {
             Some(id) if is_a(tx, &id, CHOICE) => Ok(tx.get(&id, "name")?),
-            _ => Ok(raw.clone()),
+            _ => Ok(plain(raw)),
         }
     };
     match raw {
@@ -507,7 +560,7 @@ pub fn decode_in(tx: &Tx<'_>, raw: &Value, texts: &Texts) -> Result<Value> {
             }
             None => name(raw),
         },
-        other => Ok(other.clone()),
+        other => Ok(plain(other)),
     }
 }
 

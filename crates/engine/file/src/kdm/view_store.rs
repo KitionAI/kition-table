@@ -15,8 +15,8 @@
 //!   `field_layout` the map `View.layout` (field id to `{position, frozen}`): one entry per field.
 //!
 //! What stays in the `config` register changes as a unit: `row_height`, `frozen_column_count`,
-//! `cover_field`, and keys the kit does not
-//! know.
+//! `cover_field`, and keys the kit does not know, stored in lower camel case (`rowHeight`,
+//! [`super::words`]).
 //!
 //! [`store`] writes a config (a write replaces the whole config: a collection it leaves out is
 //! emptied, as before), changing only the items that differ, and [`assemble`] reads it back.
@@ -48,7 +48,7 @@ pub fn is_container_key(key: &str) -> bool {
 pub fn store(tx: &mut Tx<'_>, view: &ObjectId, config: &Value) -> Result<()> {
     let map = config.as_object().cloned().unwrap_or_default();
     let rest: Map<String, Value> = map.iter().filter(|(key, _)| !is_container_key(key)).map(|(key, value)| (key.clone(), value.clone())).collect();
-    let rest = if rest.is_empty() && !config.is_object() { Value::Null } else { Value::Object(rest) };
+    let rest = if rest.is_empty() && !config.is_object() { Value::Null } else { super::words::to_stored(&Value::Object(rest)) };
     let current = tx.get(view, "config")?;
     let unchanged = crate::json::equal(&current, &rest) || (current.is_null() && rest.as_object().is_some_and(Map::is_empty));
     if !unchanged {
@@ -205,7 +205,7 @@ fn flatten(node: &Value, parent: Option<usize>, out: &mut Vec<WantedFilter>) {
         parent,
         conjunction: if kind == "group" { text(node, "conjunction") } else { Value::Null },
         field: if kind == "condition" { text(node, "field") } else { Value::Null },
-        operator: if kind == "condition" { text(node, "operator") } else { Value::Null },
+        operator: if kind == "condition" { super::words::stored_operator(&text(node, "operator")) } else { Value::Null },
         value: if kind == "condition" { node.get("value").cloned().unwrap_or(Value::Null) } else { Value::Null },
     });
     if kind == "group" {
@@ -310,7 +310,7 @@ fn live(replica: &Replica, id: &ObjectId, field: &str) -> Vec<ObjectId> {
 /// `view`'s settings in the document's form: what [`store`] wrote (the `config` register with
 /// the collections put back under their keys). `null` for a view with neither.
 pub fn assemble(replica: &Replica, view: &ObjectId) -> Result<Value> {
-    let register = replica.get(view, "config")?;
+    let register = super::words::from_stored(&replica.get(view, "config")?);
     let mut out = register.as_object().cloned().unwrap_or_default();
     let mut any = register.is_object();
     for (key, field, _) in LISTS {

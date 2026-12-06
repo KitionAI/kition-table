@@ -193,10 +193,10 @@ impl<'a> ModelView<'a> {
 
     pub fn field(&self, id: &ObjectId) -> Result<FieldData> {
         self.expect(id, FIELD)?;
-        let field_type = self.string(id, "type")?;
+        let field_type = super::words::field_type_of(&self.replica.get(id, "type")?);
         let choices = cells::listed_choices(self.replica, id)?;
         let ai_prompt = self.replica.text(id, "aiPrompt")?;
-        let options = cells::options_with_choices(&self.replica.get(id, "options")?, &field_type, &choices);
+        let options = cells::options_with_choices(&super::words::from_stored(&self.replica.get(id, "options")?), &field_type, &choices);
         Ok(FieldData {
             id: id.clone(),
             name: self.string(id, "name")?,
@@ -352,7 +352,8 @@ impl<'a> ModelView<'a> {
             let is_single = match single.get(&link.field) {
                 Some(found) => *found,
                 None => {
-                    let found = self.replica.get(&link.field, "options")?.get("allow_multiple") == Some(&Value::Bool(false));
+                    let found =
+                        super::words::from_stored(&self.replica.get(&link.field, "options")?).get("allow_multiple") == Some(&Value::Bool(false));
                     single.insert(link.field.clone(), found);
                     found
                 }
@@ -398,7 +399,7 @@ impl<'a> ModelView<'a> {
     fn record_data(&self, id: &ObjectId, cells: Map<String, Value>) -> Result<RecordData> {
         Ok(RecordData {
             id: id.clone(),
-            created_at: self.replica.get(id, "createdAt")?.as_i64().unwrap_or_default(),
+            created_at: super::times::millis(&self.replica.get(id, "createdAt")?).unwrap_or_default(),
             created_by: self.string(id, "createdBy")?,
             cells,
         })
@@ -419,7 +420,7 @@ impl<'a> ModelView<'a> {
     fn stored_fields(&self, table: &ObjectId) -> Result<HashSet<String>> {
         let mut stored = HashSet::new();
         for field in self.live(table, "fields")? {
-            if !is_computed(&self.string(&field, "type")?) {
+            if !is_computed(&super::words::field_type_of(&self.replica.get(&field, "type")?)) {
                 stored.insert(field.to_string());
             }
         }

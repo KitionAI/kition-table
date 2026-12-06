@@ -7,7 +7,8 @@
 //! (`layout`, which changes as a unit), so two people adding or changing different widgets at once
 //! both keep their change. What stays in `Dashboard.config` (`order`, `source_table`) changes as a
 //! unit. A widget's query names its fields by object id ([`query_to_kdm`]); the dashboard's own
-//! table is `source_table`.
+//! table is `source_table`. The config, a widget's query, settings and layout are stored in lower
+//! camel case (`sourceTable`, `groupByField`, [`super::words`]).
 
 use std::collections::HashMap;
 
@@ -15,6 +16,7 @@ use kition_kdm::{ObjectId, Replica, Tx};
 use serde_json::{Map, Value, json};
 
 use super::model::{Listing, place_items};
+use super::words::{from_stored, to_stored};
 use crate::Result;
 
 /// The widget keys with registers of their own; every other key (its `id` too, as written) is in
@@ -86,10 +88,13 @@ pub fn query_from_kdm(query: &Value, name_of: &dyn Fn(&ObjectId) -> Option<Strin
 fn registers(key: &str, widget: &Value, layout: &Value) -> Map<String, Value> {
     let mut values = Map::new();
     values.insert("key".into(), json!(key));
-    for name in ["title", "type", "query"] {
+    for name in ["title", "type"] {
         if let Some(value) = widget.get(name).filter(|value| !value.is_null()) {
             values.insert(name.into(), value.clone());
         }
+    }
+    if let Some(query) = widget.get("query").filter(|value| !value.is_null()) {
+        values.insert("query".into(), to_stored(query));
     }
     let settings: Map<String, Value> = widget
         .as_object()
@@ -99,10 +104,10 @@ fn registers(key: &str, widget: &Value, layout: &Value) -> Map<String, Value> {
         .map(|(name, value)| (name.clone(), value.clone()))
         .collect();
     if !settings.is_empty() {
-        values.insert("settings".into(), Value::Object(settings));
+        values.insert("settings".into(), to_stored(&Value::Object(settings)));
     }
     if !layout.is_null() {
-        values.insert("layout".into(), layout.clone());
+        values.insert("layout".into(), to_stored(layout));
     }
     values
 }
@@ -204,7 +209,7 @@ pub fn store(tx: &mut Tx<'_>, dashboard: &ObjectId, widgets: &Map<String, Value>
 /// object id): the config with its `layout` (the widgets' places, in the list's order) and the
 /// widgets by key.
 pub fn assemble(replica: &Replica, dashboard: &ObjectId) -> Result<(Value, Map<String, Value>)> {
-    let mut config = replica.get(dashboard, "config")?;
+    let mut config = from_stored(&replica.get(dashboard, "config")?);
     let mut seen = std::collections::HashSet::new();
     let mut layout = Vec::new();
     let mut widgets = Map::new();
@@ -220,13 +225,13 @@ pub fn assemble(replica: &Replica, dashboard: &ObjectId) -> Result<(Value, Map<S
         for name in ["title", "type", "query"] {
             let value = replica.get(&id, name)?;
             if !value.is_null() {
-                widget.insert(name.into(), value);
+                widget.insert(name.into(), from_stored(&value));
             }
         }
-        if let Value::Object(settings) = replica.get(&id, "settings")? {
+        if let Value::Object(settings) = from_stored(&replica.get(&id, "settings")?) {
             widget.extend(settings);
         }
-        if let Value::Object(place) = replica.get(&id, "layout")? {
+        if let Value::Object(place) = from_stored(&replica.get(&id, "layout")?) {
             let mut item = Map::new();
             item.insert("widget_id".into(), json!(key));
             item.extend(place);

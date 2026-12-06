@@ -12,6 +12,7 @@ pub mod times;
 pub mod view_refs;
 pub mod view_store;
 pub mod widgets;
+pub mod words;
 
 use std::sync::{Arc, OnceLock};
 
