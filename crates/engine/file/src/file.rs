@@ -89,6 +89,8 @@ pub struct TableFile {
     pub(crate) index: crate::index::Index,
     /// What the index reported for the last write ([`TableFile::take_index_change`]).
     pub(crate) index_change: Option<TableChange>,
+    /// What the session holds beside the document: its record history (stage 6b).
+    pub(crate) session: crate::session::Session,
 }
 
 impl std::fmt::Debug for TableFile {
@@ -160,6 +162,7 @@ impl TableFile {
             }
         }
         let mut file = Self::attach(conn, Some(self.index.clone()))?;
+        file.session = self.session.clone();
         file.extra = self.extra.clone();
         file.read_only = self.read_only.clone();
         Ok(file)
@@ -202,9 +205,11 @@ impl TableFile {
             Some(index) => index,
             None => crate::index::Index::build(&replica)?,
         };
+        let session = crate::session::Session::new(get_meta(&conn, "document_id")?.unwrap_or_default());
         Ok(Self {
             index,
             index_change: None,
+            session,
             since: replica.version(),
             // Built by the first write that repairs: it reads every object.
             repair_index: RepairIndex::default(),
@@ -227,6 +232,12 @@ impl TableFile {
     /// The document's in-memory index, kept beside the relational projection.
     pub fn index(&self) -> &crate::index::Index {
         &self.index
+    }
+
+    /// What the session holds beside the document: the record history of this session's
+    /// writes, fed beside the relational one (`record.history` still reads that).
+    pub fn session(&self) -> &crate::session::Session {
+        &self.session
     }
 
     /// What applying the last write to the index reported (the relational projection's report

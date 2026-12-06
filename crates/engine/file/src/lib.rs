@@ -25,6 +25,7 @@ mod json;
 pub mod kdm;
 mod links;
 mod schema;
+pub mod session;
 mod source;
 mod view_config;
 
@@ -40,6 +41,7 @@ pub use kdm::commit::ReplicaImport;
 pub use kdm::ops::{CellEdit, CreateAt, TableOp};
 pub use kdm::project::TableChange;
 pub use links::LinkRef;
+pub use session::Session;
 pub use source::{
     Attachment, AttachmentSpec, FIELD_TYPES, Field, FieldPatch, FieldSpec, ObjectKind, Record, Table, TablePatch, TableSpec, VIEW_TYPES, View,
     ViewPatch, ViewSpec,

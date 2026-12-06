@@ -56,7 +56,7 @@ pub(crate) struct HistoryWrite<'a> {
     pub actor: &'a str,
 }
 
-fn parse_payload(raw: &str) -> Value {
+pub(crate) fn parse_payload(raw: &str) -> Value {
     if raw.is_empty() || raw == "null" {
         return Value::Null;
     }
@@ -100,6 +100,15 @@ impl TableFile {
         };
         Ok((entries, total))
     }
+}
+
+/// Every history row, oldest first.
+pub(crate) fn all_rows(conn: &Connection) -> Result<Vec<HistoryEntry>> {
+    let mut statement = conn.prepare(
+        "SELECT id, document_id, table_id, record_id, field_id, action, before_json, after_json, actor, created_at \
+         FROM kition_record_history ORDER BY id",
+    )?;
+    Ok(statement.query_map([], entry_from_row)?.collect::<std::result::Result<Vec<_>, _>>()?)
 }
 
 /// Inserts one history row created at `created_at`.

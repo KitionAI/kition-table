@@ -112,6 +112,13 @@ pub fn file_sql_dump(file: &TableFile) -> Result<String> {
     projection_dump(file.conn(), file.replica())
 }
 
+/// Every row of the relational record history (`kition_record_history`) of a [`TableFile`]'s
+/// session, oldest first: what the session's own history ([`crate::session::Session::history`])
+/// must equal.
+pub fn file_sql_history(file: &TableFile) -> Result<Vec<crate::HistoryEntry>> {
+    crate::history::all_rows(file.conn())
+}
+
 fn projection_dump(conn: &Connection, replica: &Replica) -> Result<String> {
     let mut out = String::new();
     let mut statement = conn.prepare(

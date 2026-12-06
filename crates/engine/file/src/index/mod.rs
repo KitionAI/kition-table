@@ -11,8 +11,9 @@
 //! [`Index::apply`] keeps it current after a write, from what the write changed, as the
 //! relational projection's `project_changes` keeps its rows: only what the change names is
 //! touched. A [`crate::TableFile`] holds one beside its relational projection and applies every
-//! write to both. Nothing reads it in production yet: the relational projection is still the live
-//! one.
+//! write to both; [`Index::apply_with_history`] also answers the record history the projection
+//! writes, which the session keeps ([`crate::session::Session`]). Nothing reads either in
+//! production yet: the relational projection is still the live one.
 
 mod apply;
 mod build;
@@ -26,7 +27,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use kition_kdm::ObjectId;
 
-pub use self::dump::{dump, file_sql_dump, sql_dump};
+pub use self::dump::{dump, file_sql_dump, file_sql_history, sql_dump};
 pub use self::ids::IdMap;
 pub use self::rows::{FieldRow, LinkRow, RecordRow, TableRow, ViewRow};
 use crate::kdm::project::derive::Graph;

@@ -13,7 +13,12 @@
 //! - Positions keep the gaps the projection's keep ([`place`]): a delete renumbers nothing, and
 //!   an insert or a move renumbers only the rows whose position must change.
 //! - Deleting a table deletes its fields, views and records; their ids stay with their objects.
-//! - Record history is not kept here (the projection writes it).
+//! - Record history: [`Index::apply_with_history`] answers the record changes the projection
+//!   writes as history rows, in its order (deletions, then each created record's stored cells,
+//!   then each stored cell that changed, by field name), for the session to keep
+//!   ([`crate::session::Session`]). Applying everything writes none, as a rebuild writes none.
+//! - A table whose own registers changed (a rename) has its record list compared with the
+//!   index's before it is reconciled: an unchanged list costs one pass over it, nothing else.
 //!
 //! [`Index::apply_all`] applies the whole replica, as the projection's `rebuild` of a file that
 //! already has rows: rows that stay keep their ids.
@@ -27,6 +32,7 @@ use serde_json::{Map, Value};
 use super::rows::{FieldRow, LinkRow, RecordRow, TableRow, ViewRow};
 use super::{Index, ViewState};
 use crate::computed::{DeriveSource, LinkTarget, formula_references};
+use crate::history::HistoryAction;
 use crate::kdm::cells;
 use crate::kdm::model::{BASE, CELL_TEXT, CHOICE, DASHBOARD, FIELD, LINK, RECORD, TABLE, VIEW, is_computed};
 use crate::kdm::options::options_from_kdm;
@@ -36,6 +42,7 @@ use crate::kdm::project::{self, TableChange, TableSchema, is_derived_type, json_
 use crate::kdm::read::{LinkData, ModelView};
 use crate::kdm::times;
 use crate::kdm::view_refs;
+use crate::session::RecordEvent;
 use crate::source::Field;
 use crate::{Result, json};
 
@@ -49,6 +56,19 @@ impl Index {
         let plan = apply.classify(changed.objects())?;
         apply.run(plan)?;
         Ok(apply.out.finish())
+    }
+
+    /// [`Index::apply`], also answering the record changes the relational projection writes as
+    /// its record history for the same changes, in the same order (see the module
+    /// documentation).
+    pub fn apply_with_history(&mut self, replica: &Replica, changed: &Changes) -> Result<(TableChange, Vec<RecordEvent>)> {
+        let mut apply = Apply::new(self, replica, false);
+        apply.changes = Some(changed);
+        apply.history = Some(Vec::new());
+        let plan = apply.classify(changed.objects())?;
+        apply.run(plan)?;
+        let events = apply.history.take().unwrap_or_default();
+        Ok((apply.out.finish(), events))
     }
 
     /// Applies the whole replica: afterwards the index holds what applying every change from an
@@ -143,6 +163,27 @@ impl Index {
         if let Some(entry) = self.records.get_mut(slot) {
             *entry = Some(row);
         }
+    }
+
+    /// Whether `listed` (a table's list of records as the replica holds it) is the table's list of
+    /// live records in the index, in order, with positions that already increase from 1: then
+    /// reconciling the table's records keeps every row as it is.
+    fn lists_records(&self, table: i64, listed: &[ObjectId]) -> bool {
+        let ids: &[i64] = self.table_records.get(&table).map_or(&[], Vec::as_slice);
+        if ids.len() != listed.len() {
+            return false;
+        }
+        let mut previous = 0;
+        for (id, key) in ids.iter().zip(listed) {
+            let Some(row) = self.record(*id) else {
+                return false;
+            };
+            if row.table != table || row.key != *key || row.position <= previous {
+                return false;
+            }
+            previous = row.position;
+        }
+        true
     }
 
     /// Takes a record row out of its slot.
@@ -252,22 +293,27 @@ impl Index {
         self.table_views = sorted(views);
     }
 
-    /// Re-sorts the record lists of `tables` by position.
-    fn sort_records(&mut self, tables: &BTreeSet<i64>) {
-        if tables.is_empty() {
-            return;
-        }
-        let mut lists: HashMap<i64, Vec<(i64, i64)>> = tables.iter().map(|table| (*table, Vec::new())).collect();
-        for row in self.records.iter().flatten() {
-            if let Some(list) = lists.get_mut(&row.table) {
-                list.push((row.position, row.id));
-            }
-        }
-        for (table, ids) in sorted(lists) {
-            if ids.is_empty() {
+    /// Re-sorts the record lists of `tables` by position. A table's records are those of its
+    /// list before and those `added` (records an apply put in a table, created, revived or moved),
+    /// which are all a table can have gained: only the tables named are read.
+    fn sort_records(&mut self, tables: &BTreeSet<i64>, added: &HashSet<i64>) {
+        for table in tables {
+            let table = *table;
+            let fresh: HashSet<i64> = added.iter().copied().filter(|id| self.record(*id).is_some_and(|row| row.table == table)).collect();
+            let mut rows: Vec<(i64, i64)> = self
+                .table_records
+                .get(&table)
+                .into_iter()
+                .flatten()
+                .filter(|id| !fresh.contains(*id))
+                .chain(&fresh)
+                .filter_map(|id| self.record(*id).filter(|row| row.table == table).map(|row| (row.position, row.id)))
+                .collect();
+            rows.sort_unstable();
+            if rows.is_empty() {
                 self.table_records.remove(&table);
             } else {
-                self.table_records.insert(table, ids);
+                self.table_records.insert(table, rows.into_iter().map(|(_, id)| id).collect());
             }
         }
     }
@@ -403,6 +449,8 @@ struct Apply<'a> {
     record_lists: BTreeSet<i64>,
     /// Whether no live table has a derived field, once known.
     underived: Option<bool>,
+    /// The record changes the projection writes as history, when asked for.
+    history: Option<Vec<RecordEvent>>,
 }
 
 impl<'a> Apply<'a> {
@@ -429,6 +477,7 @@ impl<'a> Apply<'a> {
             created: HashSet::new(),
             record_lists: BTreeSet::new(),
             underived: None,
+            history: None,
         }
     }
 
@@ -554,7 +603,7 @@ impl<'a> Apply<'a> {
         self.apply_records(&mut plan)?;
         self.apply_links(&plan)?;
         let lists = std::mem::take(&mut self.record_lists);
-        self.index.sort_records(&lists);
+        self.index.sort_records(&lists, &self.created);
         self.derive()
     }
 
@@ -1143,6 +1192,11 @@ impl<'a> Apply<'a> {
                 row.updated_at = updated_at;
             }
             if self.full || self.created.contains(&id) {
+                if !self.full && self.history.is_some() {
+                    let schema = self.schema(table_id);
+                    let cells = project::stored_values(self.replica, &schema, &record)?;
+                    self.log(table_id, id, None, HistoryAction::Create, Value::Null, Value::Object(cells));
+                }
                 self.seed(id, Seed::All);
                 continue;
             }
@@ -1150,9 +1204,13 @@ impl<'a> Apply<'a> {
             let cells = project::stored_values(self.replica, &schema, &record)?;
             let before = json::object(&self.index.record(id).map(|row| row.values.clone()).unwrap_or_default());
             let mut changed = HashSet::new();
-            for (name, _) in &schema.stored_by_name {
-                if !json::equal(before.get(name).unwrap_or(&Value::Null), cells.get(name).unwrap_or(&Value::Null)) {
+            for (name, field_id) in &schema.stored_by_name {
+                let (old, new) = (before.get(name).unwrap_or(&Value::Null), cells.get(name).unwrap_or(&Value::Null));
+                if !json::equal(old, new) {
                     changed.insert(name.clone());
+                    if self.history.is_some() {
+                        self.log(table_id, id, Some(*field_id), HistoryAction::Update, old.clone(), new.clone());
+                    }
                 }
             }
             if changed.is_empty() {
@@ -1167,12 +1225,25 @@ impl<'a> Apply<'a> {
         Ok(())
     }
 
+    /// Notes one record change for the history, when asked for.
+    fn log(&mut self, table_id: i64, record_id: i64, field_id: Option<i64>, action: HistoryAction, before: Value, after: Value) {
+        if let Some(history) = self.history.as_mut() {
+            history.push(RecordEvent { table_id, record_id, field_id, action, before, after });
+        }
+    }
+
     /// Inserts, revives and deletes a table's record rows to match its list, and positions them.
     fn reconcile_records(&mut self, table: &ObjectId, plan: &mut Plan) -> Result<()> {
         let Some(table_id) = self.index.live_table(table) else {
             return Ok(());
         };
-        let listed = live(self.replica, table, "records")?;
+        let listed = self.replica.list(table, "records")?;
+        // A table changed otherwise (its name, its fields) lists the records it had: nothing to do.
+        if !plan.full && self.index.lists_records(table_id, &listed) {
+            return Ok(());
+        }
+        let mut seen = HashSet::new();
+        let listed: Vec<ObjectId> = listed.into_iter().filter(|item| self.replica.exists(item) && seen.insert(item.clone())).collect();
         let mut existing: HashMap<ObjectId, (i64, i64)> = HashMap::new();
         for id in self.index.table_records.get(&table_id).into_iter().flatten() {
             if let Some(row) = self.index.record(*id).filter(|row| row.table == table_id) {
@@ -1244,7 +1315,11 @@ impl<'a> Apply<'a> {
                 self.seed(record, Seed::Link(link));
             }
         }
-        self.index.take_record(id);
+        if let Some(row) = self.index.take_record(id)
+            && self.history.is_some()
+        {
+            self.log(table_id, id, None, HistoryAction::Delete, Value::Object(json::object(&row.values)), Value::Null);
+        }
         let doomed: Vec<i64> = self.index.links.values().filter(|link| link.from == id || link.to == id).map(|link| link.id).collect();
         for link in doomed {
             self.index.remove_link(link);

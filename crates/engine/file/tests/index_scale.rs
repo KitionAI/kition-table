@@ -12,6 +12,14 @@
 //! renamed, a column widened). "write" is the replica's content (`Replica::content_snapshot`,
 //! what `content.json` holds), not the `.ktable` ZIP.
 //!
+//! Since stage 6b the apply is `Index::apply_with_history` (what a `TableFile` runs: the index and
+//! the record history it answers), and record and link edits are measured too: a record created
+//! at the end and before the first, deleted and moved; then, with an Owners table of 100 records
+//! every item links to (a lookup of the owner's name, a sum and a count of their scores, a formula
+//! of Owners), a link changed, an owner's score and name changed (each owner is read by 1% of the
+//! items: a derived recompute of that many records), an item's cell and a 1,000-cell paste in a
+//! table with derived fields, an owner deleted, and a record created.
+//!
 //! Run in release (debug is much slower and not representative):
 //!
 //! ```sh
@@ -24,16 +32,20 @@
 
 use std::time::{Duration, Instant};
 
-use kition_kdm::{ActorId, DocId, ObjectId, Origin, Replica};
+use kition_kdm::{ActorId, DocId, ObjectId, Origin, Replica, Tx};
 use kition_table_file::index::Index;
 use kition_table_file::kdm::model::{self, BaseSpec};
 use kition_table_file::kdm::schema;
 use kition_table_file::{FieldPatch, FieldSpec, TablePatch, TableSpec, ViewPatch, ViewSpec};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 const FIELD_COUNT: usize = 10;
 const CREATE_CHUNK: usize = 1_000;
 const PASTE_CELLS: usize = 1_000;
+/// Records of the Owners table every item links to.
+const OWNERS: usize = 100;
+
+type Edit<'e> = Box<dyn FnOnce(&mut Tx<'_>) -> kition_table_file::Result<()> + 'e>;
 
 fn ok<T, E: std::fmt::Display>(result: Result<T, E>) -> T {
     result.unwrap_or_else(|err| panic!("unexpected error: {err}"))
@@ -71,8 +83,8 @@ fn row(fields: &[ObjectId], seed: usize) -> Map<String, Value> {
 }
 
 /// A document of one table with [`FIELD_COUNT`] fields and `count` records, created in chunks
-/// under a `system` origin; answers it, the table, its fields and its records.
-fn build(count: usize) -> (Replica, ObjectId, Vec<ObjectId>, Vec<ObjectId>) {
+/// under a `system` origin; answers it, the table, its fields and its records, and the base.
+fn build(count: usize) -> (Replica, ObjectId, Vec<ObjectId>, Vec<ObjectId>, ObjectId) {
     let mut replica = ok(Replica::create(schema(), DocId::new(), ok(ActorId::from_u64(1))));
     let setup = Origin::system("bench-setup");
     let base = ok(model::transact(&mut replica, &setup, |tx| model::create_base(tx, &BaseSpec { title: "Bench".into(), ..BaseSpec::default() })));
@@ -85,7 +97,27 @@ fn build(count: usize) -> (Replica, ObjectId, Vec<ObjectId>, Vec<ObjectId>) {
         let rows: Vec<Map<String, Value>> = (0..chunk).map(|index| row(&ids.fields, records.len() + index)).collect();
         records.extend(ok(model::transact(&mut replica, &setup, |tx| model::create_records(tx, &ids.table, None, &rows, 1, "bench"))));
     }
-    (replica, ids.table, ids.fields, records)
+    (replica, ids.table, ids.fields, records, base)
+}
+
+/// Runs each edit as one transaction of `person` and applies it to `index`, as a `TableFile`
+/// does; adds each one's times to `applied`.
+fn timed(
+    replica: &mut Replica,
+    index: &mut Index,
+    person: &Origin,
+    edits: Vec<(&'static str, Edit<'_>)>,
+    applied: &mut Vec<(&'static str, Duration, Duration)>,
+) {
+    for (label, edit) in edits {
+        let start = Instant::now();
+        ok(model::transact(replica, person, edit));
+        let transaction = start.elapsed();
+        let changes = replica.take_changes();
+        let start = Instant::now();
+        ok(index.apply_with_history(replica, &changes));
+        applied.push((label, transaction, start.elapsed()));
+    }
 }
 
 #[derive(Debug, Default)]
@@ -113,7 +145,7 @@ fn text<'a>(values: &'a Map<String, Value>, name: &str) -> &'a str {
 }
 
 fn bench_size(count: usize) -> Timings {
-    let (replica, table, fields, records) = build(count);
+    let (replica, table, fields, records, base) = build(count);
     let content = ok(replica.content_snapshot());
     drop(replica);
 
@@ -181,7 +213,6 @@ fn bench_size(count: usize) -> Timings {
     ok(index.apply(&replica, &changes));
     let pasted: Vec<(ObjectId, Map<String, Value>)> =
         records.iter().skip(PASTE_CELLS).take(PASTE_CELLS).map(|record| (record.clone(), cell(&field_1, "pasted again"))).collect();
-    type Edit<'e> = Box<dyn FnOnce(&mut kition_kdm::Tx<'_>) -> kition_table_file::Result<()> + 'e>;
     let edits: Vec<(&'static str, Edit<'_>)> = vec![
         ("one cell", Box::new(|tx| model::set_cells(tx, &table, &first, &cell(&field_0, "edited again")))),
         ("1,000-cell paste", Box::new(|tx| model::set_cells_many(tx, &table, &pasted))),
@@ -200,15 +231,95 @@ fn bench_size(count: usize) -> Timings {
         ("column widened", Box::new(|tx| model::set_view_width(tx, &view, &field_0, 320))),
     ];
     let mut applied = Vec::new();
-    for (label, edit) in edits {
-        let start = Instant::now();
-        ok(model::transact(&mut replica, &person, edit));
-        let transaction = start.elapsed();
-        let changes = replica.take_changes();
-        let start = Instant::now();
-        ok(index.apply(&replica, &changes));
-        applied.push((label, transaction, start.elapsed()));
+    timed(&mut replica, &mut index, &person, edits, &mut applied);
+
+    // Record edits.
+    let last = records.last().cloned().unwrap_or_else(|| panic!("no records"));
+    let middle = records.get(count / 2).cloned().unwrap_or_else(|| panic!("no middle record"));
+    let fresh = [row(&fields, count)];
+    let first_again = [row(&fields, count + 1)];
+    let before_first = model::Anchor::Before(first.clone());
+    let edits: Vec<(&'static str, Edit<'_>)> = vec![
+        ("record created", Box::new(|tx| model::create_records(tx, &table, None, &fresh, 2, "bench").map(|_| ()))),
+        ("record created first", Box::new(|tx| model::create_records(tx, &table, Some(&before_first), &first_again, 2, "bench").map(|_| ()))),
+        ("record deleted", Box::new(|tx| model::delete_records(tx, &table, std::slice::from_ref(&last)).map(|_| ()))),
+        ("record moved", Box::new(|tx| model::move_records(tx, &table, std::slice::from_ref(&middle), Some(&first)))),
+    ];
+    timed(&mut replica, &mut index, &person, edits, &mut applied);
+
+    // Derived values: Owners, every item linked to one of them, a lookup, a sum, a count and a
+    // formula; set up untimed, then the index is built again.
+    let setup = Origin::system("bench-setup");
+    let owner_fields = vec![
+        FieldSpec { name: "name".into(), title: "Name".into(), field_type: "text".into(), primary: true, ..FieldSpec::default() },
+        FieldSpec { name: "score".into(), title: "Score".into(), field_type: "number".into(), ..FieldSpec::default() },
+    ];
+    let owners_ids = ok(model::transact(&mut replica, &setup, |tx| {
+        model::create_table(tx, &base, &TableSpec { name: "Owners".into(), fields: owner_fields, ..TableSpec::default() }, None)
+    }));
+    let owners_table = owners_ids.table.clone();
+    let (owner_name, owner_score) = (owners_ids.fields.first().cloned(), owners_ids.fields.get(1).cloned());
+    let (owner_name, owner_score) = (owner_name.unwrap_or_else(|| panic!("no name")), owner_score.unwrap_or_else(|| panic!("no score")));
+    let owner_rows: Vec<Map<String, Value>> = (0..OWNERS)
+        .map(|at| Map::from_iter([(owner_name.to_string(), Value::from(format!("owner {at}"))), (owner_score.to_string(), Value::from(at))]))
+        .collect();
+    let owners = ok(model::transact(&mut replica, &setup, |tx| model::create_records(tx, &owners_table, None, &owner_rows, 1, "bench")));
+    let spec = |title: &str, field_type: &str, options: Value, formula: &str| FieldSpec {
+        title: title.into(),
+        field_type: field_type.into(),
+        options,
+        formula: formula.into(),
+        ..FieldSpec::default()
+    };
+    let link = ok(model::transact(&mut replica, &setup, |tx| {
+        model::create_field(tx, &table, &spec("Owner", "link_to_record", json!({ "target_table": owners_table.as_str() }), ""))
+    }));
+    for start in (0..records.len()).step_by(CREATE_CHUNK) {
+        let edits: Vec<(ObjectId, Vec<ObjectId>)> = records
+            .iter()
+            .enumerate()
+            .skip(start)
+            .take(CREATE_CHUNK)
+            .filter_map(|(at, record)| Some((record.clone(), vec![owners.get(at % OWNERS)?.clone()])))
+            .collect();
+        ok(model::transact(&mut replica, &setup, |tx| model::replace_links_many(tx, &link, &edits)));
     }
+    let link_options = |target: &ObjectId, aggregation: Option<&str>| {
+        let mut options = json!({ "link_field": link.as_str(), "target_field": target.as_str() });
+        if let (Some(aggregation), Some(map)) = (aggregation, options.as_object_mut()) {
+            map.insert("aggregation".into(), Value::from(aggregation));
+        }
+        options
+    };
+    ok(model::transact(&mut replica, &setup, |tx| {
+        model::create_field(tx, &table, &spec("Owner name", "lookup", link_options(&owner_name, None), ""))?;
+        model::create_field(tx, &table, &spec("Owner score", "rollup", link_options(&owner_score, Some("sum")), ""))?;
+        model::create_field(tx, &table, &spec("Owner count", "rollup", link_options(&owner_name, Some("count")), ""))?;
+        model::create_field(tx, &owners_table, &spec("Double", "formula", Value::Null, "{score} * 2")).map(|_| ())
+    }));
+    replica.take_changes();
+    drop(index);
+    let mut index = ok(Index::build(&replica));
+
+    let owner = |at: usize| owners.get(at).cloned().unwrap_or_else(|| panic!("no owner {at}"));
+    let (owner_0, owner_1, owner_2) = (owner(0), owner(1), owner(2));
+    let fifth = records.get(5).cloned().unwrap_or_else(|| panic!("no fifth record"));
+    let pasted_derived: Vec<(ObjectId, Map<String, Value>)> =
+        records.iter().skip(2 * PASTE_CELLS).take(PASTE_CELLS).map(|record| (record.clone(), cell(&field_1, "pasted, derived"))).collect();
+    let derived_row = [row(&fields, count + 2)];
+    let edits: Vec<(&'static str, Edit<'_>)> = vec![
+        ("link changed", Box::new(|tx| model::replace_links(tx, &fifth, &link, std::slice::from_ref(&owner_1)))),
+        (
+            "owner score (derived)",
+            Box::new(|tx| model::set_cells(tx, &owners_table, &owner_0, &Map::from_iter([(owner_score.to_string(), Value::from(1_000))]))),
+        ),
+        ("owner renamed (derived)", Box::new(|tx| model::set_cells(tx, &owners_table, &owner_0, &cell(&owner_name, "renamed owner")))),
+        ("one cell, derived table", Box::new(|tx| model::set_cells(tx, &table, &first, &cell(&field_0, "edited, derived")))),
+        ("1,000-cell paste, derived", Box::new(|tx| model::set_cells_many(tx, &table, &pasted_derived))),
+        ("owner deleted (derived)", Box::new(|tx| model::delete_records(tx, &owners_table, std::slice::from_ref(&owner_2)).map(|_| ()))),
+        ("record created, derived", Box::new(|tx| model::create_records(tx, &table, None, &derived_row, 2, "bench").map(|_| ()))),
+    ];
+    timed(&mut replica, &mut index, &person, edits, &mut applied);
     drop(index);
 
     // Write: the document's content (`content.json`), not in a container.
@@ -253,12 +364,14 @@ fn index_scale() {
     println!();
     println!("(\"+ build\": a full Index::build after the transaction. \"write content\": Replica::content_snapshot.)");
     println!();
-    println!("{:>8} | {:>17} | {:>11} | {:>11}", "records", "edit", "tx", "Index::apply");
+    println!("{:>8} | {:>26} | {:>11} | {:>11}", "records", "edit", "tx", "apply");
     for t in &rows {
         for (label, transaction, apply) in &t.applied {
-            println!("{:>8} | {:>17} | {:>11.2?} | {:>11.2?}", t.records, label, transaction, apply);
+            println!("{:>8} | {:>26} | {:>11.2?} | {:>11.2?}", t.records, label, transaction, apply);
         }
     }
+    println!();
+    println!("(\"apply\": Index::apply_with_history. \"derived\": each owner is read by 1% of the items.)");
     println!();
 
     // The plan's gates (section 4), native; the page is 2-3 times slower.
@@ -269,7 +382,7 @@ fn index_scale() {
                 gate("edit at 10k (tx + build)", t.edit + t.edit_build, Duration::from_millis(16), "Index::apply must be incremental");
                 gate("1,000-cell paste at 10k (tx + build)", t.paste + t.paste_build, Duration::from_millis(100), "Index::apply must be incremental");
                 for (label, transaction, apply) in &t.applied {
-                    let limit = if *label == "1,000-cell paste" { Duration::from_millis(100) } else { Duration::from_millis(16) };
+                    let limit = if label.contains("paste") { Duration::from_millis(100) } else { Duration::from_millis(16) };
                     gate(&format!("{label} at 10k (tx + apply)"), *transaction + *apply, limit, "Index::apply must touch less");
                 }
             }

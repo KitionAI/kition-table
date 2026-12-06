@@ -1,17 +1,26 @@
-//! `Index::apply` against the relational projection (plan 2026-12-06-table-no-sqlite, stage 6a).
+//! `Index::apply` against the relational projection (plan 2026-12-06-table-no-sqlite, stages 6a
+//! and 6b).
 //!
 //! A `TableFile` applies every write to its relational projection and to its index. After each
 //! write the change the index reports must be the projection's, and the index must hold exactly
 //! what the projection holds (`index::dump` against `index::file_sql_dump`, line for line): ids,
 //! rows, positions, record values (derived ones included), links and the field dependency graph.
 //! Tables, fields and views are created, renamed, moved and deleted, undone and redone, and taken
-//! in from a peer; a deleted object gets its id back when an undo restores it (plan D7).
+//! in from a peer; a deleted object gets its id back when an undo restores it (plan D7). Records
+//! and links are edited (cells of every field type derivation reads, multi- and single-target
+//! links, a pasted block, records created, moved, copied, deleted and restored, a record others
+//! link to deleted and the delete undone), locally and by a peer. After each write the session's
+//! record history must also be the relational one, entry for entry, and answer `record.history`
+//! for every record as the relational table does.
+
+use std::collections::BTreeSet;
 
 use kition_kdm::testing::Rng;
 use kition_kdm::{ObjectId, Origin, Version};
 use kition_table_file::index;
 use kition_table_file::{
-    CellEdit, CreateOptions, FieldPatch, FieldSpec, TableFile, TableFileError, TableOp, TablePatch, TableSpec, ViewFieldPatch, ViewPatch, ViewSpec,
+    CellEdit, CreateAt, CreateOptions, Field, FieldPatch, FieldSpec, TableFile, TableFileError, TableOp, TablePatch, TableSpec, ViewFieldPatch,
+    ViewPatch, ViewSpec,
 };
 use serde_json::{Map, Value, json};
 
@@ -63,6 +72,34 @@ fn agrees(file: &TableFile, context: &str) {
             projected.lines().nth(mismatch),
         );
     }
+    histories_agree(file, context);
+}
+
+/// The session's record history is the relational one: every entry in order, and what
+/// `record.history` reads for each record, whole and in pages.
+fn histories_agree(file: &TableFile, context: &str) {
+    let relational = ok(index::file_sql_history(file));
+    let session = file.session().history();
+    if session != relational {
+        let at = session.iter().zip(&relational).position(|(a, b)| a != b).unwrap_or(session.len().min(relational.len()));
+        panic!(
+            "{context}: the session's record history differs from the relational one at entry {at} ({} and {} entries)\n session: {:?}\n     sql: {:?}",
+            session.len(),
+            relational.len(),
+            session.get(at),
+            relational.get(at),
+        );
+    }
+    let records: BTreeSet<(i64, i64)> = relational.iter().map(|entry| (entry.table_id, entry.record_id)).collect();
+    for (table, record) in records {
+        for (limit, offset) in [(0, 0), (2, 1)] {
+            assert_eq!(
+                ok(file.session().record_history(table, record, limit, offset)),
+                ok(file.list_record_history(table, record, limit, offset)),
+                "{context}: record {record} of table {table}, limit {limit}, offset {offset}"
+            );
+        }
+    }
 }
 
 /// After a write: the index reported the projection's change, and holds what it holds.
@@ -88,6 +125,20 @@ fn attempt<T>(file: &mut TableFile, context: &str, write: impl FnOnce(&mut Table
             None
         }
     }
+}
+
+/// A write that may be refused or may write nothing (a link removal naming no link, a copy of no
+/// records): what it reported and what the index reported are the same either way.
+fn attempt_quiet<T>(file: &mut TableFile, context: &str, write: impl FnOnce(&mut TableFile) -> kition_table_file::Result<T>) {
+    let written = write(file).is_ok();
+    let projected = file.take_last_change();
+    let indexed = file.take_index_change();
+    if written {
+        assert_eq!(indexed, projected, "{context}: the index reported another change than the projection");
+    } else {
+        assert_eq!(indexed, None, "{context}: a refused write reached the index");
+    }
+    agrees(file, context);
 }
 
 fn undo(file: &mut TableFile, context: &str) -> bool {
@@ -305,6 +356,13 @@ fn import(into: &mut TableFile, from: &TableFile, context: &str) {
     applied(into, context);
 }
 
+/// Takes in what `from` has that `into` lacks: the changes since `into`'s version, so two
+/// replicas that both edited exchange changes rather than snapshots.
+fn import_since(into: &mut TableFile, from: &TableFile, context: &str) {
+    ok(into.import_replica_changes(&ok(from.export_replica_changes(&into.replica().version()))));
+    applied(into, context);
+}
+
 #[test]
 fn a_peers_structural_edits_apply_as_projected() {
     let mut file = new_file();
@@ -344,15 +402,216 @@ fn a_peers_structural_edits_apply_as_projected() {
     agrees(&peer, "the peer");
 }
 
+/// The row keys of a table's live records, in order.
+fn keys(file: &TableFile, table: i64) -> Vec<String> {
+    file.index().records(table).map(|row| row.key.to_string()).collect()
+}
+
+fn record_id(file: &TableFile, key: &str) -> i64 {
+    file.index().record_ids().id(&ObjectId::from_string(key.to_owned())).unwrap_or_else(|| panic!("record {key} has no id"))
+}
+
+/// Sets cells (and links, through link fields' cells) of one record.
+fn set_cells(file: &mut TableFile, table: i64, key: &str, values: Value, context: &str) {
+    let edit = CellEdit { row_key: key.to_owned(), values: object(values) };
+    ok(file.transact(&[TableOp::CellsSet { table_id: table, records: vec![edit] }]));
+    applied(file, context);
+}
+
+/// The fields `rich` lacks that derivation reads: a count, a single-target link and a lookup
+/// through it, a formula reading a rollup, a formula of People, a long text and a multi select.
+struct Derived {
+    lead: Field,
+    notes: Field,
+    tags: Field,
+}
+
+fn derived_fields(file: &mut TableFile, d: &Rich) -> Derived {
+    ok(file.create_field(
+        d.tasks,
+        &FieldSpec { options: json!({ "link_field_id": d.owner, "target_field_id": d.name, "aggregation": "count" }), ..field("Owners", "rollup") },
+    ));
+    applied(file, "create a count");
+    let lead = ok(file.create_field(
+        d.tasks,
+        &FieldSpec { options: json!({ "target_table_id": d.people, "allow_multiple": false }), ..field("Lead", "link_to_record") },
+    ));
+    applied(file, "create a single-target link field");
+    ok(file.create_field(d.tasks, &FieldSpec { options: json!({ "link_field_id": lead.id, "target_field_id": d.age }), ..field("Years", "lookup") }));
+    applied(file, "create a lookup through it");
+    ok(file.create_field(d.tasks, &FieldSpec { formula: "{ages} + {points}".into(), ..field("Total", "formula") }));
+    applied(file, "create a formula reading a rollup");
+    ok(file.create_field(d.people, &FieldSpec { formula: "{age} + 1".into(), ..field("Next", "formula") }));
+    applied(file, "create a formula of People");
+    let notes = ok(file.create_field(d.tasks, &field("Notes", "long_text")));
+    applied(file, "create a long text");
+    let tags = ok(file.create_field(d.people, &FieldSpec { options: json!({ "choices": ["x", "y", "z"] }), ..field("Tags", "multi_select") }));
+    applied(file, "create a multi select");
+    Derived { lead, notes, tags }
+}
+
+#[test]
+fn record_and_link_edits_and_their_undo_apply_as_projected() {
+    let mut file = new_file();
+    let d = rich(&mut file);
+    let x = derived_fields(&mut file, &d);
+    let people = keys(&file, d.people);
+    let tasks = keys(&file, d.tasks);
+    let (ann, ben) = (nth(&people, 0), nth(&people, 1));
+    let (go, stop) = (nth(&tasks, 0), nth(&tasks, 1));
+
+    // Cells of every kind derivation reads.
+    set_cells(&mut file, d.people, &ann, json!({ "name": "Anna" }), "a primary cell chips and lookups show");
+    set_cells(&mut file, d.people, &ben, json!({ "age": 9 }), "a cell a rollup, a lookup and a formula read");
+    set_cells(&mut file, d.people, &ann, json!({ "team": "Blue" }), "a single select");
+    set_cells(&mut file, d.people, &ann, json!({ x.tags.name.clone(): ["x", "z"] }), "a multi select");
+    set_cells(&mut file, d.tasks, &go, json!({ "points": 7 }), "a cell formulas read");
+    set_cells(&mut file, d.tasks, &go, json!({ x.notes.name.clone(): "long words" }), "a long text");
+    set_cells(&mut file, d.tasks, &go, json!({ x.notes.name.clone(): "long words, more" }), "a long text again");
+    set_cells(&mut file, d.tasks, &go, json!({ x.notes.name.clone(): null }), "a long text cleared");
+    set_cells(&mut file, d.people, &ann, json!({ "name": null, "age": null }), "cells cleared");
+
+    // Links through cells and through the link calls.
+    set_cells(&mut file, d.tasks, &stop, json!({ "owner": [ben.clone(), ann.clone()] }), "a multi link set through its cell");
+    set_cells(&mut file, d.tasks, &stop, json!({ x.lead.name.clone(): [ann.clone()] }), "a single link");
+    set_cells(&mut file, d.tasks, &stop, json!({ x.lead.name.clone(): [ben.clone()] }), "a single link replaced");
+    set_cells(&mut file, d.tasks, &stop, json!({ "owner": null }), "links cleared");
+    let stop_id = record_id(&file, &stop);
+    ok(file.replace_record_links(d.tasks, stop_id, d.owner, &[ann.clone(), ben.clone()]));
+    applied(&mut file, "links replaced");
+    ok(file.replace_record_links(d.tasks, stop_id, d.owner, &[ben.clone(), ann.clone()]));
+    applied(&mut file, "links reordered");
+    ok(file.delete_record_links(d.tasks, stop_id, d.owner, std::slice::from_ref(&ann)));
+    applied(&mut file, "a link removed");
+    let go_id = record_id(&file, &go);
+    ok(file.update_record(d.tasks, go_id, &object(json!({ "points": 11, "owner": [ann.clone()] })), Some(1)));
+    applied(&mut file, "a record's cells and links written and the record moved");
+
+    // Records created with values and links, at a place; a pasted block.
+    let (created, _) = ok(file.transact(&[TableOp::RecordsCreate {
+        table_id: d.tasks,
+        at: Some(CreateAt::Before(go.clone())),
+        records: vec![object(json!({ "title": "New", "points": 3, "owner": [ann.clone(), ben.clone()] })), object(json!({ "title": "Two" }))],
+    }]));
+    applied(&mut file, "records created before another, with links");
+    let tasks = keys(&file, d.tasks);
+    let paste: Vec<CellEdit> = tasks
+        .iter()
+        .enumerate()
+        .map(|(at, key)| CellEdit {
+            row_key: key.clone(),
+            values: object(json!({ "title": format!("P{at}"), "points": at, "owner": [ben.clone()] })),
+        })
+        .collect();
+    ok(file.transact(&[TableOp::CellsSet { table_id: d.tasks, records: paste }]));
+    applied(&mut file, "a pasted block with links");
+    ok(file.transact(&[TableOp::RecordsMove { table_id: d.tasks, row_keys: vec![nth(&tasks, 0), nth(&tasks, 2)], before: None }]));
+    applied(&mut file, "records moved last");
+
+    // A record others link to is deleted: their links, lookups, rollups and counts change, and
+    // come back with the undo.
+    let ben_id = record_id(&file, &ben);
+    assert!(file.index().links_to(ben_id).count() > 0, "Ben is linked to");
+    ok(file.transact(&[TableOp::RecordsDelete { table_id: d.people, row_keys: vec![ben.clone()] }]));
+    applied(&mut file, "a linked record deleted");
+    assert!(file.index().links().all(|link| link.to != ben_id), "no link shows the deleted record");
+    assert!(undo(&mut file, "the linked record's delete"));
+    assert!(file.index().record(ben_id).is_some_and(|row| row.key.to_string() == ben), "the restored record has its id");
+    assert!(file.index().links_to(ben_id).count() > 0, "the restored record's links are back");
+    assert!(redo(&mut file, "the linked record's delete"));
+    assert!(undo(&mut file, "the linked record's delete again"));
+
+    // A record deleted and restored, copied, and deleted in bulk.
+    let first = nth(&created, 0);
+    let first_id = record_id(&file, &first);
+    ok(file.delete_record(d.tasks, first_id));
+    applied(&mut file, "a record deleted");
+    let (entries, total) = ok(file.session().record_history(d.tasks, first_id, 1, 0));
+    assert!(total >= 2 && entries.first().is_some_and(|entry| entry.action == "delete"), "the session tells the delete last: {entries:?}");
+    assert!(undo(&mut file, "the record's delete"));
+    assert!(file.index().record(first_id).is_some(), "the restored record has its id");
+    let tasks = keys(&file, d.tasks);
+    ok(file.bulk_copy_records(d.tasks, &tasks[..2], 2));
+    applied(&mut file, "records copied");
+    ok(file.bulk_delete_records(d.tasks, &tasks[1..3]));
+    applied(&mut file, "records deleted in bulk");
+
+    let (entries, _) = ok(file.session().record_history(d.people, record_id(&file, &ann), 0, 0));
+    assert!(entries.iter().any(|entry| entry.action == "update" && entry.field_id == Some(d.name)), "the session tells Ann's renames: {entries:?}");
+    assert!(file.session().record_history(0, 1, 0, 0).is_err() && file.list_record_history(0, 1, 0, 0).is_err(), "both refuse no table");
+    undo_and_redo_everything(&mut file, "records and links");
+}
+
+#[test]
+fn a_peers_record_and_link_edits_apply_as_projected() {
+    // Two replicas joined from one export, as a relay's peers are: each sends the other what it
+    // lacks, both ways.
+    let mut origin = new_file();
+    let d = rich(&mut origin);
+    derived_fields(&mut origin, &d);
+    let everything = ok(origin.export_replica_changes(&Version::empty()));
+    let join = |principal: &str| {
+        let mut joined = ok(TableFile::create_from_replica_in_memory(&everything));
+        joined.set_origin(Origin::person(principal));
+        agrees(&joined, principal);
+        joined
+    };
+    let (mut file, mut peer) = (join("user:test"), join("user:peer"));
+    let people = keys(&origin, d.people);
+    let tasks = keys(&origin, d.tasks);
+    let (ann, ben) = (nth(&people, 0), nth(&people, 1));
+    let (go, stop) = (nth(&tasks, 0), nth(&tasks, 1));
+    let id_in = |file: &TableFile, table: i64| file.index().table_ids().id(&table_object(&origin, table)).unwrap_or_default();
+    let (peer_people, peer_tasks) = (id_in(&peer, d.people), id_in(&peer, d.tasks));
+    let (local_people, local_tasks) = (id_in(&file, d.people), id_in(&file, d.tasks));
+
+    set_cells(&mut peer, peer_people, &ann, json!({ "name": "Annie", "age": 4 }), "at the peer");
+    import_since(&mut file, &peer, "a peer's cells read through links");
+    set_cells(&mut peer, peer_tasks, &stop, json!({ "owner": [ann.clone(), ben.clone()], "points": 5 }), "at the peer");
+    import_since(&mut file, &peer, "a peer's links and cells");
+    ok(peer.transact(&[TableOp::RecordsCreate {
+        table_id: peer_tasks,
+        at: Some(CreateAt::After(go.clone())),
+        records: vec![object(json!({ "title": "Theirs", "owner": [ben.clone()] }))],
+    }]));
+    applied(&mut peer, "a new record with a link, at the peer");
+    import_since(&mut file, &peer, "a peer's new record with a link");
+
+    // One line of changes, as a relay orders them: this file links to Ben and edits him, the peer
+    // takes that and deletes Ben, this file takes the delete, and then the peer's undo of it.
+    set_cells(&mut file, local_tasks, &go, json!({ "owner": [ben.clone()] }), "a local link to a record the peer deletes");
+    set_cells(&mut file, local_people, &ben, json!({ "age": 12 }), "a local edit of a record the peer deletes");
+    import_since(&mut peer, &file, "the local edits at the peer");
+    ok(peer.transact(&[TableOp::RecordsDelete { table_id: peer_people, row_keys: vec![ben.clone()] }]));
+    applied(&mut peer, "a linked record deleted, at the peer");
+    import_since(&mut file, &peer, "the peer's delete of a linked record");
+    agrees(&peer, "the peer");
+    assert!(undo(&mut peer, "the peer's delete"));
+    import_since(&mut file, &peer, "a peer's undone delete");
+    undo_and_redo_everything(&mut file, "after a peer's record edits");
+}
+
 /// Random structural edits, with records and a peer's edits among them; every write checked.
 #[test]
 fn random_structural_edits_apply_as_projected() {
     for seed in 1..=4 {
-        run_random(seed, 60);
+        run_random(seed, 60, 20);
     }
 }
 
-fn run_random(seed: u64, steps: usize) {
+/// Random edits as above, and record and link edits among them (`ops` 20 and up): records
+/// deleted, links set, removed and replaced, pastes, moves, copies, records created with values,
+/// number cells formulas and rollups read, new lookups and rollups; the peer edits records too.
+#[test]
+fn random_record_and_link_edits_apply_as_projected() {
+    for seed in 1..=4 {
+        run_random(seed, 80, 30);
+    }
+}
+
+/// Runs `steps` random edits of `ops` kinds (20: the structural ones and a few record edits; up
+/// to 30: record and link edits too).
+fn run_random(seed: u64, steps: usize, ops: usize) {
     let mut rng = Rng::new(seed);
     let mut file = new_file();
     rich(&mut file);
@@ -366,7 +625,7 @@ fn run_random(seed: u64, steps: usize) {
         let records: Vec<String> = file.index().records(table).map(|row| row.key.to_string()).collect();
         let table_object = table_object(&file, table);
         let context = format!("seed {seed}, step {step}");
-        let op = rng.below(20);
+        let op = rng.below(ops);
         let context = format!("{context}, op {op}");
         match op {
             0 => {
@@ -461,17 +720,153 @@ fn run_random(seed: u64, steps: usize) {
                 import(&mut peer, &file, &format!("{context}, at the peer"));
                 let peer_tables: Vec<i64> = peer.index().tables().map(|row| row.id).collect();
                 let peer_table = nth(&peer_tables, rng.below(peer_tables.len()));
-                let edit = match rng.below(3) {
+                let peer_records: Vec<String> = peer.index().records(peer_table).map(|row| row.key.to_string()).collect();
+                let edit = match rng.below(if ops > 20 { 5 } else { 3 }) {
                     0 => peer.create_field(peer_table, &field(&format!("P{step}"), "text")).map(|_| ()),
                     1 => peer.update_table(peer_table, &TablePatch { title: Some(format!("P{step}")), ..TablePatch::default() }).map(|_| ()),
-                    _ => peer.create_view(peer_table, &ViewSpec { title: format!("P{step}"), ..ViewSpec::default() }).map(|_| ()),
+                    2 => peer.create_view(peer_table, &ViewSpec { title: format!("P{step}"), ..ViewSpec::default() }).map(|_| ()),
+                    3 if !peer_records.is_empty() => {
+                        let doomed = nth(&peer_records, rng.below(peer_records.len()));
+                        peer.transact(&[TableOp::RecordsDelete { table_id: peer_table, row_keys: vec![doomed] }]).map(|_| ())
+                    }
+                    _ => {
+                        let name = peer.index().fields(peer_table).next().map(|row| row.field.name.clone()).unwrap_or_default();
+                        let records = vec![object(json!({ name: format!("p{step}") }))];
+                        peer.transact(&[TableOp::RecordsCreate { table_id: peer_table, at: None, records }]).map(|_| ())
+                    }
                 };
                 if edit.is_ok() {
                     import(&mut file, &peer, &format!("{context}, from the peer"));
                 }
             }
+            20.. => record_op(&mut file, &mut rng, op, table, step, &context),
             _ => {}
         }
+    }
+}
+
+/// A random record or link edit of `table` (see [`run_random`]).
+fn record_op(file: &mut TableFile, rng: &mut Rng, op: usize, table: i64, step: usize, context: &str) {
+    let records: Vec<String> = file.index().records(table).map(|row| row.key.to_string()).collect();
+    let fields: Vec<(i64, String, String, i64)> = file
+        .index()
+        .fields(table)
+        .map(|row| {
+            let target = row.field.options.get("target_table_id").and_then(Value::as_i64).unwrap_or_default();
+            (row.id(), row.field.name.clone(), row.field.field_type.clone(), target)
+        })
+        .collect();
+    let links: Vec<&(i64, String, String, i64)> = fields.iter().filter(|(_, _, ty, _)| ty == "link_to_record").collect();
+    let plain: Vec<&(i64, String, String, i64)> = fields.iter().filter(|(_, _, ty, _)| ty == "text" || ty == "number").collect();
+    let pick = |rng: &mut Rng, keys: &[String]| -> Vec<String> {
+        let count = rng.below(3);
+        (0..count).filter(|_| !keys.is_empty()).map(|_| nth(keys, rng.below(keys.len()))).collect()
+    };
+    let step_number = i64::try_from(step).unwrap_or_default();
+    match op {
+        20 if !records.is_empty() => {
+            let doomed: Vec<String> = (0..1 + rng.below(2)).map(|_| nth(&records, rng.below(records.len()))).collect();
+            attempt(file, context, |file| file.transact(&[TableOp::RecordsDelete { table_id: table, row_keys: doomed }]).map(|_| ()));
+        }
+        21 | 22 if !records.is_empty() && !links.is_empty() => {
+            let (_, name, _, target) = nth(&links, rng.below(links.len())).clone();
+            let targets: Vec<String> = file.index().records(target).map(|row| row.key.to_string()).collect();
+            let chosen = pick(rng, &targets);
+            let value = if chosen.is_empty() && rng.below(2) == 0 { Value::Null } else { json!(chosen) };
+            let edit = CellEdit { row_key: nth(&records, rng.below(records.len())), values: object(json!({ name: value })) };
+            attempt(file, context, |file| file.transact(&[TableOp::CellsSet { table_id: table, records: vec![edit] }]).map(|_| ()));
+        }
+        23 if !records.is_empty() && !plain.is_empty() => {
+            // A pasted block: up to four records by up to two fields.
+            let start = rng.below(records.len());
+            let columns: Vec<&(i64, String, String, i64)> = (0..1 + rng.below(2)).map(|_| nth(&plain, rng.below(plain.len()))).collect();
+            let edits: Vec<CellEdit> = records
+                .iter()
+                .skip(start)
+                .take(4)
+                .enumerate()
+                .map(|(row, key)| {
+                    let values = columns
+                        .iter()
+                        .map(|(_, name, ty, _)| {
+                            let value = if ty == "number" {
+                                json!(step_number * 10 + i64::try_from(row).unwrap_or_default())
+                            } else {
+                                json!(format!("p{step}-{row}"))
+                            };
+                            (name.clone(), value)
+                        })
+                        .collect();
+                    CellEdit { row_key: key.clone(), values }
+                })
+                .collect();
+            attempt(file, context, |file| file.transact(&[TableOp::CellsSet { table_id: table, records: edits }]).map(|_| ()));
+        }
+        24 if records.len() > 1 => {
+            let moved = vec![nth(&records, rng.below(records.len()))];
+            let before = (rng.below(3) != 0).then(|| nth(&records, rng.below(records.len())));
+            attempt(file, context, |file| file.transact(&[TableOp::RecordsMove { table_id: table, row_keys: moved, before }]).map(|_| ()));
+        }
+        25 if !records.is_empty() => {
+            let copied = pick(rng, &records);
+            let position = i64::try_from(rng.below(records.len() + 1)).unwrap_or_default();
+            attempt_quiet(file, context, |file| file.bulk_copy_records(table, &copied, position).map(|_| ()));
+        }
+        26 if !links.is_empty() => {
+            // A lookup or a rollup through one of the table's links.
+            let (link, _, _, target) = nth(&links, rng.below(links.len())).clone();
+            let read: Vec<i64> = file.index().fields(target).map(|row| row.id()).collect();
+            let Some(read) = read.get(rng.below(read.len().max(1))).copied() else { return };
+            let spec = match rng.below(3) {
+                0 => FieldSpec { options: json!({ "link_field_id": link, "target_field_id": read }), ..field(&format!("L{step}"), "lookup") },
+                1 => FieldSpec {
+                    options: json!({ "link_field_id": link, "target_field_id": read, "aggregation": "count" }),
+                    ..field(&format!("C{step}"), "rollup")
+                },
+                _ => FieldSpec {
+                    options: json!({ "link_field_id": link, "target_field_id": read, "aggregation": "sum" }),
+                    ..field(&format!("S{step}"), "rollup")
+                },
+            };
+            attempt(file, context, |file| file.create_field(table, &spec).map(|_| ()));
+        }
+        27 if !records.is_empty() && !links.is_empty() => {
+            let (link, _, _, target) = nth(&links, rng.below(links.len())).clone();
+            let targets: Vec<String> = file.index().records(target).map(|row| row.key.to_string()).collect();
+            let from = file.index().record_ids().id(&ObjectId::from_string(nth(&records, rng.below(records.len())))).unwrap_or_default();
+            let chosen = pick(rng, &targets);
+            if rng.below(2) == 0 {
+                attempt_quiet(file, context, |file| file.replace_record_links(table, from, link, &chosen).map(|_| ()));
+            } else {
+                attempt_quiet(file, context, |file| file.delete_record_links(table, from, link, &chosen));
+            }
+        }
+        28 => {
+            let values: Map<String, Value> = plain
+                .iter()
+                .filter(|_| rng.below(2) == 0)
+                .map(|(_, name, ty, _)| (name.clone(), if ty == "number" { json!(step_number) } else { json!(format!("c{step}")) }))
+                .collect();
+            let at = match records.len() {
+                0 => None,
+                count => match rng.below(3) {
+                    0 => Some(CreateAt::Before(nth(&records, rng.below(count)))),
+                    1 => Some(CreateAt::After(nth(&records, rng.below(count)))),
+                    _ => None,
+                },
+            };
+            attempt(file, context, |file| file.transact(&[TableOp::RecordsCreate { table_id: table, at, records: vec![values] }]).map(|_| ()));
+        }
+        29 if !records.is_empty() => {
+            let numbers: Vec<&(i64, String, String, i64)> = plain.iter().copied().filter(|(_, _, ty, _)| ty == "number").collect();
+            if numbers.is_empty() {
+                return;
+            }
+            let (_, name, _, _) = nth(&numbers, rng.below(numbers.len())).clone();
+            let edit = CellEdit { row_key: nth(&records, rng.below(records.len())), values: object(json!({ name: step_number })) };
+            attempt(file, context, |file| file.transact(&[TableOp::CellsSet { table_id: table, records: vec![edit] }]).map(|_| ()));
+        }
+        _ => {}
     }
 }
 

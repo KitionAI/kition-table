@@ -170,9 +170,13 @@ impl TableFile {
                 if self.base.is_none() {
                     self.base = ModelView::new(&self.replica).base();
                 }
-                // The index takes the same changes the projection took.
-                let indexed = match self.index.apply(&self.replica, &changed) {
-                    Ok(indexed) => indexed,
+                // The index takes the same changes the projection took, and the session the
+                // record history the projection wrote.
+                let indexed = match self.index.apply_with_history(&self.replica, &changed) {
+                    Ok((indexed, events)) => {
+                        self.session.log(events, &actor, now);
+                        indexed
+                    }
                     Err(err) => {
                         self.index_change = None;
                         self.index.apply_all(&self.replica)?;
