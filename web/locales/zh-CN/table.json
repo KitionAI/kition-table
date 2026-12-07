@@ -601,6 +601,19 @@
       "url": "网址"
     }
   },
+  "fileDrop": {
+    "attachHint": "松开即可添加到附件字段“{{field}}”",
+    "importHint": "拖入 CSV、TSV、Excel 或 ODS 文件，松开即可导入到“{{table}}”。要添加附件，请拖到附件字段的单元格上。",
+    "attachOnlyHint": "文件只能拖到附件字段的单元格上。",
+    "lockFile": "“{{name}}”是办公软件打开工作簿时生成的临时锁文件，不是工作簿本身。请拖入工作簿原文件（文件名开头没有 ~）。",
+    "oneAtATime": "一次只能导入一个表格文件。",
+    "notAttachmentField": "“{{field}}”不是附件字段，不能放入“{{name}}”。请拖到附件字段上；如果要导入数据，请拖入 CSV、TSV、Excel 或 ODS 文件。",
+    "notAttachmentFieldMany": "“{{field}}”不是附件字段，不能放入这 {{name}} 个文件。请拖到附件字段上。",
+    "unsupported": "无法导入“{{name}}”：表格只能导入 CSV、TSV、Excel（.xlsx、.xlsm、.xls）和 ODS 文件。要作为附件添加，请拖到附件字段上。",
+    "unsupportedMany": "无法导入这 {{name}} 个文件：一次只能导入一个 CSV、TSV、Excel 或 ODS 文件。要作为附件添加，请拖到附件字段上。",
+    "attachOnly": "“{{name}}”只能拖到附件字段上。",
+    "attachOnlyMany": "文件只能拖到附件字段上。"
+  },
   "feedback": {
     "tableDuplicated": "表格已复制",
     "viewDuplicated": "视图已复制",

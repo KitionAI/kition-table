@@ -4,7 +4,7 @@
  * (the request shapes the engine's `table.*` commands answer).
  */
 
-export type DataImportFormat = "csv" | "tsv" | "xlsx"
+export type DataImportFormat = "csv" | "tsv" | "xlsx" | "xlsm" | "xls" | "ods"
 
 export type DataImportFieldType = "text" | "long_text" | "number" | "date" | "datetime" | "single_select" | "multi_select" | "checkbox" | "url"
 
@@ -123,6 +123,6 @@ export type DataImportJob = {
 }
 
 /**
- * Public wire contract for previewing and importing CSV, TSV, and XLSX files into table documents.
+ * Public wire contract for previewing and importing CSV, TSV, and workbook (XLSX, XLSM, XLS, ODS) files into table documents.
  */
 export type DataImportContract = DataImportPreviewRequest | DataImportPreviewResponse | DataImportExecuteRequest | DataImportJob

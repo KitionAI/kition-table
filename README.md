@@ -6,7 +6,7 @@
 file that holds every table, view and dashboard.**
 
 Typed fields · Links and lookups · Grid, kanban, gallery and calendar views · Dashboards · CSV,
-TSV and XLSX import · MCP tools for agents
+TSV, Excel and ODS import · MCP tools for agents
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-5645d4)](LICENSE)
 [![npm: @kition/sdk](https://img.shields.io/npm/v/@kition/sdk?label=%40kition%2Fsdk&color=5645d4)](https://www.npmjs.com/package/@kition/sdk)
@@ -88,7 +88,7 @@ Every sample is built with Table's own commands. [See all of them](https://githu
 | ktable | .ktable | `application/vnd.kition.table+zip` | edit |
 
 New files are named `Untitled table.ktable` and hold one starter table. Tables export to CSV and
-Markdown; CSV, TSV and XLSX files import with type inference.
+Markdown; CSV, TSV, Excel (.xlsx, .xlsm, .xls) and ODS files import with type inference.
 
 ## Quick start
 

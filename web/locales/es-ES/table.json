@@ -604,6 +604,19 @@
       "url": "URL"
     }
   },
+  "fileDrop": {
+    "attachHint": "Suelta para adjuntar a «{{field}}»",
+    "importHint": "Suelta un archivo CSV, TSV, Excel u ODS para importarlo en «{{table}}». Para adjuntar un archivo, suéltalo en un campo de adjuntos.",
+    "attachOnlyHint": "Los archivos solo se pueden soltar en un campo de adjuntos.",
+    "lockFile": "«{{name}}» es el archivo de bloqueo que una aplicación de oficina crea mientras un libro está abierto, no el libro. Arrastra el libro en sí (su nombre no empieza por ~).",
+    "oneAtATime": "Suelta una sola hoja de cálculo cada vez para importarla.",
+    "notAttachmentField": "«{{field}}» no es un campo de adjuntos, así que «{{name}}» no puede ir en él. Suéltalo en un campo de adjuntos, o suelta un archivo CSV, TSV, Excel u ODS para importarlo.",
+    "notAttachmentFieldMany": "«{{field}}» no es un campo de adjuntos, así que los {{name}} archivos no pueden ir en él. Suéltalos en un campo de adjuntos.",
+    "unsupported": "No se puede importar «{{name}}»: una tabla importa archivos CSV, TSV, Excel (.xlsx, .xlsm, .xls) y ODS. Para adjuntarlo, suéltalo en un campo de adjuntos.",
+    "unsupportedMany": "No se pueden importar estos {{name}} archivos: una tabla importa un archivo CSV, TSV, Excel u ODS cada vez. Para adjuntarlos, suéltalos en un campo de adjuntos.",
+    "attachOnly": "«{{name}}» solo se puede soltar en un campo de adjuntos.",
+    "attachOnlyMany": "Los archivos solo se pueden soltar en un campo de adjuntos."
+  },
   "feedback": {
     "tableDuplicated": "Tabla duplicada",
     "viewDuplicated": "Vista duplicada",

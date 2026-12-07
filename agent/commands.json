@@ -14395,8 +14395,8 @@
     {
       "command": "file.import",
       "tool": "table_file_import",
-      "title": "Import a CSV, TSV or XLSX file as a new table",
-      "description": "Brings a CSV, TSV or XLSX file into the document as a new table, the fields' types read from the file, as one undo step.",
+      "title": "Import a CSV, TSV or workbook file as a new table",
+      "description": "Brings a CSV, TSV or workbook (XLSX, XLSM, XLS, ODS) file into the document as a new table, the fields' types read from the file, as one undo step.",
       "mutates": true,
       "inputSchema": {
         "type": "object",
@@ -14404,7 +14404,7 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "The CSV, TSV or XLSX file to bring in as a new table."
+            "description": "The CSV, TSV or workbook (XLSX, XLSM, XLS, ODS) file to bring in as a new table."
           },
           "title": {
             "type": "string",
@@ -14412,7 +14412,7 @@
           },
           "sheet": {
             "type": "string",
-            "description": "The sheet of an XLSX file; default its first."
+            "description": "The sheet of a workbook; default its first visible one."
           }
         },
         "required": [

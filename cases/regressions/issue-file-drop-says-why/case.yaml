@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-file-drop-says-why
+feature: table.import-export
+intent: >-
+  A file dragged from the computer onto the table says what a drop does where it is: over an
+  attachment cell it is attached there; elsewhere one CSV, TSV, Excel or ODS file opens the import
+  dialog for it. Anything else is refused with the reason and what to do instead: a file for a field
+  that holds no files names the field and points to an attachment field, and an office lock file
+  (`~$name.xlsx`, `.~name.xlsx`) is named as the lock file, not the workbook. Before, a file dropped
+  on any cell but an attachment cell did nothing and said nothing.
+layer: gate
+source:
+  kind: issue
+  from: Kition desktop app, a workbook dragged onto a table's grid
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/editor/table/lib/importFiles.spec.ts]
+  - flow: { spec: web/tests/flow.mjs, scenario: "says what a file dropped on the table does", browsers: [chromium, webkit] }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-06"

@@ -1,11 +1,11 @@
-//! Parsing import sources (CSV, TSV, XLSX) into rows and inferring a schema. Pure: bytes in, rows
+//! Parsing import sources (CSV, TSV, and the workbooks XLSX, XLSM, XLS, ODS) into rows and inferring a schema. Pure: bytes in, rows
 //! and a preview out.
 
 use std::collections::{HashMap, HashSet};
 use std::io::Cursor;
 use std::sync::OnceLock;
 
-use calamine::{Data, Reader, SheetVisible, Xlsx};
+use calamine::{Data, Ods, Reader, SheetVisible, Xls, Xlsx};
 use regex::Regex;
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -103,11 +103,11 @@ pub fn parse(filename: &str, source: ImportSource, selected_sheet: &str, raw: &[
             let (rows, delimiter) = parse_delimited(raw, &extension)?;
             Ok(build_preview(source, filename, &extension[1..], "utf-8", &delimiter, "", rows, Vec::new()))
         }
-        ".xlsx" => {
-            let (rows, sheet, sheets) = parse_workbook(raw, selected_sheet)?;
-            Ok(build_preview(source, filename, "xlsx", "", "", &sheet, rows, sheets))
+        ".xlsx" | ".xlsm" | ".xls" | ".ods" => {
+            let format = &extension[1..];
+            let (rows, sheet, sheets) = parse_workbook(raw, format, selected_sheet)?;
+            Ok(build_preview(source, filename, format, "", "", &sheet, rows, sheets))
         }
-        ".xls" => Err("Legacy XLS files are not supported; save the workbook as XLSX and retry".to_owned()),
         _ => Err("Only CSV, TSV, and XLSX files can be imported".to_owned()),
     }
 }
@@ -115,8 +115,8 @@ pub fn parse(filename: &str, source: ImportSource, selected_sheet: &str, raw: &[
 /// The normalized data rows (header first) for the preview's source.
 pub fn data_rows(raw: &[u8], filename: &str, selected_sheet: &str) -> Vec<Vec<String>> {
     let lower = filename.to_lowercase();
-    if lower.ends_with(".xlsx") {
-        return parse_workbook(raw, selected_sheet).map(|(rows, _, _)| normalize_rows(&rows)).unwrap_or_default();
+    if let Some(format) = WORKBOOK_FORMATS.iter().find(|format| lower.ends_with(&format!(".{format}"))) {
+        return parse_workbook(raw, format, selected_sheet).map(|(rows, _, _)| normalize_rows(&rows)).unwrap_or_default();
     }
     let extension = if lower.ends_with(".tsv") { ".tsv" } else { ".csv" };
     parse_delimited(raw, extension).map(|(rows, _)| normalize_rows(&rows)).unwrap_or_default()
@@ -247,9 +247,23 @@ fn cell_text(cell: &Data) -> String {
 /// A workbook sheet's rows, its name, and every sheet's summary.
 pub type ParsedWorkbook = (Vec<Vec<String>>, String, Vec<ImportSheet>);
 
-/// Rows of the selected (or first visible) sheet, laid out from cell A1.
-pub fn parse_workbook(raw: &[u8], selected: &str) -> Result<ParsedWorkbook, String> {
-    let mut workbook: Xlsx<_> = calamine::open_workbook_from_rs(Cursor::new(raw.to_vec())).map_err(|_| "invalid XLSX workbook".to_owned())?;
+/// The workbook formats the import reads, by extension: Excel's (`xlsx`, `xlsm` with macros,
+/// which are not run, and the legacy binary `xls`) and OpenDocument's `ods`.
+pub const WORKBOOK_FORMATS: &[&str] = &["xlsx", "xlsm", "xls", "ods"];
+
+/// Rows of the selected (or first visible) sheet, laid out from cell A1, of a workbook in `format`
+/// (one of [`WORKBOOK_FORMATS`]).
+pub fn parse_workbook(raw: &[u8], format: &str, selected: &str) -> Result<ParsedWorkbook, String> {
+    let cursor = Cursor::new(raw.to_vec());
+    let invalid = || format!("invalid {} workbook", format.to_uppercase());
+    match format {
+        "xls" => read_workbook(&mut calamine::open_workbook_from_rs::<Xls<_>, _>(cursor).map_err(|_| invalid())?, selected),
+        "ods" => read_workbook(&mut calamine::open_workbook_from_rs::<Ods<_>, _>(cursor).map_err(|_| invalid())?, selected),
+        _ => read_workbook(&mut calamine::open_workbook_from_rs::<Xlsx<_>, _>(cursor).map_err(|_| invalid())?, selected),
+    }
+}
+
+fn read_workbook<R: Reader<Cursor<Vec<u8>>>>(workbook: &mut R, selected: &str) -> Result<ParsedWorkbook, String> {
     let metadata = workbook.sheets_metadata().to_vec();
     if metadata.is_empty() {
         return Err("workbook does not contain any sheets".to_owned());

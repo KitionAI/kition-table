@@ -604,6 +604,19 @@
       "url": "URL"
     }
   },
+  "fileDrop": {
+    "attachHint": "Déposez pour joindre à « {{field}} »",
+    "importHint": "Déposez un fichier CSV, TSV, Excel ou ODS pour l’importer dans « {{table}} ». Pour joindre un fichier, déposez-le sur un champ de pièces jointes.",
+    "attachOnlyHint": "Les fichiers ne peuvent être déposés que sur un champ de pièces jointes.",
+    "lockFile": "« {{name}} » est le fichier de verrou qu’une suite bureautique crée pendant qu’un classeur est ouvert, pas le classeur. Glissez le classeur lui-même (son nom ne commence pas par ~).",
+    "oneAtATime": "Déposez un seul tableur à la fois pour l’importer.",
+    "notAttachmentField": "« {{field}} » n’est pas un champ de pièces jointes : « {{name}} » ne peut pas y aller. Déposez-le sur un champ de pièces jointes, ou déposez un fichier CSV, TSV, Excel ou ODS pour l’importer.",
+    "notAttachmentFieldMany": "« {{field}} » n’est pas un champ de pièces jointes : les {{name}} fichiers ne peuvent pas y aller. Déposez-les sur un champ de pièces jointes.",
+    "unsupported": "Impossible d’importer « {{name}} » : une table importe les fichiers CSV, TSV, Excel (.xlsx, .xlsm, .xls) et ODS. Pour le joindre, déposez-le sur un champ de pièces jointes.",
+    "unsupportedMany": "Impossible d’importer ces {{name}} fichiers : une table importe un fichier CSV, TSV, Excel ou ODS à la fois. Pour les joindre, déposez-les sur un champ de pièces jointes.",
+    "attachOnly": "« {{name}} » ne peut être déposé que sur un champ de pièces jointes.",
+    "attachOnlyMany": "Les fichiers ne peuvent être déposés que sur un champ de pièces jointes."
+  },
   "feedback": {
     "tableDuplicated": "Table dupliquée",
     "viewDuplicated": "Vue dupliquée",

@@ -35,7 +35,7 @@ export type PreparedTableFileImport = {
   preview: DataImportPreview
 }
 
-/** CSV, TSV, and XLSX import into a table, in the page. */
+/** CSV, TSV, and workbook (XLSX, XLSM, XLS, ODS) import into a table, in the page. */
 type TableFileImporter = {
   prepare(file: File, options?: { sheet?: string }): Promise<PreparedTableFileImport>
   execute(options: {

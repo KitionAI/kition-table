@@ -1,0 +1,26 @@
+format: 1
+id: regressions/issue-workbook-formats
+feature: table.import-export
+intent: >-
+  The import reads Excel workbooks of every common kind and OpenDocument spreadsheets: .xlsx,
+  .xlsm (its macros are not run), the legacy .xls, and .ods, each previewed with its fields' types
+  (text, number, date) and imported into a new table with the same values. A file an agent's host grants
+  without a name is told apart by its bytes (`file.import`). Before, every workbook
+  but .xlsx was refused, and the editor told the person to save an .xls again as .xlsx.
+layer: gate
+source:
+  kind: issue
+  from: Kition desktop app, importing an Excel workbook into a table
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-import, filter: "tests::preview_reads_every_workbook_format" }
+  - cargo-test: { package: kition-table-import, filter: "tests::run_imports_a_legacy_workbook_into_a_new_table" }
+  - cargo-test: { package: kition-table-import, filter: "tests::a_damaged_workbook_is_named_by_its_format" }
+  - cargo-test: { package: kition-table-kit, filter: "common::sniff_tests" }
+  - exec:
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/fileImport.spec.ts, src/editor/table/lib/importFiles.spec.ts]
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-06"

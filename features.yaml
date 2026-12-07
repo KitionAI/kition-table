@@ -217,9 +217,9 @@ features:
     priority: P1
     status: has
     commands: [file.importCsv, file.import, file.export, file.previewImport, file.runImport]
-    paths: [apps/kition-table/src/main.rs, bindings/wasm/src/export.rs, bindings/wasm/src/common.rs, web/src/exportFile.ts]
+    paths: [apps/kition-table/src/main.rs, bindings/wasm/src/export.rs, bindings/wasm/src/common.rs, web/src/exportFile.ts, crates/formats/import/src/parse.rs, web/src/editor/table/lib/importFiles.ts]
     gap: "file.previewImport is covered by the command tests, not by the round trip in bindings/wasm/src/round_trip_tests.rs."
-    cases: [table.import-export/save-reopen, regressions/issue-6, regressions/issue-export-bytes, regressions/issue-export-through-host]
+    cases: [table.import-export/save-reopen, regressions/issue-6, regressions/issue-export-bytes, regressions/issue-export-through-host, regressions/issue-workbook-formats, regressions/issue-file-drop-says-why]
     since: "2026-11-16"
   - id: table.from-files
     title: "A table from files: one record a file, with a design and AI fields made from what the person asked for"

@@ -1007,7 +1007,9 @@ fn describe(method: &str) -> &'static str {
         "file.properties" => {
             "Reads the file's facts (how many tables, fields, records, views and dashboards it holds) as { facts, metadata }; a table file has no metadata to change. Changes nothing."
         }
-        "file.import" => "Brings a CSV, TSV or XLSX file into the document as a new table, the fields' types read from the file, as one undo step.",
+        "file.import" => {
+            "Brings a CSV, TSV or workbook (XLSX, XLSM, XLS, ODS) file into the document as a new table, the fields' types read from the file, as one undo step."
+        }
         "file.outline" => {
             "Lists the file's tables and dashboards as its outline, each with its id, its title, what it is and the place the editor opens the file at; changes nothing."
         }
@@ -1262,7 +1264,7 @@ impl KitDocument for TableDocument {
         ));
         commands.push(command(common::INSPECT_COMMAND, "Read the whole file", None, false));
         commands.push(command(common::PROPERTIES_COMMAND, "Read the file's facts", None, false));
-        commands.push(command(common::IMPORT_COMMAND, "Import a CSV, TSV or XLSX file as a new table", None, true));
+        commands.push(command(common::IMPORT_COMMAND, "Import a CSV, TSV or workbook file as a new table", None, true));
         kition_kit::files::declare(&mut commands, files::FILES);
         params::declare(&mut commands);
         commands

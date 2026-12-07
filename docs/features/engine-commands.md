@@ -54,8 +54,8 @@ the params instead of a multipart upload or a workspace read:
 ```
 
 `source` is optional: with `kind: "workspace"` the preview names that workspace path (the host
-read the bytes); otherwise it is an upload named by `fileName`. CSV and TSV must be UTF-8; XLSX
-is read with its sheets; at most 100 MB.
+read the bytes); otherwise it is an upload named by `fileName`. CSV and TSV must be UTF-8; a workbook (XLSX,
+XLSM, XLS, ODS) is read with its sheets; at most 100 MB.
 
 Answer: `DataImportPreviewResponse`:
 
@@ -209,9 +209,11 @@ answers the file's facts as `{ "facts": [{ "label", "value" }], "metadata": {} }
 fields, records, views and dashboards it holds; a table file has no metadata a person may change,
 so `set` takes only an empty object. Both read only. `file.import` takes `path`, a typed file (KHP
 A28: a host lends it, by its handle or its path), and `title?`, `sheet?`: it brings a CSV, TSV or
-XLSX file into the document as a new table, the fields' types read from the file, as one undo step
+workbook (XLSX, XLSM, XLS, ODS) file into the document as a new table, the fields' types read from the file, as one undo step
 through `file.runImport`, and answers what it answers. A lent path names its format by its
-extension; a handle's bytes do (a ZIP is XLSX; a first line with tabs and no commas, TSV; else CSV).
+extension; a handle's bytes do (an OLE compound file is XLS; a ZIP whose first entry is the OpenDocument
+spreadsheet `mimetype` is ODS, any other ZIP XLSX; a first line with tabs and no commas, TSV; else
+CSV).
 The headless kit keeps it from agents, as it does every command with a file parameter.
 
 ## `file.render`

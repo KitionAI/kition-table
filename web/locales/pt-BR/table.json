@@ -604,6 +604,19 @@
       "url": "URL"
     }
   },
+  "fileDrop": {
+    "attachHint": "Solte para anexar a “{{field}}”",
+    "importHint": "Solte um arquivo CSV, TSV, Excel ou ODS para importá-lo em “{{table}}”. Para anexar um arquivo, solte-o em um campo de anexos.",
+    "attachOnlyHint": "Arquivos só podem ser soltos em um campo de anexos.",
+    "lockFile": "“{{name}}” é o arquivo de bloqueio que um aplicativo de escritório cria enquanto uma pasta de trabalho está aberta, não a pasta de trabalho. Arraste a própria pasta de trabalho (o nome não começa com ~).",
+    "oneAtATime": "Solte uma planilha por vez para importá-la.",
+    "notAttachmentField": "“{{field}}” não é um campo de anexos, então “{{name}}” não pode ir nele. Solte-o em um campo de anexos ou solte um arquivo CSV, TSV, Excel ou ODS para importá-lo.",
+    "notAttachmentFieldMany": "“{{field}}” não é um campo de anexos, então os {{name}} arquivos não podem ir nele. Solte-os em um campo de anexos.",
+    "unsupported": "Não é possível importar “{{name}}”: uma tabela importa arquivos CSV, TSV, Excel (.xlsx, .xlsm, .xls) e ODS. Para anexá-lo, solte-o em um campo de anexos.",
+    "unsupportedMany": "Não é possível importar estes {{name}} arquivos: uma tabela importa um arquivo CSV, TSV, Excel ou ODS por vez. Para anexá-los, solte-os em um campo de anexos.",
+    "attachOnly": "“{{name}}” só pode ser solto em um campo de anexos.",
+    "attachOnlyMany": "Arquivos só podem ser soltos em um campo de anexos."
+  },
   "feedback": {
     "tableDuplicated": "Tabela duplicada",
     "viewDuplicated": "Visualização duplicada",

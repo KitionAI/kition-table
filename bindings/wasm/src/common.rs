@@ -6,8 +6,8 @@
 //! - `file.properties` reads the file's facts (`{ facts, metadata }`, section 3.1): how many
 //!   tables, fields, records, views and dashboards it holds. A table file has no metadata a
 //!   person may change, so `metadata` is empty and a `set` that names a key is refused.
-//! - `file.import` brings a CSV, TSV or XLSX file into the document as a new table, its fields'
-//!   types read from the file (the import's `schema_mode` `auto`). `path` is a typed file
+//! - `file.import` brings a CSV, TSV or workbook (XLSX, XLSM, XLS, ODS) file into the document as
+//!   a new table, its fields' types read from the file (the import's `schema_mode` `auto`). `path` is a typed file
 //!   parameter (`files::FILES`): a host lends the file, and the engine never sees a path.
 //!
 //! The first two read only and answer at the top level; `file.import` writes as one undo step
@@ -25,7 +25,7 @@ pub const PROPERTIES_COMMAND: &str = "file.properties";
 pub const IMPORT_COMMAND: &str = "file.import";
 
 /// The extensions `file.import` reads.
-pub const IMPORT_EXTENSIONS: &[&str] = &["csv", "tsv", "xlsx"];
+pub const IMPORT_EXTENSIONS: &[&str] = &["csv", "tsv", "xlsx", "xlsm", "xls", "ods"];
 
 /// `file.inspect`'s parameters: none.
 pub fn inspect_input_schema() -> Value {
@@ -117,15 +117,15 @@ pub fn properties(file: &TableFile, params: &Value) -> Result<Value, String> {
 /// `file.import`'s parameters: `path` is a typed file (KHP A28), as `files::FILES` declares it.
 pub fn import_input_schema() -> Value {
     json!({
-        "path": { "type": "file", "access": "read", "accept": IMPORT_EXTENSIONS, "required": true, "description": "The CSV, TSV or XLSX file to bring in as a new table." },
+        "path": { "type": "file", "access": "read", "accept": IMPORT_EXTENSIONS, "required": true, "description": "The CSV, TSV or workbook (XLSX, XLSM, XLS, ODS) file to bring in as a new table." },
         "title": { "type": "string", "description": "The new table's title; default the file's name without its extension." },
-        "sheet": { "type": "string", "description": "The sheet of an XLSX file; default its first." },
+        "sheet": { "type": "string", "description": "The sheet of a workbook; default its first visible one." },
     })
 }
 
 /// What `file.runImport` takes for `file.import`'s call: the file's bytes and a new table. A lent
 /// path names its format by its extension; a granted file's handle (`fh_…`) names nothing, so its
-/// bytes do: a ZIP is an XLSX workbook, a first line with tabs and no commas TSV, else CSV.
+/// bytes do (see `sniff`).
 pub fn import_request(params: &Value, document_id: i64) -> Result<Value, String> {
     let path =
         params.get("path").and_then(Value::as_str).filter(|path| !path.trim().is_empty()).ok_or("invalid params: path names the file to import")?;
@@ -134,7 +134,7 @@ pub fn import_request(params: &Value, document_id: i64) -> Result<Value, String>
     if let (Some(name), Some(extension)) = (named, &extension)
         && !IMPORT_EXTENSIONS.contains(&extension.as_str())
     {
-        return Err(format!("invalid params: cannot import `{name}`: the formats are csv, tsv or xlsx"));
+        return Err(format!("invalid params: cannot import `{name}`: the formats are csv, tsv or xlsx, and the workbooks xlsm, xls and ods"));
     }
     let bytes = kition_kit::host::read(path)?;
     let extension = extension.unwrap_or_else(|| sniff(&bytes).to_owned());
@@ -173,12 +173,38 @@ pub fn import_declared(params: &Value, document_id: i64) -> Value {
 /// The title of a table imported from a granted file without a `title`: its handle names nothing.
 const DEFAULT_TITLE: &str = "Imported table";
 
-/// The format of a granted file's bytes: `xlsx` for a ZIP, `tsv` for a first line with tabs and no
-/// commas, else `csv`.
+/// The format of a granted file's bytes: `xls` for an OLE compound file (Excel 97-2003), `ods` for
+/// a ZIP whose first entry is the OpenDocument spreadsheet `mimetype`, `xlsx` for any other ZIP
+/// (an `xlsm` reads the same), `tsv` for a first line with tabs and no commas, else `csv`.
 fn sniff(bytes: &[u8]) -> &'static str {
+    if bytes.starts_with(&[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]) {
+        return "xls";
+    }
     if bytes.starts_with(b"PK\x03\x04") {
-        return "xlsx";
+        // The OpenDocument package stores `mimetype` first and uncompressed: its name at offset 30,
+        // its content right after.
+        let ods = b"mimetypeapplication/vnd.oasis.opendocument.spreadsheet";
+        return if bytes.get(30..30 + ods.len()) == Some(&ods[..]) { "ods" } else { "xlsx" };
     }
     let line = bytes.split(|byte| *byte == b'\n').next().unwrap_or_default();
     if line.contains(&b'\t') && !line.contains(&b',') { "tsv" } else { "csv" }
+}
+
+#[cfg(test)]
+mod sniff_tests {
+    use super::sniff;
+
+    const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/formats/import/fixtures");
+
+    #[test]
+    fn a_granted_files_bytes_name_its_format() {
+        let fixture = |name: &str| std::fs::read(format!("{FIXTURES}/{name}")).unwrap();
+        assert_eq!(sniff(&fixture("scores.xls")), "xls");
+        assert_eq!(sniff(&fixture("scores.ods")), "ods");
+        assert_eq!(sniff(&fixture("scores.xlsx")), "xlsx");
+        // A workbook with macros reads as any other OOXML workbook.
+        assert_eq!(sniff(&fixture("scores.xlsm")), "xlsx");
+        assert_eq!(sniff(b"Name\tScore\nAda\t10\n"), "tsv");
+        assert_eq!(sniff(b"Name,Score\nAda,10\n"), "csv");
+    }
 }

@@ -58,6 +58,18 @@
     @apply relative flex h-full min-w-0 flex-1 flex-col bg-card px-1.5 py-0 dark:bg-background;
   }
 
+  /* A file dragged in from the computer: the table is outlined, and a note at its foot says what a
+     drop does there (TableEditor's file drops). Neither takes the pointer: the grid under them
+     still answers where the drag is. */
+  .data-inline-shell[data-file-drag] {
+    outline: 2px dashed hsl(var(--primary) / 0.6);
+    outline-offset: -2px;
+  }
+
+  .data-inline-file-drop {
+    @apply pointer-events-none absolute bottom-6 left-1/2 z-40 max-w-[min(560px,calc(100%-32px))] -translate-x-1/2 rounded-lg border border-border bg-popover px-3 py-2 text-center text-[13px] leading-5 text-popover-foreground shadow-lg;
+  }
+
   /* The editor's one row above the view (TableEditorToolbar), a toolbar's height and left-aligned
      however wide it is: Undo and Redo, the view's drop-down and its add button, New record and the
      view's settings, then a spacer, and the search alone at the far right. 4 px between controls,

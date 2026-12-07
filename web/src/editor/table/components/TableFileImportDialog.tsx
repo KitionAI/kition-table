@@ -11,6 +11,7 @@ import {
   type PreparedTableFileImport,
   type TableFileImportTarget,
 } from '../ports/TableHost'
+import { importTitle } from '../lib/importFiles'
 import { Button, Modal, ModalBody, ModalCloseButton, ModalContent, ModalFooter, ModalHeader, ModalTitle, Select, TextInput } from '@kition/sdk/editor'
 
 const IMPORT_FIELD_TYPES: DataImportField['type'][] = [
@@ -31,7 +32,7 @@ function displayCellValue(value: string | number | boolean | null) {
 }
 
 function defaultTableTitle(file: File | null) {
-  return file?.name.replace(/\.(?:csv|tsv|xlsx)$/i, '').trim() || 'Imported table'
+  return (file && importTitle(file.name)) || 'Imported table'
 }
 
 export function TableFileImportDialog({

@@ -2,11 +2,11 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kition.ai/contracts/runtime/data-import.schema.json",
   "title": "Kition Data Import Contract",
-  "description": "Public wire contract for previewing and importing CSV, TSV, and XLSX files into table documents.",
+  "description": "Public wire contract for previewing and importing CSV, TSV, and workbook (XLSX, XLSM, XLS, ODS) files into table documents.",
   "$defs": {
     "format": {
       "type": "string",
-      "enum": ["csv", "tsv", "xlsx"]
+      "enum": ["csv", "tsv", "xlsx", "xlsm", "xls", "ods"]
     },
     "field_type": {
       "type": "string",

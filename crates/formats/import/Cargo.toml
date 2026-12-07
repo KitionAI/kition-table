@@ -1,6 +1,6 @@
 [package]
 name = "kition-table-import"
-description = "Importing CSV, TSV, and XLSX files into a .ktable document: parsing with type inference, and batched writes under the import origin (builds for wasm32)."
+description = "Importing CSV, TSV, and workbook (XLSX, XLSM, XLS, ODS) files into a .ktable document: parsing with type inference, and batched writes under the import origin (builds for wasm32)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

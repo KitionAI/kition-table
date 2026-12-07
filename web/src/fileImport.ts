@@ -10,14 +10,12 @@ import { toBase64, type EngineTableDataSource } from './dataSource'
 /** What every import command carries besides its request: the file's name and its bytes in base64. */
 type FileParams = { fileName: string; content: string }
 
-const LEGACY_WORKBOOK = /\.xls$/i
-
 async function fileParams(file: File): Promise<FileParams> {
   return { fileName: file.name, content: toBase64(new Uint8Array(await file.arrayBuffer())) }
 }
 
 /**
- * CSV, TSV, and XLSX import in the page, through the engine: `file.previewImport` reads the file
+ * CSV, TSV, and workbook (XLSX, XLSM, XLS, ODS) import in the page, through the engine: `file.previewImport` reads the file
  * and infers its fields (the data-import contract's preview request, plus the file), and
  * `file.runImport` writes it into a table of the open document, or a new one, in one engine
  * command (an Undo step), and answers the import's result. The file goes with both requests, so
@@ -34,9 +32,6 @@ export function engineFileImport(source: EngineTableDataSource): NonNullable<Tab
 
   return {
     async prepare(file, options) {
-      if (LEGACY_WORKBOOK.test(file.name)) {
-        throw new Error('Legacy XLS files are not supported. Save the workbook as XLSX and try again.')
-      }
       const request: DataImportPreviewRequest = {
         source: { kind: 'upload', upload_name: file.name },
         ...(options?.sheet ? { sheet: options.sheet } : {}),

@@ -844,6 +844,45 @@ try {
     step('shows the imported table', current === 'page')
   })
 
+  // Files dragged from the computer onto the table (the People table just imported): over a cell
+  // that holds no files the table says a spreadsheet imports; a spreadsheet dropped opens the import
+  // dialog, and an office lock file or a picture is refused with the reason and what to do instead.
+  await test('says what a file dropped on the table does', async () => {
+    const drop = (name, content = 'x') => frame().evaluate(async ({ name, content }) => {
+      const target = document.querySelector('.data-inline-grid-canvas [data-ktable-grid-stage="true"]')
+      const box = target.getBoundingClientRect()
+      const at = { clientX: box.left + 145, clientY: box.top + 48 }
+      const data = new DataTransfer()
+      data.items.add(new File([content], name))
+      const over = new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: data, ...at })
+      target.dispatchEvent(over)
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      const hint = document.querySelector('[data-testid="table-file-drop"]')?.textContent ?? ''
+      target.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data, ...at }))
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      return { hint, taken: over.defaultPrevented, after: document.querySelector('[data-testid="table-file-drop"]') != null }
+    }, { name, content })
+    const said = async (text) => until(async () => (await kit.locator('body').innerText()).includes(text))
+
+    const picture = await drop('photo.png')
+    const refused = await said('“Name” is not an attachment field, so “photo.png” cannot go in it.')
+    step(
+      'a file over a cell that holds none says a spreadsheet imports, and a picture dropped there is refused with why',
+      picture.taken && picture.hint.includes('import it into “People”') && !picture.after && refused,
+      JSON.stringify(picture),
+    )
+    await drop('.~budget.xlsx')
+    step('an office lock file dropped is named as one', await said('“.~budget.xlsx” is the lock file an office app keeps while a workbook is open'))
+    const from = await mark()
+    await drop('More people.csv', 'Name,Points\nLin,8\n')
+    const dialog = kit.getByRole('dialog')
+    const opened = await until(async () => (await dialog.innerText()).includes('More people.csv'))
+    await until(async () => (await sent(from, 'file.previewImport')).length === 1)
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await until(async () => (await kit.getByRole('dialog').count()) === 0)
+    step('a spreadsheet dropped on the table opens the import dialog for it', opened && (await sent(from, 'file.runImport')).length === 0)
+  })
+
   // A table from files: one record a file, the file attached, in a new table the bar then shows.
   // This host runs no models, so the table has the plain design and its AI fields stay empty.
   await test('makes a table from files', async () => {

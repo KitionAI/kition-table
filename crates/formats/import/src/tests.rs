@@ -212,3 +212,52 @@ fn field_overrides_retitle_and_retype_but_never_into_computed_types() {
     assert_eq!((out[0].title.as_str(), out[0].field_type.as_str()), ("Person", "long_text"));
     assert_eq!((out[1].title.as_str(), out[1].field_type.as_str()), ("Score", "number"));
 }
+
+/// One sheet of a name, an amount and a due date, saved in each workbook format the import reads.
+const WORKBOOKS: [(&str, &[u8]); 4] = [
+    ("scores.xlsx", include_bytes!("../fixtures/scores.xlsx")),
+    ("scores.xlsm", include_bytes!("../fixtures/scores.xlsm")),
+    ("scores.xls", include_bytes!("../fixtures/scores.xls")),
+    ("scores.ods", include_bytes!("../fixtures/scores.ods")),
+];
+
+#[test]
+fn preview_reads_every_workbook_format() {
+    for (name, bytes) in WORKBOOKS {
+        let content = base64::engine::general_purpose::STANDARD.encode(bytes);
+        let answer = preview(&json!({ "fileName": name, "content": content })).unwrap_or_else(|error| panic!("{name}: {error}"));
+        assert_eq!(answer["format"], name.rsplit_once('.').unwrap().1, "{name}");
+        assert_eq!((answer["row_count"].as_i64(), answer["field_count"].as_i64()), (Some(2), Some(3)), "{name}");
+        let types: Vec<&str> = answer["fields"].as_array().unwrap().iter().map(|field| field["type"].as_str().unwrap()).collect();
+        assert_eq!(types, ["text", "number", "date"], "{name}");
+        assert_eq!(answer["sample_rows"][0], json!(["Alpha", 12.5, "2026-01-15"]), "{name}");
+        assert_eq!(answer["sheets"].as_array().map(Vec::len), Some(1), "{name}");
+    }
+}
+
+#[test]
+fn run_imports_a_legacy_workbook_into_a_new_table() {
+    let mut file = new_file();
+    let content = base64::engine::general_purpose::STANDARD.encode(WORKBOOKS[2].1);
+    let params = json!({
+        "fileName": "scores.xls",
+        "content": content,
+        "target": { "kind": "new_table", "document_id": 1, "table_title": "Scores" },
+        "write_mode": "append",
+        "schema_mode": "auto",
+    });
+    let result = run_as_import(&mut file, 1, "Scores.ktable", &params).unwrap();
+    assert_eq!((result["rows_created"].as_i64(), result["fields_created"].as_i64()), (Some(2), Some(3)));
+    let table = file.get_table(result["table_id"].as_i64().unwrap()).unwrap();
+    let records = file.list_records(table.id).unwrap();
+    let values: Vec<Value> = table.fields.iter().map(|field| records[0].values[&field.name].clone()).collect();
+    assert_eq!(values, [json!("Alpha"), json!(12.5), json!("2026-01-15")]);
+}
+
+#[test]
+fn a_damaged_workbook_is_named_by_its_format() {
+    for name in ["a.xlsm", "a.xls", "a.ods"] {
+        let error = preview(&json!({ "fileName": name, "content": b64("not a workbook") })).unwrap_err().to_string();
+        assert_eq!(error, format!("invalid {} workbook", name.rsplit_once('.').unwrap().1.to_uppercase()));
+    }
+}

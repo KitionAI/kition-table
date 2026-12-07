@@ -64,9 +64,11 @@ describe('file import through the engine', () => {
     }))
   })
 
-  it('refuses legacy XLS workbooks before asking the engine', async () => {
+  it('sends legacy XLS and OpenDocument workbooks to the engine, which reads them', async () => {
     const { importer, command } = setup()
-    await expect(importer.prepare(new File(['x'], 'old.xls'))).rejects.toThrow('XLSX')
-    expect(command).not.toHaveBeenCalled()
+    for (const name of ['old.xls', 'budget.ods', 'macros.xlsm']) {
+      await importer.prepare(new File(['x'], name))
+      expect(command).toHaveBeenLastCalledWith('file.previewImport', expect.objectContaining({ fileName: name, source: { kind: 'upload', upload_name: name } }))
+    }
   })
 })

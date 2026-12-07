@@ -603,6 +603,19 @@
       "url": "URL"
     }
   },
+  "fileDrop": {
+    "attachHint": "Drop to attach to “{{field}}”",
+    "importHint": "Drop a CSV, TSV, Excel or ODS file to import it into “{{table}}”. To attach a file, drop it on an attachment field.",
+    "attachOnlyHint": "Files can be dropped only on an attachment field.",
+    "lockFile": "“{{name}}” is the lock file an office app keeps while a workbook is open, not the workbook. Drag in the workbook itself (its name has no ~ at the start).",
+    "oneAtATime": "Drop one spreadsheet at a time to import it.",
+    "notAttachmentField": "“{{field}}” is not an attachment field, so “{{name}}” cannot go in it. Drop it on an attachment field, or drop a CSV, TSV, Excel or ODS file to import it.",
+    "notAttachmentFieldMany": "“{{field}}” is not an attachment field, so the {{name}} files cannot go in it. Drop them on an attachment field.",
+    "unsupported": "“{{name}}” cannot be imported: a table imports CSV, TSV, Excel (.xlsx, .xlsm, .xls) and ODS files. To attach it, drop it on an attachment field.",
+    "unsupportedMany": "These {{name}} files cannot be imported: a table imports one CSV, TSV, Excel or ODS file at a time. To attach them, drop them on an attachment field.",
+    "attachOnly": "“{{name}}” can be dropped only on an attachment field.",
+    "attachOnlyMany": "Files can be dropped only on an attachment field."
+  },
   "feedback": {
     "tableDuplicated": "Table duplicated",
     "viewDuplicated": "View duplicated",

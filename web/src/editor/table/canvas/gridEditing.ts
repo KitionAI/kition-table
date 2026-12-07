@@ -25,8 +25,8 @@
  *   attachments.
  * - **Attachments.** When the data can upload (`GridData.upload`), the active attachment cell
  *   shows an add button at its left: a click on it picks files, and files
- *   pasted on an attachment cell are added the same way; each file is uploaded and the cell's
- *   attachments get them in one `record.set`.
+ *   pasted on an attachment cell, or dropped on one from the computer (`dropFiles`), are added
+ *   the same way; each file is uploaded and the cell's attachments get them in one `record.set`.
  * - **AI fields.** A hovered AI cell shows a regenerate button at its top right; while a cell is
  *   generated (`setGenerating`) that button turns a spinner, shown without a hover, and does not
  *   start the cell again (the cell's content stays in view).
@@ -1074,6 +1074,28 @@ export class GridEditing {
     }
     this.picking = { recordId, field }
     picker.click()
+  }
+
+  /**
+   * The record cell under client point (`clientX`, `clientY`) as a file dragged from the computer
+   * meets it: its record and field, and whether dropped files would be added to it (a writable
+   * attachment cell, when the data can upload). Null outside the records' cells.
+   */
+  fileTargetAt(clientX: number, clientY: number): { recordId: number; field: DataField; attaches: boolean } | null {
+    const hit = this.interaction.hitAt(clientX, clientY)
+    if (hit.region !== 'cell') return null
+    const at = this.cellOf({ row: hit.row, col: hit.col })
+    if (!at) return null
+    const attaches = !this.options.readOnly && Boolean(this.data.upload) && at.field.type === 'attachment' && writable(at.field)
+    return { ...at, attaches }
+  }
+
+  /** Adds files dropped at client point (`clientX`, `clientY`) to the attachment cell there; false, and nothing done, anywhere else. */
+  dropFiles(clientX: number, clientY: number, files: File[]): boolean {
+    const target = this.fileTargetAt(clientX, clientY)
+    if (!target?.attaches || !files.length) return false
+    void this.addFiles(target.recordId, target.field, files)
+    return true
   }
 
   /** Uploads `files` and adds them to the record's attachments, after the ones it holds, in one `record.set`. */

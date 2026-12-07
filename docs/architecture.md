@@ -13,7 +13,7 @@ and the headless kit fit together. How to build and test it is in [development.m
 | `crates/engine/time` | `kition-time`: millisecond timestamps that build for wasm32 |
 | `crates/engine/arrange` | `kition-table-arrange`: the view model, which records a view shows and in what order (filter, sorts, groups, search), kept up to date edit by edit: the editor's views (extras `gridOpen`, `gridSync`, `gridHits`, `gridSummary`, `gridStats`), the agent's `read` and the picture |
 | `crates/engine/ai-field` | `kition-table-ai`: AI fields' prompts and results; the host runs the model (`host/generate`) |
-| `crates/formats/import` | `kition-table-import`: CSV, TSV and XLSX import with type inference |
+| `crates/formats/import` | `kition-table-import`: CSV, TSV and workbook (XLSX, XLSM, XLS, ODS) import with type inference |
 | `crates/view/*` | The picture and the grid: fonts (`fonts`), the grid's layout (`grid`), its display list and rasterizer (`display`), the whole picture (`picture`) |
 | `bindings/wasm` | `kition-table-kit`: `TableDocument` (`KitDocument`, engine contract 2, extras) |
 | `apps/kition-table` | `kition-table`: the engine served headless over the Kit Protocol, with the object model |

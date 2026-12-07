@@ -30,6 +30,8 @@ import { TableEditorFooter } from './TableEditorFooter'
 import { AttachmentPreviewModal } from './AttachmentPreviewModal'
 import { TableEditorToolbar } from './TableEditorToolbar'
 import { TableFileImportDialog } from './TableFileImportDialog'
+import type { GridFileDrops } from './TableEditorGridView'
+import { fileDragHint, fileDropOutcome, IMPORT_ACCEPT, importFileKind, type FileDragHint } from '../lib/importFiles'
 import { FieldConfigPanel } from './TableFieldConfigPanel'
 import { TableRecordContextMenu } from './TableRecordContextMenu'
 import { RecordDetailDrawer } from './TableRecordDetailDrawer'
@@ -46,8 +48,10 @@ import { useTableLiveChanges } from '../ports/useTableLiveChanges'
 import { useTableViewState, viewConfigOf } from '../hooks/useTableViewState'
 import { useTableArrangement } from '../hooks/useTableArrangement'
 
-/** The files the import_csv action takes: CSV, TSV and .xlsx workbooks. */
-const IMPORT_ACCEPT = '.csv,.tsv,.xlsx,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+/** Whether a drag carries files from the computer (not text, or a record dragged in a view). */
+function carriesFiles(event: React.DragEvent) {
+  return Array.from(event.dataTransfer?.types ?? []).includes('Files')
+}
 
 function TableEditorBody({
   agentOpen: controlledAgentOpen,
@@ -104,13 +108,19 @@ function TableEditorBody({
   const host = useTableHost()
   const notify = useTableNotify()
   const [importFile, setImportFile] = useState<File | null>(null)
-  /** The import_csv action (into the shown table): Tessera's file chooser, opened from code; the file goes to the import dialog. */
+  /** The import_csv action (into the shown table): Tessera's file chooser, opened from code; the file goes to the import dialog (an office lock file is refused with what it is). */
   const chooseImportFile = useCallback(() => {
     if (!host.fileImport) return
     void openFileChooser({ accept: IMPORT_ACCEPT }).then(([file]) => {
-      if (file) setImportFile(file)
+      if (!file) return
+      if (importFileKind(file.name) === 'lockFile') notify.error(t('fileDrop.lockFile', { name: file.name }))
+      else setImportFile(file)
     })
-  }, [host.fileImport])
+  }, [host.fileImport, notify, t])
+  /** The shown grid's file drops (`GridView`'s `fileDrops`), null in the other views. */
+  const gridFileDrops = useRef<GridFileDrops | null>(null)
+  /** What a drag of files from the computer over the table shows, null when none is over it. */
+  const [fileDrag, setFileDrag] = useState<FileDragHint | null>(null)
   const {
     clearKanbanDrag,
     closeColumnHeaderMenu,
@@ -652,7 +662,9 @@ function TableEditorBody({
     )
   }
 
-  const footer = <TableEditorFooter readOnly={readOnly} shownCount={shownCount} numericSummaries={numericSummaries} selectedRecordCount={selectedRecordIds.size} />
+  /** Whether a spreadsheet dropped on the table opens the import dialog (the app imports, and the table may be edited). */
+  const canImportFiles = Boolean(host.fileImport) && !readOnly
+    const footer = <TableEditorFooter readOnly={readOnly} shownCount={shownCount} numericSummaries={numericSummaries} selectedRecordCount={selectedRecordIds.size} />
 
   return (
     <div
@@ -660,12 +672,42 @@ function TableEditorBody({
       className="data-inline-shell"
       data-testid="ktable-editor"
       data-read-only={readOnly ? 'true' : undefined}
+      data-file-drag={fileDrag ? 'true' : undefined}
       onDragOver={readOnly ? (event) => {
         event.preventDefault()
         event.dataTransfer.dropEffect = 'none'
-      } : undefined}
-      onDrop={readOnly ? (event) => event.preventDefault() : undefined}
+      } : (event) => {
+        // Files from the computer: an attachment cell drawn as an element (a card, the record
+        // drawer) takes them itself; anywhere else the table says what a drop does there.
+        if (!carriesFiles(event)) return
+        if (event.defaultPrevented) {
+          setFileDrag(null)
+          return
+        }
+        event.preventDefault()
+        const target = gridFileDrops.current?.fileTargetAt(event.clientX, event.clientY) ?? null
+        const hint = fileDragHint(target, activeTable.title, canImportFiles)
+        event.dataTransfer.dropEffect = target?.attaches || canImportFiles ? 'copy' : 'none'
+        setFileDrag((current) => (current?.key === hint.key && JSON.stringify(current.values) === JSON.stringify(hint.values) ? current : hint))
+      }}
+      onDragLeave={readOnly ? undefined : (event) => {
+        if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setFileDrag(null)
+      }}
+      onDrop={readOnly ? (event) => event.preventDefault() : (event) => {
+        if (!carriesFiles(event)) return
+        setFileDrag(null)
+        if (event.defaultPrevented) return
+        event.preventDefault()
+        const files = Array.from(event.dataTransfer.files ?? [])
+        if (!files.length) return
+        const drops = gridFileDrops.current
+        const outcome = fileDropOutcome(files, drops?.fileTargetAt(event.clientX, event.clientY) ?? null, canImportFiles)
+        if (outcome.kind === 'attach') drops?.dropFiles(event.clientX, event.clientY, files)
+        else if (outcome.kind === 'import') setImportFile(outcome.file)
+        else notify.error(t(outcome.key, outcome.values))
+      }}
     >
+      {fileDrag ? <div className="data-inline-file-drop" role="status" data-testid="table-file-drop">{t(fileDrag.key, fileDrag.values)}</div> : null}
       <TableFileImportDialog
         open={Boolean(importFile)}
         file={importFile}
@@ -798,6 +840,7 @@ function TableEditorBody({
             onOpenLink: (recordId, field) => void openLink(recordId, field),
             onUndo: viewOnly(() => void undo()),
             onRedo: viewOnly(() => void redo()),
+            fileDrops: gridFileDrops,
           }}
         />
         <TableRecordContextMenu

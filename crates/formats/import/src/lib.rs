@@ -1,7 +1,7 @@
 //! # kition-table-import
 //!
-//! Importing CSV, TSV, and XLSX files into a table document: parsing with type inference
-//! ([`parse`]), and writing the rows into an open [`TableFile`] ([`write`]): fields created or
+//! Importing CSV, TSV, and workbook (XLSX, XLSM, XLS, ODS) files into a table document: parsing
+//! with type inference ([`parse`]), and writing the rows into an open [`TableFile`] ([`write`]): fields created or
 //! adapted, values converted to the field types, and new records written in batches. Plain
 //! functions, no server, no jobs: [`preview`] and [`run`] take the JSON params of the engine
 //! commands `file.previewImport` and `file.runImport` and answer the JSON of Kition's

@@ -1,6 +1,6 @@
 import { GridCollaboration } from '../../../GridCollaboration'
 import { LeaseRefused } from '../../../collaboration'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, isMac } from '@kition/sdk/editor'
 import type { DataAttachment, DataField } from '../../types/dataDocument'
@@ -54,7 +54,12 @@ export type GridViewProps = {
   onOpenLink: (recordId: number, field: DataField) => void
   onUndo: () => void
   onRedo: () => void
+  /** Set to the grid's file drops while it is shown: what a file dragged from the computer is over, and adding dropped files to an attachment cell. */
+  fileDrops?: RefObject<GridFileDrops | null>
 }
+
+/** A shown grid's file drops (`GridEditing.fileTargetAt`, `GridEditing.dropFiles`). */
+export type GridFileDrops = Pick<GridEditing, 'fileTargetAt' | 'dropFiles'>
 
 /** The grid as the page holds it while the editor shows a table view. */
 type Mounted = {
@@ -183,6 +188,8 @@ export function GridView(props: GridViewProps) {
     const search = new SearchHighlight(interaction, (params) => dataSource.grid.hits(params))
     mount.current = { view, source, interaction, editing, search, report: setFailure }
     mounted.current = mount.current
+    const drops = at().fileDrops
+    if (drops) drops.current = editing
     setOverlay(mount.current)
     const unfail = view.onFailure((error) => setFailure(error == null ? null : failureText(error)))
 
@@ -233,6 +240,7 @@ export function GridView(props: GridViewProps) {
       unsubscribeAI()
       search.destroy()
       editing.destroy()
+      if (drops?.current === editing) drops.current = null
       interaction.destroy()
       view.destroy()
       view.element.remove()
