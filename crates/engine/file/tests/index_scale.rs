@@ -26,6 +26,11 @@
 //! cargo test --release -p kition-table-file --test index_scale -- --ignored --nocapture
 //! ```
 //!
+//! Since stage 7 a view is sorted as a `TableFile` sorts it (`TableFile::list_record_cells`,
+//! which `Arranged::rebuild` reads): its cells with their sort keys from the index's cache, compared
+//! with `collate::natural_cmp`. Measured the first time (every cell parsed and keyed), again
+//! unchanged (nothing parsed), and after one cell's edit (that record parsed again).
+//!
 //! `INDEX_BENCH_SIZES=10000,50000` measures other sizes.
 
 #![allow(clippy::disallowed_methods, reason = "native timing tests read the clock")]
@@ -33,6 +38,7 @@
 use std::time::{Duration, Instant};
 
 use kition_kdm::{ActorId, DocId, ObjectId, Origin, Replica, Tx};
+use kition_table_file::collate::natural_cmp;
 use kition_table_file::index::Index;
 use kition_table_file::kdm::model::{self, BaseSpec};
 use kition_table_file::kdm::schema;
@@ -137,6 +143,12 @@ struct Timings {
     paste_build: Duration,
     write: Duration,
     written: usize,
+    /// A view sorted as a `TableFile` sorts it: the first time, again unchanged, and after one
+    /// cell's edit (the edit's transaction and apply not included); and how many rows it shows.
+    sort_first: Duration,
+    sort_again: Duration,
+    sort_edited: Duration,
+    sorted: usize,
     /// `Index::apply` after each edit (the transaction not included), with each edit's
     /// transaction: one cell, a paste, a table renamed, a field's title, a field added, a view
     /// renamed, a column widened.
@@ -181,9 +193,24 @@ fn bench_size(count: usize) -> Timings {
     let query = start.elapsed();
     let matched = rows.len();
     drop(rows);
+
+    // The same view sorted on the index's cached cells and sort keys.
+    let mut index = index;
+    let names: Vec<String> = ["field_1", "field_2", "field_3"].iter().map(|name| (*name).to_owned()).collect();
+    let (sort_first, sorted) = sort_view(&index, table_id, &names);
+    let (sort_again, again) = sort_view(&index, table_id, &names);
+    assert_eq!(again, sorted, "the same view sorted again at {count}");
+    let person = Origin::person("bench");
+    let edited = records.get(count / 3).cloned().unwrap_or_else(|| panic!("no record to edit"));
+    let group = fields.get(1).cloned().unwrap_or_else(|| panic!("no second field"));
+    ok(model::transact(&mut replica, &person, |tx| {
+        model::set_cells(tx, &table, &edited, &Map::from_iter([(group.to_string(), Value::from("group 0"))]))
+    }));
+    let changes = replica.take_changes();
+    ok(index.apply_with_history(&replica, &changes));
+    let (sort_edited, _) = sort_view(&index, table_id, &names);
     drop(index);
 
-    let person = Origin::person("bench");
     let cell = |field: &ObjectId, value: &str| Map::from_iter([(field.to_string(), Value::from(value))]);
     let first = records.first().cloned().unwrap_or_else(|| panic!("no records"));
     let field_0 = fields.first().cloned().unwrap_or_else(|| panic!("no fields"));
@@ -343,7 +370,49 @@ fn bench_size(count: usize) -> Timings {
     let bytes = ok(replica.content_snapshot());
     let write = start.elapsed();
 
-    Timings { records: count, load, build, query, matched, edit, edit_build, paste, paste_build, write, written: bytes.len(), applied }
+    Timings {
+        records: count,
+        load,
+        build,
+        query,
+        matched,
+        edit,
+        edit_build,
+        paste,
+        paste_build,
+        write,
+        written: bytes.len(),
+        sort_first,
+        sort_again,
+        sort_edited,
+        sorted,
+        applied,
+    }
+}
+
+/// The sort key of the cell at `at`; the empty key for none.
+fn key(cells: &[kition_table_file::index::Cell], at: usize) -> &str {
+    cells.get(at).map_or("", |cell| &cell.key)
+}
+
+/// A view of `table` sorted as a `TableFile` sorts it: the records whose `names[2]` is "tag 1",
+/// by `names[0]` ascending and `names[1]` descending on the cells' sort keys, then by position
+/// and id. Answers how long it took and how many rows it shows.
+fn sort_view(index: &Index, table: i64, names: &[String]) -> (Duration, usize) {
+    let start = Instant::now();
+    let mut rows: Vec<_> = index
+        .record_cells(table, names, None)
+        .into_iter()
+        .filter(|(_, cells)| cells.get(2).and_then(|cell| cell.value.as_ref()).and_then(Value::as_str) == Some("tag 1"))
+        .map(|(record, cells)| (record.position, record.id, cells))
+        .collect();
+    rows.sort_by(|(a_position, a_id, a), (b_position, b_id, b)| {
+        natural_cmp(key(a, 0), key(b, 0))
+            .then_with(|| natural_cmp(key(b, 1), key(a, 1)))
+            .then_with(|| a_position.cmp(b_position))
+            .then_with(|| a_id.cmp(b_id))
+    });
+    (start.elapsed(), rows.len())
 }
 
 /// The benchmark's every step at a tiny size, in the normal test round, so it cannot rot unseen;
@@ -352,6 +421,7 @@ fn bench_size(count: usize) -> Timings {
 fn index_scale_runs_at_a_tiny_size() {
     let t = bench_size(200);
     assert_eq!(t.records, 200);
+    assert!(t.sorted > 0, "the sorted view shows records");
     assert!(t.applied.len() >= 18, "every edit ran: {:?}", t.applied.iter().map(|(label, ..)| *label).collect::<Vec<_>>());
 }
 
@@ -398,6 +468,13 @@ fn index_scale() {
     println!();
     println!("(\"apply\": Index::apply_with_history. \"derived\": each owner is read by 1% of the items.)");
     println!();
+    println!("{:>8} | {:>17} | {:>11} | {:>17}", "records", "sort first (rows)", "sort again", "after one edit");
+    for t in &rows {
+        println!("{:>8} | {:>9.2?} ({:>5}) | {:>11.2?} | {:>17.2?}", t.records, t.sort_first, t.sorted, t.sort_again, t.sort_edited);
+    }
+    println!();
+    println!("(A view sorted on the index's cached cells and sort keys, as TableFile::list_record_cells answers them.)");
+    println!();
 
     // The plan's gates (section 4), native; the page is 2-3 times slower.
     for t in &rows {
@@ -414,6 +491,8 @@ fn index_scale() {
             100_000 => {
                 gate("build at 100k", t.build, Duration::from_secs(3), "build the index per table, lazily");
                 gate("sort + filter at 100k", t.query, Duration::from_millis(300), "cache sort keys");
+                gate("sort again at 100k (cached keys)", t.sort_again, Duration::from_millis(300), "keep sorted rows, not only keys");
+                gate("sort after one edit at 100k (cached keys)", t.sort_edited, Duration::from_millis(300), "keep sorted rows, not only keys");
             }
             _ => {}
         }
