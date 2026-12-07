@@ -876,15 +876,16 @@ try {
     const from = await mark()
     await drop('More people.csv', 'Name,Points\nLin,8\n')
     const dialog = kit.getByTestId('table-import-dialog')
-    const opened = await until(async () => (await dialog.innerText()).includes('More people.csv'))
+    const opened = await until(async () => ((await dialog.textContent()) ?? '').includes('More people.csv'))
     const previewed = await until(async () => (await sent(from, 'file.previewImport')).length === 1)
     const seen = {
       opened,
       previewed,
       dialogs: await kit.locator('[role="dialog"]').count(),
+      body: await kit.locator('[data-testid="table-import-dialog"] .kui-modal-body').evaluate((element) => element.getBoundingClientRect().height).catch(() => null),
       text: (await kit.locator('body').innerText()).slice(-300),
     }
-    if (opened) await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click().catch(() => undefined)
     await until(async () => (await dialog.count()) === 0)
     step('a spreadsheet dropped on the table opens the import dialog for it', opened && previewed && (await sent(from, 'file.runImport')).length === 0, JSON.stringify(seen))
   })
