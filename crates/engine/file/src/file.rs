@@ -200,12 +200,18 @@ impl TableFile {
 
     /// A handle on the session database `conn`, whose store holds `replica` at `head`.
     fn with_replica(conn: Connection, head: store::Head, replica: Replica, index: Option<crate::index::Index>) -> Result<Self> {
+        let document_id = get_meta(&conn, "document_id")?.unwrap_or_default();
         let index = match index {
             Some(index) => index,
-            None => crate::index::Index::build(&replica)?,
+            None => {
+                // The rows name the session's document id, which may not be its KDM id.
+                let mut index = crate::index::Index::build(&replica)?;
+                index.set_document_id(document_id.clone());
+                index
+            }
         };
         let base = find_base(&index, &replica);
-        let session = crate::session::Session::new(get_meta(&conn, "document_id")?.unwrap_or_default());
+        let session = crate::session::Session::new(document_id);
         Ok(Self {
             index,
             index_change: None,

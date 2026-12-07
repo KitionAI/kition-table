@@ -108,7 +108,7 @@ impl Index {
     }
 
     /// Names the rows' document `document_id` (a session's own id, which may not be its KDM id).
-    pub(crate) fn set_document_id(&mut self, document_id: String) {
+    pub fn set_document_id(&mut self, document_id: String) {
         self.document_id = document_id;
     }
 

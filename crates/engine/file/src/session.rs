@@ -3,9 +3,9 @@
 //!
 //! Since stage 6b it holds the record history: one entry per change a write made to a record
 //! (its creation, each stored cell that changed, its deletion), as the index applied the write
-//! ([`crate::index::Index::apply_with_history`]). It is fed beside the relational
-//! `kition_record_history`, which `record.history` still reads, and answers exactly what that
-//! table answers (`tests/index_apply.rs`). The origin log and the attachment bytes join it when
+//! ([`crate::index::Index::apply_with_history`]). `record.history` reads it (stage 7); the
+//! relational `kition_record_history` is still written beside it, and it answers exactly what that
+//! table answers (`tests/index_apply.rs`, `tests/kdm_project.rs`). The origin log and the attachment bytes join it when
 //! the relational store goes (stage 8).
 
 use std::collections::HashMap;
@@ -55,12 +55,12 @@ struct HistoryRow {
 impl Session {
     /// A session of the document `document_id` (the session's `document_id`, which history
     /// entries name).
-    pub(crate) fn new(document_id: String) -> Self {
+    pub fn new(document_id: String) -> Self {
         Self { document_id, ..Self::default() }
     }
 
     /// Appends one write's record changes, made by `actor` at `now`.
-    pub(crate) fn log(&mut self, events: Vec<RecordEvent>, actor: &str, now: Millis) {
+    pub fn log(&mut self, events: Vec<RecordEvent>, actor: &str, now: Millis) {
         for event in events {
             self.by_record.entry((event.table_id, event.record_id)).or_default().push(self.history.len());
             self.history.push(HistoryRow {
