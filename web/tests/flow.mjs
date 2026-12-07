@@ -875,12 +875,18 @@ try {
     step('an office lock file dropped is named as one', await said('“.~budget.xlsx” is the lock file an office app keeps while a workbook is open'))
     const from = await mark()
     await drop('More people.csv', 'Name,Points\nLin,8\n')
-    const dialog = kit.getByRole('dialog')
+    const dialog = kit.getByTestId('table-import-dialog')
     const opened = await until(async () => (await dialog.innerText()).includes('More people.csv'))
-    await until(async () => (await sent(from, 'file.previewImport')).length === 1)
-    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
-    await until(async () => (await kit.getByRole('dialog').count()) === 0)
-    step('a spreadsheet dropped on the table opens the import dialog for it', opened && (await sent(from, 'file.runImport')).length === 0)
+    const previewed = await until(async () => (await sent(from, 'file.previewImport')).length === 1)
+    const seen = {
+      opened,
+      previewed,
+      dialogs: await kit.locator('[role="dialog"]').count(),
+      text: (await kit.locator('body').innerText()).slice(-300),
+    }
+    if (opened) await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await until(async () => (await dialog.count()) === 0)
+    step('a spreadsheet dropped on the table opens the import dialog for it', opened && previewed && (await sent(from, 'file.runImport')).length === 0, JSON.stringify(seen))
   })
 
   // A table from files: one record a file, the file attached, in a new table the bar then shows.

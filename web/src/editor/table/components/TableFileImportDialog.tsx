@@ -127,7 +127,7 @@ export function TableFileImportDialog({
       if (!nextOpen && running) return
       onOpenChange(nextOpen)
     }}>
-      <ModalContent size="3xl" fixed hideClose>
+      <ModalContent size="3xl" fixed hideClose data-testid="table-import-dialog">
         <ModalHeader>
           <ModalTitle>{t('fileImport.title')}</ModalTitle>
         </ModalHeader>
