@@ -55,7 +55,7 @@ impl TableFile {
         &self.origin
     }
 
-    /// What the last successful write projected, once.
+    /// What the last successful write changed, as the index reported it, once.
     pub fn take_last_change(&mut self) -> Option<TableChange> {
         self.last_change.take()
     }
@@ -127,11 +127,14 @@ impl TableFile {
         let now = now_millis();
         // A store that lacks changes of this handle (the file was replaced by an older copy) gets
         // them back in a write of their own first, so a failing step can never discard them.
-        let resynced = self.resync(now)?;
-        if resynced.is_some() {
-            // The projection was rebuilt in place: so is the index, keeping its ids.
+        let resynced = if self.resync(now)? {
+            // The projection was rebuilt in place: so is the index, keeping its ids, and the
+            // write answers every live table, view and record besides its own change.
             self.index.apply_all(&self.replica)?;
-        }
+            Some(self.index.everything())
+        } else {
+            None
+        };
         let mut since = self.since.clone();
         let mut head = self.head.borrow().clone();
         let outcome = (|| {
@@ -186,12 +189,16 @@ impl TableFile {
                     }
                 };
                 let (change, indexed) = match resynced {
-                    Some(earlier) => (merge_changes(earlier, change), merge_changes(self.index.everything(), indexed)),
+                    Some(earlier) => (merge_changes(earlier.clone(), change), merge_changes(earlier, indexed)),
                     None => (change, indexed),
                 };
-                self.index_change = Some(indexed);
-                self.last_change = Some(change.clone());
-                Ok((value, change, repaired))
+                // The write answers the index's change; the relational projection, still written
+                // beside it until stage 8, must have reported the same.
+                debug_assert_eq!(change, indexed, "the index reported another change than the relational projection");
+                drop(change);
+                self.index_change = Some(indexed.clone());
+                self.last_change = Some(indexed.clone());
+                Ok((value, indexed, repaired))
             }
             Err(err) => {
                 // The store holds `since` (the catch-up imported only stored changes); anything
@@ -276,13 +283,11 @@ impl TableFile {
         if !same {
             project::rebuild(&tx, &replica, now)?;
         }
-        let change = everything(&tx)?;
         store::set_projected_position(&tx, store::stored_position(&tx)?)?;
         let head = store::head(&tx)?;
         tx.commit()?;
         self.since = replica.version();
         *self.head.get_mut() = head;
-        self.base = file::find_base(&self.conn, &replica)?;
         self.repair_index = repair::RepairIndex::default();
         self.floor = replica.version();
         self.session_start = replica.version();
@@ -290,7 +295,10 @@ impl TableFile {
         if !same {
             self.index.apply_all(&self.replica)?;
         }
-        self.index_change = Some(self.index.everything());
+        self.base = file::find_base(&self.index, &self.replica);
+        // Every live table, view and record: a reader's state may differ from it anywhere.
+        let change = self.index.everything();
+        self.index_change = Some(change.clone());
         self.last_change = Some(change.clone());
         Ok(change)
     }
@@ -307,14 +315,15 @@ impl TableFile {
     /// they are imported (they are already projected). When the store lacks changes this handle
     /// has, they are appended again, repaired, and the projection rebuilt, in a committed write
     /// of their own; on failure nothing in memory is discarded, so the next write retries.
-    /// Answers what a resync projected.
-    fn resync(&mut self, now: i64) -> Result<Option<TableChange>> {
+    /// Answers whether it resynced (the projection rebuilt: the caller applies the whole replica
+    /// to the index).
+    fn resync(&mut self, now: i64) -> Result<bool> {
         if store::head(&self.conn)? == *self.head.borrow() {
-            return Ok(None);
+            return Ok(false);
         }
         let mut since = self.since.clone();
         let mut head = self.head.borrow().clone();
-        let outcome = (|| -> Result<Option<(TableChange, store::Head)>> {
+        let outcome = (|| -> Result<Option<store::Head>> {
             let tx = Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?;
             let caught = catch_up(&tx, &mut self.replica, &mut since, &mut head)?;
             if !matches!(caught, CatchUp::Diverged) {
@@ -329,23 +338,22 @@ impl TableFile {
             let label = Origin::system("resync").encode();
             store::append(&tx, &self.replica, &since, &label, now)?;
             project::rebuild(&tx, &self.replica, now)?;
-            let change = everything(&tx)?;
             let position = store::stored_position(&tx)?;
             store::set_projected_position(&tx, position)?;
             let written = store::head(&tx)?;
             tx.commit()?;
-            Ok(Some((change, written)))
+            Ok(Some(written))
         })();
         match outcome? {
             None => {
                 self.since = since;
                 *self.head.get_mut() = head;
-                Ok(None)
+                Ok(false)
             }
-            Some((change, written)) => {
+            Some(written) => {
                 self.since = self.replica.version();
                 *self.head.get_mut() = written;
-                Ok(Some(change))
+                Ok(true)
             }
         }
     }
@@ -356,10 +364,11 @@ impl TableFile {
         let (head, replica) = file::load_consistent(&self.conn)?;
         *self.head.get_mut() = head;
         self.since = replica.version();
-        self.base = file::find_base(&self.conn, &replica)?;
         self.repair_index = repair::RepairIndex::default();
         self.floor = replica.version();
         self.replica = replica;
+        // The index holds what the store holds: a failed write is never applied to it.
+        self.base = file::find_base(&self.index, &self.replica);
         self.stale = false;
         Ok(())
     }
@@ -419,7 +428,7 @@ impl TableFile {
             TableOp::CellsSet { table_id, records } => {
                 let table = table_object(&self.index, *table_id)?;
                 let names = field_objects_by_name(&self.index, *table_id);
-                let link_fields = LinkFields::read(&self.index, *table_id)?;
+                let link_fields = LinkFields::read(&self.index, *table_id);
                 let mut edits = Vec::with_capacity(records.len());
                 let mut links = Vec::with_capacity(records.len());
                 for edit in records {
@@ -437,7 +446,7 @@ impl TableFile {
                     CreateAt::Before(key) => model::Anchor::Before(ObjectId::from_string(key)),
                     CreateAt::After(key) => model::Anchor::After(ObjectId::from_string(key)),
                 });
-                let link_fields = LinkFields::read(&self.index, *table_id)?;
+                let link_fields = LinkFields::read(&self.index, *table_id);
                 let mut rows = Vec::with_capacity(records.len());
                 let mut links = Vec::with_capacity(records.len());
                 for values in records {

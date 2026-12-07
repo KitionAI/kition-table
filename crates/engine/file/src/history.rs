@@ -5,7 +5,7 @@ use rusqlite::{Connection, Row, params};
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::{Result, TableFile, TableFileError};
+use crate::{Result, TableFile};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -79,26 +79,10 @@ fn entry_from_row(row: &Row<'_>) -> rusqlite::Result<HistoryEntry> {
 }
 
 impl TableFile {
-    /// Newest first; `limit <= 0` returns everything. Also returns the total.
+    /// Newest first; `limit <= 0` returns everything. Also returns the total. The session keeps
+    /// the history of its own writes ([`crate::session::Session`]).
     pub fn list_record_history(&self, table_id: i64, record_id: i64, limit: i64, offset: i64) -> Result<(Vec<HistoryEntry>, i64)> {
-        if table_id <= 0 || record_id <= 0 {
-            return Err(TableFileError::invalid("table_id and record_id are required"));
-        }
-        let total: i64 = self.conn.query_row(
-            "SELECT COUNT(*) FROM kition_record_history WHERE table_id = ?1 AND record_id = ?2",
-            params![table_id, record_id],
-            |row| row.get(0),
-        )?;
-        let base = "SELECT id, document_id, table_id, record_id, field_id, action, before_json, after_json, actor, created_at \
-                    FROM kition_record_history WHERE table_id = ?1 AND record_id = ?2 ORDER BY id DESC";
-        let entries = if limit > 0 {
-            let mut statement = self.conn.prepare(&format!("{base} LIMIT ?3 OFFSET ?4"))?;
-            statement.query_map(params![table_id, record_id, limit, offset.max(0)], entry_from_row)?.collect::<std::result::Result<Vec<_>, _>>()?
-        } else {
-            let mut statement = self.conn.prepare(base)?;
-            statement.query_map(params![table_id, record_id], entry_from_row)?.collect::<std::result::Result<Vec<_>, _>>()?
-        };
-        Ok((entries, total))
+        self.session.record_history(table_id, record_id, limit, offset)
     }
 }
 

@@ -87,33 +87,41 @@ impl Arranged {
     }
 
     /// Arranges every record again.
+    /// The cells read come with their sort keys, which the file keeps between reads until a write
+    /// changes the record: arranging an unchanged table again, or after one cell's edit, parses
+    /// and keys nothing or one record.
     pub fn rebuild(&mut self, file: &TableFile) -> Result<(), String> {
         let records = match &self.search {
             Some(search) => {
                 let mut total = 0;
-                let records = file
-                    .list_record_values_where(self.table_id, &self.reads, &mut |json| {
-                        total += 1;
-                        search.matches_json(json)
-                    })
-                    .map_err(failed)?;
+                let mut keep = |json: &str| {
+                    total += 1;
+                    search.matches_json(json)
+                };
+                let records = file.list_record_cells(self.table_id, &self.reads, Some(&mut keep as &mut dyn FnMut(&str) -> bool)).map_err(failed)?;
                 self.total = total;
                 records
             }
             None => {
-                let records = file.list_record_values(self.table_id, &self.reads).map_err(failed)?;
+                let records = file.list_record_cells(self.table_id, &self.reads, None).map_err(failed)?;
                 self.total = records.len();
                 records
             }
         };
+        // Where each field of the order is among the fields read.
+        let read_at: Vec<Option<usize>> = self.order.names().map(|name| self.reads.iter().position(|read| read == name)).collect();
         self.keys.clear();
         let mut rows = Vec::with_capacity(records.len());
-        for record in &records {
+        for (record, cells) in &records {
             // The search kept these records already; they hold only the cells read.
-            if let Some(row) = self.row(record, false) {
-                self.keys.insert(record.row_key.clone(), record.id);
-                rows.push(row);
+            if self.filter.as_ref().is_some_and(|filter| !filter.keeps(&record.values)) {
+                continue;
             }
+            let row = self.order.row_keyed(record, &self.groups, |at| {
+                read_at.get(at).copied().flatten().and_then(|read| cells.get(read)).map(|cell| cell.key.clone())
+            });
+            self.keys.insert(record.row_key.clone(), record.id);
+            rows.push(row);
         }
         rows.sort_by(|a, b| self.order.cmp(a, b));
         self.rows = rows;

@@ -2,10 +2,11 @@
 
 use kition_kdm::ObjectId;
 use kition_time::{Millis, now_millis};
-use rusqlite::{Connection, OptionalExtension, Row, params};
+use rusqlite::{Connection, Row, params};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
+use crate::index::Index;
 use crate::json::{self, encode_default, fallback};
 use crate::kdm::cells::Texts;
 use crate::kdm::commit::{
@@ -13,7 +14,7 @@ use crate::kdm::commit::{
     table_id_of, table_object, view_id_of, view_object,
 };
 use crate::kdm::model;
-use crate::kdm::options::{self, IdKind};
+use crate::kdm::options;
 use crate::{Result, TableFile, TableFileError};
 
 pub const FIELD_TYPES: [&str; 24] = [
@@ -200,28 +201,8 @@ pub struct Attachment {
     pub created_at: Millis,
 }
 
-const TABLE_COLUMNS: &str = "id, document_id, name, title, description, position, primary_field_id, meta_json, created_at, updated_at";
 pub(crate) const FIELD_COLUMNS: &str = "id, document_id, table_id, name, title, type, required, unique_value, readonly, \
     is_primary, position, options_json, formula, ai_prompt, meta_json, created_at, updated_at";
-const VIEW_COLUMNS: &str = "id, document_id, table_id, title, type, position, locked, config_json, created_at, updated_at";
-const RECORD_COLUMNS: &str = "id, document_id, table_id, row_key, position, values_json, created_at, updated_at";
-
-fn table_from_row(row: &Row<'_>) -> rusqlite::Result<Table> {
-    Ok(Table {
-        id: row.get(0)?,
-        document_id: row.get(1)?,
-        name: row.get(2)?,
-        title: row.get(3)?,
-        description: row.get(4)?,
-        order: row.get(5)?,
-        primary_field_id: row.get(6)?,
-        meta: json::object(&row.get::<_, String>(7)?),
-        fields: Vec::new(),
-        views: Vec::new(),
-        created_at: row.get(8)?,
-        updated_at: row.get(9)?,
-    })
-}
 
 pub(crate) fn field_from_row(row: &Row<'_>) -> rusqlite::Result<Field> {
     Ok(Field {
@@ -245,34 +226,6 @@ pub(crate) fn field_from_row(row: &Row<'_>) -> rusqlite::Result<Field> {
     })
 }
 
-fn view_from_row(row: &Row<'_>) -> rusqlite::Result<View> {
-    Ok(View {
-        id: row.get(0)?,
-        document_id: row.get(1)?,
-        table_id: row.get(2)?,
-        title: row.get(3)?,
-        view_type: row.get(4)?,
-        order: row.get(5)?,
-        locked: row.get::<_, i64>(6)? != 0,
-        config: json::object(&row.get::<_, String>(7)?),
-        created_at: row.get(8)?,
-        updated_at: row.get(9)?,
-    })
-}
-
-pub(crate) fn record_from_row(row: &Row<'_>) -> rusqlite::Result<Record> {
-    Ok(Record {
-        id: row.get(0)?,
-        document_id: row.get(1)?,
-        table_id: row.get(2)?,
-        row_key: row.get(3)?,
-        order: row.get(4)?,
-        values: json::object(&row.get::<_, String>(5)?),
-        created_at: row.get(6)?,
-        updated_at: row.get(7)?,
-    })
-}
-
 impl TableFile {
     pub fn kind(&self) -> &'static str {
         "ktable"
@@ -282,44 +235,18 @@ impl TableFile {
         self.get_meta("document_id")
     }
 
+    /// The live tables in order, each with its fields and views.
     pub fn list_tables(&self) -> Result<Vec<Table>> {
-        let mut statement =
-            self.conn.prepare(&format!("SELECT {TABLE_COLUMNS} FROM kition_tables WHERE deleted_at IS NULL ORDER BY position ASC, id ASC"))?;
-        let mut tables = statement.query_map([], table_from_row)?.collect::<std::result::Result<Vec<_>, _>>()?;
-        for table in &mut tables {
-            self.fill_table_schema(table)?;
-        }
-        Ok(tables)
+        Ok(self.index.read_tables())
     }
 
     pub fn get_table(&self, table_id: i64) -> Result<Table> {
-        let mut table = self.conn.query_row(
-            &format!("SELECT {TABLE_COLUMNS} FROM kition_tables WHERE id = ?1 AND deleted_at IS NULL"),
-            [table_id],
-            table_from_row,
-        )?;
-        self.fill_table_schema(&mut table)?;
-        Ok(table)
+        self.index.read_table(table_id)
     }
 
-    fn fill_table_schema(&self, table: &mut Table) -> Result<()> {
-        table.fields = self.list_fields(table.id)?;
-        table.views = self.list_views(table.id)?;
-        Ok(())
-    }
-
+    /// A table's live fields in order; none for a table that is not live.
     pub fn list_fields(&self, table_id: i64) -> Result<Vec<Field>> {
-        let mut statement = self.conn.prepare(&format!(
-            "SELECT {FIELD_COLUMNS} FROM kition_fields WHERE table_id = ?1 AND deleted_at IS NULL ORDER BY position ASC, id ASC"
-        ))?;
-        Ok(statement.query_map([table_id], field_from_row)?.collect::<std::result::Result<Vec<_>, _>>()?)
-    }
-
-    fn list_views(&self, table_id: i64) -> Result<Vec<View>> {
-        let mut statement = self
-            .conn
-            .prepare(&format!("SELECT {VIEW_COLUMNS} FROM kition_views WHERE table_id = ?1 AND deleted_at IS NULL ORDER BY position ASC, id ASC"))?;
-        Ok(statement.query_map([table_id], view_from_row)?.collect::<std::result::Result<Vec<_>, _>>()?)
+        Ok(self.index.read_fields(table_id))
     }
 
     pub fn create_table(&mut self, spec: &TableSpec) -> Result<Table> {
@@ -341,15 +268,15 @@ impl TableFile {
             }
             Ok(ids)
         })?;
-        let table_id = table_id_of(&self.conn, &ids.table)?;
+        let table_id = table_id_of(&self.index, &ids.table)?;
         self.get_table(table_id)
     }
 
     pub fn update_table(&mut self, table_id: i64, patch: &TablePatch) -> Result<Table> {
         self.writable()?;
-        let table = table_object(&self.conn, table_id)?;
+        let table = table_object(&self.index, table_id)?;
         let primary = match patch.primary_field_id {
-            Some(field_id) => Some(field_object(&self.conn, table_id, field_id)?),
+            Some(field_id) => Some(field_object(&self.index, table_id, field_id)?),
             None => None,
         };
         let patch = TablePatch { primary_field_id: None, ..patch.clone() };
@@ -360,17 +287,17 @@ impl TableFile {
     pub fn delete_table(&mut self, table_id: i64) -> Result<()> {
         self.writable()?;
         let base = self.require_base()?;
-        let table = table_object(&self.conn, table_id)?;
+        let table = table_object(&self.index, table_id)?;
         self.commit(|tx| model::delete_table(tx, &base, &table))?;
         Ok(())
     }
 
     pub fn create_field(&mut self, table_id: i64, spec: &FieldSpec) -> Result<Field> {
         self.writable()?;
-        let table = table_object(&self.conn, table_id)?;
+        let table = table_object(&self.index, table_id)?;
         let spec = self.field_spec_in(spec)?;
         let (field, _) = self.commit(|tx| model::create_field(tx, &table, &spec))?;
-        let field_id = field_id_of(&self.conn, &field)?;
+        let field_id = field_id_of(&self.index, &field)?;
         self.get_field(table_id, field_id)
     }
 
@@ -397,10 +324,10 @@ impl TableFile {
 
     pub fn update_field(&mut self, table_id: i64, field_id: i64, patch: &FieldPatch) -> Result<Field> {
         self.writable()?;
-        let field = field_object(&self.conn, table_id, field_id)?;
+        let field = field_object(&self.index, table_id, field_id)?;
         let patch = FieldPatch {
             options: match &patch.options {
-                Some(options) => Some(options_in(&self.conn, options)?),
+                Some(options) => Some(options_in(&self.index, options)?),
                 None => None,
             },
             ..patch.clone()
@@ -408,7 +335,7 @@ impl TableFile {
         // What the field's texts read now: its prompt, and the long texts of its cells when its
         // type changes (they are written again in the new type's shape).
         let mut texts = if patch.field_type.is_some() {
-            let table = table_object(&self.conn, table_id)?;
+            let table = table_object(&self.index, table_id)?;
             Texts::of_records(&self.replica, &self.model_view().record_ids(&table)?)
         } else {
             Texts::default()
@@ -420,18 +347,18 @@ impl TableFile {
 
     pub fn delete_field(&mut self, table_id: i64, field_id: i64) -> Result<()> {
         self.writable()?;
-        let table = table_object(&self.conn, table_id)?;
-        let field = field_object(&self.conn, table_id, field_id)?;
+        let table = table_object(&self.index, table_id)?;
+        let field = field_object(&self.index, table_id, field_id)?;
         self.commit(|tx| model::delete_field(tx, &table, &field))?;
         Ok(())
     }
 
     pub fn create_view(&mut self, table_id: i64, spec: &ViewSpec) -> Result<View> {
         self.writable()?;
-        let table = table_object(&self.conn, table_id)?;
+        let table = table_object(&self.index, table_id)?;
         let spec = ViewSpec { config: self.config_in(table_id, &spec.config)?, ..spec.clone() };
         let (view, _) = self.commit(|tx| model::create_view(tx, &table, &spec))?;
-        let view_id = view_id_of(&self.conn, &view)?;
+        let view_id = view_id_of(&self.index, &view)?;
         self.get_view(table_id, view_id)
     }
 
@@ -440,7 +367,7 @@ impl TableFile {
     /// are kept when the new config does not name them.
     pub fn update_view(&mut self, table_id: i64, view_id: i64, patch: &ViewPatch) -> Result<View> {
         self.writable()?;
-        let view = view_object(&self.conn, table_id, view_id)?;
+        let view = view_object(&self.index, table_id, view_id)?;
         let current = self.get_view(table_id, view_id)?;
         let config = match &patch.config {
             Some(config) => Some(self.config_in(table_id, &crate::view_config::keep_orderings(&current.config, config)?)?),
@@ -453,8 +380,8 @@ impl TableFile {
 
     pub fn delete_view(&mut self, table_id: i64, view_id: i64) -> Result<()> {
         self.writable()?;
-        let table = table_object(&self.conn, table_id)?;
-        let view = view_object(&self.conn, table_id, view_id)?;
+        let table = table_object(&self.index, table_id)?;
+        let view = view_object(&self.index, table_id, view_id)?;
         self.commit(|tx| model::delete_view(tx, &table, &view))?;
         Ok(())
     }
@@ -479,7 +406,7 @@ impl TableFile {
 
     /// A field spec with its options in the document's form (object ids).
     fn field_spec_in(&self, spec: &FieldSpec) -> Result<FieldSpec> {
-        Ok(FieldSpec { options: options_in(&self.conn, &spec.options)?, ..spec.clone() })
+        Ok(FieldSpec { options: options_in(&self.index, &spec.options)?, ..spec.clone() })
     }
 
     /// The 0-based index of a live field among its table's live fields, in order.
@@ -507,105 +434,41 @@ impl TableFile {
         self.record_values(table_id, names, Some(keep))
     }
 
-    fn record_values(&self, table_id: i64, names: &[String], mut keep: Option<&mut dyn FnMut(&str) -> bool>) -> Result<Vec<Record>> {
-        let paths: Vec<String> = names.iter().filter(|name| !name.contains('"')).map(|name| format!("$.\"{name}\"")).collect();
-        if paths.len() != names.len() {
-            let mut records = self.list_records(table_id)?;
-            if let Some(keep) = keep.as_mut() {
-                records.retain(|record| keep(&Value::Object(record.values.clone()).to_string()));
-            }
-            for record in &mut records {
-                record.values.retain(|name, _| names.contains(name));
-            }
-            return Ok(records);
-        }
-        // The whole value only when `keep` reads it: the cells come from SQLite's JSON paths.
-        let mut columns = String::from("id, document_id, table_id, row_key, position, created_at, updated_at");
-        let first = if keep.is_some() {
-            columns.push_str(", values_json");
-            8
-        } else {
-            7
-        };
-        for index in 0..paths.len() {
-            columns.push_str(&format!(", values_json -> ?{}", index + 2));
-        }
-        let mut statement = self
-            .conn
-            .prepare(&format!("SELECT {columns} FROM kition_records WHERE table_id = ?1 AND deleted_at IS NULL ORDER BY position ASC, id ASC"))?;
-        let mut binds: Vec<&dyn rusqlite::ToSql> = vec![&table_id];
-        binds.extend(paths.iter().map(|path| path as &dyn rusqlite::ToSql));
-        let mut rows = statement.query(binds.as_slice())?;
-        let mut records = Vec::new();
-        while let Some(row) = rows.next()? {
-            if let Some(keep) = keep.as_mut() {
-                let whole = match row.get_ref(7)? {
-                    rusqlite::types::ValueRef::Text(text) => std::str::from_utf8(text).unwrap_or_default(),
-                    _ => "",
-                };
-                if !keep(whole) {
-                    continue;
-                }
-            }
-            let mut values = Map::new();
-            for (index, name) in names.iter().enumerate() {
-                if let Some(text) = row.get::<_, Option<String>>(index + first)? {
-                    values.insert(name.clone(), serde_json::from_str(&text).unwrap_or(Value::Null));
-                }
-            }
-            records.push(Record {
-                id: row.get(0)?,
-                document_id: row.get(1)?,
-                table_id: row.get(2)?,
-                row_key: row.get(3)?,
-                order: row.get(4)?,
-                values,
-                created_at: row.get(5)?,
-                updated_at: row.get(6)?,
-            });
-        }
-        Ok(records)
+    fn record_values(&self, table_id: i64, names: &[String], keep: Option<&mut dyn FnMut(&str) -> bool>) -> Result<Vec<Record>> {
+        Ok(self.index.read_record_cells(table_id, names, keep).into_iter().map(|(record, _)| record).collect())
+    }
+
+    /// [`TableFile::list_record_values`] (of the records `keep` takes, when given), each with its
+    /// cells of the fields `names` in that order: the value (`None` when the record holds none)
+    /// and its sort key. The index keeps a table's cells and sort keys between reads until a
+    /// write changes the record, so sorting a view again parses nothing.
+    pub fn list_record_cells(
+        &self,
+        table_id: i64,
+        names: &[String],
+        keep: Option<&mut dyn FnMut(&str) -> bool>,
+    ) -> Result<Vec<(Record, Vec<crate::index::Cell>)>> {
+        Ok(self.index.read_record_cells(table_id, names, keep))
     }
 
     /// The live records of a table among `row_keys`, whole, in order; a key of no live record of
     /// the table (deleted, or never there) is left out.
     pub fn records_by_row_keys(&self, table_id: i64, row_keys: &[String]) -> Result<Vec<Record>> {
-        let mut statement =
-            self.conn.prepare(&format!("SELECT {RECORD_COLUMNS} FROM kition_records WHERE table_id = ?1 AND row_key = ?2 AND deleted_at IS NULL"))?;
-        let mut records = Vec::new();
-        for key in row_keys {
-            if let Some(record) = statement.query_row(params![table_id, key], record_from_row).optional()? {
-                records.push(record);
-            }
-        }
-        records.sort_by_key(|record| (record.order, record.id));
-        Ok(records)
+        Ok(self.index.read_records_by_row_keys(table_id, row_keys))
     }
 
     pub fn count_records(&self, table_id: i64) -> Result<i64> {
-        Ok(self.conn.query_row("SELECT COUNT(*) FROM kition_records WHERE table_id = ?1 AND deleted_at IS NULL", [table_id], |row| row.get(0))?)
+        Ok(self.index.count_records(table_id))
     }
 
     /// With `limit > 0`, returns up to `limit` records whose position is
     /// greater than `offset` (keyset pagination on position).
     pub fn list_records_page(&self, table_id: i64, limit: i64, offset: i64) -> Result<Vec<Record>> {
-        let base = format!("SELECT {RECORD_COLUMNS} FROM kition_records WHERE table_id = ?1 AND deleted_at IS NULL");
-        let records = if limit > 0 {
-            let mut statement = self.conn.prepare(&format!("{base} AND position > ?2 ORDER BY position ASC, id ASC LIMIT ?3"))?;
-            statement.query_map(params![table_id, offset.max(0), limit], record_from_row)?.collect::<std::result::Result<Vec<_>, _>>()?
-        } else {
-            let mut statement = self.conn.prepare(&format!("{base} ORDER BY position ASC, id ASC"))?;
-            statement.query_map([table_id], record_from_row)?.collect::<std::result::Result<Vec<_>, _>>()?
-        };
-        Ok(records)
+        Ok(self.index.read_records_page(table_id, limit, offset))
     }
 
     pub fn get_record(&self, table_id: i64, record_id: i64) -> Result<Record> {
-        Ok(self.conn.query_row(
-            &format!("SELECT {RECORD_COLUMNS} FROM kition_records WHERE id = ?1 AND table_id = ?2 AND deleted_at IS NULL"),
-            params![record_id, table_id],
-            record_from_row,
-        )?)
+        self.index.read_record(table_id, record_id)
     }
 
     pub fn create_record(&mut self, table_id: i64, values: &Map<String, Value>) -> Result<Record> {
@@ -618,16 +481,16 @@ impl TableFile {
     pub fn create_records(&mut self, table_id: i64, rows: &[Map<String, Value>]) -> Result<Vec<Record>> {
         self.writable()?;
         let table = self.get_table(table_id)?;
-        let names = field_objects_by_name(&self.conn, table_id)?;
-        let link_fields = LinkFields::read(&self.conn, table_id)?;
+        let names = field_objects_by_name(&self.index, table_id);
+        let link_fields = LinkFields::read(&self.index, table_id);
         let mut cells = Vec::with_capacity(rows.len());
         let mut links = Vec::with_capacity(rows.len());
         for values in rows {
-            let (row, link_cells) = link_fields.split(&self.conn, &validate_record_values(&table.fields, values)?)?;
+            let (row, link_cells) = link_fields.split(&self.index, &validate_record_values(&table.fields, values)?)?;
             cells.push(by_field_id(&names, &row));
             links.push(link_cells);
         }
-        let table_object = table_object(&self.conn, table_id)?;
+        let table_object = table_object(&self.index, table_id)?;
         let created_by = self.actor();
         let (ids, _) = self.commit(|tx| {
             let ids = model::create_records(tx, &table_object, None, &cells, now_millis(), &created_by)?;
@@ -636,7 +499,7 @@ impl TableFile {
         })?;
         ids.iter()
             .map(|key| {
-                let record_id = record_id_of(&self.conn, key.as_str())?;
+                let record_id = record_id_of(&self.index, key.as_str())?;
                 self.get_record(table_id, record_id)
             })
             .collect()
@@ -654,24 +517,12 @@ impl TableFile {
             next.insert(key.clone(), value.clone());
         }
         validate_record_values(&table.fields, &next)?;
-        let table_object = table_object(&self.conn, table_id)?;
+        let table_object = table_object(&self.index, table_id)?;
         let record_object = ObjectId::from_string(record.row_key.clone());
-        let (cells, links) = split_links(&self.conn, table_id, values)?;
-        let cells = by_field_id(&field_objects_by_name(&self.conn, table_id)?, &cells);
-        let moved = match order.filter(|order| *order > 0) {
-            Some(order) => Some(
-                self.conn
-                    .query_row(
-                        "SELECT row_key FROM kition_records WHERE table_id = ?1 AND deleted_at IS NULL \
-                         AND id != ?2 AND position >= ?3 ORDER BY position ASC, id ASC LIMIT 1",
-                        params![table_id, record_id, order],
-                        |row| row.get::<_, String>(0),
-                    )
-                    .optional()?
-                    .map(ObjectId::from_string),
-            ),
-            None => None,
-        };
+        let (cells, links) = split_links(&self.index, table_id, values)?;
+        let cells = by_field_id(&field_objects_by_name(&self.index, table_id), &cells);
+        let moved =
+            order.filter(|order| *order > 0).map(|order| self.index.record_at_or_after(table_id, order, Some(record_id)).map(|row| row.key.clone()));
         let texts = Texts::of_records(&self.replica, [&record_object]);
         self.commit_cells(
             |tx| crate::kdm::cells::prepare_live_texts(tx, &record_object, &cells),
@@ -689,8 +540,8 @@ impl TableFile {
 
     pub fn delete_record(&mut self, table_id: i64, record_id: i64) -> Result<()> {
         self.writable()?;
-        let table = table_object(&self.conn, table_id)?;
-        let record = record_object(&self.conn, table_id, record_id)?;
+        let table = table_object(&self.index, table_id)?;
+        let record = record_object(&self.index, table_id, record_id)?;
         let (deleted, _) = self.commit(|tx| model::delete_records(tx, &table, std::slice::from_ref(&record)))?;
         if deleted == 0 {
             return Err(TableFileError::NotFound);
@@ -734,19 +585,15 @@ impl TableFile {
     }
 
     pub fn get_field(&self, table_id: i64, field_id: i64) -> Result<Field> {
-        field_in(&self.conn, table_id, field_id)
+        self.index.read_field(table_id, field_id)
     }
 
     pub fn get_view(&self, table_id: i64, view_id: i64) -> Result<View> {
-        Ok(self.conn.query_row(
-            &format!("SELECT {VIEW_COLUMNS} FROM kition_views WHERE id = ?1 AND table_id = ?2 AND deleted_at IS NULL"),
-            params![view_id, table_id],
-            view_from_row,
-        )?)
+        self.index.read_view(table_id, view_id)
     }
 }
 
-/// A live field of a table.
+/// A live field of a table, as the relational projection holds it (its derivations read it).
 pub(crate) fn field_in(conn: &Connection, table_id: i64, field_id: i64) -> Result<Field> {
     Ok(conn.query_row(
         &format!("SELECT {FIELD_COLUMNS} FROM kition_fields WHERE id = ?1 AND table_id = ?2 AND deleted_at IS NULL"),
@@ -755,7 +602,7 @@ pub(crate) fn field_in(conn: &Connection, table_id: i64, field_id: i64) -> Resul
     )?)
 }
 
-/// A live field of any table.
+/// A live field of any table, as the relational projection holds it.
 pub(crate) fn field_by_id(conn: &Connection, field_id: i64) -> Result<Field> {
     let table_id: i64 = conn.query_row("SELECT table_id FROM kition_fields WHERE id = ?1 AND deleted_at IS NULL", [field_id], |row| row.get(0))?;
     field_in(conn, table_id, field_id)
@@ -773,16 +620,10 @@ pub(crate) fn validate_record_values(fields: &[Field], values: &Map<String, Valu
     Ok(clean)
 }
 
-/// Looks up a live row ID or reports `NotFound`.
-pub(crate) fn exists(conn: &Connection, sql: &str, id: i64) -> Result<()> {
-    conn.query_row(sql, [id], |row| row.get::<_, i64>(0)).optional()?.ok_or(TableFileError::NotFound)?;
-    Ok(())
-}
-
 /// Options from the relational API in the document's form: integer table and field ids become
 /// object ids. An id naming no row the replica knows becomes `null` (a dangling reference, as a
 /// deleted table or field leaves behind); a value that is no id is [`TableFileError::Invalid`].
-pub(crate) fn options_in(conn: &Connection, options: &Value) -> Result<Value> {
+pub(crate) fn options_in(index: &Index, options: &Value) -> Result<Value> {
     let Value::Object(map) = options else {
         return Ok(options.clone());
     };
@@ -801,29 +642,11 @@ pub(crate) fn options_in(conn: &Connection, options: &Value) -> Result<Value> {
         let Some(id) = options::local_id(raw)? else {
             continue;
         };
-        if lookup_object(conn, id_key.kind, id)?.is_none() {
+        if any_object(index, id_key.kind, id).is_none() {
             target.insert(id_key.relational.to_owned(), Value::Null);
         }
     }
-    let resolved: std::cell::RefCell<Option<TableFileError>> = std::cell::RefCell::new(None);
-    let value = options::options_to_kdm(&Value::Object(out), |kind, id| match lookup_object(conn, kind, id) {
-        Ok(found) => found,
-        Err(err) => {
-            resolved.replace(Some(err));
-            None
-        }
-    });
-    if let Some(err) = resolved.take() {
-        return Err(err);
-    }
-    value
-}
-
-fn lookup_object(conn: &Connection, kind: IdKind, id: i64) -> Result<Option<ObjectId>> {
-    match kind {
-        IdKind::Table => any_object(conn, "kition_tables", id),
-        IdKind::Field => any_object(conn, "kition_fields", id),
-    }
+    options::options_to_kdm(&Value::Object(out), |kind, id| any_object(index, kind, id))
 }
 
 /// The kinds of object that have a local integer address next to their tool id (the replica's
@@ -847,80 +670,61 @@ impl ObjectKind {
             _ => return None,
         })
     }
-
-    fn rows(self) -> (&'static str, &'static str) {
-        match self {
-            Self::Table => ("kition_tables", "kdm_id"),
-            Self::Field => ("kition_fields", "kdm_id"),
-            Self::View => ("kition_views", "kdm_id"),
-            Self::Record => ("kition_records", "row_key"),
-        }
-    }
 }
 
 /// Local addresses: the integer ids of the relational API and the tool ids they stand for.
 impl TableFile {
-    /// The local id of the object whose tool id is `tool_id`: the live one if there is one, else
-    /// the most recent deleted one.
+    /// The ids of one kind of object.
+    fn ids(&self, kind: ObjectKind) -> &crate::index::IdMap {
+        match kind {
+            ObjectKind::Table => self.index.table_ids(),
+            ObjectKind::Field => self.index.field_ids(),
+            ObjectKind::View => self.index.view_ids(),
+            ObjectKind::Record => self.index.record_ids(),
+        }
+    }
+
+    /// Whether the object at local id `id` is live.
+    fn is_live(&self, kind: ObjectKind, id: i64) -> bool {
+        match kind {
+            ObjectKind::Table => self.index.table(id).is_some(),
+            ObjectKind::Field => self.index.field(id).is_some(),
+            ObjectKind::View => self.index.view(id).is_some(),
+            ObjectKind::Record => self.index.record(id).is_some(),
+        }
+    }
+
+    /// The local id of the object whose tool id is `tool_id`, live or deleted (an object keeps its
+    /// id when it is deleted, and gets it back when it returns).
     pub fn local_id(&self, kind: ObjectKind, tool_id: &str) -> Option<i64> {
-        let (table, column) = kind.rows();
-        self.conn
-            .query_row(&format!("SELECT id FROM {table} WHERE {column} = ?1 ORDER BY deleted_at IS NOT NULL, id DESC LIMIT 1"), [tool_id], |row| {
-                row.get(0)
-            })
-            .optional()
-            .ok()
-            .flatten()
+        self.ids(kind).id(&ObjectId::from_string(tool_id.to_owned()))
     }
 
     /// The local id of the live object whose tool id is `tool_id`.
     pub fn live_local_id(&self, kind: ObjectKind, tool_id: &str) -> Option<i64> {
-        let (table, column) = kind.rows();
-        self.conn
-            .query_row(&format!("SELECT id FROM {table} WHERE {column} = ?1 AND deleted_at IS NULL"), [tool_id], |row| row.get(0))
-            .optional()
-            .ok()
-            .flatten()
+        self.local_id(kind, tool_id).filter(|id| self.is_live(kind, *id))
     }
 
     /// The tool id of the object at local id `id`, deleted or not.
     pub fn tool_id(&self, kind: ObjectKind, id: i64) -> Option<String> {
-        let (table, column) = kind.rows();
-        self.conn.query_row(&format!("SELECT {column} FROM {table} WHERE id = ?1"), [id], |row| row.get(0)).optional().ok().flatten()
+        self.ids(kind).object(id).map(ToString::to_string)
     }
 
     /// The local id of the table the live field, view or record at local id `id` belongs to.
     pub fn owner_table(&self, kind: ObjectKind, id: i64) -> Option<i64> {
-        if kind == ObjectKind::Table {
-            return None;
+        match kind {
+            ObjectKind::Table => None,
+            ObjectKind::Field => self.index.field(id).map(|row| row.field.table_id),
+            ObjectKind::View => self.index.view(id).map(|row| row.table),
+            ObjectKind::Record => self.index.record(id).map(|row| row.table),
         }
-        let (table, _) = kind.rows();
-        self.conn
-            .query_row(&format!("SELECT table_id FROM {table} WHERE id = ?1 AND deleted_at IS NULL"), [id], |row| row.get(0))
-            .optional()
-            .ok()
-            .flatten()
     }
 
     /// The tool id of the live table the live field, view or record with tool id `tool_id`
     /// belongs to.
     pub fn owner_table_tool_id(&self, kind: ObjectKind, tool_id: &str) -> Option<String> {
-        if kind == ObjectKind::Table {
-            return None;
-        }
-        let (table, column) = kind.rows();
-        self.conn
-            .query_row(
-                &format!(
-                    "SELECT t.kdm_id FROM {table} child JOIN kition_tables t ON t.id = child.table_id \
-                     WHERE child.{column} = ?1 AND child.deleted_at IS NULL AND t.deleted_at IS NULL"
-                ),
-                [tool_id],
-                |row| row.get(0),
-            )
-            .optional()
-            .ok()
-            .flatten()
+        let table = self.owner_table(kind, self.live_local_id(kind, tool_id)?)?;
+        self.index.table(table).map(|row| row.object.to_string())
     }
 
     /// Gives the session's storage its free space back when more than `free_percent` percent of

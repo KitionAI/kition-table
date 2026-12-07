@@ -1,8 +1,7 @@
 //! `link_to_record` fields: links between records and link candidates.
 
 use kition_kdm::ObjectId;
-use rusqlite::types::Value as SqlValue;
-use rusqlite::{Connection, OptionalExtension, params, params_from_iter};
+use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -30,10 +29,6 @@ pub(crate) fn dedupe(values: &[String]) -> Vec<String> {
     out
 }
 
-pub(crate) fn placeholders(start: usize, count: usize) -> String {
-    (start..start + count).map(|i| format!("?{i}")).collect::<Vec<_>>().join(", ")
-}
-
 /// A record's display text: its value of the primary field.
 pub(crate) fn display(values_json: &str, primary: Option<&Field>) -> String {
     let Some(primary) = primary else {
@@ -47,8 +42,7 @@ pub(crate) fn display(values_json: &str, primary: Option<&Field>) -> String {
 
 impl TableFile {
     pub fn list_record_links(&self, from_table_id: i64, from_record_id: i64, field_id: i64) -> Result<Vec<LinkRef>> {
-        let (target, primary) = self.resolve_link_target(field_id)?;
-        link_refs(&self.conn, from_table_id, from_record_id, field_id, target, primary.as_ref())
+        self.index.read_record_links(from_table_id, from_record_id, field_id)
     }
 
     /// Replaces the field's links from one record with `target_row_keys`. Links already there
@@ -73,31 +67,19 @@ impl TableFile {
         }
 
         let mut targets = Vec::with_capacity(cleaned.len());
-        if !cleaned.is_empty() {
-            let mut args = vec![SqlValue::Integer(target_table_id)];
-            args.extend(cleaned.iter().map(|key| SqlValue::Text(key.clone())));
-            let live: Vec<String> = {
-                let mut statement = self.conn.prepare(&format!(
-                    "SELECT row_key FROM kition_records \
-                     WHERE table_id = ?1 AND deleted_at IS NULL AND row_key IN ({})",
-                    placeholders(2, cleaned.len())
-                ))?;
-                statement.query_map(params_from_iter(args.iter()), |row| row.get(0))?.collect::<std::result::Result<Vec<_>, _>>()?
-            };
-            for key in &cleaned {
-                if !live.contains(key) {
-                    return Err(TableFileError::invalid(format!("link target not found: {key}")));
-                }
-                targets.push(ObjectId::from_string(key.clone()));
+        for key in &cleaned {
+            if !self.index.live_record_by_key(key).is_some_and(|row| row.table == target_table_id) {
+                return Err(TableFileError::invalid(format!("link target not found: {key}")));
             }
+            targets.push(ObjectId::from_string(key.clone()));
         }
-        let from = record_object(&self.conn, from_table_id, from_record_id)?;
-        let field_object = field_object(&self.conn, from_table_id, field_id)?;
+        let from = record_object(&self.index, from_table_id, from_record_id)?;
+        let field_object = field_object(&self.index, from_table_id, field_id)?;
         self.commit(|tx| model::replace_links(tx, &from, &field_object, &targets))?;
         if cleaned.is_empty() {
             return Ok(Vec::new());
         }
-        link_refs(&self.conn, from_table_id, from_record_id, field_id, target_table_id, primary.as_ref())
+        Ok(self.index.link_refs(from_table_id, from_record_id, field_id, target_table_id, primary.as_ref()))
     }
 
     pub fn delete_record_links(&mut self, from_table_id: i64, from_record_id: i64, field_id: i64, target_row_keys: &[String]) -> Result<()> {
@@ -106,19 +88,13 @@ impl TableFile {
         if cleaned.is_empty() {
             return Ok(());
         }
-        let current: Vec<String> = {
-            let mut statement = self.conn.prepare(
-                "SELECT r.row_key FROM kition_record_links l JOIN kition_records r ON r.id = l.to_record_id \
-                 WHERE l.from_table_id = ?1 AND l.from_record_id = ?2 AND l.from_field_id = ?3 ORDER BY l.id ASC",
-            )?;
-            statement.query_map(params![from_table_id, from_record_id, field_id], |row| row.get(0))?.collect::<std::result::Result<Vec<_>, _>>()?
-        };
+        let current = self.index.linked_keys(from_table_id, from_record_id, field_id);
         let kept: Vec<ObjectId> = current.iter().filter(|key| !cleaned.contains(key)).map(|key| ObjectId::from_string(key.clone())).collect();
         if kept.len() == current.len() {
             return Ok(());
         }
-        let from = record_object(&self.conn, from_table_id, from_record_id)?;
-        let field_object = field_object(&self.conn, from_table_id, field_id)?;
+        let from = record_object(&self.index, from_table_id, from_record_id)?;
+        let field_object = field_object(&self.index, from_table_id, field_id)?;
         self.commit(|tx| model::replace_links(tx, &from, &field_object, &kept))?;
         Ok(())
     }
@@ -130,50 +106,29 @@ impl TableFile {
         let limit = if limit <= 0 || limit > 100 { 25 } else { limit };
         let limit = usize::try_from(limit).unwrap_or(25);
         let needle = query.trim().to_lowercase();
-        let mut statement = self
-            .conn
-            .prepare("SELECT row_key, values_json FROM kition_records WHERE table_id = ?1 AND deleted_at IS NULL ORDER BY position ASC, id ASC")?;
-        let mut rows = statement.query([target_table_id])?;
         let mut out = Vec::new();
-        while let Some(row) = rows.next()? {
+        for row in self.index.records(target_table_id) {
             if out.len() >= limit {
                 break;
             }
-            let row_key: String = row.get(0)?;
-            let values: String = row.get(1)?;
-            let text = display(&values, primary.as_ref());
+            let text = display(&row.values, primary.as_ref());
             if !needle.is_empty() && !text.to_lowercase().contains(&needle) {
                 continue;
             }
-            out.push(LinkRef { row_key, display: text });
+            out.push(LinkRef { row_key: row.key.to_string(), display: text });
         }
         Ok(out)
     }
 
     /// The link field's target table and that table's primary field.
     pub(crate) fn resolve_link_target(&self, field_id: i64) -> Result<(i64, Option<Field>)> {
-        resolve_link_target(&self.conn, field_id)
+        self.index.link_target_of(field_id)
     }
 }
 
-/// The live records one record links to through `field_id` in the `target` table, in link order,
-/// with their display text (their value of `primary`).
-pub(crate) fn link_refs(
-    conn: &Connection,
-    from_table_id: i64,
-    from_record_id: i64,
-    field_id: i64,
-    target: i64,
-    primary: Option<&Field>,
-) -> Result<Vec<LinkRef>> {
-    Ok(link_rows(conn, from_table_id, from_record_id, field_id, target)?
-        .into_iter()
-        .map(|(_, row_key, values)| LinkRef { row_key, display: display(&values, primary) })
-        .collect())
-}
-
 /// `(id, row_key, values_json)` of the live records one record links to through `field_id` in
-/// the `target` table, in link order.
+/// the `target` table, in link order, as the relational projection holds them (its derivations
+/// read them).
 pub(crate) fn link_rows(
     conn: &Connection,
     from_table_id: i64,
@@ -193,7 +148,8 @@ pub(crate) fn link_rows(
     Ok(rows)
 }
 
-/// The link field's target table and that table's primary field.
+/// The link field's target table and that table's primary field, as the relational projection
+/// holds them.
 pub(crate) fn resolve_link_target(conn: &Connection, field_id: i64) -> Result<(i64, Option<Field>)> {
     let (_, options_json): (i64, String) = conn
         .query_row("SELECT table_id, options_json FROM kition_fields WHERE id = ?1 AND deleted_at IS NULL", [field_id], |row| {

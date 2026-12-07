@@ -200,11 +200,11 @@ impl TableFile {
 
     /// A handle on the session database `conn`, whose store holds `replica` at `head`.
     fn with_replica(conn: Connection, head: store::Head, replica: Replica, index: Option<crate::index::Index>) -> Result<Self> {
-        let base = find_base(&conn, &replica)?;
         let index = match index {
             Some(index) => index,
             None => crate::index::Index::build(&replica)?,
         };
+        let base = find_base(&index, &replica);
         let session = crate::session::Session::new(get_meta(&conn, "document_id")?.unwrap_or_default());
         Ok(Self {
             index,
@@ -279,11 +279,11 @@ impl TableFile {
         let meta = self.meta()?;
         let get = |key: &str| meta.get(key).cloned().unwrap_or_default();
         let document_id = get("document_id");
-        let title = self
-            .conn
-            .query_row("SELECT title FROM kition_documents WHERE id = ?1 AND deleted_at IS NULL", [&document_id], |row| row.get::<_, String>(0))
-            .optional()?
-            .unwrap_or_default();
+        // The base's title (a document without a base has none).
+        let title = match &self.base {
+            Some(base) => self.replica.get(base, "title")?.as_str().unwrap_or_default().to_owned(),
+            None => String::new(),
+        };
         // The base's times, which the file keeps; a base without them has the session's.
         let times = self.base.as_ref().and_then(|base| crate::kdm::times::of(&self.replica, base).ok()).filter(|times| times.created_at != 0);
         Ok(Info {
@@ -351,16 +351,16 @@ fn base_time(replica: &Replica) -> Option<Millis> {
     i64::try_from(seconds.saturating_mul(1000).saturating_add(u64::from(nanos / 1_000_000))).ok()
 }
 
-/// The document's base: the one the projection recorded while it is still a Base, else the first
-/// Base object. Finding it by its type reads every object of the replica, which for a table loaded
+/// The document's base: the one the index found while it is still a Base, else the first Base
+/// object. Finding it by its type reads every object of the replica, which for a table loaded
 /// from a snapshot means decoding every record: most of an open's time on a large table.
-pub(crate) fn find_base(conn: &Connection, replica: &Replica) -> Result<Option<ObjectId>> {
-    if let Some(id) = get_meta(conn, project::BASE_KEY)?.map(ObjectId::from_string)
-        && replica.object_type(&id).is_ok_and(|ty| ty == BASE)
+pub(crate) fn find_base(index: &crate::index::Index, replica: &Replica) -> Option<ObjectId> {
+    if let Some(id) = index.base()
+        && replica.object_type(id).is_ok_and(|ty| ty == BASE)
     {
-        return Ok(Some(id));
+        return Some(id.clone());
     }
-    Ok(replica.objects_of_type(BASE).into_iter().next())
+    replica.objects_of_type(BASE).into_iter().next()
 }
 
 /// A new session database: SQLite in memory, never a file on disk.

@@ -20,7 +20,6 @@
 use std::collections::{BTreeSet, HashMap};
 
 use kition_kdm::{ObjectId, Origin, OriginKind, Replica, Version};
-use rusqlite::OptionalExtension;
 use serde::Serialize;
 use serde_json::Value;
 
@@ -188,25 +187,23 @@ fn cells(replica: &Replica, id: &ObjectId) -> Result<HashMap<String, Value>> {
     Ok(replica.map_entries(id, "cells")?.into_iter().map(|(key, raw)| (key, super::cells::decode(replica, &raw))).collect())
 }
 
-/// The record's row (`(id, table id)`), live or deleted, in the file's projection.
+/// The record's `(id, table id)`, live or deleted (the table it was last in), in the index.
 fn record_row(file: &TableFile, row_key: &str) -> Result<Option<(i64, i64)>> {
-    Ok(file
-        .conn
-        .prepare_cached("SELECT id, table_id FROM kition_records WHERE row_key = ?1 ORDER BY deleted_at IS NOT NULL, id DESC LIMIT 1")?
-        .query_row([row_key], |row| Ok((row.get(0)?, row.get(1)?)))
-        .optional()?)
+    let index = file.index();
+    let Some(id) = index.record_ids().id(&ObjectId::from_string(row_key.to_owned())) else { return Ok(None) };
+    Ok(index.record(id).map(|row| row.table).or_else(|| index.gone_record_table(id)).map(|table| (id, table)))
 }
 
-/// The field row's id for a field object, live or deleted.
+/// The field's id for a field object, live or deleted.
 fn field_id(file: &TableFile, cache: &mut HashMap<String, Option<i64>>, object: &str) -> Result<Option<i64>> {
     if let Some(found) = cache.get(object) {
         return Ok(*found);
     }
-    let found = file
-        .conn
-        .prepare_cached("SELECT id FROM kition_fields WHERE kdm_id = ?1 ORDER BY deleted_at IS NOT NULL, id DESC LIMIT 1")?
-        .query_row([object], |row| row.get(0))
-        .optional()?;
+    let index = file.index();
+    let found = index
+        .field_ids()
+        .id(&ObjectId::from_string(object.to_owned()))
+        .filter(|id| index.field(*id).is_some() || index.gone_field_name(*id).is_some());
     cache.insert(object.to_owned(), found);
     Ok(found)
 }
@@ -329,12 +326,9 @@ impl TableFile {
     /// changes all came in this session, or a document with no checkpoints, has none. A snapshot
     /// of another document is [`TableFileError::Invalid`].
     pub fn stored_record_history(&self, table_id: i64, record_id: i64, points: &[HistoryPoint]) -> Result<Vec<crate::HistoryEntry>> {
-        let record = self
-            .conn
-            .prepare_cached("SELECT row_key FROM kition_records WHERE id = ?1 AND table_id = ?2")?
-            .query_row(rusqlite::params![record_id, table_id], |row| row.get::<_, String>(0))
-            .optional()?;
-        let Some(record) = record.map(ObjectId::from_string) else { return Ok(Vec::new()) };
+        // The record of that id, live or deleted, in that table.
+        let in_table = self.index.record(record_id).map(|row| row.table).or_else(|| self.index.gone_record_table(record_id)) == Some(table_id);
+        let Some(record) = self.index.record_ids().object(record_id).filter(|_| in_table).cloned() else { return Ok(Vec::new()) };
         let end = self.session_start.clone();
         // The checkpoints up to the session's start, each once.
         let mut read: Vec<&HistoryPoint> = Vec::new();
@@ -418,16 +412,20 @@ impl TableFile {
     }
 }
 
-/// The field row's `(id, name)` for a field object, live or deleted.
+/// The field's `(id, name)` for a field object, live or deleted (the name it had when it was
+/// deleted).
 fn field_row(file: &TableFile, cache: &mut HashMap<String, Option<(i64, String)>>, object: &str) -> Result<Option<(i64, String)>> {
     if let Some(found) = cache.get(object) {
         return Ok(found.clone());
     }
-    let found = file
-        .conn
-        .prepare_cached("SELECT id, name FROM kition_fields WHERE kdm_id = ?1 ORDER BY deleted_at IS NOT NULL, id DESC LIMIT 1")?
-        .query_row([object], |row| Ok((row.get(0)?, row.get(1)?)))
-        .optional()?;
+    let index = file.index();
+    let found = index.field_ids().id(&ObjectId::from_string(object.to_owned())).and_then(|id| {
+        let name = match index.field(id) {
+            Some(row) => row.field.name.clone(),
+            None => index.gone_field_name(id)?.to_owned(),
+        };
+        Some((id, name))
+    });
     cache.insert(object.to_owned(), found.clone());
     Ok(found)
 }

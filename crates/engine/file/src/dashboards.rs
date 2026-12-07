@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 
 use crate::kdm::commit::{any_object, table_id_of};
 use crate::kdm::model;
-use crate::kdm::options::{self, IdKind};
+use crate::kdm::options;
 use crate::kdm::widgets;
 use crate::{Result, TableFile, TableFileError};
 
@@ -43,7 +43,7 @@ impl TableFile {
                 Ok(Dashboard {
                     id: data.id.to_string(),
                     name: data.name,
-                    config: options::options_from_kdm(&data.config, |object| table_id_of(&self.conn, object).ok()),
+                    config: options::options_from_kdm(&data.config, |object| table_id_of(&self.index, object).ok()),
                     widgets,
                 })
             })
@@ -70,10 +70,7 @@ impl TableFile {
     /// `config` in the document's form: its relational table (and field, though no current
     /// caller's config has one) references resolved to KDM object ids.
     fn dashboard_config_in(&self, config: &Value) -> Result<Value> {
-        options::options_to_kdm(config, |kind, local| match kind {
-            IdKind::Table => any_object(&self.conn, "kition_tables", local).ok().flatten(),
-            IdKind::Field => any_object(&self.conn, "kition_fields", local).ok().flatten(),
-        })
+        options::options_to_kdm(config, |kind, local| any_object(&self.index, kind, local))
     }
 
     /// Creates or updates a dashboard; `id: None` creates one with a new id, matching

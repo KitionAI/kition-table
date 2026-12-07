@@ -59,19 +59,14 @@ impl TableFile {
     /// each one gives (by its bytes' signature when none does). Not an edit: no undo step.
     pub(crate) fn take_packed_assets(&self, assets: &[(String, Vec<u8>)]) -> Result<()> {
         let mut metadata: BTreeMap<&str, (String, String)> = BTreeMap::new();
-        {
-            let mut records = self.conn.prepare("SELECT values_json FROM kition_records WHERE deleted_at IS NULL ORDER BY id")?;
-            let mut rows = records.query([])?;
-            while let Some(row) = rows.next()? {
-                let json = row.get_ref(0)?.as_bytes().map_err(|error| TableFileError::invalid(error.to_string()))?;
-                let cells: serde_json::Map<String, serde_json::Value> = serde_json::from_slice(json)?;
-                for item in cells.values().filter_map(|cell| cell.as_array()).flatten() {
-                    let Some(hash) = item["url"].as_str().and_then(crate::blobs::blob_hash_of_url) else { continue };
-                    let Some((known, _)) = assets.iter().find(|(known, _)| known == hash) else { continue };
-                    metadata.entry(known.as_str()).or_insert_with(|| {
-                        (item["name"].as_str().unwrap_or_default().to_owned(), item["mimeType"].as_str().unwrap_or_default().to_owned())
-                    });
-                }
+        for record in self.index.live_records() {
+            let cells: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&record.values)?;
+            for item in cells.values().filter_map(|cell| cell.as_array()).flatten() {
+                let Some(hash) = item["url"].as_str().and_then(crate::blobs::blob_hash_of_url) else { continue };
+                let Some((known, _)) = assets.iter().find(|(known, _)| known == hash) else { continue };
+                metadata.entry(known.as_str()).or_insert_with(|| {
+                    (item["name"].as_str().unwrap_or_default().to_owned(), item["mimeType"].as_str().unwrap_or_default().to_owned())
+                });
             }
         }
         let tx = rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;

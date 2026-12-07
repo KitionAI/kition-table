@@ -2,6 +2,7 @@
 //! field, ties broken by the table's order.
 
 use std::cmp::Ordering;
+use std::sync::Arc;
 
 use kition_table_file::Record;
 use serde_json::Value;
@@ -14,8 +15,8 @@ pub struct Row {
     pub id: i64,
     /// Its position in the table (the order without sorts).
     pub position: i64,
-    /// Its sort key for each field of the [`Order`].
-    keys: Vec<Box<str>>,
+    /// Its sort key for each field of the [`Order`] (shared with the file's cache of cells).
+    keys: Vec<Arc<str>>,
     /// Its values of the fields the view groups by, outermost first.
     pub groups: Vec<Value>,
 }
@@ -40,10 +41,22 @@ impl Order {
 
     /// `record` as a row: its keys and its values of `groups`.
     pub fn row(&self, record: &Record, groups: &[String]) -> Row {
+        self.row_keyed(record, groups, |_| None)
+    }
+
+    /// [`Order::row`] with the sort keys `known` answers for a field (by its place in the order),
+    /// computed from `record` for the fields it does not: the same keys, read from the file's
+    /// cache of cells instead of computed again.
+    pub fn row_keyed(&self, record: &Record, groups: &[String], known: impl Fn(usize) -> Option<Arc<str>>) -> Row {
         Row {
             id: record.id,
             position: record.order,
-            keys: self.fields.iter().map(|(name, _)| sort_key(&display(record.values.get(name)))).collect(),
+            keys: self
+                .fields
+                .iter()
+                .enumerate()
+                .map(|(at, (name, _))| known(at).unwrap_or_else(|| Arc::from(sort_key(&display(record.values.get(name))))))
+                .collect(),
             groups: groups.iter().map(|name| record.values.get(name).cloned().unwrap_or(Value::Null)).collect(),
         }
     }

@@ -4,14 +4,14 @@
 use std::collections::HashMap;
 
 use kition_kdm::{ObjectId, Origin};
-use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
+use crate::index::Index;
 use crate::kdm::commit::view_object;
 use crate::kdm::model;
-use crate::source::{ViewPatch, exists};
-use crate::{Result, TableFile, TableFileError, json};
+use crate::source::ViewPatch;
+use crate::{Result, TableFile, TableFileError};
 
 /// The view config keys the filter tree, sorts, and groups are kept under.
 const FILTER_TREE_KEY: &str = "filter_tree";
@@ -19,10 +19,6 @@ const SORTS_KEY: &str = "sorts";
 const GROUPS_KEY: &str = "groups";
 /// The hidden columns (`View.hiddenFields`, which `tableView.setField`'s visibility writes too).
 const HIDDEN_KEY: &str = "hidden_field_names";
-
-fn ordering_key(table: &str) -> &'static str {
-    if table == "kition_view_groups" { GROUPS_KEY } else { SORTS_KEY }
-}
 
 /// A new view config that keeps the sorts, groups and hidden columns of `current` unless it
 /// names its own:
@@ -48,14 +44,12 @@ pub(crate) fn keep_orderings(current: &Map<String, Value>, config: &Value) -> Re
     Ok(parsed)
 }
 
-fn field_names_by_id(conn: &Connection, table_id: i64) -> Result<HashMap<i64, String>> {
-    let mut statement = conn.prepare("SELECT id, name FROM kition_fields WHERE table_id = ?1 AND deleted_at IS NULL")?;
-    let rows = statement.query_map([table_id], |row| Ok((row.get(0)?, row.get(1)?)))?.collect::<std::result::Result<_, _>>()?;
-    Ok(rows)
+fn field_names_by_id(index: &Index, table_id: i64) -> HashMap<i64, String> {
+    index.fields(table_id).map(|row| (row.field.id, row.field.name.clone())).collect()
 }
 
-fn field_ids_by_name(conn: &Connection, table_id: i64) -> Result<HashMap<String, i64>> {
-    Ok(field_names_by_id(conn, table_id)?.into_iter().map(|(id, name)| (name, id)).collect())
+fn field_ids_by_name(index: &Index, table_id: i64) -> HashMap<String, i64> {
+    index.fields(table_id).map(|row| (row.field.name.clone(), row.field.id)).collect()
 }
 
 /// A config entry's field: by `field_name` when it names a live field, else its `field_id`.
@@ -214,80 +208,19 @@ fn validate_tree(tree: &FilterTree) -> Result<()> {
 
 impl TableFile {
     fn assert_view_exists(&self, view_id: i64) -> Result<()> {
-        exists(&self.conn, "SELECT id FROM kition_views WHERE id = ?1 AND deleted_at IS NULL", view_id)
+        self.index.view(view_id).map(|_| ()).ok_or(TableFileError::NotFound)
     }
 
     fn assert_field_exists(&self, field_id: i64) -> Result<()> {
-        exists(&self.conn, "SELECT id FROM kition_fields WHERE id = ?1 AND deleted_at IS NULL", field_id)
+        self.index.field(field_id).map(|_| ()).ok_or(TableFileError::NotFound)
     }
 
     /// The view's filter tree, or `None` when it has no filters: the one in the view's config
-    /// (`filter_tree`, as the table editor writes it), else, for a view whose config never held
-    /// one, the legacy filter tables.
+    /// (`filter_tree`, as the table editor writes it).
     pub fn load_filter_tree(&self, view_id: i64) -> Result<Option<FilterTree>> {
         self.assert_view_exists(view_id)?;
         let (table_id, config) = self.view_config(view_id)?;
-        if let Some(tree) = config.get(FILTER_TREE_KEY) {
-            let ids = field_ids_by_name(&self.conn, table_id)?;
-            return Ok(tree_from_config(tree, &ids));
-        }
-        let root: Option<(i64, String)> = self
-            .conn
-            .query_row(
-                "SELECT id, conjunction FROM kition_filter_groups WHERE view_id = ?1 AND parent_group_id IS NULL \
-                 ORDER BY position ASC, id ASC LIMIT 1",
-                [view_id],
-                |row| Ok((row.get(0)?, row.get(1)?)),
-            )
-            .optional()?;
-        match root {
-            None => Ok(None),
-            Some((id, conjunction)) => Ok(Some(self.load_group(view_id, id, &conjunction)?)),
-        }
-    }
-
-    fn load_group(&self, view_id: i64, group_id: i64, conjunction: &str) -> Result<FilterTree> {
-        enum Entry {
-            Group(i64, String),
-            Condition(FilterRule),
-        }
-        let mut entries: Vec<(i64, i64, Entry)> = Vec::new();
-        {
-            let mut statement = self.conn.prepare(
-                "SELECT id, conjunction, position FROM kition_filter_groups WHERE view_id = ?1 AND parent_group_id = ?2 \
-                 ORDER BY position ASC, id ASC",
-            )?;
-            let groups = statement
-                .query_map(params![view_id, group_id], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, i64>(2)?)))?
-                .collect::<std::result::Result<Vec<_>, _>>()?;
-            for (id, conj, position) in groups {
-                entries.push((position, id, Entry::Group(id, conj)));
-            }
-        }
-        {
-            let mut statement = self.conn.prepare(
-                "SELECT id, field_id, operator, value_json, position FROM kition_filter_conditions \
-                 WHERE view_id = ?1 AND group_id = ?2 ORDER BY position ASC, id ASC",
-            )?;
-            let conditions = statement
-                .query_map(params![view_id, group_id], |row| {
-                    Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?, row.get::<_, String>(2)?, row.get::<_, String>(3)?, row.get::<_, i64>(4)?))
-                })?
-                .collect::<std::result::Result<Vec<_>, _>>()?;
-            for (id, field_id, operator, value_json, position) in conditions {
-                let value = if value_json.trim().is_empty() { Value::Null } else { serde_json::from_str(&value_json).unwrap_or(Value::Null) };
-                entries.push((position, id, Entry::Condition(FilterRule { field_id, operator, value })));
-            }
-        }
-        entries.sort_by_key(|(position, id, _)| (*position, *id));
-        let mut children = Vec::with_capacity(entries.len());
-        for (_, _, entry) in entries {
-            children.push(match entry {
-                Entry::Group(id, conj) => FilterTreeChild { group: Some(Box::new(self.load_group(view_id, id, &conj)?)), condition: None },
-                Entry::Condition(rule) => FilterTreeChild { group: None, condition: Some(rule) },
-            });
-        }
-        Ok(FilterTree { conjunction: normalize_conjunction(conjunction).to_owned(), children })
+        Ok(config.get(FILTER_TREE_KEY).and_then(|tree| tree_from_config(tree, &field_ids_by_name(&self.index, table_id))))
     }
 
     /// Replaces the view's filters; `None` clears them. Written to the view's config
@@ -299,50 +232,47 @@ impl TableFile {
             validate_tree(tree)?;
         }
         let (table_id, _) = self.view_config(view_id)?;
-        let names = field_names_by_id(&self.conn, table_id)?;
+        let names = field_names_by_id(&self.index, table_id);
         let value = tree.map_or(Value::Null, |tree| tree_to_config(tree, &names));
         self.set_view_config_key(view_id, FILTER_TREE_KEY, value)
     }
 
     pub fn list_view_sorts(&self, view_id: i64) -> Result<Vec<ViewSort>> {
-        self.list_ordering("kition_view_sorts", view_id)
+        self.list_ordering(SORTS_KEY, view_id)
     }
 
     pub fn list_view_groups(&self, view_id: i64) -> Result<Vec<ViewGroup>> {
-        self.list_ordering("kition_view_groups", view_id)
+        self.list_ordering(GROUPS_KEY, view_id)
     }
 
-    fn list_ordering(&self, table: &str, view_id: i64) -> Result<Vec<ViewSort>> {
+    /// The sorts or groups (`key`) of the view's config; none when it holds none.
+    fn list_ordering(&self, key: &str, view_id: i64) -> Result<Vec<ViewSort>> {
         self.assert_view_exists(view_id)?;
         let (table_id, config) = self.view_config(view_id)?;
-        if let Some(items) = config.get(ordering_key(table)) {
-            let ids = field_ids_by_name(&self.conn, table_id)?;
-            return Ok(items
-                .as_array()
-                .into_iter()
-                .flatten()
-                .map(|item| ViewSort {
-                    field_id: config_field_id(item, &ids),
-                    direction: item.get("direction").and_then(Value::as_str).unwrap_or("asc").to_owned(),
-                })
-                .collect());
-        }
-        let mut statement =
-            self.conn.prepare(&format!("SELECT field_id, direction FROM {table} WHERE view_id = ?1 ORDER BY position ASC, id ASC"))?;
-        Ok(statement
-            .query_map([view_id], |row| Ok(ViewSort { field_id: row.get(0)?, direction: row.get(1)? }))?
-            .collect::<std::result::Result<Vec<_>, _>>()?)
+        let Some(items) = config.get(key) else {
+            return Ok(Vec::new());
+        };
+        let ids = field_ids_by_name(&self.index, table_id);
+        Ok(items
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|item| ViewSort {
+                field_id: config_field_id(item, &ids),
+                direction: item.get("direction").and_then(Value::as_str).unwrap_or("asc").to_owned(),
+            })
+            .collect())
     }
 
     pub fn replace_view_sorts(&mut self, view_id: i64, sorts: &[ViewSort]) -> Result<()> {
-        self.replace_ordering("kition_view_sorts", "sort", view_id, sorts)
+        self.replace_ordering(SORTS_KEY, "sort", view_id, sorts)
     }
 
     pub fn replace_view_groups(&mut self, view_id: i64, groups: &[ViewGroup]) -> Result<()> {
-        self.replace_ordering("kition_view_groups", "group", view_id, groups)
+        self.replace_ordering(GROUPS_KEY, "group", view_id, groups)
     }
 
-    fn replace_ordering(&mut self, table: &str, label: &str, view_id: i64, items: &[ViewSort]) -> Result<()> {
+    fn replace_ordering(&mut self, key: &str, label: &str, view_id: i64, items: &[ViewSort]) -> Result<()> {
         self.writable()?;
         self.assert_view_exists(view_id)?;
         for (index, item) in items.iter().enumerate() {
@@ -352,7 +282,7 @@ impl TableFile {
             }
         }
         let (table_id, _) = self.view_config(view_id)?;
-        let names = field_names_by_id(&self.conn, table_id)?;
+        let names = field_names_by_id(&self.index, table_id);
         let value = Value::Array(
             items
                 .iter()
@@ -367,46 +297,26 @@ impl TableFile {
                 })
                 .collect(),
         );
-        self.set_view_config_key(view_id, ordering_key(table), value)
+        self.set_view_config_key(view_id, key, value)
     }
 
-    /// The view's table and its config as projected.
+    /// The view's table and its config, with fields by name and id.
     fn view_config(&self, view_id: i64) -> Result<(i64, Map<String, Value>)> {
-        let (table_id, config): (i64, String) =
-            self.conn.query_row("SELECT table_id, config_json FROM kition_views WHERE id = ?1 AND deleted_at IS NULL", [view_id], |row| {
-                Ok((row.get(0)?, row.get(1)?))
-            })?;
-        Ok((table_id, json::object(&config)))
+        self.index.read_view_config(view_id)
     }
 
     /// Sets one key of the view's config, in one transaction.
     fn set_view_config_key(&mut self, view_id: i64, key: &str, value: Value) -> Result<()> {
         let (table_id, mut config) = self.view_config(view_id)?;
         config.insert(key.to_owned(), value);
-        let view = view_object(&self.conn, table_id, view_id)?;
+        let view = view_object(&self.index, table_id, view_id)?;
         let patch = ViewPatch { config: Some(Value::Object(config)), ..ViewPatch::default() };
         self.commit(|tx| model::update_view(tx, &view, &patch))?;
         Ok(())
     }
 
     pub fn list_view_fields(&self, view_id: i64) -> Result<Vec<ViewField>> {
-        self.assert_view_exists(view_id)?;
-        let mut statement = self.conn.prepare(
-            "SELECT view_id, field_id, visible, width, position, frozen FROM kition_view_fields \
-             WHERE view_id = ?1 ORDER BY position ASC, field_id ASC",
-        )?;
-        Ok(statement
-            .query_map([view_id], |row| {
-                Ok(ViewField {
-                    view_id: row.get(0)?,
-                    field_id: row.get(1)?,
-                    visible: row.get::<_, i64>(2)? != 0,
-                    width: row.get(3)?,
-                    position: row.get(4)?,
-                    frozen: row.get::<_, i64>(5)? != 0,
-                })
-            })?
-            .collect::<std::result::Result<Vec<_>, _>>()?)
+        self.index.read_view_fields(view_id)
     }
 
     /// Creates or patches one field's layout in a view. Width is clamped to
@@ -416,13 +326,8 @@ impl TableFile {
         self.assert_view_exists(view_id)?;
         self.assert_field_exists(field_id)?;
         let (table_id, _) = self.view_config(view_id)?;
-        let view = view_object(&self.conn, table_id, view_id)?;
-        let field: Option<String> = self
-            .conn
-            .query_row("SELECT kdm_id FROM kition_fields WHERE id = ?1 AND deleted_at IS NULL", [field_id], |row| row.get(0))
-            .optional()?
-            .flatten();
-        let field = field.map(ObjectId::from_string).ok_or(TableFileError::NotFound)?;
+        let view = view_object(&self.index, table_id, view_id)?;
+        let field: ObjectId = self.index.field(field_id).map(|row| row.object.clone()).ok_or(TableFileError::NotFound)?;
         if let Some(width) = patch.width {
             // Resizing a column is no undo step.
             self.commit_as(&Origin::system("view-width"), |tx| model::set_view_width(tx, &view, &field, width))?;
@@ -444,17 +349,9 @@ impl TableFile {
             }
             self.commit(|tx| model::update_view(tx, &view, &ViewPatch { config: Some(Value::Object(config)), ..Default::default() }))?;
         }
-        // The projection's row, or the defaults of a column the view holds nothing for (shown, as
-        // wide as any): no row is written outside the replica.
-        let (visible, width, position, frozen): (i64, i64, i64, i64) = self
-            .conn
-            .query_row(
-                "SELECT visible, width, position, frozen FROM kition_view_fields WHERE view_id = ?1 AND field_id = ?2",
-                params![view_id, field_id],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
-            )
-            .optional()?
-            .unwrap_or((1, 180, 0, 0));
-        Ok(ViewField { view_id, field_id, visible: visible != 0, width, position, frozen: frozen != 0 })
+        // The column's layout, or the defaults of a column the view holds nothing for (shown, as
+        // wide as any): nothing is written outside the replica.
+        let (visible, width, position, frozen) = self.index.read_view_field(view_id, field_id);
+        Ok(ViewField { view_id, field_id, visible, width, position, frozen })
     }
 }

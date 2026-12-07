@@ -175,6 +175,11 @@ impl Index {
         usize::try_from(id).ok().and_then(|id| id.checked_sub(1)).and_then(|at| self.records.get(at)).and_then(Option::as_ref)
     }
 
+    /// Every live record, by id.
+    pub fn live_records(&self) -> impl Iterator<Item = &RecordRow> {
+        self.records.iter().flatten()
+    }
+
     /// How many records are live.
     pub fn record_count(&self) -> usize {
         self.records.iter().filter(|record| record.is_some()).count()
