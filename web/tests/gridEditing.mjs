@@ -157,7 +157,13 @@ async function fixture() {
   const bytes = doc.save()
   doc.free()
   const names = { title: primary.name, amount: amount.name, notes: notes.name, status: status.name, tags: tags.name, done: done.name, score: score.name, due: due.name, files: files.name, summary: summary.name }
-  return { bytes, tableId, view: grid, names, ids: { title: primary.id, amount: amount.id, summary: summary.id } }
+  // The page opens the saved file, where the objects made after the deleted starter fields have
+  // moved up (docs/format.md): the fields' ids are the ones the saved file opens with.
+  const opened = sdk.TableDocument.open('Editing.ktable', bytes)
+  const saved = JSON.parse(opened.call('file.get', '{}')).result.tables[0]
+  opened.free()
+  const idOf = (name) => saved.fields.find((each) => each.name === name).id
+  return { bytes, tableId: saved.id, view: saved.views[0].id, names, ids: { title: idOf(primary.name), amount: idOf(amount.name), summary: idOf(summary.name) } }
 }
 
 let failures = 0
