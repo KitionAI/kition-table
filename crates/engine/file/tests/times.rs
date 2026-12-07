@@ -4,7 +4,7 @@
 //! entry to the origin log or to a record's history.
 
 use kition_kdm::{ObjectId, Origin};
-use kition_table_file::kdm::{store, times};
+use kition_table_file::kdm::times;
 use kition_table_file::{CreateOptions, ObjectKind, TableFile, TablePatch, TableSpec, ViewFieldPatch};
 use serde_json::{Map, Value, json};
 
@@ -124,12 +124,12 @@ fn a_write_that_records_no_step_keeps_redo() {
 fn stamping_adds_no_origin_log_entry_and_no_record_history() {
     let mut file = file();
     let (table_id, name, record_id) = tasks(&mut file);
-    let logged = ok(store::origin_log(file.conn())).len();
+    let logged = file.session().origin_log().count();
     let (history, total) = ok(file.list_record_history(table_id, record_id, 100, 0));
     let mut values = Map::new();
     values.insert(name, json!("Two"));
     ok(file.update_record(table_id, record_id, &values, None));
-    assert_eq!(ok(store::origin_log(file.conn())).len(), logged + 1, "one write, one entry");
+    assert_eq!(file.session().origin_log().count(), logged + 1, "one write, one entry");
     let (after, total_after) = ok(file.list_record_history(table_id, record_id, 100, 0));
     assert_eq!(total_after, total + 1, "{after:?}");
     assert_eq!(after.len(), history.len() + 1);

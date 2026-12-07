@@ -1,6 +1,8 @@
-//! Opt-in benchmark for the Table on the KDM, not a correctness test (like
+//! Opt-in benchmark for the Table on the KDM through `TableFile`, not a correctness test (like
 //! `documentKdm.bench.spec.ts` on the Markdown document side): prints a timing table at 10,000
-//! and 100,000 records (10 fields), and how the 10k numbers compare with this phase's budgets
+//! and 100,000 records (10 fields): opening a saved file (the replica loaded and its index
+//! built), an edit, a paste, undo, redo, a peer's change imported, and building the index of the
+//! document again; and how the 10k numbers compare with this phase's budgets
 //! (edit < 16 ms, a 1,000-cell paste < 100 ms, open < 1.5 s), without enforcing them — a budget
 //! miss is something to read and report, not a reason to fail CI on a shared, noisy machine.
 //!
@@ -15,8 +17,7 @@
 use std::time::{Duration, Instant};
 
 use kition_kdm::Origin;
-use kition_table_file::kdm::project;
-use kition_table_file::kdm::store;
+use kition_table_file::index::Index;
 use kition_table_file::{CellEdit, CreateOptions, FieldSpec, TableFile, TableOp, TableSpec};
 use serde_json::{Map, Value};
 
@@ -79,7 +80,6 @@ struct Timings {
     undo_later: Duration,
     redo: Duration,
     import: Duration,
-    compact: Duration,
     rebuild: Duration,
 }
 
@@ -139,16 +139,12 @@ fn bench_size(count: usize) -> Timings {
     let import = start.elapsed();
     assert_eq!(imported.change.records_upserted.len(), 1, "expected the peer's record at {count} records");
 
-    // Compaction and rebuild, directly on the stored replica (not through the manager).
-    let now = kition_time::now_millis();
+    // The index of the whole document, built again from the replica.
     let start = Instant::now();
-    ok(store::compact(file.conn(), file.replica(), now));
-    let compact = start.elapsed();
-    let start = Instant::now();
-    ok(project::rebuild(file.conn(), file.replica(), now));
+    ok(Index::build(file.replica()));
     let rebuild = start.elapsed();
 
-    Timings { records: count, open, edit, paste_1000, undo_first, undo_later, redo, import, compact, rebuild }
+    Timings { records: count, open, edit, paste_1000, undo_first, undo_later, redo, import, rebuild }
 }
 
 #[test]
@@ -164,13 +160,13 @@ fn kdm_bench() {
 
     println!();
     println!(
-        "{:>9} | {:>10} | {:>9} | {:>10} | {:>11} | {:>11} | {:>11} | {:>11} | {:>9} | {:>9}",
-        "records", "open", "edit", "1k-paste", "undo 1st", "undo 2nd", "redo", "import", "compact", "rebuild",
+        "{:>9} | {:>10} | {:>9} | {:>10} | {:>11} | {:>11} | {:>11} | {:>11} | {:>9}",
+        "records", "open", "edit", "1k-paste", "undo 1st", "undo 2nd", "redo", "import", "index",
     );
     for t in &rows {
         println!(
-            "{:>9} | {:>10?} | {:>9?} | {:>10?} | {:>11?} | {:>11?} | {:>11?} | {:>11?} | {:>9?} | {:>9?}",
-            t.records, t.open, t.edit, t.paste_1000, t.undo_first, t.undo_later, t.redo, t.import, t.compact, t.rebuild,
+            "{:>9} | {:>10?} | {:>9?} | {:>10?} | {:>11?} | {:>11?} | {:>11?} | {:>11?} | {:>9?}",
+            t.records, t.open, t.edit, t.paste_1000, t.undo_first, t.undo_later, t.redo, t.import, t.rebuild,
         );
     }
     println!();

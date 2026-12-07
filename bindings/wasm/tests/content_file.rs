@@ -106,15 +106,9 @@ fn an_unchanged_table_saves_to_the_same_bytes() {
     assert_eq!(records(&opened), records(&doc));
     assert_eq!(opened.file().get_record(1, kept).unwrap().values["notes"], "Start");
     println!(
-        "a content file of {} bytes: its content {} bytes; the session's database {} bytes, its snapshot {} bytes",
+        "a content file of {} bytes: its content {} bytes; the session's snapshot {} bytes",
         first.len(),
         content.len(),
-        {
-            let conn = doc.file().conn();
-            let pages: i64 = conn.query_row("PRAGMA page_count", [], |row| row.get(0)).unwrap();
-            let size: i64 = conn.query_row("PRAGMA page_size", [], |row| row.get(0)).unwrap();
-            pages * size
-        },
         doc.snapshot().unwrap().len()
     );
 }

@@ -4,8 +4,6 @@
 
 use serde_json::{Map, Value};
 
-use crate::{Result, TableFileError};
-
 /// Parses a stored JSON object; anything else becomes an empty object.
 pub fn object(raw: &str) -> Map<String, Value> {
     if raw.trim().is_empty() {
@@ -14,26 +12,6 @@ pub fn object(raw: &str) -> Map<String, Value> {
     match serde_json::from_str::<Value>(raw) {
         Ok(Value::Object(map)) => map,
         _ => Map::new(),
-    }
-}
-
-/// Serializes `value` for storage. `null` becomes `empty`; a string is
-/// treated as already-encoded JSON (blank becomes `empty`, invalid is an
-/// error).
-pub fn encode_default(value: &Value, empty: &str) -> Result<String> {
-    match value {
-        Value::Null => Ok(empty.to_owned()),
-        Value::String(raw) => {
-            let raw = raw.trim();
-            if raw.is_empty() {
-                return Ok(empty.to_owned());
-            }
-            if serde_json::from_str::<Value>(raw).is_err() {
-                return Err(TableFileError::invalid("invalid json string"));
-            }
-            Ok(raw.to_owned())
-        }
-        other => Ok(serde_json::to_string(other)?),
     }
 }
 
@@ -109,9 +87,16 @@ pub fn equal(a: &Value, b: &Value) -> bool {
 pub fn int_option(options: &Map<String, Value>, key: &str) -> i64 {
     match options.get(key) {
         Some(Value::Number(n)) => n.as_i64().or_else(|| n.as_f64().map(|f| f as i64)).unwrap_or(0),
-        Some(Value::String(text)) => crate::file::atoi(text),
+        Some(Value::String(text)) => atoi(text),
         _ => 0,
     }
+}
+
+/// The integer a text starts with (an optional sign, then digits); 0 when none.
+fn atoi(value: &str) -> i64 {
+    let trimmed = value.trim();
+    let end = trimmed.char_indices().find(|(i, c)| !(c.is_ascii_digit() || (*i == 0 && (*c == '-' || *c == '+')))).map_or(trimmed.len(), |(i, _)| i);
+    trimmed[..end].parse().unwrap_or(0)
 }
 
 /// Lowercase identifier from a title: non-alphanumerics become `_`, and a
@@ -241,15 +226,6 @@ mod tests {
         assert_eq!(internal_name("1st place!"), "f_1st_place");
         assert_eq!(internal_name("Ωμέγα"), "field");
         assert_eq!(internal_name("a--b"), "a_b");
-    }
-
-    #[test]
-    fn encodes_documents() {
-        assert_eq!(encode_default(&Value::Null, "{}").unwrap_or_default(), "{}");
-        assert_eq!(encode_default(&json!("  "), "{}").unwrap_or_default(), "{}");
-        assert_eq!(encode_default(&json!("{\"a\":1}"), "{}").unwrap_or_default(), "{\"a\":1}");
-        assert!(encode_default(&json!("{nope"), "{}").is_err());
-        assert_eq!(encode_default(&json!({"b": 2}), "{}").unwrap_or_default(), "{\"b\":2}");
     }
 
     #[test]

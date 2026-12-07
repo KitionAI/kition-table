@@ -1,11 +1,11 @@
 //! `TableFile::record_changes_since`: the records created, updated, and deleted since a version,
-//! with the origin of each write, through compaction and the origin log's trimming.
+//! with the origin of each write, through large writes and the origin log's trimming.
 
 #![allow(clippy::unwrap_used)]
 
 use kition_kdm::{Origin, Version};
 use kition_table_file::kdm::changes::UNKNOWN_ORIGIN;
-use kition_table_file::kdm::store::ORIGIN_LOG_ROWS;
+use kition_table_file::session::ORIGIN_LOG_ROWS;
 use kition_table_file::{CreateOptions, FieldSpec, RecordChange, TableFile, TableSpec};
 use serde_json::{Map, Value, json};
 
@@ -104,16 +104,14 @@ fn link_edits_update_the_linking_record() {
 }
 
 #[test]
-fn origins_survive_compaction_of_the_change_log() {
+fn origins_of_a_write_of_more_than_a_mebibyte_are_kept() {
     let mut fx = fixture();
     let start = fx.file.replica_version();
     fx.file.set_origin(Origin::new(kition_kdm::OriginKind::Import, "import"));
-    // More than a mebibyte of changes: the write compacts the change log.
+    // More than a mebibyte of changes in one write.
     let long = "x".repeat(2000);
     let rows: Vec<Map<String, Value>> = (0..700).map(|index| values(&[(&fx.name, &format!("Row {index}")), (&fx.notes, &long)])).collect();
     fx.file.create_records(fx.table, &rows).unwrap();
-    let logged: i64 = fx.file.conn().query_row("SELECT COUNT(*) FROM kition_kdm_changes", [], |row| row.get(0)).unwrap();
-    assert_eq!(logged, 0, "the change log was compacted");
     let changes = fx.file.record_changes_since(&start).unwrap();
     assert_eq!(changes.created.len(), 700);
     assert!(changes.created.iter().all(|created| created.origin == "import:import"));
@@ -127,7 +125,7 @@ fn writes_older_than_the_origin_log_are_unattributed() {
     for index in 0..ORIGIN_LOG_ROWS {
         fx.file.update_record(fx.table, first.id, &values(&[(&fx.notes, &format!("Edit {index}"))]), None).unwrap();
     }
-    let kept: i64 = fx.file.conn().query_row("SELECT COUNT(*) FROM kition_kdm_origins", [], |row| row.get(0)).unwrap();
+    let kept = fx.file.session().origin_log().count();
     assert_eq!(kept, ORIGIN_LOG_ROWS);
     let changes = fx.file.record_changes_since(&Version::empty()).unwrap();
     assert_eq!(changes.created, [change(fx.table, first.id, None, UNKNOWN_ORIGIN)]);

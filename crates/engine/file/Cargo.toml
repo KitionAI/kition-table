@@ -15,7 +15,6 @@ kition-container = { workspace = true }
 kition-kdm = { workspace = true }
 kition-time = { workspace = true }
 
-rusqlite = { workspace = true }
 schemars = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

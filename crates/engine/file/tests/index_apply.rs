@@ -1,23 +1,27 @@
-//! `Index::apply` against the relational projection (plan 2026-12-06-table-no-sqlite, stages 6a
-//! and 6b).
+//! `Index::apply` write by write (plan 2026-12-06-table-no-sqlite, stages 6a, 6b and 8).
 //!
-//! A `TableFile` applies every write to its relational projection and to its index. After each
-//! write the change the index reports must be the projection's, and the index must hold exactly
-//! what the projection holds (`index::dump` against `index::file_sql_dump`, line for line): ids,
-//! rows, positions, record values (derived ones included), links and the field dependency graph.
+//! A `TableFile` applies every write to its index. After each write the index must hold exactly
+//! what applying the whole replica again to a copy of it gives (`index::dump`, line for line):
+//! rows, positions, record values (derived ones included), links and the field dependency graph,
+//! with every id kept; every id given out before names the same object (plan D7); the change the
+//! write reports names every row that differs before and after it; and the record history it
+//! adds is what changed in the records (`tests/common`). A refused write changes nothing.
 //! Tables, fields and views are created, renamed, moved and deleted, undone and redone, and taken
 //! in from a peer; a deleted object gets its id back when an undo restores it (plan D7). Records
 //! and links are edited (cells of every field type derivation reads, multi- and single-target
 //! links, a pasted block, records created, moved, copied, deleted and restored, a record others
-//! link to deleted and the delete undone), locally and by a peer. After each write the session's
-//! record history must also be the relational one, entry for entry, and answer `record.history`
-//! for every record as the relational table does.
+//! link to deleted and the delete undone), locally and by a peer. After each write
+//! `record.history` must also answer for every record what the session's history holds, whole
+//! and in pages.
 
-use std::collections::BTreeSet;
+mod common;
+
+use std::cell::RefCell;
+use std::collections::{BTreeSet, HashMap};
 
 use kition_kdm::testing::Rng;
 use kition_kdm::{ObjectId, Origin, Version};
-use kition_table_file::index;
+use kition_table_file::index::{self, Index};
 use kition_table_file::{
     CellEdit, CreateAt, CreateOptions, Field, FieldPatch, FieldSpec, TableFile, TableFileError, TableOp, TablePatch, TableSpec, ViewFieldPatch,
     ViewPatch, ViewSpec,
@@ -59,38 +63,37 @@ fn new_file() -> TableFile {
     file
 }
 
-/// Fails with the first line where the index and the projection differ.
-fn agrees(file: &TableFile, context: &str) {
-    let indexed = index::dump(file.index());
-    let projected = ok(index::file_sql_dump(file));
-    if indexed != projected {
-        let mismatch =
-            indexed.lines().zip(projected.lines()).position(|(a, b)| a != b).unwrap_or(indexed.lines().count().min(projected.lines().count()));
-        panic!(
-            "{context}: the index differs from the projection at line {mismatch}\n index: {:?}\n  sql: {:?}\n\nindex dump:\n{indexed}\nsql dump:\n{projected}",
-            indexed.lines().nth(mismatch),
-            projected.lines().nth(mismatch),
-        );
-    }
-    histories_agree(file, context);
+thread_local! {
+    /// Each file's index and history length at its last check, by its replica's actor.
+    static CHECKED: RefCell<HashMap<String, (Index, usize)>> = RefCell::new(HashMap::new());
 }
 
-/// The session's record history is the relational one: every entry in order, and what
-/// `record.history` reads for each record, whole and in pages.
-fn histories_agree(file: &TableFile, context: &str) {
-    let relational = ok(index::file_sql_history(file));
-    let session = file.session().history();
-    if session != relational {
-        let at = session.iter().zip(&relational).position(|(a, b)| a != b).unwrap_or(session.len().min(relational.len()));
-        panic!(
-            "{context}: the session's record history differs from the relational one at entry {at} ({} and {} entries)\n session: {:?}\n     sql: {:?}",
-            session.len(),
-            relational.len(),
-            session.get(at),
-            relational.get(at),
-        );
+fn key(file: &TableFile) -> String {
+    format!("{:?}", file.replica().actor())
+}
+
+/// The file's index and history length at its last check, if it was checked.
+fn last_checked(file: &TableFile) -> Option<(Index, usize)> {
+    CHECKED.with(|checked| checked.borrow().get(&key(file)).cloned())
+}
+
+/// The index agrees with its replica and keeps the ids it gave out (see the module
+/// documentation), and `record.history` answers what the session holds; the state is kept for
+/// the next check.
+fn agrees(file: &TableFile, context: &str) {
+    common::agrees_with_replica(file.index(), file.replica(), context);
+    if let Some((before, _)) = last_checked(file) {
+        common::ids_kept(&before, file.index(), context);
     }
-    let records: BTreeSet<(i64, i64)> = relational.iter().map(|entry| (entry.table_id, entry.record_id)).collect();
+    histories_agree(file, context);
+    CHECKED.with(|checked| checked.borrow_mut().insert(key(file), (file.index().clone(), file.session().history().len())));
+}
+
+/// `record.history` reads, for each record, what the session's history holds, whole and in
+/// pages.
+fn histories_agree(file: &TableFile, context: &str) {
+    let session = file.session().history();
+    let records: BTreeSet<(i64, i64)> = session.iter().map(|entry| (entry.table_id, entry.record_id)).collect();
     for (table, record) in records {
         for (limit, offset) in [(0, 0), (2, 1)] {
             assert_eq!(
@@ -102,13 +105,34 @@ fn histories_agree(file: &TableFile, context: &str) {
     }
 }
 
-/// After a write: the index reported the projection's change, and holds what it holds.
-fn applied(file: &mut TableFile, context: &str) {
-    let projected = file.take_last_change();
-    let indexed = file.take_index_change();
-    assert!(projected.is_some(), "{context}: no write");
-    assert_eq!(indexed, projected, "{context}: the index reported another change than the projection");
+/// After a write that changed the document: the change it reported names what changed, the
+/// history it added is what changed in the records, and the index agrees.
+fn followed(file: &TableFile, change: &kition_table_file::TableChange, context: &str) {
+    if let Some((before, logged)) = last_checked(file) {
+        common::change_names_what_changed(&before, file.index(), change, context);
+        let history = file.session().history();
+        common::history_follows(&before, file.index(), history.get(logged..).unwrap_or_default(), context);
+    }
     agrees(file, context);
+}
+
+/// After a refused write: the index and the session's history are as they were.
+fn unchanged(file: &TableFile, context: &str) {
+    if let Some((before, logged)) = last_checked(file) {
+        assert_eq!(index::dump(file.index()), index::dump(&before), "{context}: a refused write changed the index");
+        assert_eq!(file.session().history().len(), logged, "{context}: a refused write added history");
+    }
+    agrees(file, context);
+}
+
+/// After a write: what it reported is what the index reported, and the checks of
+/// [`followed`].
+fn applied(file: &mut TableFile, context: &str) {
+    let written = file.take_last_change();
+    let indexed = file.take_index_change();
+    assert!(written.is_some(), "{context}: no write");
+    assert_eq!(indexed, written, "{context}: the write answered another change than the index reported");
+    followed(file, &indexed.unwrap_or_default(), context);
 }
 
 /// A write that may be refused: checked when it was not.
@@ -121,24 +145,25 @@ fn attempt<T>(file: &mut TableFile, context: &str, write: impl FnOnce(&mut Table
         Err(_) => {
             assert_eq!(file.take_index_change(), None, "{context}: a refused write reached the index");
             file.take_last_change();
-            agrees(file, context);
+            unchanged(file, context);
             None
         }
     }
 }
 
 /// A write that may be refused or may write nothing (a link removal naming no link, a copy of no
-/// records): what it reported and what the index reported are the same either way.
+/// records): what it answered and what the index reported are the same either way.
 fn attempt_quiet<T>(file: &mut TableFile, context: &str, write: impl FnOnce(&mut TableFile) -> kition_table_file::Result<T>) {
     let written = write(file).is_ok();
-    let projected = file.take_last_change();
+    let answered = file.take_last_change();
     let indexed = file.take_index_change();
     if written {
-        assert_eq!(indexed, projected, "{context}: the index reported another change than the projection");
+        assert_eq!(indexed, answered, "{context}: the write answered another change than the index reported");
+        followed(file, &indexed.unwrap_or_default(), context);
     } else {
         assert_eq!(indexed, None, "{context}: a refused write reached the index");
+        unchanged(file, context);
     }
-    agrees(file, context);
 }
 
 fn undo(file: &mut TableFile, context: &str) -> bool {
@@ -242,7 +267,7 @@ fn undo_and_redo_everything(file: &mut TableFile, context: &str) {
 }
 
 #[test]
-fn table_edits_and_their_undo_apply_as_projected() {
+fn table_edits_and_their_undo_apply_write_by_write() {
     let mut file = new_file();
     let d = rich(&mut file);
     let scratch = ok(file.create_table(&table_spec("Scratch", vec![primary("Name")])));
@@ -274,7 +299,7 @@ fn table_edits_and_their_undo_apply_as_projected() {
 }
 
 #[test]
-fn field_edits_and_their_undo_apply_as_projected() {
+fn field_edits_and_their_undo_apply_write_by_write() {
     let mut file = new_file();
     let d = rich(&mut file);
     let notes = ok(file.create_field(d.tasks, &field("Notes", "text")));
@@ -311,7 +336,7 @@ fn field_edits_and_their_undo_apply_as_projected() {
 }
 
 #[test]
-fn view_edits_and_their_undo_apply_as_projected() {
+fn view_edits_and_their_undo_apply_write_by_write() {
     let mut file = new_file();
     let d = rich(&mut file);
     let board = ok(file.create_view(d.tasks, &ViewSpec { title: "Board".into(), view_type: "kanban".into(), ..ViewSpec::default() }));
@@ -364,7 +389,7 @@ fn import_since(into: &mut TableFile, from: &TableFile, context: &str) {
 }
 
 #[test]
-fn a_peers_structural_edits_apply_as_projected() {
+fn a_peers_structural_edits_apply_write_by_write() {
     let mut file = new_file();
     let d = rich(&mut file);
     let mut peer = peer_of(&file);
@@ -451,7 +476,7 @@ fn derived_fields(file: &mut TableFile, d: &Rich) -> Derived {
 }
 
 #[test]
-fn record_and_link_edits_and_their_undo_apply_as_projected() {
+fn record_and_link_edits_and_their_undo_apply_write_by_write() {
     let mut file = new_file();
     let d = rich(&mut file);
     let x = derived_fields(&mut file, &d);
@@ -543,7 +568,7 @@ fn record_and_link_edits_and_their_undo_apply_as_projected() {
 }
 
 #[test]
-fn a_peers_record_and_link_edits_apply_as_projected() {
+fn a_peers_record_and_link_edits_apply_write_by_write() {
     // Two replicas joined from one export, as a relay's peers are: each sends the other what it
     // lacks, both ways.
     let mut origin = new_file();
@@ -593,7 +618,7 @@ fn a_peers_record_and_link_edits_apply_as_projected() {
 
 /// Random structural edits, with records and a peer's edits among them; every write checked.
 #[test]
-fn random_structural_edits_apply_as_projected() {
+fn random_structural_edits_apply_write_by_write() {
     for seed in 1..=4 {
         run_random(seed, 60, 20);
     }
@@ -603,7 +628,7 @@ fn random_structural_edits_apply_as_projected() {
 /// deleted, links set, removed and replaced, pastes, moves, copies, records created with values,
 /// number cells formulas and rollups read, new lookups and rollups; the peer edits records too.
 #[test]
-fn random_record_and_link_edits_apply_as_projected() {
+fn random_record_and_link_edits_apply_write_by_write() {
     for seed in 1..=4 {
         run_random(seed, 80, 30);
     }

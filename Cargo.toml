@@ -61,7 +61,6 @@ resvg = { version = "0.50", default-features = false }
 heic-rs = { version = "=0.1.4", default-features = false }
 js-sys = "0.3"
 regex = "1"
-rusqlite = { version = "0.38", features = ["backup", "blob", "bundled", "hooks", "serde_json", "serialize"] }
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }

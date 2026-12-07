@@ -1,11 +1,12 @@
-//! [`Index::build`]: the index of a replica, as a rebuild of the relational projection into an
-//! empty file writes it.
+//! [`Index::build`]: the index of a replica, as the document's open gives it.
 //!
-//! Tables, fields, views and records get their ids in creation order ([`super::order`]), as the
-//! rebuild gives them (an object two tables list belongs to the first; a record two tables list
-//! ends in the later one, keeping its id); links get theirs in the order that rebuild inserts
-//! them: by `(from record, field)` in object id order, each group in link order. Positions count from 1 along each list. Derived values are computed by the same code
-//! as the projection's ([`derive::propagate`]), every record seeded.
+//! Tables, fields, views and records get their ids in creation order ([`super::order`]) (an
+//! object two tables list belongs to the first; a record two tables list ends in the later one,
+//! keeping its id); links get theirs by `(from record, field)` in object id order, each group in
+//! link order. Positions count from 1 along each list. Derived values are computed by the same
+//! code as an applied write's ([`derive::propagate`]), every record seeded. It answers what
+//! applying the whole replica to an empty index answers ([`Index::applied`]), which
+//! `tests/index_build.rs` checks.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
@@ -14,11 +15,11 @@ use kition_kdm::{ObjectId, Replica};
 use serde_json::{Map, Value};
 
 use super::Index;
+use super::graph::{self as derive, DeriveHost, Seed};
+use super::objects::{self, TableSchema};
 use super::rows::{FieldRow, LinkRow, RecordRow, TableRow, ViewRow};
 use crate::computed::{DeriveSource, LinkTarget};
 use crate::kdm::options::options_from_kdm;
-use crate::kdm::project::derive::{self, DeriveHost, Seed};
-use crate::kdm::project::{self, TableSchema};
 use crate::kdm::read::{LinkData, ModelView};
 use crate::kdm::times;
 use crate::source::Field;
@@ -36,6 +37,17 @@ impl Index {
         index.dashboards = Some(Index::dashboards_of(replica, index.base.as_ref())?);
         index.init_view_states(replica)?;
         index.next_link = index.next_link.max(1);
+        Ok(index)
+    }
+
+    /// The index applying the whole replica to an empty index gives ([`Index::apply_all`]), its
+    /// ids given in creation order first as [`Index::build`] gives them: what `build` must equal,
+    /// by another way.
+    pub fn applied(replica: &Replica) -> Result<Index> {
+        let mut index = Index::default();
+        super::order::assign_creation_ids(&mut index, replica)?;
+        index.document_id = replica.doc_id().to_string();
+        index.apply_all(replica)?;
         Ok(index)
     }
 }
@@ -67,19 +79,7 @@ impl Builder<'_> {
     fn structure(&mut self) -> Result<()> {
         let replica = self.replica;
         self.index.base = self.view.base();
-        let order = super::order::creation_ids(replica)?;
-        for (ids, numbered) in [
-            (&mut self.index.table_ids, &order.tables),
-            (&mut self.index.field_ids, &order.fields),
-            (&mut self.index.view_ids, &order.views),
-            (&mut self.index.record_ids, &order.records),
-        ] {
-            let mut objects: Vec<(&ObjectId, &i64)> = numbered.iter().collect();
-            objects.sort_by_key(|(_, id)| **id);
-            for (object, _) in objects {
-                ids.assign(object);
-            }
-        }
+        super::order::assign_creation_ids(&mut self.index, replica)?;
         let tables = match &self.index.base {
             Some(base) => live(replica, base, "tables")?,
             None => Vec::new(),
@@ -223,7 +223,7 @@ impl Builder<'_> {
             let table_id = table_id(&self.index, table);
             let schema = self.derive_schema(table_id)?;
             for (at, record) in live(replica, table, "records")?.iter().enumerate() {
-                let values = Value::Object(project::stored_values(replica, &schema, record)?).to_string();
+                let values = Value::Object(objects::stored_values(replica, &schema, record)?).to_string();
                 let times = times::of(replica, record)?;
                 let created_by = replica.get(record, "createdBy")?.as_str().unwrap_or_default().to_owned();
                 let id = self.index.record_ids.assign(record);
@@ -354,7 +354,7 @@ impl DeriveHost for Builder<'_> {
     }
 
     fn record_stored_values(&self, schema: &TableSchema, key: &str) -> Result<Map<String, Value>> {
-        project::stored_values(self.replica, schema, &ObjectId::from_string(key.to_owned()))
+        objects::stored_values(self.replica, schema, &ObjectId::from_string(key.to_owned()))
     }
 
     fn store_derived(&mut self, id: i64, _table: i64, _key: &str, _current: String, values: Map<String, Value>) -> Result<HashSet<String>> {

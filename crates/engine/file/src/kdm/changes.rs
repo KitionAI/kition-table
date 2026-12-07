@@ -1,7 +1,7 @@
 //! Which records changed since a version of the replica, and who changed them.
 //!
-//! Every stored write notes the version it reached and its origin in the origin log
-//! ([`store::record_origin`]), which survives compaction. [`TableFile::record_changes_since`]
+//! Every write notes the version it reached and its origin in the session's origin log
+//! ([`crate::session::Session::record_origin`]). [`TableFile::record_changes_since`]
 //! walks the log from a version within the session's change log: for each write after it, the
 //! replica as it was before the write (`Replica::fork_at` the previous version, which takes back
 //! the later changes by the old values their operations carry) takes the write's changes
@@ -25,7 +25,6 @@ use serde_json::Value;
 
 use super::model::{CELL_TEXT, LINK, RECORD};
 use super::read::ModelView;
-use super::store;
 use crate::{Result, TableFile, TableFileError};
 
 /// The origin of changes the origin log cannot attribute.
@@ -90,21 +89,21 @@ impl TableFile {
         if since.includes(&current) {
             return Ok(walk.out.finish());
         }
-        // The log's floor: where the rows it dropped had brought the replica.
-        if let Some(floor) = store::origin_log_floor(&self.conn)?
-            && current.includes(&floor)
-            && !walk.prev.version().includes(&floor)
+        // The log's floor: where the entries it dropped had brought the replica.
+        if let Some(floor) = self.session.origin_log_floor()
+            && current.includes(floor)
+            && !walk.prev.version().includes(floor)
         {
-            walk.step(Some(&floor), UNKNOWN_ORIGIN)?;
+            walk.step(Some(floor), UNKNOWN_ORIGIN)?;
         }
-        for (version, encoded) in store::origin_log(&self.conn)? {
-            // A row the replica never reached (the file was replaced by another copy) is skipped;
-            // whatever it holds is reported at the end.
-            if walk.prev.version().includes(&version) || !current.includes(&version) {
+        for (version, encoded) in self.session.origin_log() {
+            // An entry the replica does not reach is skipped; whatever it holds is reported at
+            // the end.
+            if walk.prev.version().includes(version) || !current.includes(version) {
                 continue;
             }
-            let target = if version == current { None } else { Some(&version) };
-            walk.step(target, &render_encoded(&encoded))?;
+            let target = if *version == current { None } else { Some(version) };
+            walk.step(target, &render_encoded(encoded))?;
         }
         if !walk.prev.version().includes(&current) {
             walk.step(None, UNKNOWN_ORIGIN)?;

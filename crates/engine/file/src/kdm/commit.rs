@@ -1,48 +1,26 @@
-//! The write path of [`TableFile`]: every mutation is one KDM transaction, stored and projected
-//! in one SQL transaction.
+//! The write path of [`TableFile`]: every mutation is one KDM transaction, applied to the index.
 //!
-//! A write takes the file's write lock (`BEGIN IMMEDIATE`), first catches up with what other
-//! handles stored since this one last read the store (imports it, then repairs), runs the
-//! transaction on the replica, appends its changes ([`store::append`]), projects every object
-//! changed ([`project::project_changes`]), records the projected position, and compacts the log
-//! when it has grown. On any failure the SQL transaction rolls back and, when the replica already
-//! holds changes the store does not, the replica is reloaded from the store: memory never runs
-//! ahead of the file, and an error leaves nothing behind.
-//!
-//! The `since` of each append is the stored version this handle last read or wrote, never the
-//! in-memory replica's own version. The store's [`store::Head`] (position and a random epoch
-//! every store write replaces) tells whether anything was stored since, even by another copy of
-//! the file written over this one. When the store lacks changes this handle has (an older or
-//! different copy replaced the file), they are stored again in a write of their own before the
-//! next mutation runs, so a failing mutation never discards them. Undo and redo are repaired
-//! before projecting: they can bring back what others changed meanwhile (a name since taken).
+//! A write runs the transaction on the replica, repairs what it changed when it can break the
+//! model's rules (imports, merges, undo and redo can bring back what others changed meanwhile: a
+//! name since taken), stamps the times of a local write, notes the version it reached in the
+//! session's origin log, and applies what changed to the index ([`Index::apply_with_history`]),
+//! whose report is the write's [`TableChange`]. On a failure before the index takes the write,
+//! the replica is taken back to the version before it ([`Replica::take_back_to`]): an error
+//! leaves nothing behind.
 
 use std::collections::BTreeSet;
 
 use kition_kdm::{Changes, ObjectId, Origin, OriginKind, Replica, Tx, UndoScope, Version};
 use kition_time::now_millis;
-use rusqlite::{Connection, Transaction, TransactionBehavior};
 
 use super::model;
 use super::ops::{CreateAt, TableOp};
 use super::options::IdKind;
-use super::project::{self, TableChange};
 use super::read::ModelView;
-use super::{repair, store, times};
+use super::{repair, times};
 use crate::file;
-use crate::index::Index;
+use crate::index::{Index, TableChange};
 use crate::{Result, TableFile, TableFileError};
-
-/// How a write's catch-up with the store went.
-enum CatchUp {
-    /// The store held nothing this handle lacked.
-    Current,
-    /// Changes other handles stored were imported.
-    Imported,
-    /// The store lacks changes this handle has (the file was replaced by an older copy, or by
-    /// another copy): [`TableFile::resync`] appends them again and rebuilds the projection.
-    Diverged,
-}
 
 impl TableFile {
     /// The origin of this handle's transactions; the default is `system:unknown`, which is no
@@ -81,7 +59,7 @@ impl TableFile {
 
     /// In a live session two writers can be first to type into a sparse long-text
     /// cell. Give both the same text object, outside either person's undo step.
-    /// Publish the allocation and the actual edit in the same SQLite transaction.
+    /// The allocation and the actual edit are one write.
     pub(crate) fn commit_cells<R>(
         &mut self,
         prepare: impl FnOnce(&mut Tx<'_>) -> Result<()>,
@@ -105,12 +83,11 @@ impl TableFile {
     }
 
     /// Runs `step` as one write (see the module documentation); with `repair_after`, what it
-    /// changed is repaired before it is stored: in the undo step the step recorded when
-    /// `in_step` finds one in its value (a draft's merge: [`repair::run_since_in_step`], the
-    /// value's scope then the step's after the repair), else in a `system:repair` change of its
-    /// own. With `stamp` (a local write's origin), what it changed gets the write's times
-    /// ([`times::stamp`]). Answers the step's value, what the write projected, and whether the
-    /// repair wrote anything.
+    /// changed is repaired: in the undo step the step recorded when `in_step` finds one in its
+    /// value (a draft's merge: [`repair::run_since_in_step`], the value's scope then the step's
+    /// after the repair), else in a `system:repair` change of its own. With `stamp` (a local
+    /// write's origin), what it changed gets the write's times ([`times::stamp`]). Answers the
+    /// step's value, what the index reported, and whether the repair wrote anything.
     fn write<R>(
         &mut self,
         label: &str,
@@ -120,104 +97,68 @@ impl TableFile {
         step: impl FnOnce(&mut Replica) -> Result<R>,
     ) -> Result<(R, TableChange, bool)> {
         self.writable()?;
-        if self.stale {
-            self.reload()?;
-        }
         let actor = self.actor();
         let now = now_millis();
-        // A store that lacks changes of this handle (the file was replaced by an older copy) gets
-        // them back in a write of their own first, so a failing step can never discard them.
-        let resynced = if self.resync(now)? {
-            // The projection was rebuilt in place: so is the index, keeping its ids, and the
-            // write answers every live table, view and record besides its own change.
-            self.index.apply_all(&self.replica)?;
-            Some(self.index.everything())
-        } else {
-            None
-        };
-        let mut since = self.since.clone();
-        let mut head = self.head.borrow().clone();
+        let start = self.replica.version();
         let outcome = (|| {
-            let tx = Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?;
-            let start = self.replica.version();
-            if matches!(catch_up(&tx, &mut self.replica, &mut since, &mut head)?, CatchUp::Diverged) {
-                // Replaced again since the resync. Nothing is written, and `since` stays where
-                // the handle left it, so the next write resyncs.
-                return Ok(None);
-            }
             let stamp = match &stamp {
                 Some(origin) => Some((origin, times::Before::read(&self.replica, self.base.as_ref())?)),
                 None => None,
             };
-            let written = write_in(
-                &tx,
-                &mut self.replica,
-                &mut self.repair_index,
-                &start,
-                &since,
-                &head,
-                label,
-                &actor,
-                now,
-                repair_after,
-                in_step,
-                stamp,
-                step,
-            )?;
-            tx.commit()?;
-            Ok(Some(written))
+            write_in(&mut self.replica, &mut self.repair_index, repair_after, in_step, stamp, now, step)
         })();
-        match outcome {
-            Ok(None) => Err(TableFileError::invalid("the ktable file was replaced during the write; try again")),
-            Ok(Some((value, change, repaired, written_head, changed))) => {
-                self.since = self.replica.version();
-                *self.head.get_mut() = written_head;
-                if self.base.is_none() {
-                    self.base = ModelView::new(&self.replica).base();
-                }
-                // The index takes the same changes the projection took, and the session the
-                // record history the projection wrote.
-                let indexed = match self.index.apply_with_history(&self.replica, &changed) {
-                    Ok((indexed, events)) => {
-                        self.session.log(events, &actor, now);
-                        indexed
-                    }
-                    Err(err) => {
-                        self.index_change = None;
-                        self.index.apply_all(&self.replica)?;
-                        return Err(err);
-                    }
-                };
-                let (change, indexed) = match resynced {
-                    Some(earlier) => (merge_changes(earlier.clone(), change), merge_changes(earlier, indexed)),
-                    None => (change, indexed),
-                };
-                // The write answers the index's change; the relational projection, still written
-                // beside it until stage 8, must have reported the same.
-                debug_assert_eq!(change, indexed, "the index reported another change than the relational projection");
-                drop(change);
-                self.index_change = Some(indexed.clone());
-                self.last_change = Some(indexed.clone());
-                Ok((value, indexed, repaired))
+        let (value, repaired, changed) = match outcome {
+            Ok(written) => written,
+            Err(err) => {
+                self.take_back(&start);
+                return Err(err);
+            }
+        };
+        if !start.includes(&self.replica.version()) {
+            self.session.record_origin(self.replica.version(), label);
+        }
+        if self.base.is_none() {
+            self.base = ModelView::new(&self.replica).base();
+        }
+        // The index takes what the write changed, and the session the record history of it.
+        let indexed = match self.index.apply_with_history(&self.replica, &changed) {
+            Ok((indexed, events)) => {
+                self.session.log(events, &actor, now);
+                indexed
             }
             Err(err) => {
-                // The store holds `since` (the catch-up imported only stored changes); anything
-                // beyond it in memory is this failed write's own.
-                if !since.includes(&self.replica.version()) {
-                    if self.reload().is_err() {
-                        self.stale = true;
-                    }
-                } else {
-                    self.since = since;
-                    *self.head.get_mut() = head;
-                }
-                Err(err)
+                self.index_change = None;
+                self.index.apply_all(&self.replica)?;
+                return Err(err);
             }
-        }
+        };
+        self.index_change = Some(indexed.clone());
+        self.last_change = Some(indexed.clone());
+        Ok((value, indexed, repaired))
     }
 
-    /// Runs `f` as one transaction of the replica as `origin`, stored and projected like every
-    /// write: for writes the model has no function for, such as a file's state written over the
+    /// Takes the replica back to `start`, the version before a write that failed: the index
+    /// never took the write, so it holds that state already. When the replica cannot be taken
+    /// back, the index takes the replica as it is instead, so the two still agree.
+    fn take_back(&mut self, start: &Version) {
+        if start.includes(&self.replica.version()) {
+            self.replica.take_changes();
+            return;
+        }
+        // The repair's record of the document may hold what the write did.
+        self.repair_index = repair::RepairIndex::default();
+        let taken = self.replica.take_back_to(start).is_ok();
+        let changed = self.replica.take_changes();
+        if !taken {
+            self.index_change = None;
+            if self.index.apply(&self.replica, &changed).is_err() {
+                let _ = self.index.apply_all(&self.replica);
+            }
+        }
+        self.base = file::find_base(&self.index, &self.replica);
+    }
+
+    /// Runs `f` as one transaction of the replica as `origin`, like every write: for writes the model has no function for, such as a file's state written over the
     /// replica (`kition_kit::session::write_state`, when a file read again was saved from changes
     /// this replica lacks).
     /// The write brings the times it writes: nothing is stamped.
@@ -227,7 +168,7 @@ impl TableFile {
 
     /// Takes a draft's changes (made on another replica of this document, forked from it) in as
     /// one transaction of `origin` (`Replica::merge_changes_repaired`: one undo step of the person
-    /// unless `origin` is `system` or `import`), stored and projected like every write. This kit's
+    /// unless `origin` is `system` or `import`), like every write. This kit's
     /// repair runs in the merge's own change (a field renamed `name_2`, a link whose end is gone
     /// deleted), so one undo of the person takes the merge and its repair back to the exact state
     /// before it, and a merge the repair takes back entirely records nothing (no change, the
@@ -262,9 +203,8 @@ impl TableFile {
     }
 
     /// Makes `replica` (the replica a host stored for this document, with its history, the file
-    /// taken into it: `kition_kit::session::take_file`) this handle's: stored in place of the
-    /// file's, repaired, and projected again in place, so the integer ids of rows that stay are
-    /// kept. Undo history starts anew. A replica of another document is
+    /// taken into it: `kition_kit::session::take_file`) this handle's: repaired, and applied to
+    /// the index whole, so the integer ids of objects that stay are kept. Undo history starts anew. A replica of another document is
     /// [`TableFileError::Invalid`].
     pub fn adopt_replica(&mut self, mut replica: Replica) -> Result<TableChange> {
         self.writable()?;
@@ -277,17 +217,6 @@ impl TableFile {
             repair::run(&mut replica, &changed)?;
         }
         replica.take_changed();
-        let now = now_millis();
-        let tx = Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?;
-        store::compact(&tx, &replica, now)?;
-        if !same {
-            project::rebuild(&tx, &replica, now)?;
-        }
-        store::set_projected_position(&tx, store::stored_position(&tx)?)?;
-        let head = store::head(&tx)?;
-        tx.commit()?;
-        self.since = replica.version();
-        *self.head.get_mut() = head;
         self.repair_index = repair::RepairIndex::default();
         self.floor = replica.version();
         self.session_start = replica.version();
@@ -311,69 +240,7 @@ impl TableFile {
         }
     }
 
-    /// Brings this handle up to the store before a write. When other handles stored changes,
-    /// they are imported (they are already projected). When the store lacks changes this handle
-    /// has, they are appended again, repaired, and the projection rebuilt, in a committed write
-    /// of their own; on failure nothing in memory is discarded, so the next write retries.
-    /// Answers whether it resynced (the projection rebuilt: the caller applies the whole replica
-    /// to the index).
-    fn resync(&mut self, now: i64) -> Result<bool> {
-        if store::head(&self.conn)? == *self.head.borrow() {
-            return Ok(false);
-        }
-        let mut since = self.since.clone();
-        let mut head = self.head.borrow().clone();
-        let outcome = (|| -> Result<Option<store::Head>> {
-            let tx = Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?;
-            let caught = catch_up(&tx, &mut self.replica, &mut since, &mut head)?;
-            if !matches!(caught, CatchUp::Diverged) {
-                // Imported changes were projected by the handle that stored them.
-                self.replica.take_changed();
-                tx.commit()?;
-                return Ok(None);
-            }
-            let changed = self.replica.take_changed();
-            repair::run(&mut self.replica, &changed)?;
-            self.replica.take_changed();
-            let label = Origin::system("resync").encode();
-            store::append(&tx, &self.replica, &since, &label, now)?;
-            project::rebuild(&tx, &self.replica, now)?;
-            let position = store::stored_position(&tx)?;
-            store::set_projected_position(&tx, position)?;
-            let written = store::head(&tx)?;
-            tx.commit()?;
-            Ok(Some(written))
-        })();
-        match outcome? {
-            None => {
-                self.since = since;
-                *self.head.get_mut() = head;
-                Ok(false)
-            }
-            Some(written) => {
-                self.since = self.replica.version();
-                *self.head.get_mut() = written;
-                Ok(true)
-            }
-        }
-    }
-
-    /// Replaces the replica with the stored one (under a new actor: the discarded replica's
-    /// counters must never be reused). Undo history is lost.
-    pub(crate) fn reload(&mut self) -> Result<()> {
-        let (head, replica) = file::load_consistent(&self.conn)?;
-        *self.head.get_mut() = head;
-        self.since = replica.version();
-        self.repair_index = repair::RepairIndex::default();
-        self.floor = replica.version();
-        self.replica = replica;
-        // The index holds what the store holds: a failed write is never applied to it.
-        self.base = file::find_base(&self.index, &self.replica);
-        self.stale = false;
-        Ok(())
-    }
-
-    /// Applies every op as one transaction (one change row, one undo step). Answers the row keys
+    /// Applies every op as one transaction (one undo step). Answers the row keys
     /// `records.create` ops created, in order, and what the write projected.
     pub fn transact(&mut self, ops: &[TableOp]) -> Result<(Vec<String>, TableChange)> {
         self.writable()?;
@@ -531,37 +398,13 @@ impl TableFile {
     }
 
     /// The writes until [`TableFile::end_undo_group`] undo as one step (each is still its own
-    /// change row). Groups do not nest.
+    /// write). Groups do not nest.
     pub fn begin_undo_group(&mut self) -> Result<()> {
         Ok(self.replica.begin_undo_group()?)
     }
 
     pub fn end_undo_group(&mut self) {
         self.replica.end_undo_group();
-    }
-
-    /// Compacts the change log ([`store::compact`]) when it is past the fixed limits
-    /// ([`store::log_is_large`]), for a document held in memory whose bytes are about to be
-    /// saved: writes let the log grow to a share of the snapshot, and the saved file would make
-    /// every open replay it. Answers whether it compacted. Does nothing for a read-only or stale
-    /// handle, a store written since this handle last read it, or a projection behind the store.
-    pub fn compact_log(&self) -> Result<bool> {
-        if self.read_only.is_some() || self.stale {
-            return Ok(false);
-        }
-        if store::head(&self.conn)? != *self.head.borrow() || !store::log_is_large(&self.conn)? {
-            return Ok(false);
-        }
-        let tx = Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?;
-        if !store::projection_is_current(&tx)? {
-            return Ok(false);
-        }
-        store::compact(&tx, &self.replica, now_millis())?;
-        store::set_projected_position(&tx, store::stored_position(&tx)?)?;
-        let head = store::head(&tx)?;
-        tx.commit()?;
-        *self.head.borrow_mut() = head;
-        Ok(true)
     }
 
     /// This handle's replica version, the `since` a peer passes to
@@ -577,8 +420,8 @@ impl TableFile {
 
     /// Merges changes another replica of this document exported (a co-editor's, relayed through
     /// a sync room): imported with an `import` origin, so it is never an undo step and the undo
-    /// history of this handle's own edits survives it; then repaired, stored, and projected in
-    /// one SQL transaction like any other write. Changes already known change nothing (an empty
+    /// history of this handle's own edits survives it; then repaired and applied to the index like
+    /// any other write. Changes already known change nothing (an empty
     /// change). Changes of another document are refused ([`TableFileError::Kdm`]).
     pub fn import_replica_changes(&mut self, changes: &[u8]) -> Result<ReplicaImport> {
         self.writable()?;
@@ -607,7 +450,7 @@ pub const IMPORT_PRINCIPAL: &str = "sync";
 /// What [`TableFile::import_replica_changes`] did.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ReplicaImport {
-    /// What the projection changed.
+    /// What the index reported.
     pub change: TableChange,
     /// Whether the repair after the import wrote anything: changes of this replica's own that
     /// the peers lack, so they must be exported to them like a local edit.
@@ -633,38 +476,27 @@ fn merge_step(scope: &mut Option<UndoScope>) -> Option<&mut Option<UndoScope>> {
     Some(scope)
 }
 
-/// The body of one write, inside its SQL transaction, after the catch-up: `start` is the
-/// replica's version before the catch-up, `since` and `head` are what the store holds. Answers
-/// the step's value, what the projection changed, whether the repair wrote anything, and the
-/// store's head afterwards.
+/// The body of one write: answers the step's value, whether the repair wrote anything, and what
+/// the write changed (for the index).
 ///
 /// The repair after the step covers only what the step changed ([`repair::run_since`]): the state
-/// before it is repaired, since every stored write is (local model writes keep the rules, and
-/// imports, undo, and redo are repaired here). After a step that recorded an undo step `in_step`
-/// names, the repair joins that step ([`repair::run_since_in_step`]).
+/// before it is repaired, since every write is (local model writes keep the rules, and imports,
+/// undo, and redo are repaired here). After a step that recorded an undo step `in_step` names,
+/// the repair joins that step ([`repair::run_since_in_step`]).
 ///
 /// With `stamp` (a local write's origin, and the base's and tables' own members before it), what
-/// the step changed gets the times of the write, before it is stored ([`times::stamp`]).
-#[allow(clippy::too_many_arguments)]
+/// the step changed gets the times of the write ([`times::stamp`]).
 fn write_in<R>(
-    conn: &Connection,
     replica: &mut Replica,
     index: &mut repair::RepairIndex,
-    start: &Version,
-    since: &Version,
-    head: &store::Head,
-    label: &str,
-    actor: &str,
-    now: i64,
     repair_after: bool,
     in_step: InStep<R>,
     stamp: Option<(&Origin, times::Before)>,
+    now: i64,
     step: impl FnOnce(&mut Replica) -> Result<R>,
-) -> Result<(R, TableChange, bool, store::Head, Changes)> {
-    // Changes imported by the catch-up were projected by the handle that stored them; projecting
-    // them again is harmless and keeps this write's change complete.
+) -> Result<(R, bool, Changes)> {
+    // Changes nothing has taken yet (none, after a successful write) are applied with this one.
     let mut changed = replica.take_changes();
-    index.advance(start, replica, &structural(&changed));
     let before = if repair_after { Some(index.before(replica)?) } else { None };
     let stepped_from = replica.version();
     let mut value = step(replica)?;
@@ -696,24 +528,14 @@ fn write_in<R>(
         None => BTreeSet::new(),
     };
     changed.extend(stepped);
-    // An object the step changed is projected whole or from its cells, its times read from the
+    // An object the step changed is applied whole or from its cells, its times read from the
     // replica either way; one changed only by the stamp (the field of a renamed choice) is added.
     for id in stamped_only {
         if !changed.objects().contains(&id) {
             changed.insert_object(id);
         }
     }
-    if since.includes(&replica.version()) && changed.is_empty() {
-        return Ok((value, TableChange::default(), repaired, head.clone(), changed));
-    }
-    store::append(conn, replica, since, label, now)?;
-    let change = project::project_changes(conn, replica, &changed, actor, now)?;
-    if store::should_compact(conn)? {
-        store::compact(conn, replica, now)?;
-    }
-    let stored = store::stored_position(conn)?;
-    store::set_projected_position(conn, stored)?;
-    Ok((value, change, repaired, store::head(conn)?, changed))
+    Ok((value, repaired, changed))
 }
 
 /// This kit's repair of a draft's merge, in the merge's own change: the full pass
@@ -728,45 +550,6 @@ fn repair_merged(tx: &mut Tx<'_>, changed: &BTreeSet<ObjectId>) -> kition_kdm::R
 /// orphan an object, name a base, or decide a link.
 fn structural(changes: &Changes) -> BTreeSet<ObjectId> {
     changes.objects().iter().filter(|id| changes.map_writes(id).is_none()).cloned().collect()
-}
-
-/// Imports what other handles stored since `head`, and moves `since` and `head` to the store's
-/// current state.
-fn catch_up(conn: &Connection, replica: &mut Replica, since: &mut Version, head: &mut store::Head) -> Result<CatchUp> {
-    let stored = store::head(conn)?;
-    if stored == *head {
-        return Ok(CatchUp::Current);
-    }
-    let file = file::load_replica(conn)?;
-    if file.doc_id() != replica.doc_id() {
-        return Err(TableFileError::invalid("the ktable file now holds another document; reopen it"));
-    }
-    let theirs = file.version();
-    let ours = replica.version();
-    if !ours.includes(&theirs) {
-        replica.import_changes(&file.export_changes(&ours)?)?;
-    }
-    let diverged = !theirs.includes(&ours);
-    *since = theirs;
-    *head = stored;
-    Ok(if diverged { CatchUp::Diverged } else { CatchUp::Imported })
-}
-
-/// Both changes in one, every list sorted and without repeats.
-fn merge_changes(mut a: TableChange, b: TableChange) -> TableChange {
-    fn join<T: Ord>(a: &mut Vec<T>, b: Vec<T>) {
-        a.extend(b);
-        a.sort();
-        a.dedup();
-    }
-    join(&mut a.tables, b.tables);
-    join(&mut a.schema, b.schema);
-    join(&mut a.views, b.views);
-    join(&mut a.records_upserted, b.records_upserted);
-    join(&mut a.records_deleted, b.records_deleted);
-    join(&mut a.records_reordered, b.records_reordered);
-    a.dashboards |= b.dashboards;
-    a
 }
 
 /// An op with its integer ids and field names resolved to object ids.

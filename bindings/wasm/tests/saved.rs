@@ -57,7 +57,7 @@ fn fractional_model_width_is_the_integer_width_the_api_and_file_hold() {
     let mut doc = TableDocument::create("Saved.ktable", 0, 0).unwrap();
     let view = doc.file().replica().objects_of_type("View")[0].clone();
     let field = doc.file().replica().objects_of_type("Field")[0].clone();
-    let field_id: i64 = doc.file().conn().query_row("SELECT id FROM kition_fields WHERE kdm_id = ?1", [field.as_str()], |r| r.get(0)).unwrap();
+    let field_id: i64 = doc.file().index().field_ids().id(&field).unwrap();
     doc.execute("tableView.setField", json!({"tableId":1,"viewId":1,"fieldId":field_id,"width":200})).unwrap();
     let answer = Exchange::new()
         .batch(

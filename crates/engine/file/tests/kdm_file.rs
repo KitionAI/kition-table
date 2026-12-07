@@ -1,13 +1,12 @@
-//! `TableFile` on the KDM: every mutation is one stored change and one undo step, a copy's
-//! changes taken in are repaired by later undos, and failures leave the session's store and
-//! memory consistent.
+//! `TableFile` on the KDM: every mutation is one write (one entry of the session's origin log) and
+//! one undo step, a copy's changes taken in are repaired by later undos, and a document written
+//! many times reads the same when opened again.
 
 #![allow(clippy::disallowed_methods, reason = "native timing tests read the clock")]
 
 use std::time::Instant;
 
 use kition_kdm::Origin;
-use kition_table_file::kdm::store;
 use kition_table_file::{
     CellEdit, CreateOptions, FieldPatch, FieldSpec, FilterRule, FilterTree, FilterTreeChild, TableFile, TableOp, TablePatch, TableSpec,
     ViewFieldPatch, ViewPatch, ViewSort, ViewSpec,
@@ -39,8 +38,9 @@ fn reopen(file: &TableFile) -> TableFile {
     file
 }
 
-fn change_rows(file: &TableFile) -> i64 {
-    ok(file.conn().query_row("SELECT COUNT(*) FROM kition_kdm_changes", [], |row| row.get(0)))
+/// How many writes the session noted: one origin log entry per write that changed the document.
+fn change_rows(file: &TableFile) -> usize {
+    file.session().origin_log().count()
 }
 
 /// A table "Tasks" (title, status, done) with one record.
@@ -81,13 +81,13 @@ fn picture(file: &TableFile) -> Value {
 }
 
 #[test]
-fn every_mutation_is_one_change_row_and_one_undo_step() {
+fn every_mutation_is_one_write_and_one_undo_step() {
     let mut file = create();
     let mut rows = change_rows(&file);
     let mut undo_steps = 0;
     let mut step = |file: &TableFile, undoable: bool, what: &str| {
         let now = change_rows(file);
-        assert_eq!(now, rows + 1, "{what} wrote one change row");
+        assert_eq!(now, rows + 1, "{what} was one write");
         rows = now;
         if undoable {
             undo_steps += 1;
@@ -211,31 +211,7 @@ fn undo_of_create_table_removes_it_and_redo_restores_the_same_ids() {
 }
 
 #[test]
-fn a_failed_append_leaves_file_and_replica_consistent() {
-    let mut file = create();
-    let (table_id, record_id) = tasks(&mut file);
-    let state = ok(file.replica().state_hash());
-    let rows = change_rows(&file);
-    ok(file.conn().execute_batch(
-        "CREATE TRIGGER fail_append BEFORE INSERT ON kition_kdm_changes \
-         BEGIN SELECT RAISE(ABORT, 'injected failure'); END;",
-    ));
-    let failed = file.update_record(table_id, record_id, &values(json!({ "status": "lost" })), None);
-    assert!(failed.is_err());
-    assert_eq!(change_rows(&file), rows);
-    assert_eq!(ok(file.replica().state_hash()), state, "memory did not run ahead");
-    assert_eq!(ok(file.get_record(table_id, record_id)).values.get("status"), None);
-    ok(file.conn().execute_batch("DROP TRIGGER fail_append;"));
-    ok(file.update_record(table_id, record_id, &values(json!({ "status": "kept" })), None));
-    assert_eq!(change_rows(&file), rows + 1);
-    let state = ok(file.replica().state_hash());
-    let reopened = reopen(&file);
-    assert_eq!(ok(reopened.replica().state_hash()), state);
-    assert_eq!(ok(reopened.get_record(table_id, record_id)).values.get("status"), Some(&json!("kept")));
-}
-
-#[test]
-fn a_thousand_cell_edits_are_one_change_row() {
+fn a_thousand_cell_edits_are_one_write() {
     let mut file = create();
     let (table_id, _) = tasks(&mut file);
     let rows: Vec<Map<String, Value>> = (0..1000).map(|index| values(json!({ "title": format!("Row {index}") }))).collect();
@@ -264,15 +240,12 @@ fn a_thousand_cell_edits_are_one_change_row() {
 }
 
 #[test]
-fn reopening_after_compaction_reads_the_same() {
+fn reopening_after_many_writes_reads_the_same() {
     let mut file = create();
     let (table_id, record_id) = tasks(&mut file);
     for index in 0..520 {
         ok(file.update_record(table_id, record_id, &values(json!({ "status": format!("v{index}") })), None));
     }
-    let (generation, _) = ok(store::stored_position(file.conn()));
-    assert!(generation > 1, "the log was compacted");
-    assert!(change_rows(&file) < 500);
     let before = picture(&file);
     let state = ok(file.replica().state_hash());
     let mut reopened = reopen(&file);

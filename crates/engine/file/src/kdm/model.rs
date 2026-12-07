@@ -440,8 +440,8 @@ fn convert_cells(tx: &mut Tx<'_>, field: &ObjectId, kind: CellKind, texts: &Text
 /// field; a rollup on its target field, or without one on every field of its link field's target
 /// table; a `link_to_record` field on the primary field of its target table. The graph is per
 /// field, not per record: a running total (a rollup of the previous record's formula that adds
-/// the rollup) is refused too. Concurrent edits can still merge into a cycle; the projector
-/// gives such fields bounded values ([`super::project`]).
+/// the rollup) is refused too. Concurrent edits can still merge into a cycle; the index
+/// gives such fields bounded values ([`crate::index`]).
 pub fn check_acyclic(tx: &Tx<'_>, field: &ObjectId) -> Result<()> {
     if !is_a(tx, field, FIELD) {
         return Ok(());

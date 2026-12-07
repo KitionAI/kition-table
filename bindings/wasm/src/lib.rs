@@ -4,9 +4,9 @@
 //! document file holding its KDM content) opened in memory, edited, and saved, from JavaScript
 //! (WebAssembly) on the Kition SDK.
 //!
-//! The engine is Kition's own: `kition-table-file` (the file and the document's session, SQLite
-//! compiled into the module for its in-memory projection) and `kition-table-api` (the data-document requests, answered with exactly the JSON
-//! Kition's runtime routes answer). [`TableDocument`] implements `KitDocument` (contract 1) over
+//! The engine is Kition's own: `kition-table-file` (the file and the document's session, with
+//! its in-memory index) and `kition-table-api` (the data-document requests, answered with exactly
+//! the JSON Kition's runtime routes answer). [`TableDocument`] implements `KitDocument` (contract 1) over
 //! them:
 //!
 //! - `call(method, params)` (an extra reached with `KitEngine.invoke('call', …)`) and the
@@ -146,20 +146,6 @@ pub const READ_METHODS: &[&str] = &[
     "file.read",
     "preview.show",
 ];
-
-/// `save` vacuums the database first when more than this share (in percent) of its pages are
-/// free. Compacting the replica's change log rewrites its snapshot and frees the old one, so a
-/// document edited for a while carries a quarter to a third of free pages; a whole-file save
-/// would write them every time. Measured natively: `VACUUM` takes about 20 ms at 10,000 records
-/// and 85 ms at 50,000, and shrinks such files by 25 to 35%.
-pub const VACUUM_FREE_PERCENT: i64 = 25;
-
-/// Vacuums the file's database when more than [`VACUUM_FREE_PERCENT`] of its pages are free.
-/// Answers whether it did. Only free space goes: every row, and every row id the format relies
-/// on (every table has an explicit `INTEGER PRIMARY KEY`), stays as it was.
-pub fn vacuum_if_sparse(file: &TableFile) -> Result<bool, String> {
-    file.compact_if_sparse(VACUUM_FREE_PERCENT).map_err(error)
-}
 
 /// Where a document is in its edit history, so that undoing back to the saved state makes it
 /// saved again. Every state the edits reach is a step: an edit makes a new one and keeps the one
@@ -1283,11 +1269,8 @@ impl KitDocument for TableDocument {
     }
 
     /// The document's content as a `.ktable` file ([`TableFile::content_bytes`]): no history,
-    /// the same bytes while the document does not change. The session's own store (the history)
-    /// is compacted when its log is long and vacuumed when it is sparse, as before.
+    /// the same bytes while the document does not change.
     fn save(&self, _name: Option<&str>) -> Result<Vec<u8>, String> {
-        self.file.compact_log().map_err(error)?;
-        vacuum_if_sparse(&self.file)?;
         let bytes = self.file.content_bytes().map_err(error)?;
         self.save_pending.set(Some(self.history.step));
         Ok(bytes)

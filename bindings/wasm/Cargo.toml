@@ -38,8 +38,8 @@ serde_json = { workspace = true }
 # WebAssembly build: it brings kition-sdk's session (the KDM session) into the module.
 headless = ["kition-kit/session"]
 
-# SQLite is compiled into the module; wasm-opt then shrinks it (`-Oz` keeps opt-level 3 speed in
-# the code and drops what is unused).
+# wasm-opt shrinks the module (`-Oz` keeps opt-level 3 speed in the code and drops what is
+# unused).
 [package.metadata.wasm-pack.profile.release]
 wasm-opt = ["-Oz", "--enable-bulk-memory", "--enable-nontrapping-float-to-int", "--enable-sign-ext", "--enable-mutable-globals"]
 

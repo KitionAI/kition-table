@@ -1,6 +1,6 @@
 //! Derived values in dependency order.
 //!
-//! A projection seeds the records whose values may have changed, each with the field names that
+//! A write applied to the index seeds the records whose values may have changed, each with the field names that
 //! may have changed. Discovery follows the links back to the records that read those names (a
 //! lookup or rollup of a changed field, a whole-record rollup, or a chip showing a changed
 //! primary field), with the names their readers derive. The reached records form a graph
@@ -9,7 +9,7 @@
 //!
 //! A component with more than one record (or a record linking to itself) is iterated to a
 //! fixpoint. The `(record, field)` pairs that depend on themselves form cycles, found over the
-//! whole document (so incremental projections and rebuilds agree) among the fields on a cycle of
+//! whole document (so applying a write and building the index agree) among the fields on a cycle of
 //! the field dependency graph: each field of a cycle reads the other fields of its cycle as
 //! missing, so its value depends only on values outside the cycle, the iteration converges, and
 //! nothing nests without bound. A running total is circular per field but not per record, and
@@ -19,25 +19,20 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::fmt::Write as _;
 use std::rc::Rc;
 
-use kition_kdm::ObjectId;
-use rusqlite::{OptionalExtension, params};
 use serde_json::{Map, Value};
 
-use super::{Projector, TableSchema};
+use super::objects::TableSchema;
 use crate::computed::{DeriveSource, Deriver, LinkTarget, formula_references};
 use crate::source::Field;
-use crate::{Result, file, json};
-
-/// The `(record, field)` cycles last projected, so a change of membership is noticed.
-const CYCLES_KEY: &str = "kdm_projected_cycles";
+use crate::{Result, json};
 
 /// The `(record, field)` pairs on a cycle: by record, the field names with their cycle id.
 pub(crate) type Cycles = HashMap<i64, HashMap<String, usize>>;
 
 /// What derivation reads and writes besides the values it derives from ([`DeriveSource`]): the
-/// live tables, fields, records and links, by integer id. The relational projection
-/// ([`Projector`]) and the in-memory [`crate::index::Index`] both answer it, so both derive the
-/// same values the same way.
+/// live tables, fields, records and links, by integer id. Building the index
+/// ([`crate::index::Index::build`]) and applying a write to it ([`crate::index::Index::apply`])
+/// both answer it, so both derive the same values the same way.
 pub(crate) trait DeriveHost: DeriveSource {
     /// Every live table with its primary field id as stored (which may name no live field of
     /// the table).
@@ -274,101 +269,6 @@ struct Node {
     out: Vec<(i64, i64)>,
 }
 
-impl Projector<'_> {
-    /// Recomputes the derived values of every seeded record and of the records that read them.
-    pub(super) fn derive(&mut self) -> Result<()> {
-        self.recomputed = 0;
-        let mut seeds = std::mem::take(&mut self.seeds);
-        for table in self.recompute_tables.clone() {
-            let mut statement = self.conn.prepare_cached("SELECT id FROM kition_records WHERE table_id = ?1 AND deleted_at IS NULL")?;
-            for id in statement.query_map([table], |row| row.get::<_, i64>(0))? {
-                seeds.entry(id?).or_default().push(Seed::All);
-            }
-        }
-        for table in self.primary_changed.clone() {
-            let mut statement =
-                self.conn.prepare_cached("SELECT DISTINCT from_record_id, from_field_id FROM kition_record_links WHERE to_table_id = ?1")?;
-            let rows = statement.query_map([table], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)))?;
-            for row in rows {
-                let (record, link) = row?;
-                seeds.entry(record).or_default().push(Seed::Link(link));
-            }
-        }
-        let stored = file::get_meta(self.conn, CYCLES_KEY)?;
-        if seeds.is_empty() && stored.is_none() {
-            return Ok(());
-        }
-        let graph = graph(self)?;
-        // Cycles over the whole document; a record whose cycle membership changed reads other
-        // inputs now, so it is recomputed even when no value it reads changed.
-        let cycles = if graph.has_cycles() { cycles(self, &graph)? } else { HashMap::new() };
-        let labels = cycle_labels(&cycles);
-        let before: BTreeMap<String, BTreeMap<String, String>> = stored.as_deref().and_then(|raw| serde_json::from_str(raw).ok()).unwrap_or_default();
-        if before != labels {
-            let records: BTreeSet<&String> = before.keys().chain(labels.keys()).collect();
-            for record in records {
-                if before.get(record) != labels.get(record)
-                    && let Ok(id) = record.parse::<i64>()
-                {
-                    seeds.entry(id).or_default().push(Seed::All);
-                }
-            }
-            if labels.is_empty() {
-                self.conn.execute("DELETE FROM kition_meta WHERE key = ?1", [CYCLES_KEY])?;
-            } else {
-                file::set_meta(self.conn, CYCLES_KEY, &serde_json::to_string(&labels)?)?;
-            }
-        }
-        if seeds.is_empty() {
-            return Ok(());
-        }
-        propagate(self, &graph, &cycles, seeds)
-    }
-
-    /// Writes a record's recomputed `values` over its row's values `before` (a row this
-    /// projection created: `before` is empty and `created` holds the row's text). Answers the
-    /// names whose values changed.
-    pub(super) fn store_values(
-        &mut self,
-        id: i64,
-        table: i64,
-        key: &str,
-        before: &Map<String, Value>,
-        created: Option<&str>,
-        values: Map<String, Value>,
-    ) -> Result<HashSet<String>> {
-        let changed = changed_names(before, &values);
-        if changed.is_empty() {
-            if created.is_some() {
-                self.out.upserted.push((table, key.to_owned()));
-            }
-            return Ok(changed);
-        }
-        let encoded = Value::Object(values).to_string();
-        if created == Some(encoded.as_str()) {
-            self.out.upserted.push((table, key.to_owned()));
-            return Ok(changed);
-        }
-        self.write_values(id, table, key, &encoded)?;
-        Ok(changed)
-    }
-
-    /// Writes a record row's `values_json` (`encoded`), stamped with this projection's actor when
-    /// the record's object changed, and reports the record upserted. Its `updated_at` is the
-    /// replica's ([`super::times`]), which a recompute does not change.
-    pub(super) fn write_values(&mut self, id: i64, table: i64, key: &str, encoded: &str) -> Result<()> {
-        if self.touched.contains(&id) {
-            self.conn
-                .prepare_cached("UPDATE kition_records SET values_json = ?1, updated_by = ?2 WHERE id = ?3")?
-                .execute(params![encoded, self.actor, id])?;
-        } else {
-            self.conn.prepare_cached("UPDATE kition_records SET values_json = ?1 WHERE id = ?2")?.execute(params![encoded, id])?;
-        }
-        self.out.upserted.push((table, key.to_owned()));
-        Ok(())
-    }
-}
-
 /// The names whose values differ between `before` and `values`: a missing value counts as null.
 pub(crate) fn changed_names(before: &Map<String, Value>, values: &Map<String, Value>) -> HashSet<String> {
     let mut changed: HashSet<String> = HashSet::new();
@@ -383,85 +283,6 @@ pub(crate) fn changed_names(before: &Map<String, Value>, values: &Map<String, Va
         }
     }
     changed
-}
-
-impl DeriveSource for Projector<'_> {
-    fn derive_field(&self, field_id: i64) -> Result<Option<Field>> {
-        self.conn.derive_field(field_id)
-    }
-
-    fn link_target(&self, field_id: i64) -> Result<LinkTarget> {
-        self.conn.link_target(field_id)
-    }
-
-    fn link_rows(&self, from_table: i64, from_record: i64, field_id: i64, target: i64) -> Result<Vec<(i64, String, String)>> {
-        self.conn.link_rows(from_table, from_record, field_id, target)
-    }
-
-    fn linked_values(&self, record: i64, link_field: i64, ordered: bool) -> Result<Vec<(i64, String)>> {
-        self.conn.linked_values(record, link_field, ordered)
-    }
-}
-
-impl DeriveHost for Projector<'_> {
-    fn live_tables(&self) -> Result<Vec<(i64, Option<i64>)>> {
-        let mut statement = self.conn.prepare_cached("SELECT id, primary_field_id FROM kition_tables WHERE deleted_at IS NULL")?;
-        let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?.collect::<std::result::Result<Vec<_>, _>>()?;
-        Ok(rows)
-    }
-
-    fn derive_schema(&mut self, table: i64) -> Result<Rc<TableSchema>> {
-        self.schema(table)
-    }
-
-    fn table_records(&self, table: i64) -> Result<Vec<i64>> {
-        let mut statement = self.conn.prepare_cached("SELECT id FROM kition_records WHERE table_id = ?1 AND deleted_at IS NULL")?;
-        let rows = statement.query_map([table], |row| row.get::<_, i64>(0))?.collect::<std::result::Result<Vec<_>, _>>()?;
-        Ok(rows)
-    }
-
-    fn record_row(&self, id: i64) -> Result<Option<(i64, String)>> {
-        Ok(self
-            .conn
-            .prepare_cached("SELECT table_id, row_key FROM kition_records WHERE id = ?1 AND deleted_at IS NULL")?
-            .query_row([id], |row| Ok((row.get(0)?, row.get(1)?)))
-            .optional()?)
-    }
-
-    fn linkers(&self, table: i64, record: i64) -> Result<Vec<(i64, i64)>> {
-        let mut statement =
-            self.conn.prepare_cached("SELECT from_record_id, from_field_id FROM kition_record_links WHERE to_table_id = ?1 AND to_record_id = ?2")?;
-        let rows = statement.query_map(params![table, record], |row| Ok((row.get(0)?, row.get(1)?)))?.collect::<std::result::Result<Vec<_>, _>>()?;
-        Ok(rows)
-    }
-
-    fn field_links(&self, field: i64) -> Result<Vec<(i64, i64)>> {
-        let mut statement = self.conn.prepare_cached("SELECT from_record_id, to_record_id FROM kition_record_links WHERE from_field_id = ?1")?;
-        let rows =
-            statement.query_map([field], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)))?.collect::<std::result::Result<Vec<_>, _>>()?;
-        Ok(rows)
-    }
-
-    fn begin_compute(&mut self, id: i64) -> Result<Option<String>> {
-        self.recomputed += 1;
-        Ok(self
-            .conn
-            .prepare_cached("SELECT values_json FROM kition_records WHERE id = ?1 AND deleted_at IS NULL")?
-            .query_row([id], |row| row.get(0))
-            .optional()?)
-    }
-
-    fn record_stored_values(&self, schema: &TableSchema, key: &str) -> Result<Map<String, Value>> {
-        self.stored_values(schema, &ObjectId::from_string(key.to_owned()))
-    }
-
-    fn store_derived(&mut self, id: i64, table: i64, key: &str, current: String, values: Map<String, Value>) -> Result<HashSet<String>> {
-        // A row this projection wrote holds its stored cells already; what it reads as changed is
-        // everything, as for a row that held nothing.
-        let created = self.created.contains(&id);
-        let before = if created { Map::new() } else { json::object(&current) };
-        self.store_values(id, table, key, &before, created.then_some(current.as_str()), values)
-    }
 }
 
 /// Recomputes the derived values of every seeded record and of the records that read them, in
@@ -874,7 +695,7 @@ fn mark(nodes: &HashMap<i64, Node>, graph: &Graph, id: i64, changed: &HashSet<St
 }
 
 /// Each cycle's canonical label (its smallest `record:field` member), by record and field name,
-/// as kept in `kition_meta` between projections.
+/// as the index keeps them between writes.
 pub(crate) fn cycle_labels(cycles: &HashMap<i64, HashMap<String, usize>>) -> BTreeMap<String, BTreeMap<String, String>> {
     let mut smallest: HashMap<usize, (i64, &str)> = HashMap::new();
     for (record, names) in cycles {

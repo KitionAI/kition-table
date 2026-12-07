@@ -1,6 +1,6 @@
-//! `Index::build` against the relational projection: for the same replica, the index must hold
-//! exactly what a rebuild of the projection into an empty file holds (`index::dump` against
-//! `index::sql_dump`, line for line): ids, rows, order, record values (derived ones included),
+//! `Index::build` against applying the whole replica to an empty index (`Index::applied`, the
+//! code every write's apply runs): for the same replica, the two must hold exactly the same
+//! (`index::dump`, line for line): ids, rows, order, record values (derived ones included),
 //! links, and the field dependency graph.
 
 use kition_kdm::testing::Rng;
@@ -54,18 +54,17 @@ fn table_spec(title: &str, fields: Vec<FieldSpec>) -> TableSpec {
     TableSpec { name: title.into(), title: title.into(), fields, ..TableSpec::default() }
 }
 
-/// Fails with the first line where the index and the projection differ.
+/// Fails with the first line where the built index and the applied one differ.
 fn assert_agrees(replica: &Replica, context: &str) -> Index {
     let built = ok(Index::build(replica));
     let indexed = index::dump(&built);
-    let projected = ok(index::sql_dump(replica));
-    if indexed != projected {
-        let mismatch =
-            indexed.lines().zip(projected.lines()).position(|(a, b)| a != b).unwrap_or(indexed.lines().count().min(projected.lines().count()));
+    let applied = index::dump(&ok(Index::applied(replica)));
+    if indexed != applied {
+        let mismatch = indexed.lines().zip(applied.lines()).position(|(a, b)| a != b).unwrap_or(indexed.lines().count().min(applied.lines().count()));
         panic!(
-            "{context}: the index differs from the projection at line {mismatch}\n index: {:?}\n  sql: {:?}\n\nindex dump:\n{indexed}\nsql dump:\n{projected}",
+            "{context}: the built index differs from the applied one at line {mismatch}\n   built: {:?}\n applied: {:?}\n\nbuilt dump:\n{indexed}\napplied dump:\n{applied}",
             indexed.lines().nth(mismatch),
-            projected.lines().nth(mismatch),
+            applied.lines().nth(mismatch),
         );
     }
     built
@@ -264,7 +263,7 @@ fn rich() -> Replica {
 }
 
 #[test]
-fn the_index_of_a_rich_document_is_its_projection() {
+fn the_index_of_a_rich_document_is_its_whole_replica_applied() {
     let replica = rich();
     let built = assert_agrees(&replica, "rich document");
 
@@ -336,7 +335,7 @@ fn a_document_written_through_the_file_agrees() {
 }
 
 /// Random edits of two linked tables, with derived fields whose options a merge may have left
-/// circular; the index agrees with the projection after every few steps.
+/// circular; the built index agrees with the applied one after every few steps.
 #[test]
 fn random_documents_agree() {
     for seed in 1..=4 {

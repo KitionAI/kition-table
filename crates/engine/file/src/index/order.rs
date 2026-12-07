@@ -9,8 +9,7 @@
 //!
 //! The objects numbered are those a rebuild gives rows: the base's live tables, the live fields
 //! and views each lists (one listed twice counted once), and the live records the tables list.
-//! Both the relational projection's rebuild into an empty database and [`super::Index::build`]
-//! number them with [`creation_ids`].
+//! [`super::Index::build`] numbers them with [`creation_ids`] ([`assign_creation_ids`]).
 
 use std::collections::{HashMap, HashSet};
 
@@ -68,4 +67,23 @@ pub(crate) fn creation_ids(replica: &Replica) -> Result<CreationIds> {
     };
     let (fields, views, records) = (per_table("fields")?, per_table("views")?, per_table("records")?);
     Ok(CreationIds { tables: numbered(tables), fields: numbered(fields), views: numbered(views), records: numbered(records) })
+}
+
+/// Gives `index`'s id maps the ids an open of `replica` gives, kind by kind, before anything else
+/// is numbered.
+pub(crate) fn assign_creation_ids(index: &mut super::Index, replica: &Replica) -> Result<()> {
+    let order = creation_ids(replica)?;
+    for (ids, numbered) in [
+        (&mut index.table_ids, &order.tables),
+        (&mut index.field_ids, &order.fields),
+        (&mut index.view_ids, &order.views),
+        (&mut index.record_ids, &order.records),
+    ] {
+        let mut objects: Vec<(&ObjectId, &i64)> = numbered.iter().collect();
+        objects.sort_by_key(|(_, id)| **id);
+        for (object, _) in objects {
+            ids.assign(object);
+        }
+    }
+    Ok(())
 }

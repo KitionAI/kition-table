@@ -2,12 +2,11 @@
 
 use kition_kdm::ObjectId;
 use kition_time::{Millis, now_millis};
-use rusqlite::{Connection, Row, params};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::index::Index;
-use crate::json::{self, encode_default, fallback};
+use crate::json;
 use crate::kdm::cells::Texts;
 use crate::kdm::commit::{
     LinkFields, any_object, by_field_id, field_id_of, field_object, field_objects_by_name, link_records, record_id_of, record_object, split_links,
@@ -175,64 +174,13 @@ pub struct Record {
     pub updated_at: Millis,
 }
 
-#[derive(Debug, Clone, Default)]
-pub struct AttachmentSpec {
-    pub document_id: String,
-    pub record_id: Option<i64>,
-    pub field_id: Option<i64>,
-    pub name: String,
-    pub path: String,
-    pub mime_type: String,
-    pub size: i64,
-    pub meta: Value,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct Attachment {
-    pub id: i64,
-    pub document_id: String,
-    pub record_id: Option<i64>,
-    pub field_id: Option<i64>,
-    pub name: String,
-    pub path: String,
-    pub mime_type: String,
-    pub size: i64,
-    pub meta: Map<String, Value>,
-    pub created_at: Millis,
-}
-
-pub(crate) const FIELD_COLUMNS: &str = "id, document_id, table_id, name, title, type, required, unique_value, readonly, \
-    is_primary, position, options_json, formula, ai_prompt, meta_json, created_at, updated_at";
-
-pub(crate) fn field_from_row(row: &Row<'_>) -> rusqlite::Result<Field> {
-    Ok(Field {
-        id: row.get(0)?,
-        document_id: row.get(1)?,
-        table_id: row.get(2)?,
-        name: row.get(3)?,
-        title: row.get(4)?,
-        field_type: row.get(5)?,
-        required: row.get::<_, i64>(6)? != 0,
-        unique: row.get::<_, i64>(7)? != 0,
-        readonly: row.get::<_, i64>(8)? != 0,
-        is_primary: row.get::<_, i64>(9)? != 0,
-        order: row.get(10)?,
-        options: json::object(&row.get::<_, String>(11)?),
-        formula: row.get(12)?,
-        ai_prompt: row.get(13)?,
-        meta: json::object(&row.get::<_, String>(14)?),
-        created_at: row.get(15)?,
-        updated_at: row.get(16)?,
-    })
-}
-
 impl TableFile {
     pub fn kind(&self) -> &'static str {
         "ktable"
     }
 
     pub fn document_id(&self) -> Result<String> {
-        self.get_meta("document_id")
+        Ok(self.document_id.clone())
     }
 
     /// The live tables in order, each with its fields and views.
@@ -567,41 +515,6 @@ impl TableFile {
         Ok(())
     }
 
-    /// Records an attachment. Attachments are file bookkeeping outside the table document (the
-    /// KDM has no attachment objects), so this is a plain SQL write, not a KDM transaction.
-    pub fn add_attachment(&self, spec: &AttachmentSpec) -> Result<Attachment> {
-        self.writable()?;
-        let document_id = match spec.document_id.trim() {
-            "" => self.document_id()?,
-            id => id.to_owned(),
-        };
-        let name = fallback(&spec.name, "attachment");
-        let path = spec.path.trim().to_owned();
-        if path.is_empty() {
-            return Err(TableFileError::invalid("attachment path is required"));
-        }
-        let meta_json = encode_default(&spec.meta, "{}")?;
-        let mime_type = spec.mime_type.trim().to_owned();
-        let now = now_millis();
-        self.conn.execute(
-            "INSERT INTO kition_attachments (document_id, record_id, field_id, name, path, mime_type, size, meta_json, created_at) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-            params![document_id, spec.record_id, spec.field_id, name, path, mime_type, spec.size, meta_json, now],
-        )?;
-        Ok(Attachment {
-            id: self.conn.last_insert_rowid(),
-            document_id,
-            record_id: spec.record_id,
-            field_id: spec.field_id,
-            name,
-            path,
-            mime_type,
-            size: spec.size,
-            meta: json::object(&meta_json),
-            created_at: now,
-        })
-    }
-
     pub fn get_field(&self, table_id: i64, field_id: i64) -> Result<Field> {
         self.index.read_field(table_id, field_id)
     }
@@ -609,21 +522,6 @@ impl TableFile {
     pub fn get_view(&self, table_id: i64, view_id: i64) -> Result<View> {
         self.index.read_view(table_id, view_id)
     }
-}
-
-/// A live field of a table, as the relational projection holds it (its derivations read it).
-pub(crate) fn field_in(conn: &Connection, table_id: i64, field_id: i64) -> Result<Field> {
-    Ok(conn.query_row(
-        &format!("SELECT {FIELD_COLUMNS} FROM kition_fields WHERE id = ?1 AND table_id = ?2 AND deleted_at IS NULL"),
-        params![field_id, table_id],
-        field_from_row,
-    )?)
-}
-
-/// A live field of any table, as the relational projection holds it.
-pub(crate) fn field_by_id(conn: &Connection, field_id: i64) -> Result<Field> {
-    let table_id: i64 = conn.query_row("SELECT table_id FROM kition_fields WHERE id = ?1 AND deleted_at IS NULL", [field_id], |row| row.get(0))?;
-    field_in(conn, table_id, field_id)
 }
 
 /// Drops values for unknown fields and rejects blank required fields.
@@ -743,17 +641,5 @@ impl TableFile {
     pub fn owner_table_tool_id(&self, kind: ObjectKind, tool_id: &str) -> Option<String> {
         let table = self.owner_table(kind, self.live_local_id(kind, tool_id)?)?;
         self.index.table(table).map(|row| row.object.to_string())
-    }
-
-    /// Gives the session's storage its free space back when more than `free_percent` percent of
-    /// it is free. Answers whether it did. Every object and every local id stays as it was.
-    pub fn compact_if_sparse(&self, free_percent: i64) -> Result<bool> {
-        let pages: i64 = self.conn.query_row("PRAGMA page_count", [], |row| row.get(0))?;
-        let free: i64 = self.conn.query_row("PRAGMA freelist_count", [], |row| row.get(0))?;
-        if pages == 0 || free * 100 <= pages * free_percent {
-            return Ok(false);
-        }
-        self.conn.execute_batch("VACUUM")?;
-        Ok(true)
     }
 }

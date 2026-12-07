@@ -1,23 +1,22 @@
-//! The document's in-memory index: what the relational projection held, derived from the KDM
-//! replica when the document opens and never stored.
+//! The document's in-memory index, derived from the KDM replica when the document opens and
+//! never stored.
 //!
 //! [`Index::build`] reads a replica into rows keyed by integer ids ([`IdMap`], one per kind of
 //! object): tables, fields and views with their order, records with their values (stored cells
-//! by field name, then derived values, as compact JSON text like `values_json`) and each table's
-//! order, the links readers show (`links_from`, `links_to`), and the field dependency graph. It
-//! answers what a rebuild of the relational projection into an empty file writes, ids included
-//! (`tests/index_build.rs` compares [`dump`] with [`sql_dump`]).
+//! by field name, then derived values, as compact JSON text) and each table's order, the links
+//! readers show (`links_from`, `links_to`), and the field dependency graph. Ids are given in the
+//! document's creation order ([`order`]).
 //!
-//! [`Index::apply`] keeps it current after a write, from what the write changed, as the
-//! relational projection's `project_changes` keeps its rows: only what the change names is
-//! touched. A [`crate::TableFile`] holds one beside its relational projection and applies every
-//! write to both; [`Index::apply_with_history`] also answers the record history the projection
-//! writes, which the session keeps ([`crate::session::Session`]).
+//! [`Index::apply`] keeps it current after a write, from what the write changed: only what the
+//! change names is touched, and every object keeps its id (a deleted one gets it back when it
+//! returns). A [`crate::TableFile`] holds one and applies every write to it;
+//! [`Index::apply_with_history`] also answers the record history of the write, which the session
+//! keeps ([`crate::session::Session`]). Building the index again from the same replica gives the
+//! same index, ids included (`tests/index_apply.rs` checks this after every write).
 //!
-//! Since stage 7 every read of a [`crate::TableFile`] is answered here ([`read`]): tables, fields,
-//! views with their configuration and column layout, records, links. The relational projection is
-//! still written beside it, and only tests compare it with the index. A table's cells are parsed
-//! from a record's JSON text when they are first read and kept, with their sort keys
+//! Every read of a [`crate::TableFile`] is answered here ([`read`]): tables, fields, views with
+//! their configuration and column layout, records, links. A table's cells are parsed from a
+//! record's JSON text when they are first read and kept, with their sort keys
 //! ([`Index::record_cells`]), until a write changes the record.
 
 mod apply;
@@ -25,8 +24,11 @@ mod build;
 mod cells;
 mod derive;
 mod dump;
+mod graph;
 mod ids;
+mod objects;
 pub(crate) mod order;
+mod positions;
 mod read;
 mod rows;
 
@@ -35,11 +37,13 @@ use std::collections::{BTreeMap, HashMap};
 
 use kition_kdm::ObjectId;
 
+pub use self::apply::last_recompute_count;
 pub use self::cells::Cell;
-pub use self::dump::{connection_sql_dump, dump, file_sql_dump, file_sql_history, sql_dump};
+pub use self::dump::dump;
+use self::graph::Graph;
 pub use self::ids::IdMap;
+pub use self::objects::TableChange;
 pub use self::rows::{FieldRow, LinkRow, RecordRow, TableRow, ViewRow};
-use crate::kdm::project::derive::Graph;
 
 /// See the module documentation.
 #[derive(Debug, Default, Clone)]

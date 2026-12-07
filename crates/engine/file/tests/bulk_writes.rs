@@ -14,7 +14,7 @@
 use std::time::Instant;
 
 use kition_kdm::Origin;
-use kition_table_file::kdm::project;
+use kition_table_file::index::Index;
 use kition_table_file::{CellEdit, CreateOptions, FieldSpec, TableFile, TableOp, TableSpec};
 use serde_json::{Map, Value, json};
 
@@ -115,22 +115,19 @@ fn a_column_cleared_pasted_and_filled_undoes_redoes_and_converges() {
     converged(&file, &peer, table);
 }
 
-/// Every live record row's key and stored values text, by key.
-fn rows(conn: &rusqlite::Connection) -> Vec<(String, String)> {
-    let mut statement = conn.prepare("SELECT row_key, values_json FROM kition_records WHERE deleted_at IS NULL ORDER BY row_key").unwrap();
-    statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?))).unwrap().collect::<Result<_, _>>().unwrap()
+/// Every live record's key and values text in `index`, by key.
+fn rows(index: &Index) -> Vec<(String, String)> {
+    let mut rows: Vec<(String, String)> = index.live_records().map(|row| (row.key.to_string(), row.values.clone())).collect();
+    rows.sort();
+    rows
 }
 
-/// The rows hold, to the byte, what a projection of the whole replica writes into a file without
-/// record rows.
+/// The index holds, to the byte, what an index built from the whole replica holds for every
+/// record.
 fn projected_as_rebuilt(file: &TableFile) {
-    let written = rows(file.conn());
-    let tx = file.conn().unchecked_transaction().unwrap();
-    tx.execute("DELETE FROM kition_records", []).unwrap();
-    project::rebuild(&tx, file.replica(), 1).unwrap();
-    let rebuilt = rows(&tx);
-    drop(tx);
-    assert_eq!(written, rebuilt, "a write projects the cells it changed as a rebuild projects the record");
+    let written = rows(file.index());
+    let rebuilt = rows(&Index::build(file.replica()).unwrap());
+    assert_eq!(written, rebuilt, "a write applies the cells it changed as a build of the whole record gives them");
 }
 
 /// A write of some cells reads back only those cells, and leaves each row as a projection of the

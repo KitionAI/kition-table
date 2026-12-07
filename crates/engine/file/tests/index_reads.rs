@@ -1,21 +1,21 @@
-//! The reads a `TableFile` answers from its index (plan 2026-12-06-table-no-sqlite, stage 7)
-//! against what the relational projection's queries answered, on the edges: a cell that holds
-//! `null` and one that holds nothing, a name holding `"`, row keys given twice or naming deleted
-//! records and other tables' records, pages that start in a gap of positions, column layouts of
-//! deleted fields, deleted records and fields by their local ids, links and link candidates, and
-//! the record history.
-//!
-//! Each `sql_*` function below is the query a read ran before stage 7, run on the relational
-//! projection the file still writes beside its index; the read must answer exactly the same.
+//! The reads a `TableFile` answers from its index (plan 2026-12-06-table-no-sqlite, stages 7 and
+//! 8) against a reference that answers each one the way the relational queries answered it
+//! before stage 7 (filters, `ORDER BY position, id`, keyset pages, JSON paths, link order by link
+//! id, history newest first), written here over the index's rows (`Index::tables`, `fields`,
+//! `views`, `records`, `links`, the id maps, `index::dump` for view configurations and column
+//! layouts) and the session's history, on the edges: a cell that holds `null` and one that holds
+//! nothing, a name holding `"`, row keys given twice or naming deleted records and other tables'
+//! records, pages that start in a gap of positions, column layouts of deleted fields, deleted
+//! records and fields by their local ids, links and link candidates, and the record history.
 
 use std::collections::BTreeMap;
 
-use kition_kdm::Origin;
+use kition_kdm::{ObjectId, Origin};
+use kition_table_file::index::{self, Index};
 use kition_table_file::{
     CreateOptions, Field, FieldSpec, HistoryEntry, LinkRef, ObjectKind, Record, Table, TableFile, TableFileError, TableSpec, View, ViewField,
     ViewFieldPatch, ViewSpec,
 };
-use rusqlite::{OptionalExtension, Row, params};
 use serde_json::{Map, Value, json};
 
 fn ok<T, E: std::fmt::Display>(result: Result<T, E>) -> T {
@@ -39,230 +39,166 @@ fn json_object(text: &str) -> Map<String, Value> {
 }
 
 // ---------------------------------------------------------------------------
-// The relational queries the reads ran before stage 7.
+// The reference: each read as the relational queries answered it before stage 7, over the
+// index's rows.
 
-const TABLE_COLUMNS: &str = "id, document_id, name, title, description, position, primary_field_id, meta_json, created_at, updated_at";
-const FIELD_COLUMNS: &str = "id, document_id, table_id, name, title, type, required, unique_value, readonly, \
-    is_primary, position, options_json, formula, ai_prompt, meta_json, created_at, updated_at";
-const VIEW_COLUMNS: &str = "id, document_id, table_id, title, type, position, locked, config_json, created_at, updated_at";
-const RECORD_COLUMNS: &str = "id, document_id, table_id, row_key, position, values_json, created_at, updated_at";
-
-fn table_from_row(row: &Row<'_>) -> rusqlite::Result<Table> {
-    Ok(Table {
-        id: row.get(0)?,
-        document_id: row.get(1)?,
-        name: row.get(2)?,
-        title: row.get(3)?,
-        description: row.get(4)?,
-        order: row.get(5)?,
-        primary_field_id: row.get(6)?,
-        meta: json_object(&row.get::<_, String>(7)?),
-        fields: Vec::new(),
-        views: Vec::new(),
-        created_at: row.get(8)?,
-        updated_at: row.get(9)?,
-    })
+/// The lines of the index's dump that start with `prefix`, without it.
+fn dump_lines(index: &Index, prefix: &str) -> Vec<String> {
+    index::dump(index).lines().filter_map(|line| line.strip_prefix(prefix).map(str::to_owned)).collect()
 }
 
-fn field_from_row(row: &Row<'_>) -> rusqlite::Result<Field> {
-    Ok(Field {
-        id: row.get(0)?,
-        document_id: row.get(1)?,
-        table_id: row.get(2)?,
-        name: row.get(3)?,
-        title: row.get(4)?,
-        field_type: row.get(5)?,
-        required: row.get::<_, i64>(6)? != 0,
-        unique: row.get::<_, i64>(7)? != 0,
-        readonly: row.get::<_, i64>(8)? != 0,
-        is_primary: row.get::<_, i64>(9)? != 0,
-        order: row.get(10)?,
-        options: json_object(&row.get::<_, String>(11)?),
-        formula: row.get(12)?,
-        ai_prompt: row.get(13)?,
-        meta: json_object(&row.get::<_, String>(14)?),
-        created_at: row.get(15)?,
-        updated_at: row.get(16)?,
-    })
-}
-
-fn view_from_row(row: &Row<'_>) -> rusqlite::Result<View> {
-    Ok(View {
-        id: row.get(0)?,
-        document_id: row.get(1)?,
-        table_id: row.get(2)?,
-        title: row.get(3)?,
-        view_type: row.get(4)?,
-        order: row.get(5)?,
-        locked: row.get::<_, i64>(6)? != 0,
-        config: json_object(&row.get::<_, String>(7)?),
-        created_at: row.get(8)?,
-        updated_at: row.get(9)?,
-    })
-}
-
-fn record_from_row(row: &Row<'_>) -> rusqlite::Result<Record> {
-    Ok(Record {
-        id: row.get(0)?,
-        document_id: row.get(1)?,
-        table_id: row.get(2)?,
-        row_key: row.get(3)?,
-        order: row.get(4)?,
-        values: json_object(&row.get::<_, String>(5)?),
-        created_at: row.get(6)?,
-        updated_at: row.get(7)?,
-    })
+/// A view's configuration as the dump holds it.
+fn view_config(index: &Index, view: i64) -> Map<String, Value> {
+    dump_lines(index, &format!("view {view} config=")).first().map(|text| json_object(text)).unwrap_or_default()
 }
 
 fn sql_fields(file: &TableFile, table_id: i64) -> Vec<Field> {
-    let mut statement = ok(file
-        .conn()
-        .prepare(&format!("SELECT {FIELD_COLUMNS} FROM kition_fields WHERE table_id = ?1 AND deleted_at IS NULL ORDER BY position ASC, id ASC")));
-    ok(ok(statement.query_map([table_id], field_from_row)).collect::<Result<Vec<_>, _>>())
+    let index = file.index();
+    let mut fields: Vec<Field> =
+        index.fields(table_id).map(|row| Field { document_id: index.document_id().to_owned(), ..row.field.clone() }).collect();
+    fields.sort_by_key(|field| (field.order, field.id));
+    fields
 }
 
 fn sql_views(file: &TableFile, table_id: i64) -> Vec<View> {
-    let mut statement = ok(file
-        .conn()
-        .prepare(&format!("SELECT {VIEW_COLUMNS} FROM kition_views WHERE table_id = ?1 AND deleted_at IS NULL ORDER BY position ASC, id ASC")));
-    ok(ok(statement.query_map([table_id], view_from_row)).collect::<Result<Vec<_>, _>>())
+    let index = file.index();
+    let mut views: Vec<View> = index
+        .views(table_id)
+        .map(|row| View {
+            id: row.id,
+            document_id: index.document_id().to_owned(),
+            table_id: row.table,
+            title: row.title.clone(),
+            view_type: row.view_type.clone(),
+            order: row.position,
+            locked: row.locked,
+            config: view_config(index, row.id),
+            created_at: row.times.created_at,
+            updated_at: row.times.updated_at,
+        })
+        .collect();
+    views.sort_by_key(|view| (view.order, view.id));
+    views
 }
 
 fn sql_tables(file: &TableFile) -> Vec<Table> {
-    let mut statement =
-        ok(file.conn().prepare(&format!("SELECT {TABLE_COLUMNS} FROM kition_tables WHERE deleted_at IS NULL ORDER BY position ASC, id ASC")));
-    let mut tables = ok(ok(statement.query_map([], table_from_row)).collect::<Result<Vec<_>, _>>());
-    for table in &mut tables {
-        table.fields = sql_fields(file, table.id);
-        table.views = sql_views(file, table.id);
-    }
+    let index = file.index();
+    let mut tables: Vec<Table> = index
+        .tables()
+        .map(|row| Table {
+            id: row.id,
+            document_id: index.document_id().to_owned(),
+            name: row.name.clone(),
+            title: row.title.clone(),
+            description: row.description.clone(),
+            order: row.position,
+            primary_field_id: row.primary_field,
+            meta: json_object(&row.meta_json),
+            fields: sql_fields(file, row.id),
+            views: sql_views(file, row.id),
+            created_at: row.times.created_at,
+            updated_at: row.times.updated_at,
+        })
+        .collect();
+    tables.sort_by_key(|table| (table.order, table.id));
     tables
 }
 
-fn sql_record(file: &TableFile, table_id: i64, record_id: i64) -> Option<Record> {
-    ok(file
-        .conn()
-        .query_row(
-            &format!("SELECT {RECORD_COLUMNS} FROM kition_records WHERE id = ?1 AND table_id = ?2 AND deleted_at IS NULL"),
-            params![record_id, table_id],
-            record_from_row,
-        )
-        .optional())
-}
-
-fn sql_page(file: &TableFile, table_id: i64, limit: i64, offset: i64) -> Vec<Record> {
-    let base = format!("SELECT {RECORD_COLUMNS} FROM kition_records WHERE table_id = ?1 AND deleted_at IS NULL");
-    if limit > 0 {
-        let mut statement = ok(file.conn().prepare(&format!("{base} AND position > ?2 ORDER BY position ASC, id ASC LIMIT ?3")));
-        ok(ok(statement.query_map(params![table_id, offset.max(0), limit], record_from_row)).collect::<Result<Vec<_>, _>>())
-    } else {
-        let mut statement = ok(file.conn().prepare(&format!("{base} ORDER BY position ASC, id ASC")));
-        ok(ok(statement.query_map([table_id], record_from_row)).collect::<Result<Vec<_>, _>>())
-    }
-}
-
-fn sql_by_row_keys(file: &TableFile, table_id: i64, row_keys: &[String]) -> Vec<Record> {
-    let mut statement =
-        ok(file.conn().prepare(&format!("SELECT {RECORD_COLUMNS} FROM kition_records WHERE table_id = ?1 AND row_key = ?2 AND deleted_at IS NULL")));
-    let mut records = Vec::new();
-    for key in row_keys {
-        if let Some(record) = ok(statement.query_row(params![table_id, key], record_from_row).optional()) {
-            records.push(record);
-        }
-    }
+/// Every live record of a table, by `(position, id)`.
+fn sql_all(file: &TableFile, table_id: i64) -> Vec<Record> {
+    let index = file.index();
+    let mut records: Vec<Record> = index
+        .live_records()
+        .filter(|row| row.table == table_id)
+        .map(|row| Record {
+            id: row.id,
+            document_id: index.document_id().to_owned(),
+            table_id: row.table,
+            row_key: row.key.to_string(),
+            order: row.position,
+            values: json_object(&row.values),
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+        })
+        .collect();
     records.sort_by_key(|record| (record.order, record.id));
     records
 }
 
-/// The cells of `names` of each live record of a table, by SQLite's JSON paths: a name whose
+fn sql_record(file: &TableFile, table_id: i64, record_id: i64) -> Option<Record> {
+    sql_all(file, table_id).into_iter().find(|record| record.id == record_id)
+}
+
+fn sql_page(file: &TableFile, table_id: i64, limit: i64, offset: i64) -> Vec<Record> {
+    let all = sql_all(file, table_id);
+    if limit > 0 {
+        all.into_iter().filter(|record| record.order > offset.max(0)).take(usize::try_from(limit).unwrap_or(usize::MAX)).collect()
+    } else {
+        all
+    }
+}
+
+fn sql_by_row_keys(file: &TableFile, table_id: i64, row_keys: &[String]) -> Vec<Record> {
+    let all = sql_all(file, table_id);
+    let mut records: Vec<Record> = row_keys.iter().filter_map(|key| all.iter().find(|record| &record.row_key == key).cloned()).collect();
+    records.sort_by_key(|record| (record.order, record.id));
+    records
+}
+
+/// The cells of `names` of each live record of a table, as JSON paths read them: a name whose
 /// record holds `null` answers `null`, one it holds nothing of is left out.
 fn sql_record_values(file: &TableFile, table_id: i64, names: &[String]) -> Vec<Record> {
-    if names.iter().any(|name| name.contains('"')) {
-        let mut records = sql_page(file, table_id, 0, 0);
-        for record in &mut records {
-            record.values.retain(|name, _| names.contains(name));
-        }
-        return records;
-    }
-    let mut columns = String::from("id, document_id, table_id, row_key, position, created_at, updated_at");
-    for index in 0..names.len() {
-        columns.push_str(&format!(", values_json -> ?{}", index + 2));
-    }
-    let paths: Vec<String> = names.iter().map(|name| format!("$.\"{name}\"")).collect();
-    let mut statement = ok(file
-        .conn()
-        .prepare(&format!("SELECT {columns} FROM kition_records WHERE table_id = ?1 AND deleted_at IS NULL ORDER BY position ASC, id ASC")));
-    let mut binds: Vec<&dyn rusqlite::ToSql> = vec![&table_id];
-    binds.extend(paths.iter().map(|path| path as &dyn rusqlite::ToSql));
-    let mut rows = ok(statement.query(binds.as_slice()));
-    let mut records = Vec::new();
-    while let Some(row) = ok(rows.next()) {
-        let mut values = Map::new();
-        for (index, name) in names.iter().enumerate() {
-            if let Some(text) = ok(row.get::<_, Option<String>>(index + 7)) {
-                values.insert(name.clone(), serde_json::from_str(&text).unwrap_or(Value::Null));
-            }
-        }
-        records.push(Record {
-            id: ok(row.get(0)),
-            document_id: ok(row.get(1)),
-            table_id: ok(row.get(2)),
-            row_key: ok(row.get(3)),
-            order: ok(row.get(4)),
-            values,
-            created_at: ok(row.get(5)),
-            updated_at: ok(row.get(6)),
-        });
+    let mut records = sql_all(file, table_id);
+    for record in &mut records {
+        record.values.retain(|name, _| names.contains(name));
     }
     records
 }
 
 fn sql_view_fields(file: &TableFile, view_id: i64) -> Vec<ViewField> {
-    let mut statement = ok(file.conn().prepare(
-        "SELECT view_id, field_id, visible, width, position, frozen FROM kition_view_fields \
-         WHERE view_id = ?1 ORDER BY position ASC, field_id ASC",
-    ));
-    ok(ok(statement.query_map([view_id], |row| {
-        Ok(ViewField {
-            view_id: row.get(0)?,
-            field_id: row.get(1)?,
-            visible: row.get::<_, i64>(2)? != 0,
-            width: row.get(3)?,
-            position: row.get(4)?,
-            frozen: row.get::<_, i64>(5)? != 0,
+    let mut layouts: Vec<ViewField> = dump_lines(file.index(), &format!("view {view_id} column "))
+        .iter()
+        .map(|line| {
+            let mut words = line.split(' ');
+            let field_id = words.next().and_then(|id| id.parse().ok()).unwrap_or_default();
+            let member = |name: &str| line.split(' ').find_map(|word| word.strip_prefix(name)).unwrap_or_default().to_owned();
+            ViewField {
+                view_id,
+                field_id,
+                visible: member("visible=") == "true",
+                width: member("width=").parse().unwrap_or_default(),
+                position: member("position=").parse().unwrap_or_default(),
+                frozen: member("frozen=") == "true",
+            }
         })
-    }))
-    .collect::<Result<Vec<_>, _>>())
+        .collect();
+    layouts.sort_by_key(|layout| (layout.position, layout.field_id));
+    layouts
 }
 
 fn sql_links(file: &TableFile, from_table: i64, from_record: i64, field_id: i64, target: i64, primary: Option<&str>) -> Vec<LinkRef> {
-    let mut statement = ok(file.conn().prepare(
-        "SELECT r.row_key, r.values_json FROM kition_record_links l \
-         JOIN kition_records r ON r.id = l.to_record_id \
-         WHERE l.from_table_id = ?1 AND l.from_record_id = ?2 AND l.from_field_id = ?3 AND l.to_table_id = ?4 \
-         AND r.deleted_at IS NULL ORDER BY l.id ASC",
-    ));
-    let rows = ok(ok(statement.query_map(params![from_table, from_record, field_id, target], |row| Ok((row.get(0)?, row.get(1)?))))
-        .collect::<Result<Vec<(String, String)>, _>>());
-    rows.into_iter().map(|(row_key, values)| LinkRef { display: display(&values, primary), row_key }).collect()
+    let index = file.index();
+    let mut links: Vec<_> = index
+        .links()
+        .filter(|link| link.from_table == from_table && link.from == from_record && link.field == field_id && link.to_table == target)
+        .filter_map(|link| index.record(link.to).map(|row| (link.id, row.key.to_string(), row.values.clone())))
+        .collect();
+    links.sort_by_key(|(id, _, _)| *id);
+    links.into_iter().map(|(_, row_key, values)| LinkRef { display: display(&values, primary), row_key }).collect()
 }
 
 fn sql_candidates(file: &TableFile, target: i64, primary: Option<&str>, query: &str, limit: usize) -> Vec<LinkRef> {
     let needle = query.trim().to_lowercase();
-    let mut statement = ok(file
-        .conn()
-        .prepare("SELECT row_key, values_json FROM kition_records WHERE table_id = ?1 AND deleted_at IS NULL ORDER BY position ASC, id ASC"));
-    let rows = ok(ok(statement.query_map([target], |row| Ok((row.get(0)?, row.get(1)?)))).collect::<Result<Vec<(String, String)>, _>>());
     let mut out = Vec::new();
-    for (row_key, values) in rows {
+    for record in sql_all(file, target) {
         if out.len() >= limit {
             break;
         }
-        let text = display(&values, primary);
+        let text = display(&Value::Object(record.values).to_string(), primary);
         if !needle.is_empty() && !text.to_lowercase().contains(&needle) {
             continue;
         }
-        out.push(LinkRef { row_key, display: text });
+        out.push(LinkRef { row_key: record.row_key, display: text });
     }
     out
 }
@@ -280,61 +216,56 @@ fn display(values: &str, primary: Option<&str>) -> String {
 }
 
 fn sql_history(file: &TableFile, table_id: i64, record_id: i64, limit: i64, offset: i64) -> (Vec<HistoryEntry>, i64) {
-    let total: i64 = ok(file.conn().query_row(
-        "SELECT COUNT(*) FROM kition_record_history WHERE table_id = ?1 AND record_id = ?2",
-        params![table_id, record_id],
-        |row| row.get(0),
-    ));
-    let payload =
-        |raw: String| -> Value { if raw.is_empty() || raw == "null" { Value::Null } else { serde_json::from_str(&raw).unwrap_or(Value::Null) } };
-    let base = "SELECT id, document_id, table_id, record_id, field_id, action, before_json, after_json, actor, created_at \
-                FROM kition_record_history WHERE table_id = ?1 AND record_id = ?2 ORDER BY id DESC";
-    let entry = |row: &Row<'_>| -> rusqlite::Result<HistoryEntry> {
-        Ok(HistoryEntry {
-            id: row.get(0)?,
-            document_id: row.get(1)?,
-            table_id: row.get(2)?,
-            record_id: row.get(3)?,
-            field_id: row.get(4)?,
-            action: row.get(5)?,
-            before: payload(row.get(6)?),
-            after: payload(row.get(7)?),
-            actor: row.get(8)?,
-            created_at: row.get(9)?,
-        })
-    };
+    let mut entries: Vec<HistoryEntry> =
+        file.session().history().into_iter().filter(|entry| entry.table_id == table_id && entry.record_id == record_id).collect();
+    entries.sort_by_key(|entry| std::cmp::Reverse(entry.id));
+    let total = i64::try_from(entries.len()).unwrap_or_default();
     let entries = if limit > 0 {
-        let mut statement = ok(file.conn().prepare(&format!("{base} LIMIT ?3 OFFSET ?4")));
-        ok(ok(statement.query_map(params![table_id, record_id, limit, offset.max(0)], entry)).collect::<Result<Vec<_>, _>>())
+        entries.into_iter().skip(usize::try_from(offset.max(0)).unwrap_or(0)).take(usize::try_from(limit).unwrap_or(usize::MAX)).collect()
     } else {
-        let mut statement = ok(file.conn().prepare(base));
-        ok(ok(statement.query_map(params![table_id, record_id], entry)).collect::<Result<Vec<_>, _>>())
+        entries
     };
     (entries, total)
 }
 
-/// `local_id` (live, else the most recent deleted), `live_local_id`, `tool_id` and `owner_table`
-/// of the relational rows.
-fn sql_local(file: &TableFile, table: &str, column: &str, tool_id: &str) -> (Option<i64>, Option<i64>) {
-    let any = ok(file
-        .conn()
-        .query_row(&format!("SELECT id FROM {table} WHERE {column} = ?1 ORDER BY deleted_at IS NOT NULL, id DESC LIMIT 1"), [tool_id], |row| {
-            row.get(0)
-        })
-        .optional());
-    let live = ok(file
-        .conn()
-        .query_row(&format!("SELECT id FROM {table} WHERE {column} = ?1 AND deleted_at IS NULL"), [tool_id], |row| row.get(0))
-        .optional());
-    (any, live)
+/// The id of each kind of object.
+fn ids(index: &Index, kind: ObjectKind) -> &kition_table_file::index::IdMap {
+    match kind {
+        ObjectKind::Table => index.table_ids(),
+        ObjectKind::Field => index.field_ids(),
+        ObjectKind::View => index.view_ids(),
+        ObjectKind::Record => index.record_ids(),
+    }
 }
 
-fn sql_tool_id(file: &TableFile, table: &str, column: &str, id: i64) -> Option<String> {
-    ok(file.conn().query_row(&format!("SELECT {column} FROM {table} WHERE id = ?1"), [id], |row| row.get(0)).optional())
+/// Whether the object at local id `id` is live.
+fn is_live(index: &Index, kind: ObjectKind, id: i64) -> bool {
+    match kind {
+        ObjectKind::Table => index.table(id).is_some(),
+        ObjectKind::Field => index.field(id).is_some(),
+        ObjectKind::View => index.view(id).is_some(),
+        ObjectKind::Record => index.record(id).is_some(),
+    }
 }
 
-fn sql_owner(file: &TableFile, table: &str, id: i64) -> Option<i64> {
-    ok(file.conn().query_row(&format!("SELECT table_id FROM {table} WHERE id = ?1 AND deleted_at IS NULL"), [id], |row| row.get(0)).optional())
+/// `local_id` (live or deleted) and `live_local_id` of the index's id maps.
+fn sql_local(file: &TableFile, kind: ObjectKind, tool_id: &str) -> (Option<i64>, Option<i64>) {
+    let any = ids(file.index(), kind).id(&ObjectId::from_string(tool_id.to_owned()));
+    (any, any.filter(|id| is_live(file.index(), kind, *id)))
+}
+
+fn sql_tool_id(file: &TableFile, kind: ObjectKind, id: i64) -> Option<String> {
+    ids(file.index(), kind).object(id).map(ToString::to_string)
+}
+
+fn sql_owner(file: &TableFile, kind: ObjectKind, id: i64) -> Option<i64> {
+    let index = file.index();
+    match kind {
+        ObjectKind::Table => None,
+        ObjectKind::Field => index.field(id).map(|row| row.field.table_id),
+        ObjectKind::View => index.view(id).map(|row| row.table),
+        ObjectKind::Record => index.record(id).map(|row| row.table),
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -440,7 +371,7 @@ fn task(doc: &Doc, title: &str) -> Record {
 // The reads.
 
 #[test]
-fn tables_fields_and_views_read_as_the_projection_held_them() {
+fn tables_fields_and_views_read_as_the_index_rows_hold_them() {
     let d = doc();
     assert_eq!(ok(d.file.list_tables()), sql_tables(&d.file));
     for table in sql_tables(&d.file) {
@@ -468,7 +399,7 @@ fn cells_that_hold_null_and_cells_that_hold_nothing_read_apart() {
         ["title", "notes", "points", "double", "who", "owner", "scratch", "nothing"].iter().map(|name| (*name).to_owned()).collect();
     let read = ok(d.file.list_record_values(d.tasks.id, &names));
     assert_eq!(read, sql_record_values(&d.file, d.tasks.id, &names));
-    // The cleared cell and a never-set one are told apart as the projection told them apart.
+    // The cleared cell and a never-set one are told apart.
     let cleared = read.iter().find(|record| record.row_key == task(&d, "t0").row_key).map(|record| record.values.contains_key("notes"));
     let never = read.iter().find(|record| record.row_key == task(&d, "t1").row_key).map(|record| record.values.contains_key("notes"));
     let sql = sql_record_values(&d.file, d.tasks.id, &names);
@@ -501,7 +432,7 @@ fn cells_that_hold_null_and_cells_that_hold_nothing_read_apart() {
 }
 
 #[test]
-fn row_keys_given_twice_deleted_or_of_another_table_read_as_the_projection_read_them() {
+fn row_keys_given_twice_deleted_or_of_another_table_read_as_the_index_rows_give_them() {
     let d = doc();
     let t3 = task(&d, "t3").row_key;
     let t1 = task(&d, "t1").row_key;
@@ -540,7 +471,7 @@ fn pages_read_across_the_gaps_deleted_records_leave() {
 }
 
 #[test]
-fn column_layouts_of_deleted_fields_read_as_the_projection_held_them() {
+fn column_layouts_of_deleted_fields_read_as_the_index_rows_hold_them() {
     let mut d = doc();
     for table in [&d.tasks, &d.people] {
         for view in &table.views {
@@ -567,7 +498,7 @@ fn column_layouts_of_deleted_fields_read_as_the_projection_held_them() {
 }
 
 #[test]
-fn deleted_records_and_fields_read_as_the_projection_held_them() {
+fn deleted_records_and_fields_read_as_the_index_rows_hold_them() {
     let d = doc();
     assert_eq!(sql_record(&d.file, d.tasks.id, d.deleted_task.id), None);
     assert!(matches!(d.file.get_record(d.tasks.id, d.deleted_task.id), Err(TableFileError::NotFound)));
@@ -575,33 +506,21 @@ fn deleted_records_and_fields_read_as_the_projection_held_them() {
         assert_eq!(Some(ok(d.file.get_record(d.tasks.id, record.id))), sql_record(&d.file, d.tasks.id, record.id));
         assert!(matches!(d.file.get_record(d.people.id, record.id), Err(TableFileError::NotFound)), "a record of another table");
     }
-    for (kind, table, column, tool_id, id) in [
-        (ObjectKind::Record, "kition_records", "row_key", d.deleted_task.row_key.clone(), d.deleted_task.id),
-        (ObjectKind::Record, "kition_records", "row_key", d.deleted_person.row_key.clone(), d.deleted_person.id),
-        (ObjectKind::Record, "kition_records", "row_key", task(&d, "t4").row_key, task(&d, "t4").id),
-        (
-            ObjectKind::Field,
-            "kition_fields",
-            "kdm_id",
-            ok(d.file.tool_id(ObjectKind::Field, d.deleted_field.id).ok_or("no tool id")),
-            d.deleted_field.id,
-        ),
-        (ObjectKind::Field, "kition_fields", "kdm_id", ok(d.file.tool_id(ObjectKind::Field, d.owner.id).ok_or("no tool id")), d.owner.id),
-        (ObjectKind::Table, "kition_tables", "kdm_id", ok(d.file.tool_id(ObjectKind::Table, d.tasks.id).ok_or("no tool id")), d.tasks.id),
-        (
-            ObjectKind::View,
-            "kition_views",
-            "kdm_id",
-            ok(d.file.tool_id(ObjectKind::View, nth(&d.tasks.views, 0).id).ok_or("no tool id")),
-            nth(&d.tasks.views, 0).id,
-        ),
+    for (kind, tool_id, id) in [
+        (ObjectKind::Record, d.deleted_task.row_key.clone(), d.deleted_task.id),
+        (ObjectKind::Record, d.deleted_person.row_key.clone(), d.deleted_person.id),
+        (ObjectKind::Record, task(&d, "t4").row_key, task(&d, "t4").id),
+        (ObjectKind::Field, ok(d.file.tool_id(ObjectKind::Field, d.deleted_field.id).ok_or("no tool id")), d.deleted_field.id),
+        (ObjectKind::Field, ok(d.file.tool_id(ObjectKind::Field, d.owner.id).ok_or("no tool id")), d.owner.id),
+        (ObjectKind::Table, ok(d.file.tool_id(ObjectKind::Table, d.tasks.id).ok_or("no tool id")), d.tasks.id),
+        (ObjectKind::View, ok(d.file.tool_id(ObjectKind::View, nth(&d.tasks.views, 0).id).ok_or("no tool id")), nth(&d.tasks.views, 0).id),
     ] {
-        let (any, live) = sql_local(&d.file, table, column, &tool_id);
+        let (any, live) = sql_local(&d.file, kind, &tool_id);
         assert_eq!(d.file.local_id(kind, &tool_id), any, "{kind:?} {tool_id}");
         assert_eq!(d.file.live_local_id(kind, &tool_id), live, "{kind:?} {tool_id}");
-        assert_eq!(d.file.tool_id(kind, id), sql_tool_id(&d.file, table, column, id), "{kind:?} {id}");
+        assert_eq!(d.file.tool_id(kind, id), sql_tool_id(&d.file, kind, id), "{kind:?} {id}");
         if kind != ObjectKind::Table {
-            assert_eq!(d.file.owner_table(kind, id), sql_owner(&d.file, table, id), "{kind:?} {id}");
+            assert_eq!(d.file.owner_table(kind, id), sql_owner(&d.file, kind, id), "{kind:?} {id}");
         }
     }
     assert_eq!(d.file.local_id(ObjectKind::Record, "no-such-record"), None);
@@ -609,7 +528,7 @@ fn deleted_records_and_fields_read_as_the_projection_held_them() {
 }
 
 #[test]
-fn links_and_link_candidates_read_as_the_projection_read_them() {
+fn links_and_link_candidates_read_as_the_index_rows_give_them() {
     let d = doc();
     let name = nth(&d.people.fields, 0).name;
     for record in sql_page(&d.file, d.tasks.id, 0, 0) {
@@ -638,7 +557,7 @@ fn links_and_link_candidates_read_as_the_projection_read_them() {
 }
 
 #[test]
-fn record_history_reads_as_the_projection_held_it() {
+fn record_history_reads_as_the_session_holds_it() {
     let d = doc();
     let mut records: Vec<(i64, i64)> = sql_page(&d.file, d.tasks.id, 0, 0).iter().map(|record| (d.tasks.id, record.id)).collect();
     records.push((d.tasks.id, d.deleted_task.id));

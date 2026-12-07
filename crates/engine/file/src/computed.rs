@@ -3,12 +3,11 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use rusqlite::{Connection, params};
 use serde_json::{Map, Value, json};
 
 use crate::json::{self, number, to_bool, to_number, to_text};
 use crate::links;
-use crate::source::{self, Field};
+use crate::source::Field;
 use crate::{Result, TableFileError};
 
 /// A link field's target table and that table's primary field, or `None` when unresolvable.
@@ -19,15 +18,8 @@ pub(crate) type LinkTarget = Option<(i64, Option<Field>)>;
 /// as missing, so cycles yield bounded values.
 pub(crate) type Hidden<'h> = &'h dyn Fn(i64, &str) -> Option<usize>;
 
-/// Errors that mean "no such row" (absorbed into an empty derived value); anything else, such as
-/// a busy database or an I/O error, is a real failure.
-fn missing(error: &TableFileError) -> bool {
-    matches!(error, TableFileError::NotFound | TableFileError::Invalid(_))
-}
-
-/// Where derived values read the document: the relational projection (a [`Connection`]) or the
-/// in-memory [`crate::index::Index`]. Every read is of live rows only, and record values are their
-/// compact JSON text (`values_json`).
+/// Where derived values read the document: the in-memory [`crate::index::Index`]. Every read is
+/// of live rows only, and record values are their compact JSON text.
 pub(crate) trait DeriveSource {
     /// A live field by id, any table; `None` when there is none.
     fn derive_field(&self, field_id: i64) -> Result<Option<Field>>;
@@ -43,40 +35,6 @@ pub(crate) trait DeriveSource {
     /// `(id, values)` of the live records `record` links to through `link_field`, in link order
     /// when `ordered` (else in the order the source keeps them).
     fn linked_values(&self, record: i64, link_field: i64, ordered: bool) -> Result<Vec<(i64, String)>>;
-}
-
-impl DeriveSource for Connection {
-    fn derive_field(&self, field_id: i64) -> Result<Option<Field>> {
-        match source::field_by_id(self, field_id) {
-            Ok(field) => Ok(Some(field)),
-            Err(error) if missing(&error) => Ok(None),
-            Err(error) => Err(error),
-        }
-    }
-
-    fn link_target(&self, field_id: i64) -> Result<LinkTarget> {
-        match links::resolve_link_target(self, field_id) {
-            Ok(target) => Ok(Some(target)),
-            Err(error) if missing(&error) => Ok(None),
-            Err(error) => Err(error),
-        }
-    }
-
-    fn link_rows(&self, from_table: i64, from_record: i64, field_id: i64, target: i64) -> Result<Vec<(i64, String, String)>> {
-        links::link_rows(self, from_table, from_record, field_id, target)
-    }
-
-    fn linked_values(&self, record: i64, link_field: i64, ordered: bool) -> Result<Vec<(i64, String)>> {
-        let order = if ordered { " ORDER BY l.id ASC" } else { "" };
-        let mut statement = self.prepare_cached(&format!(
-            "SELECT r.id, r.values_json FROM kition_record_links l JOIN kition_records r ON r.id = l.to_record_id \
-             WHERE l.from_record_id = ?1 AND l.from_field_id = ?2 AND r.deleted_at IS NULL{order}"
-        ))?;
-        let rows = statement
-            .query_map(params![record, link_field], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)))?
-            .collect::<std::result::Result<Vec<_>, _>>()?;
-        Ok(rows)
-    }
 }
 
 /// Computes derived values from a [`DeriveSource`]: link chips, lookups and rollups read the

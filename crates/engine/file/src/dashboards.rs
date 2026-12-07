@@ -1,5 +1,5 @@
-//! Dashboards: unlike tables, not relational (see `kdm::project`'s module doc) — read and
-//! written straight through the KDM document. A dashboard's id is a KDM object id (a string),
+//! Dashboards: unlike tables, not in the index (see [`crate::index`]) — read and written
+//! straight through the KDM document. A dashboard's id is a KDM object id (a string),
 //! not a small integer like a table's.
 
 use kition_kdm::ObjectId;

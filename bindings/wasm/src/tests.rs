@@ -1,7 +1,7 @@
 use kition_kit::KitDocument;
 use serde_json::{Value, json};
 
-use crate::{MODEL_SCHEMA, READ_METHODS, TableDocument, VACUUM_FREE_PERCENT, known_method};
+use crate::{MODEL_SCHEMA, READ_METHODS, TableDocument, known_method};
 
 fn new_document() -> TableDocument {
     TableDocument::create("Tasks.ktable", 0, 0).unwrap()
@@ -290,60 +290,6 @@ fn the_method_list_names_every_method_with_its_route() {
     let methods: Vec<(String, String)> = serde_json::from_str(&crate::methods_json()).unwrap();
     assert!(methods.iter().any(|(method, route)| method == "record.list" && route == "GET /tables/{tableId}/records"));
     assert!(methods.iter().all(|(method, _)| known_method(method)));
-}
-
-fn free_pages(doc: &TableDocument) -> (i64, i64) {
-    let conn = doc.file().conn();
-    let pages: i64 = conn.query_row("PRAGMA page_count", [], |row| row.get(0)).unwrap();
-    let free: i64 = conn.query_row("PRAGMA freelist_count", [], |row| row.get(0)).unwrap();
-    (pages, free)
-}
-
-#[test]
-fn save_vacuums_a_sparse_database_and_keeps_every_edit() {
-    let mut doc = new_document();
-    let row = add_record(&mut doc, "Start");
-    let (table_id, field) = first_table(&mut doc);
-    let key = row["result"]["row_key"].as_str().unwrap().to_owned();
-    // Single edits until compacting the change log has freed enough pages (its rows and the old
-    // snapshot).
-    let mut last = String::new();
-    for round in 0..2000 {
-        last = format!("Edit {round}");
-        let values = json!({ field.clone(): last.clone() });
-        doc.call("edit.transact", &json!({ "ops": [{ "op": "cells.set", "tableId": table_id, "records": [{ "rowKey": key, "values": values }] }] }))
-            .unwrap();
-        let (pages, free) = free_pages(&doc);
-        if free * 100 > pages * VACUUM_FREE_PERCENT {
-            break;
-        }
-    }
-    let (pages, free) = free_pages(&doc);
-    assert!(free * 100 > pages * VACUUM_FREE_PERCENT, "{free} of {pages} pages free");
-    let bytes = doc.saved_bytes().unwrap();
-    let (vacuumed, free) = free_pages(&doc);
-    assert_eq!(free, 0);
-    assert!(vacuumed < pages);
-    let saved = TableDocument::open("Tasks.ktable", &bytes).unwrap();
-    assert_eq!(free_pages(&saved).1, 0, "the file has no free page");
-    let mut reopened = TableDocument::open("Tasks.ktable", &bytes).unwrap();
-    assert_eq!(titles(&mut reopened), vec![last.clone()]);
-    assert_eq!(reopened.doc_id(), doc.doc_id());
-    // The vacuumed document takes edits, undo included, as before.
-    add_record(&mut doc, "After");
-    assert_eq!(titles(&mut doc), vec![last.clone(), "After".to_owned()]);
-    doc.execute("edit.undo", Value::Null).unwrap();
-    assert_eq!(titles(&mut doc), vec![last]);
-}
-
-#[test]
-fn save_leaves_a_dense_database_as_it_is() {
-    let mut doc = new_document();
-    add_record(&mut doc, "One");
-    let (pages, free) = free_pages(&doc);
-    assert!(free * 100 <= pages * VACUUM_FREE_PERCENT);
-    doc.saved_bytes().unwrap();
-    assert_eq!(free_pages(&doc), (pages, free));
 }
 
 #[test]

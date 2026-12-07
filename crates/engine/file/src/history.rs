@@ -1,7 +1,6 @@
 //! Per-record change history.
 
 use kition_time::Millis;
-use rusqlite::{Connection, Row, params};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -45,37 +44,11 @@ pub struct HistoryEntry {
     pub created_at: Millis,
 }
 
-pub(crate) struct HistoryWrite<'a> {
-    pub document_id: &'a str,
-    pub table_id: i64,
-    pub record_id: i64,
-    pub field_id: Option<i64>,
-    pub action: HistoryAction,
-    pub before: Value,
-    pub after: Value,
-    pub actor: &'a str,
-}
-
 pub(crate) fn parse_payload(raw: &str) -> Value {
     if raw.is_empty() || raw == "null" {
         return Value::Null;
     }
     serde_json::from_str(raw).unwrap_or(Value::Null)
-}
-
-fn entry_from_row(row: &Row<'_>) -> rusqlite::Result<HistoryEntry> {
-    Ok(HistoryEntry {
-        id: row.get(0)?,
-        document_id: row.get(1)?,
-        table_id: row.get(2)?,
-        record_id: row.get(3)?,
-        field_id: row.get(4)?,
-        action: row.get(5)?,
-        before: parse_payload(&row.get::<_, String>(6)?),
-        after: parse_payload(&row.get::<_, String>(7)?),
-        actor: row.get(8)?,
-        created_at: row.get(9)?,
-    })
 }
 
 impl TableFile {
@@ -86,33 +59,4 @@ impl TableFile {
         self.name_held_history(&mut entries)?;
         Ok((entries, total))
     }
-}
-
-/// Every history row, oldest first.
-pub(crate) fn all_rows(conn: &Connection) -> Result<Vec<HistoryEntry>> {
-    let mut statement = conn.prepare(
-        "SELECT id, document_id, table_id, record_id, field_id, action, before_json, after_json, actor, created_at \
-         FROM kition_record_history ORDER BY id",
-    )?;
-    Ok(statement.query_map([], entry_from_row)?.collect::<std::result::Result<Vec<_>, _>>()?)
-}
-
-/// Inserts one history row created at `created_at`.
-pub(crate) fn insert_history(conn: &Connection, write: &HistoryWrite<'_>, created_at: Millis) -> Result<()> {
-    conn.prepare_cached(
-        "INSERT INTO kition_record_history (document_id, table_id, record_id, field_id, action, before_json, after_json, actor, created_at) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-    )?
-    .execute(params![
-        write.document_id,
-        write.table_id,
-        write.record_id,
-        write.field_id,
-        write.action.as_str(),
-        write.before.to_string(),
-        write.after.to_string(),
-        write.actor,
-        created_at
-    ])?;
-    Ok(())
 }

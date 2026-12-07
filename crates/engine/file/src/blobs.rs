@@ -1,8 +1,9 @@
 //! Attachment bytes the session holds: content-addressed blobs.
 //!
 //! An attachment cell holds a list of attachment values. A value whose `url` is
-//! `kition-blob:<sha256>` ([`blob_url`]) names a blob the session holds in `kition_blobs`, keyed by
-//! the lowercase hex SHA-256 of its bytes, with the MIME type and name it was stored with. A
+//! `kition-blob:<sha256>` ([`blob_url`]) names a blob the session holds ([`crate::session`]),
+//! keyed by the lowercase hex SHA-256 of its bytes, with the MIME type and name it was stored
+//! with. A
 //! document saved with such blobs is a package ([`crate::container`]): the file carries the bytes
 //! of the blobs its content names under `assets/<sha256>`, and a session opened from it holds
 //! them again, so a kit embedded in another application, with no host to keep assets, shows its
@@ -10,11 +11,9 @@
 //! reference them (the KDM change carries the hash as text, the bytes travel beside it in a blob
 //! section, see [`encode_blob_section`]).
 //!
-//! Blobs are session bookkeeping, not part of the table document: storing one is a plain SQL
-//! write, never an undo step, and nothing deletes them (undo may bring back a value that names
-//! one). The table is made by the first blob a session stores.
+//! Blobs are session bookkeeping, not part of the table document: holding one is never an undo
+//! step, and nothing deletes them (undo may bring back a value that names one).
 
-use rusqlite::{OptionalExtension, params};
 use serde::Serialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -31,15 +30,6 @@ const HASH_LENGTH: usize = 64;
 const HEADER_LENGTH: usize = HASH_LENGTH + 8;
 /// Hex runs longer than this are not split into every window (they are not hash text).
 const LONGEST_RUN: usize = 1024;
-
-pub(crate) const CREATE_TABLE: &str = "CREATE TABLE IF NOT EXISTS kition_blobs (
-    hash TEXT PRIMARY KEY,
-    mime TEXT NOT NULL DEFAULT '',
-    name TEXT NOT NULL DEFAULT '',
-    size INTEGER NOT NULL,
-    bytes BLOB NOT NULL,
-    created_at INTEGER NOT NULL
-)";
 
 /// A blob's description.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -185,22 +175,8 @@ pub fn sniff_mime(bytes: &[u8]) -> &'static str {
 }
 
 impl TableFile {
-    pub(crate) fn has_blob_table(&self) -> Result<bool> {
-        Ok(self.conn.query_row("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'kition_blobs'", [], |_| Ok(())).optional()?.is_some())
-    }
-
-    /// Runs a blob write in one transaction.
-    fn write_blobs<T>(&mut self, write: impl FnOnce(&rusqlite::Connection) -> Result<T>) -> Result<T> {
-        self.writable()?;
-        let tx = rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;
-        tx.execute_batch(CREATE_TABLE)?;
-        let value = write(&tx)?;
-        tx.commit()?;
-        Ok(value)
-    }
-
-    /// Stores `bytes` as a blob (once: the same bytes stored again keep their first MIME type
-    /// and name) and answers its description. Refuses empty bytes and bytes over
+    /// Holds `bytes` as a blob (once: the same bytes held again keep their first MIME type and
+    /// name) and answers its description. Refuses empty bytes and bytes over
     /// [`MAX_BLOB_BYTES`], and writes to a read-only handle.
     pub fn put_blob(&mut self, bytes: &[u8], mime: &str, name: &str) -> Result<BlobInfo> {
         if bytes.is_empty() {
@@ -214,17 +190,13 @@ impl TableFile {
             "" => sniff_mime(bytes),
             mime => mime,
         };
-        self.write_blobs(|conn| {
-            conn.execute(
-                "INSERT OR IGNORE INTO kition_blobs (hash, mime, name, size, bytes, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                params![hash, mime, name.trim(), bytes.len() as i64, bytes, kition_time::now_millis()],
-            )?;
-            Ok(())
-        })?;
+        self.writable()?;
+        let info = BlobInfo { hash: hash.clone(), mime: mime.to_owned(), name: name.trim().to_owned(), size: bytes.len() as u64 };
+        self.session.put_blob(info, bytes);
         self.blob_info(&hash)?.ok_or_else(|| TableFileError::Kdm("a stored blob could not be read back".into()))
     }
 
-    /// Stores every blob of a blob section ([`decode_blob_section`]) that is not stored yet;
+    /// Holds every blob of a blob section ([`decode_blob_section`]) that is not held yet;
     /// answers how many were new. Refuses the whole section when an entry's bytes do not hash
     /// to its name.
     pub fn add_blob_section(&mut self, section: &[u8]) -> Result<usize> {
@@ -237,46 +209,31 @@ impl TableFile {
                 return Err(TableFileError::invalid(format!("the blob {hash} holds bytes of another hash")));
             }
         }
-        self.write_blobs(|conn| {
-            let mut added = 0;
-            let now = kition_time::now_millis();
-            for (hash, bytes) in &entries {
-                added += conn.execute(
-                    "INSERT OR IGNORE INTO kition_blobs (hash, mime, name, size, bytes, created_at) VALUES (?1, ?2, '', ?3, ?4, ?5)",
-                    params![hash, sniff_mime(bytes), bytes.len() as i64, bytes, now],
-                )?;
+        self.writable()?;
+        let mut added = 0;
+        for (hash, bytes) in &entries {
+            let info = BlobInfo { hash: hash.clone(), mime: sniff_mime(bytes).to_owned(), name: String::new(), size: bytes.len() as u64 };
+            if self.session.put_blob(info, bytes) {
+                added += 1;
             }
-            Ok(added)
-        })
+        }
+        Ok(added)
     }
 
-    /// The blob `hash`, when the file holds it.
+    /// The blob `hash`, when the session holds it.
     pub fn blob(&self, hash: &str) -> Result<Option<Blob>> {
-        if !is_blob_hash(hash) || !self.has_blob_table()? {
+        if !is_blob_hash(hash) {
             return Ok(None);
         }
-        Ok(self
-            .conn
-            .query_row("SELECT hash, mime, name, size, bytes FROM kition_blobs WHERE hash = ?1", [hash], |row| {
-                Ok(Blob {
-                    info: BlobInfo { hash: row.get(0)?, mime: row.get(1)?, name: row.get(2)?, size: row.get::<_, i64>(3)?.max(0) as u64 },
-                    bytes: row.get(4)?,
-                })
-            })
-            .optional()?)
+        Ok(self.session.blob(hash).cloned())
     }
 
-    /// The blob `hash`'s description, when the file holds it.
+    /// The blob `hash`'s description, when the session holds it.
     pub fn blob_info(&self, hash: &str) -> Result<Option<BlobInfo>> {
-        if !is_blob_hash(hash) || !self.has_blob_table()? {
+        if !is_blob_hash(hash) {
             return Ok(None);
         }
-        Ok(self
-            .conn
-            .query_row("SELECT hash, mime, name, size FROM kition_blobs WHERE hash = ?1", [hash], |row| {
-                Ok(BlobInfo { hash: row.get(0)?, mime: row.get(1)?, name: row.get(2)?, size: row.get::<_, i64>(3)?.max(0) as u64 })
-            })
-            .optional()?)
+        Ok(self.session.blob(hash).map(|blob| blob.info.clone()))
     }
 
     /// The hashes of the bytes the session holds: what a read names as the session's own
@@ -308,17 +265,12 @@ impl TableFile {
         Ok(())
     }
 
-    /// The hashes of every blob the file holds, in order.
+    /// The hashes of every blob the session holds, in order.
     pub fn blob_hashes(&self) -> Result<Vec<String>> {
-        if !self.has_blob_table()? {
-            return Ok(Vec::new());
-        }
-        let mut statement = self.conn.prepare("SELECT hash FROM kition_blobs ORDER BY hash")?;
-        let hashes = statement.query_map([], |row| row.get::<_, String>(0))?.collect::<std::result::Result<Vec<_>, _>>()?;
-        Ok(hashes)
+        Ok(self.session.blob_hashes().cloned().collect())
     }
 
-    /// A blob section of the blobs among `hashes` the file holds (the others are left out).
+    /// A blob section of the blobs among `hashes` the session holds (the others are left out).
     pub fn blob_section<S: AsRef<str>>(&self, hashes: &[S]) -> Result<Vec<u8>> {
         let mut blobs = Vec::new();
         for hash in hashes {
@@ -329,15 +281,15 @@ impl TableFile {
         Ok(encode_blob_section(blobs.iter().map(|blob| (blob.info.hash.as_str(), blob.bytes.as_slice()))))
     }
 
-    /// A blob section of every blob the file holds.
+    /// A blob section of every blob the session holds.
     pub fn all_blobs_section(&self) -> Result<Vec<u8>> {
         self.blob_section(&self.blob_hashes()?)
     }
 
     /// The blob section a co-editor needs beside `changes` (exported replica changes): every blob
-    /// this file holds whose hash the changes name.
+    /// the session holds whose hash the changes name.
     pub fn blobs_for_changes(&self, changes: &[u8]) -> Result<Vec<u8>> {
-        if !self.has_blob_table()? {
+        if !self.session.holds_blobs() {
             return Ok(Vec::new());
         }
         self.blob_section(&blob_hash_candidates(changes))

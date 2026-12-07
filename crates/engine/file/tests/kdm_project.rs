@@ -1,4 +1,5 @@
-//! The projector from a table's KDM replica to its relational tables.
+//! What a table's KDM replica gives its index (applied write by write, and whole), against the
+//! legacy write path.
 //!
 //! The equivalence test applies one seeded random operation sequence twice: through the legacy
 //! `TableFile` methods on one file, and through the model on a replica projected into a second
@@ -50,16 +51,18 @@
 //!   `a_running_total_of_two_hundred_records_is_exact`, and the cycle tests).
 //! - Filter trees, sorts, and groups have their own legacy tables, which the model does not have.
 //!
-//! At the end of each sequence, a rebuild into an empty file and a rebuild in place must match
-//! the incremental projection (ids kept).
+//! At the end of each sequence, an index built from the replica and the replica applied again in
+//! place must match the index applied write by write (ids kept in place).
 //!
-//! Since stage 7 of plan 2026-12-06-table-no-sqlite a `TableFile` reads its index, so the projected
-//! side is a [`Projected`] document: the replica is projected into relational tables and applied
-//! to an index side by side, its reads are the index's (and its session's record history), and
-//! every projection and rebuild checks that the index holds exactly what the relational tables
-//! hold (`index::dump`), with the same change and the same history.
+//! Here "projected" is a [`Projected`] document: the replica applied to an index with the record
+//! history its session keeps (plan 2026-12-06-table-no-sqlite). Before stage 8 it was also
+//! projected into relational tables and the two compared; since then every projection and rebuild
+//! checks that the whole replica applied again to a copy of the index changes nothing
+//! (`tests/common`), and that every id given out still names its object (plan D7).
 
 #![allow(clippy::disallowed_methods, reason = "native timing tests read the clock")]
+
+mod common;
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -72,14 +75,12 @@ use kition_kdm::{ActorId, Changes, DocId, ObjectId, Origin, Replica, Tx};
 use kition_table_file::index::{self, Index};
 use kition_table_file::kdm::cells::Texts;
 use kition_table_file::kdm::model::{self, BaseSpec, TableIds};
-use kition_table_file::kdm::project::{self, TableChange};
 use kition_table_file::kdm::read::ModelView;
-use kition_table_file::kdm::{repair, schema, store};
+use kition_table_file::kdm::{repair, schema};
 use kition_table_file::{
-    CreateOptions, Field, FieldPatch, FieldSpec, HistoryEntry, LinkRef, Record, Session, Table, TableFile, TablePatch, TableSpec, ViewField,
-    ViewFieldPatch, ViewPatch, ViewSpec,
+    CreateOptions, Field, FieldPatch, FieldSpec, HistoryEntry, LinkRef, Record, Session, Table, TableChange, TableFile, TablePatch, TableSpec,
+    ViewField, ViewFieldPatch, ViewPatch, ViewSpec,
 };
-use rusqlite::params;
 use serde_json::{Map, Value, json};
 
 fn ok<T, E: Display>(result: Result<T, E>) -> T {
@@ -102,14 +103,9 @@ fn object(value: Value) -> Map<String, Value> {
     value.as_object().cloned().unwrap_or_default()
 }
 
-/// A new document (held in memory: the folder and the name are what a file on disk once took);
-/// with `kdm`, also the KDM tables and columns.
-fn new_file(_dir: &Path, _name: &str, kdm: bool) -> TableFile {
-    let file = ok(TableFile::create_in_memory(&CreateOptions { title: "Test".into(), ..Default::default() }));
-    if kdm {
-        ok(store::ensure_tables(file.conn()));
-    }
-    file
+/// A new document (held in memory: the folder and the name are what a file on disk once took).
+fn new_file(_dir: &Path, _name: &str) -> TableFile {
+    ok(TableFile::create_in_memory(&CreateOptions { title: "Test".into(), ..Default::default() }))
 }
 
 fn new_replica(actor: u64) -> Replica {
@@ -124,90 +120,77 @@ fn base_in(replica: &mut Replica) -> ObjectId {
     write(replica, |tx| model::create_base(tx, &BaseSpec { title: "Test".into(), ..BaseSpec::default() }))
 }
 
-/// A replica projected two ways side by side (plan 2026-12-06-table-no-sqlite, stage 7): into the
-/// relational tables of a session's database (`sql`), and applied to an index with the record
-/// history its session keeps. The reads the tests compare are the index's; every projection also
-/// checks that the index holds what the relational tables hold ([`index::dump`] against
-/// [`index::connection_sql_dump`]), reported the same change, and that the session's history is
-/// the relational history, row for row.
+/// A replica applied to an index, with the record history its session keeps. The reads the tests
+/// compare are the index's; every projection also checks that the whole replica applied again to
+/// a copy of the index changes nothing, and that the ids given out before still name their
+/// objects (`tests/common`).
 struct Projected {
-    sql: TableFile,
     index: RefCell<Index>,
     session: RefCell<Session>,
     /// Whether the index was ever applied (a first rebuild builds it).
     applied: RefCell<bool>,
-    /// The base's title, as the document row held it.
+    /// The base's title.
     title: RefCell<String>,
+    document_id: String,
 }
 
 impl Projected {
-    fn conn(&self) -> &rusqlite::Connection {
-        self.sql.conn()
-    }
-
-    /// After a projection of `replica`: the title, and the checks of the module documentation.
-    fn follow(&self, replica: &Replica, context: &str) {
+    /// After a projection of `replica` (`before`: the index before it): the title, and the
+    /// checks of the module documentation.
+    fn follow(&self, replica: &Replica, before: &Index, context: &str) {
         *self.applied.borrow_mut() = true;
         let index = self.index.borrow();
         *self.title.borrow_mut() = match index.base() {
             Some(base) => ok(replica.get(base, "title")).as_str().unwrap_or_default().to_owned(),
             None => String::new(),
         };
-        assert_eq!(index::dump(&index), ok(index::connection_sql_dump(self.conn(), replica)), "{context}: the index holds what the projection holds");
-        assert_eq!(self.session.borrow().history(), ok(index::file_sql_history(&self.sql)), "{context}: the session's record history");
+        common::agrees_with_replica(&index, replica, context);
+        common::ids_kept(before, &index, context);
     }
 }
 
-/// A new projected document: an empty index and the relational tables of a new session.
+/// A new projected document: an empty index and a session of a new document id.
 fn new_projected(dir: &Path, name: &str) -> Projected {
-    let sql = new_file(dir, name, true);
-    let document_id = ok(sql.document_id());
+    let document_id = ok(new_file(dir, name).document_id());
     let mut index = Index::default();
     index.set_document_id(document_id.clone());
     Projected {
-        sql,
         index: RefCell::new(index),
-        session: RefCell::new(Session::new(document_id)),
+        session: RefCell::new(Session::new(document_id.clone())),
         applied: RefCell::new(false),
         title: RefCell::new(String::new()),
+        document_id,
     }
 }
 
-/// Projects what changed in `replica` since the last call into `file`, in one SQL transaction, and
-/// applies it to its index.
+/// Applies what changed in `replica` since the last call to `file`'s index.
 fn project_into(file: &Projected, replica: &mut Replica, actor: &str, now: i64) -> TableChange {
     let changed = replica.take_changes();
     project_changes_into(file, replica, &changed, actor, now)
 }
 
-/// Projects `changed` into `file`, in one SQL transaction, and applies it to its index.
+/// Applies `changed` to `file`'s index, its record history to the session.
 fn project_changes_into(file: &Projected, replica: &Replica, changed: &Changes, actor: &str, now: i64) -> TableChange {
-    let tx = ok(file.conn().unchecked_transaction());
-    let change = ok(project::project_changes(&tx, replica, changed, actor, now));
-    ok(tx.commit());
+    let before = file.index.borrow().clone();
     let (indexed, events) = ok(file.index.borrow_mut().apply_with_history(replica, changed));
     file.session.borrow_mut().log(events, actor, now);
-    assert_eq!(indexed, change, "the index reports the projection's change");
-    file.follow(replica, "projection");
-    change
+    file.follow(replica, &before, "projection");
+    indexed
 }
 
-/// Rebuilds the relational tables of `file` from `replica`, and its index: applied whole, or built
-/// when it never was.
+/// Applies the whole of `replica` to `file`'s index again, or builds it when it never was.
 fn rebuild_into(file: &Projected, replica: &Replica, now: i64) {
+    let before = file.index.borrow().clone();
     rebuild_both(file, replica, now);
-    file.follow(replica, "rebuild");
+    file.follow(replica, &before, "rebuild");
 }
 
-fn rebuild_both(file: &Projected, replica: &Replica, now: i64) {
-    let tx = ok(file.conn().unchecked_transaction());
-    ok(project::rebuild(&tx, replica, now));
-    ok(tx.commit());
+fn rebuild_both(file: &Projected, replica: &Replica, _now: i64) {
     if *file.applied.borrow() {
         ok(file.index.borrow_mut().apply_all(replica));
     } else {
         let mut index = ok(Index::build(replica));
-        index.set_document_id(ok(file.sql.document_id()));
+        index.set_document_id(file.document_id.clone());
         *file.index.borrow_mut() = index;
     }
 }
@@ -601,27 +584,27 @@ fn without_link_id(line: &str) -> String {
     line.to_owned()
 }
 
-/// Integer ids of the projected rows by object id: live tables, fields, views, and records, and
-/// links that have an object id.
+/// Integer ids of the index's live rows by object id: tables, fields, views, records, and links.
 fn projected_ids(file: &Projected) -> BTreeMap<String, i64> {
-    connection_ids(file.conn())
+    index_ids(&file.index.borrow())
 }
 
-fn connection_ids(conn: &rusqlite::Connection) -> BTreeMap<String, i64> {
+fn index_ids(index: &Index) -> BTreeMap<String, i64> {
     let mut ids = BTreeMap::new();
-    for (table, key, filter) in [
-        ("kition_tables", "kdm_id", "deleted_at IS NULL"),
-        ("kition_fields", "kdm_id", "deleted_at IS NULL"),
-        ("kition_views", "kdm_id", "deleted_at IS NULL"),
-        ("kition_record_links", "kdm_id", "kdm_id IS NOT NULL"),
-        ("kition_records", "row_key", "deleted_at IS NULL"),
-    ] {
-        let mut statement = ok(conn.prepare(&format!("SELECT {key}, id FROM {table} WHERE {filter}")));
-        let rows = ok(statement.query_map([], |row| Ok((row.get::<_, Option<String>>(0)?, row.get::<_, i64>(1)?))));
-        for row in rows {
-            let (key, id) = ok(row);
-            ids.insert(format!("{table}:{}", key.unwrap_or_default()), id);
+    for table in index.tables() {
+        ids.insert(format!("kition_tables:{}", table.object), table.id);
+        for field in index.fields(table.id) {
+            ids.insert(format!("kition_fields:{}", field.object), field.id());
         }
+        for view in index.views(table.id) {
+            ids.insert(format!("kition_views:{}", view.object), view.id);
+        }
+    }
+    for link in index.links() {
+        ids.insert(format!("kition_record_links:{}", link.object), link.id);
+    }
+    for record in index.live_records() {
+        ids.insert(format!("kition_records:{}", record.key), record.id);
     }
     ids
 }
@@ -776,7 +759,7 @@ fn value_for(rng: &mut Rng, field: &Field) -> Value {
 
 impl Twin {
     fn new(dir: &Path) -> Self {
-        let legacy = new_file(dir, "legacy.ktable", false);
+        let legacy = new_file(dir, "legacy.ktable");
         let proj = new_projected(dir, "proj.ktable");
         let mut replica = new_replica(1);
         let base = base_in(&mut replica);
@@ -1684,7 +1667,7 @@ fn dashboards_are_reported_but_not_projected() {
 }
 
 #[test]
-fn deleting_a_table_soft_deletes_its_rows() {
+fn deleting_a_table_deletes_its_rows() {
     let mut t = linked();
     let base = t.base.clone();
     let tasks = t.tasks.table.clone();
@@ -1696,12 +1679,9 @@ fn deleting_a_table_soft_deletes_its_rows() {
     let names: Vec<String> = ok(t.file.list_tables()).into_iter().map(|table| table.name).collect();
     assert_eq!(names, vec!["people".to_owned()]);
     assert_eq!(ok(t.file.count_records(tasks_id)), 0);
-    let live: i64 =
-        ok(t.file
-            .conn()
-            .query_row("SELECT COUNT(*) FROM kition_fields WHERE table_id = ?1 AND deleted_at IS NULL", params![tasks_id], |row| row.get(0)));
+    let live = t.file.index.borrow().fields(tasks_id).count();
     assert_eq!(live, 0);
-    let links: i64 = ok(t.file.conn().query_row("SELECT COUNT(*) FROM kition_record_links", [], |row| row.get(0)));
+    let links = t.file.index.borrow().links().count();
     assert_eq!(links, 0);
 }
 
@@ -1727,6 +1707,8 @@ fn undo_of_a_delete_restores_the_same_rows() {
 #[test]
 fn rebuild_keeps_ids_and_equals_the_incremental_projection() {
     let mut t = linked();
+    // The index as it is now, before the writes below: it will miss them.
+    let stale = t.file.index.borrow().clone();
     let people = t.people.table.clone();
     let rows: Vec<Map<String, Value>> = (0..20).map(|index| object(json!({ nth(&t.people.fields, 0).as_str(): format!("p{index}") }))).collect();
     let added = write(&mut t.replica, |tx| model::create_records(tx, &people, None, &rows, 20, "user:test"));
@@ -1742,18 +1724,23 @@ fn rebuild_keeps_ids_and_equals_the_incremental_projection() {
     let fresh = new_projected(t.dir.path(), "fresh.ktable");
     rebuild_into(&fresh, &t.replica, 13);
     assert_same(&snapshot(&t.file, &Labels::identity(), false), &snapshot(&fresh, &Labels::identity(), false), "rebuild into an empty file");
-    // A rebuild also repairs a projection that went wrong.
-    ok(t.file.conn().execute("UPDATE kition_records SET values_json = '{}'", []));
-    ok(t.file.conn().execute("DELETE FROM kition_record_links", []));
-    rebuild_both(&t.file, &t.replica, 14);
-    assert_same(&before, &snapshot(&t.file, &Labels::identity(), true), "rebuild repairs");
-    // The repaired tables hold what the index holds, but for the ids of the link rows written
-    // again (a link shown again gets a new row).
+    // Applying the whole replica also repairs an index that missed writes.
+    let missed = Projected {
+        index: RefCell::new(stale),
+        session: RefCell::new(t.file.session.borrow().clone()),
+        applied: RefCell::new(true),
+        title: RefCell::new(t.file.title.borrow().clone()),
+        document_id: t.file.document_id.clone(),
+    };
+    rebuild_both(&missed, &t.replica, 14);
+    assert_same(&before, &snapshot(&missed, &Labels::identity(), true), "rebuild repairs");
+    // The repaired index holds what the index applied write by write holds, but for the ids of
+    // the link rows written again (a link shown again gets a new row).
     let without_link_ids = |dump: String| -> Vec<String> { dump.lines().map(without_link_id).collect() };
     assert_eq!(
+        without_link_ids(index::dump(&missed.index.borrow())),
         without_link_ids(index::dump(&t.file.index.borrow())),
-        without_link_ids(ok(index::connection_sql_dump(t.file.conn(), &t.replica))),
-        "rebuild repairs the relational tables"
+        "rebuild repairs the index"
     );
 }
 
@@ -1828,12 +1815,9 @@ fn named_records(replica: &mut Replica, table: &ObjectId, name: &ObjectId, names
     write(replica, |tx| model::create_records(tx, table, None, &rows, 1, ""))
 }
 
-/// The longest `values_json` of a live record.
+/// The longest values text of a live record.
 fn largest_values(file: &Projected) -> usize {
-    ok(file
-        .conn()
-        .query_row("SELECT COALESCE(MAX(LENGTH(values_json)), 0) FROM kition_records WHERE deleted_at IS NULL", [], |row| row.get::<_, i64>(0)))
-        as usize
+    file.index.borrow().live_records().map(|row| row.values.len()).max().unwrap_or(0)
 }
 
 /// Projects, checks that values stay small, and that a rebuild into an empty file reads the same.
@@ -2069,7 +2053,7 @@ fn running_total(n: i64, reverse: bool) {
     write(&mut replica, |tx| model::set_cells(tx, &table, &first, &object(json!({ num.as_str(): 10 }))));
     project_into(&file, &mut replica, "", 4);
     assert_eq!(total(&file), Some(json!(expected_total(9))), "edited, n = {n}");
-    let recomputed = project::last_recompute_count();
+    let recomputed = index::last_recompute_count();
     assert!(recomputed <= (n + 1) as u64, "{recomputed} recomputes for n = {n}");
 }
 
@@ -2107,11 +2091,11 @@ fn editing_a_field_nobody_reads_recomputes_only_its_record() {
     let table = target.table.clone();
     write(&mut replica, |tx| model::set_cells(tx, &table, &x, &object(json!({ note.as_str(): "n" }))));
     project_into(&file, &mut replica, "", 3);
-    assert_eq!(project::last_recompute_count(), 1);
+    assert_eq!(index::last_recompute_count(), 1);
     // The primary field is read by every chip and lookup.
     write(&mut replica, |tx| model::set_cells(tx, &table, &x, &object(json!({ title.as_str(): "y" }))));
     project_into(&file, &mut replica, "", 4);
-    assert_eq!(project::last_recompute_count(), 10_001);
+    assert_eq!(index::last_recompute_count(), 10_001);
     assert_eq!(record_values(&file, "refs", &nth(&sources, 77)).get("target_title"), Some(&json!(["y"])));
 }
 
@@ -2122,18 +2106,18 @@ fn schema_changes_recompute_only_tables_that_need_it() {
     // A stored field nobody names: no record changes.
     let age = write(&mut t.replica, |tx| model::create_field(tx, &people, &field("Age", "number")));
     project_into(&t.file, &mut t.replica, "", 11);
-    assert_eq!(project::last_recompute_count(), 0);
+    assert_eq!(index::last_recompute_count(), 0);
     // Moving fields of a table without formulas changes no value either.
     write(&mut t.replica, |tx| model::move_fields(tx, &people, std::slice::from_ref(&age), 0));
     project_into(&t.file, &mut t.replica, "", 12);
-    assert_eq!(project::last_recompute_count(), 0);
+    assert_eq!(index::last_recompute_count(), 0);
     // A formula naming a new field recomputes its table's records.
     formula_field(&mut t.replica, &people, "Older", "{years} + 1");
     project_into(&t.file, &mut t.replica, "", 13);
-    assert_eq!(project::last_recompute_count(), 2);
+    assert_eq!(index::last_recompute_count(), 2);
     write(&mut t.replica, |tx| model::create_field(tx, &people, &field("Years", "number")));
     project_into(&t.file, &mut t.replica, "", 14);
-    assert_eq!(project::last_recompute_count(), 2);
+    assert_eq!(index::last_recompute_count(), 2);
 }
 
 #[test]
@@ -2155,73 +2139,6 @@ fn formulas_settle_through_long_forward_chains() {
     let fresh = new_projected(t.dir.path(), "fresh.ktable");
     rebuild_into(&fresh, &t.replica, 12);
     assert_same(&snapshot(&t.file, &Labels::identity(), false), &snapshot(&fresh, &Labels::identity(), false), "forward chain");
-}
-
-#[test]
-fn an_unrepaired_replica_with_duplicate_names_is_refused() {
-    let mut t = linked();
-    let tasks = t.tasks.table.clone();
-    let notes = write(&mut t.replica, |tx| model::create_field(tx, &tasks, &field("Notes", "text")));
-    project_into(&t.file, &mut t.replica, "", 11);
-    write(&mut t.replica, |tx| tx.set(&notes, "name", json!("title")).map_err(kition_table_file::TableFileError::from));
-    let changed = t.replica.take_changes();
-    let tx = ok(t.file.conn().unchecked_transaction());
-    let failed = project::project_changes(&tx, &t.replica, &changed, "", 12);
-    match failed {
-        Err(kition_table_file::TableFileError::Invalid(message)) => {
-            assert!(message.starts_with("unrepaired replica: duplicate field name"), "{message}");
-        }
-        other => panic!("expected a refusal, got {other:?}"),
-    }
-    drop(tx);
-
-    let people = t.people.table.clone();
-    write(&mut t.replica, |tx| tx.set(&people, "name", json!("tasks")).map_err(kition_table_file::TableFileError::from));
-    let tx = ok(t.file.conn().unchecked_transaction());
-    let failed = project::rebuild(&tx, &t.replica, 13);
-    assert!(
-        matches!(&failed, Err(kition_table_file::TableFileError::Invalid(message)) if message.starts_with("unrepaired replica: duplicate")),
-        "{failed:?}"
-    );
-}
-
-#[test]
-fn rebuild_refuses_rows_the_replica_does_not_know() {
-    let dir = temp();
-    let mut file = new_file(dir.path(), "legacy.ktable", true);
-    ok(file.create_table(&table_spec("Old", Vec::new())));
-    // `create_table` goes through the KDM now; rows a legacy writer made have no `kdm_id`.
-    ok(file.conn().execute_batch(
-        "UPDATE kition_tables SET kdm_id = NULL; UPDATE kition_fields SET kdm_id = NULL; \
-         UPDATE kition_views SET kdm_id = NULL;",
-    ));
-    let mut replica = new_replica(1);
-    base_in(&mut replica);
-    let tx = ok(file.conn().unchecked_transaction());
-    let failed = project::rebuild(&tx, &replica, 2);
-    match failed {
-        Err(kition_table_file::TableFileError::Invalid(message)) => {
-            assert!(message.contains("1 table, 1 field, 1 view"), "{message}");
-        }
-        other => panic!("expected a refusal, got {other:?}"),
-    }
-    drop(tx);
-    assert_eq!(ok(file.list_tables()).len(), 1, "nothing was deleted");
-
-    // A record row with no record in the replica.
-    let mut t = linked();
-    let tasks_id = table_id(&t.file, "tasks");
-    ok(t.file.conn().execute(
-        "INSERT INTO kition_records (document_id, table_id, row_key, position, values_json, created_at, updated_at) \
-         SELECT document_id, table_id, 'not-in-the-replica', 99, '{}', 0, 0 FROM kition_records WHERE table_id = ?1 LIMIT 1",
-        [tasks_id],
-    ));
-    let tx = ok(t.file.conn().unchecked_transaction());
-    let failed = project::rebuild(&tx, &t.replica, 11);
-    assert!(matches!(&failed, Err(kition_table_file::TableFileError::Invalid(message)) if message.contains("1 record")), "{failed:?}");
-    drop(tx);
-    let _ = &mut t;
-    let _ = &mut file;
 }
 
 fn positions(file: &impl Reads, table: &str) -> Vec<(String, i64)> {
@@ -2391,16 +2308,12 @@ fn random_cycles_and_chains_stay_bounded_and_match_rebuilds() {
 // ---------------------------------------------------------------------------
 // Timings.
 
-/// Projects what changed and answers how long the projection took, the commit excluded.
+/// Applies what changed to the index and answers how long it took.
 fn timed_projection(file: &Projected, replica: &mut Replica, now: i64) -> std::time::Duration {
     let changed = replica.take_changes();
-    let tx = ok(file.conn().unchecked_transaction());
     let started = Instant::now();
-    ok(project::project_changes(&tx, replica, &changed, "", now));
-    let elapsed = started.elapsed();
-    ok(tx.commit());
-    // The index follows, untimed: the reads at the end are its.
     let (_, events) = ok(file.index.borrow_mut().apply_with_history(replica, &changed));
+    let elapsed = started.elapsed();
     file.session.borrow_mut().log(events, "", now);
     *file.applied.borrow_mut() = true;
     elapsed
@@ -2424,11 +2337,12 @@ fn projection_timings() {
     let records = write(&mut replica, |tx| model::create_records(tx, &ids.table, None, &rows, 1, ""));
     replica.take_changed();
 
-    let tx = ok(file.conn().unchecked_transaction());
     let started = Instant::now();
-    ok(project::rebuild(&tx, &replica, 2));
+    let mut built = ok(Index::build(&replica));
     let rebuild = started.elapsed();
-    ok(tx.commit());
+    built.set_document_id(file.document_id.clone());
+    *file.index.borrow_mut() = built;
+    *file.applied.borrow_mut() = true;
 
     let edits: Vec<(ObjectId, Map<String, Value>)> =
         records.iter().take(1_000).map(|record| (record.clone(), object(json!({ count.as_str(): -1 })))).collect();
@@ -2470,17 +2384,14 @@ fn projection_timings() {
     write(&mut replica, |tx| model::set_cells(tx, &table, &linked, &object(json!({ title.as_str(): "renamed" }))));
     let fan_out = timed_projection(&file, &mut replica, 8);
 
-    let fresh = new_projected(dir.path(), "fresh.ktable");
-    let tx = ok(fresh.conn().unchecked_transaction());
     let started = Instant::now();
-    ok(project::rebuild(&tx, &replica, 9));
+    ok(Index::build(&replica));
     let rebuild_links = started.elapsed();
-    ok(tx.commit());
 
     println!(
-        "rebuild of 10k records: {rebuild:?}; 1,000-cell set_cells_many: {many:?}; one cell: {one:?}; \
+        "index of 10k records: {rebuild:?}; 1,000-cell set_cells_many: {many:?}; one cell: {one:?}; \
          one new record: {create:?}; 1,000 link replacements: {links:?}; one cell under 100 lookups: {fan_out:?}; \
-         rebuild of 11k records and 1,000 links: {rebuild_links:?}"
+         index of 11k records and 1,000 links: {rebuild_links:?}"
     );
     // Positions on 100,000 records: a delete at the top, a move from top to bottom, an insert at
     // the top.

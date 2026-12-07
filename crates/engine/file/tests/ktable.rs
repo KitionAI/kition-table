@@ -3,8 +3,8 @@
 
 use kition_table_file::container::{self, Container};
 use kition_table_file::{
-    AttachmentSpec, CreateOptions, FieldPatch, FieldSpec, FilterRule, FilterTree, FilterTreeChild, Record, SCHEMA_VERSION, TableFile, TableFileError,
-    TablePatch, TableSpec, ViewFieldPatch, ViewPatch, ViewSort, ViewSpec,
+    CreateOptions, FieldPatch, FieldSpec, FilterRule, FilterTree, FilterTreeChild, Record, SCHEMA_VERSION, TableFile, TableFileError, TablePatch,
+    TableSpec, ViewFieldPatch, ViewPatch, ViewSort, ViewSpec,
 };
 use serde_json::{Map, Value, json};
 
@@ -37,6 +37,18 @@ fn reopen(file: &TableFile) -> TableFile {
     ok(TableFile::open_bytes(&ok(file.content_bytes())))
 }
 
+/// The bytes of an SQLite database (what an earlier build wrote): its header, then the text of
+/// `schema` as the database's first page holds it, the page padded to its 4,096 bytes.
+fn sqlite_database(schema: &str) -> Vec<u8> {
+    let mut bytes = b"SQLite format 3\0".to_vec();
+    // Page size 4,096 (big-endian), file format versions 1, no reserved bytes.
+    bytes.extend_from_slice(&[0x10, 0x00, 0x01, 0x01, 0x00, 0x40, 0x20, 0x20]);
+    bytes.resize(100, 0);
+    bytes.extend_from_slice(schema.as_bytes());
+    bytes.resize(4096, 0);
+    bytes
+}
+
 /// The refusal `bytes` get, which must be [`TableFileError::Invalid`] naming `code` first.
 fn refused_with(bytes: &[u8], code: &str) {
     match TableFile::open_bytes(bytes) {
@@ -61,19 +73,6 @@ fn create_initializes_metadata_and_schema() {
     assert_eq!(info.format_version, 1);
     assert_eq!(info.schema_version, SCHEMA_VERSION);
     assert_eq!(info.created_at, 1_778_574_600_000);
-    for table in ["kition_meta", "kition_documents", "kition_tables", "kition_fields", "kition_views", "kition_records", "kition_attachments"] {
-        let count: i64 = ok(file
-            .conn()
-            .query_row("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?1", [table], |r| r.get(0))
-            .map_err(TableFileError::from));
-        assert_eq!(count, 1, "{table}");
-    }
-    // Nothing ever wrote a change log: the session has none.
-    let count: i64 = ok(file
-        .conn()
-        .query_row("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='kition_change_log'", [], |r| r.get(0))
-        .map_err(TableFileError::from));
-    assert_eq!(count, 0, "no kition_change_log");
 }
 
 #[test]
@@ -209,8 +208,7 @@ fn files_from_before_the_schema_freeze_are_refused_untouched() {
     for (name, version) in [("relational.ktable", "1"), ("kdm.ktable", "4")] {
         let path = dir.path().join(name);
         {
-            let conn = rusqlite::Connection::open(&path).unwrap_or_else(|err| panic!("{err}"));
-            conn.execute_batch(&format!(
+            std::fs::write(&path, sqlite_database(&format!(
                 "CREATE TABLE kition_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
                  INSERT INTO kition_meta VALUES ('format','kition-table'),('format_version','1'),('schema_version','{version}'),
                    ('document_id','doc_legacy'),('created_at','2026-10-09T03:57:06.334767Z'),('updated_at','2026-10-09T03:57:06Z');
@@ -218,7 +216,7 @@ fn files_from_before_the_schema_freeze_are_refused_untouched() {
                    icon TEXT NOT NULL DEFAULT '', color TEXT NOT NULL DEFAULT '', meta_json TEXT NOT NULL DEFAULT '{{}}',
                    created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT);
                  INSERT INTO kition_documents (id, title, created_at, updated_at) VALUES ('doc_legacy','Old','2026-10-09T03:57:06Z','2026-10-09T03:57:06Z');"
-            ))
+            )))
             .unwrap_or_else(|err| panic!("{err}"));
         }
         paths.push(path);
@@ -233,17 +231,18 @@ fn files_from_before_the_schema_freeze_are_refused_untouched() {
 }
 
 /// The name reuse the legacy-file test asserted (restored after 6c3e76d removed that test with the
-/// migration): the projection's unique table names hold for live rows only.
+/// migration): a deleted table's name can be taken again, and two live tables never share one.
 #[test]
 fn a_deleted_tables_name_can_be_reused_and_two_live_tables_still_collide() {
-    let file = create();
-    let document = ok(file.info()).document_id;
-    let deleted = "INSERT INTO kition_tables (document_id, name, title, created_at, updated_at, deleted_at) VALUES (?1, 'reused', 'Gone', 1, 1, 2)";
-    assert!(file.conn().execute(deleted, [&document]).is_ok());
-    // The soft-deleted name can be reused; two live rows still collide.
-    let insert = "INSERT INTO kition_tables (document_id, name, title, created_at, updated_at) VALUES (?1, 'reused', 'T', 1, 1)";
-    assert!(file.conn().execute(insert, [&document]).is_ok());
-    assert!(file.conn().execute(insert, [&document]).is_err());
+    let mut file = create();
+    let gone = ok(file.create_table(&TableSpec { name: "reused".into(), title: "Gone".into(), ..Default::default() }));
+    assert_eq!(gone.name, "reused");
+    ok(file.delete_table(gone.id));
+    // The deleted table's name can be reused; a second live table gets another.
+    let reused = ok(file.create_table(&TableSpec { name: "reused".into(), title: "T".into(), ..Default::default() }));
+    assert_eq!(reused.name, "reused");
+    let other = ok(file.create_table(&TableSpec { name: "reused".into(), title: "T".into(), ..Default::default() }));
+    assert_ne!(other.name, "reused");
 }
 
 #[test]
@@ -429,22 +428,6 @@ fn create_field_at_order_and_duplicate() {
     assert!(!copy.is_primary);
     let names: Vec<String> = ok(file.list_fields(table.id)).into_iter().map(|f| f.name).collect();
     assert_eq!(names, ["a", "a_copy", "x", "b", "c"]);
-}
-
-#[test]
-fn attachments() {
-    let file = create();
-    assert!(file.add_attachment(&AttachmentSpec::default()).is_err());
-    let attachment = ok(file.add_attachment(&AttachmentSpec {
-        path: ".kition/assets/x.png".into(),
-        mime_type: " image/png ".into(),
-        size: 3,
-        meta: json!({"w": 1}),
-        ..Default::default()
-    }));
-    assert_eq!(attachment.name, "attachment");
-    assert_eq!(attachment.mime_type, "image/png");
-    assert_eq!(attachment.document_id, ok(file.info()).document_id);
 }
 
 struct Linked {
@@ -688,19 +671,16 @@ fn import_dashboards_moves_legacy_dashboards_in_as_one_transaction() {
 fn files_of_another_format_are_refused_untouched() {
     let dir = temp();
     let kition = dir.path().join("old.ktable");
-    {
-        let conn = rusqlite::Connection::open(&kition).unwrap_or_else(|err| panic!("{err}"));
-        conn.execute_batch(
+    std::fs::write(
+        &kition,
+        sqlite_database(
             "CREATE TABLE kition_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
              INSERT INTO kition_meta VALUES ('format','kition-kitable'),('format_version','1'),('schema_version','4');",
-        )
-        .unwrap_or_else(|err| panic!("{err}"));
-    }
+        ),
+    )
+    .unwrap_or_else(|err| panic!("{err}"));
     let other = dir.path().join("other.ktable");
-    {
-        let conn = rusqlite::Connection::open(&other).unwrap_or_else(|err| panic!("{err}"));
-        conn.execute_batch("CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT);").unwrap_or_else(|err| panic!("{err}"));
-    }
+    std::fs::write(&other, sqlite_database("CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT);")).unwrap_or_else(|err| panic!("{err}"));
     for path in [&kition, &other] {
         let before = std::fs::read(path).unwrap_or_else(|err| panic!("{err}"));
         assert!(TableFile::open_bytes(&before).is_err(), "the bytes of {} are refused", path.display());

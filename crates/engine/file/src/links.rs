@@ -1,14 +1,13 @@
 //! `link_to_record` fields: links between records and link candidates.
 
 use kition_kdm::ObjectId;
-use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 use serde_json::Value;
 
 use crate::json;
 use crate::kdm::commit::{field_object, record_object};
 use crate::kdm::model;
-use crate::source::{self, Field};
+use crate::source::Field;
 use crate::{Result, TableFile, TableFileError};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -124,56 +123,4 @@ impl TableFile {
     pub(crate) fn resolve_link_target(&self, field_id: i64) -> Result<(i64, Option<Field>)> {
         self.index.link_target_of(field_id)
     }
-}
-
-/// `(id, row_key, values_json)` of the live records one record links to through `field_id` in
-/// the `target` table, in link order, as the relational projection holds them (its derivations
-/// read them).
-pub(crate) fn link_rows(
-    conn: &Connection,
-    from_table_id: i64,
-    from_record_id: i64,
-    field_id: i64,
-    target: i64,
-) -> Result<Vec<(i64, String, String)>> {
-    let mut statement = conn.prepare_cached(
-        "SELECT r.id, r.row_key, r.values_json FROM kition_record_links l \
-         JOIN kition_records r ON r.id = l.to_record_id \
-         WHERE l.from_table_id = ?1 AND l.from_record_id = ?2 AND l.from_field_id = ?3 AND l.to_table_id = ?4 \
-         AND r.deleted_at IS NULL ORDER BY l.id ASC",
-    )?;
-    let rows = statement
-        .query_map(params![from_table_id, from_record_id, field_id, target], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
-        .collect::<std::result::Result<Vec<_>, _>>()?;
-    Ok(rows)
-}
-
-/// The link field's target table and that table's primary field, as the relational projection
-/// holds them.
-pub(crate) fn resolve_link_target(conn: &Connection, field_id: i64) -> Result<(i64, Option<Field>)> {
-    let (_, options_json): (i64, String) = conn
-        .query_row("SELECT table_id, options_json FROM kition_fields WHERE id = ?1 AND deleted_at IS NULL", [field_id], |row| {
-            Ok((row.get(0)?, row.get(1)?))
-        })
-        .map_err(|err| match err {
-            rusqlite::Error::QueryReturnedNoRows => TableFileError::invalid(format!("link field not found: {}", TableFileError::NotFound)),
-            other => TableFileError::from(other),
-        })?;
-    let target_table_id = json::int_option(&json::object(&options_json), "target_table_id");
-    if target_table_id == 0 {
-        return Err(TableFileError::invalid("link field is missing target_table_id"));
-    }
-    let primary_id: Option<i64> = conn
-        .query_row("SELECT primary_field_id FROM kition_tables WHERE id = ?1 AND deleted_at IS NULL", [target_table_id], |row| row.get(0))
-        .optional()?
-        .ok_or_else(|| TableFileError::invalid(format!("link target table not found: {}", TableFileError::NotFound)))?;
-    let primary = match primary_id {
-        None => None,
-        Some(id) => match source::field_in(conn, target_table_id, id) {
-            Ok(field) => Some(field),
-            Err(TableFileError::NotFound) => None,
-            Err(error) => return Err(error),
-        },
-    };
-    Ok((target_table_id, primary))
 }

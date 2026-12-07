@@ -1,27 +1,24 @@
 //! [`Index::apply`]: the index kept current after a write, from what the write changed.
 //!
-//! It answers what the relational projection's `project_changes` writes for the same changes
-//! (`kdm::project`): the same rows, ids, positions and [`TableChange`], and touches only what the
-//! changes name. The steps are the projector's, in its order: the changed objects are classified
-//! (an object that is gone is found by its live row), then the base and its dashboards, tables,
-//! fields, primary fields, views, records, links, and last the derived values of the records
-//! whose inputs changed.
+//! It touches only what the changes name. The changed objects are classified (an object that is
+//! gone is found by its live row), then come the base and its dashboards, tables, fields, primary
+//! fields, views, records, links, and last the derived values of the records whose inputs
+//! changed.
 //!
 //! - Ids: an object keeps the id it was given ([`super::IdMap`]); a deleted one gets it back
 //!   when it returns (plan D7); a new one takes the next. A link's row is dropped when readers
-//!   stop showing the link and a link shown again gets a new id, as the projection's link rows do.
-//! - Positions keep the gaps the projection's keep ([`place`]): a delete renumbers nothing, and
-//!   an insert or a move renumbers only the rows whose position must change.
+//!   stop showing the link and a link shown again gets a new id.
+//! - Positions keep their gaps ([`place`]): a delete renumbers nothing, and an insert or a move
+//!   renumbers only the rows whose position must change.
 //! - Deleting a table deletes its fields, views and records; their ids stay with their objects.
-//! - Record history: [`Index::apply_with_history`] answers the record changes the projection
-//!   writes as history rows, in its order (deletions, then each created record's stored cells,
-//!   then each stored cell that changed, by field name), for the session to keep
-//!   ([`crate::session::Session`]). Applying everything writes none, as a rebuild writes none.
+//! - Record history: [`Index::apply_with_history`] answers the record changes of the write, in
+//!   order (deletions, then each created record's stored cells, then each stored cell that
+//!   changed, by field name), for the session to keep ([`crate::session::Session`]). Applying
+//!   everything answers none.
 //! - A table whose own registers changed (a rename) has its record list compared with the
 //!   index's before it is reconciled: an unchanged list costs one pass over it, nothing else.
 //!
-//! [`Index::apply_all`] applies the whole replica, as the projection's `rebuild` of a file that
-//! already has rows: rows that stay keep their ids.
+//! [`Index::apply_all`] applies the whole replica: rows that stay keep their ids.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
@@ -29,6 +26,9 @@ use std::rc::Rc;
 use kition_kdm::{Changes, ObjectId, Replica};
 use serde_json::{Map, Value};
 
+use super::graph::{self as derive, DeriveHost, Seed};
+use super::objects::{self, TableChange, TableSchema, is_derived_type, json_text, live, read_link, read_view};
+use super::positions::place;
 use super::rows::{FieldRow, LinkRow, RecordRow, TableRow, ViewRow};
 use super::{Index, ViewState};
 use crate::computed::{DeriveSource, LinkTarget, formula_references};
@@ -36,9 +36,6 @@ use crate::history::HistoryAction;
 use crate::kdm::cells;
 use crate::kdm::model::{BASE, CELL_TEXT, CHOICE, DASHBOARD, FIELD, LINK, RECORD, TABLE, VIEW, is_computed};
 use crate::kdm::options::options_from_kdm;
-use crate::kdm::project::derive::{self, DeriveHost, Seed};
-use crate::kdm::project::positions::place;
-use crate::kdm::project::{self, TableChange, TableSchema, is_derived_type, json_text, live, read_link, read_view};
 use crate::kdm::read::{LinkData, ModelView};
 use crate::kdm::times;
 use crate::kdm::view_refs;
@@ -48,25 +45,23 @@ use crate::{Result, json};
 
 impl Index {
     /// Applies what a write changed (`changed`, as [`Replica::take_changes`] reported it) to the
-    /// index; answers what changed, as the relational projection reports it. See the module
-    /// documentation.
+    /// index; answers what changed. See the module documentation.
     pub fn apply(&mut self, replica: &Replica, changed: &Changes) -> Result<TableChange> {
         let mut apply = Apply::new(self, replica, false);
         apply.changes = Some(changed);
         let plan = apply.classify(changed.objects())?;
-        apply.run(plan)?;
+        apply.run_counted(plan)?;
         Ok(apply.out.finish())
     }
 
-    /// [`Index::apply`], also answering the record changes the relational projection writes as
-    /// its record history for the same changes, in the same order (see the module
-    /// documentation).
+    /// [`Index::apply`], also answering the record changes of the write, for the session's record
+    /// history (see the module documentation).
     pub fn apply_with_history(&mut self, replica: &Replica, changed: &Changes) -> Result<(TableChange, Vec<RecordEvent>)> {
         let mut apply = Apply::new(self, replica, false);
         apply.changes = Some(changed);
         apply.history = Some(Vec::new());
         let plan = apply.classify(changed.objects())?;
-        apply.run(plan)?;
+        apply.run_counted(plan)?;
         let events = apply.history.take().unwrap_or_default();
         Ok((apply.out.finish(), events))
     }
@@ -75,12 +70,12 @@ impl Index {
     /// empty index would, with the ids of objects it already had kept.
     pub fn apply_all(&mut self, replica: &Replica) -> Result<TableChange> {
         let mut apply = Apply::new(self, replica, true);
-        apply.run(Plan { full: true, base: true, dashboards: true, ..Plan::default() })?;
+        apply.run_counted(Plan { full: true, base: true, dashboards: true, ..Plan::default() })?;
         Ok(apply.out.finish())
     }
 
-    /// A change naming every live table, view and record, as the projection's reports it for a
-    /// reader that must read everything again.
+    /// A change naming every live table, view and record, for a reader that must read
+    /// everything again.
     pub fn everything(&self) -> TableChange {
         let tables: Vec<i64> = self.tables.keys().copied().collect();
         let mut records: Vec<(i64, String)> = self.records.iter().flatten().map(|row| (row.table, row.key.to_string())).collect();
@@ -212,7 +207,7 @@ impl Index {
 
     /// Applies a live view's configuration and column layout (`data`, the view of the table whose
     /// listed fields are `fields`) to its state; answers whether either changed.
-    fn apply_view_state(&mut self, id: i64, data: &project::ViewRow, fields: &[ObjectId], fresh: bool) -> bool {
+    fn apply_view_state(&mut self, id: i64, data: &objects::ViewData, fields: &[ObjectId], fresh: bool) -> bool {
         let config = json_text(&self.relational_config(&data.config));
         let previous = self.view_state.get(&id).cloned().unwrap_or_default();
         let listed: HashSet<&str> = fields.iter().map(ObjectId::as_str).collect();
@@ -456,6 +451,19 @@ struct Apply<'a> {
     underived: Option<bool>,
     /// The record changes the projection writes as history, when asked for.
     history: Option<Vec<RecordEvent>>,
+    /// How many record recomputations derivation ran.
+    recomputed: u64,
+}
+
+thread_local! {
+    static LAST_RECOMPUTES: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// How many record recomputations the last apply on this thread ran ([`Index::apply`],
+/// [`Index::apply_with_history`], [`Index::apply_all`]). For tests and diagnostics.
+#[doc(hidden)]
+pub fn last_recompute_count() -> u64 {
+    LAST_RECOMPUTES.with(std::cell::Cell::get)
 }
 
 impl<'a> Apply<'a> {
@@ -483,7 +491,15 @@ impl<'a> Apply<'a> {
             record_lists: BTreeSet::new(),
             underived: None,
             history: None,
+            recomputed: 0,
         }
+    }
+
+    /// [`Apply::run`], noting how many record recomputations it ran ([`last_recompute_count`]).
+    fn run_counted(&mut self, plan: Plan) -> Result<()> {
+        let outcome = self.run(plan);
+        LAST_RECOMPUTES.with(|count| count.set(self.recomputed));
+        outcome
     }
 
     fn seed(&mut self, record: i64, seed: Seed) {
@@ -1199,14 +1215,14 @@ impl<'a> Apply<'a> {
             if self.full || self.created.contains(&id) {
                 if !self.full && self.history.is_some() {
                     let schema = self.schema(table_id);
-                    let cells = project::stored_values(self.replica, &schema, &record)?;
+                    let cells = objects::stored_values(self.replica, &schema, &record)?;
                     self.log(table_id, id, None, HistoryAction::Create, Value::Null, Value::Object(cells));
                 }
                 self.seed(id, Seed::All);
                 continue;
             }
             let schema = self.schema(table_id);
-            let cells = project::stored_values(self.replica, &schema, &record)?;
+            let cells = objects::stored_values(self.replica, &schema, &record)?;
             let before = json::object(&self.index.record(id).map(|row| row.values.clone()).unwrap_or_default());
             let mut changed = HashSet::new();
             for (name, field_id) in &schema.stored_by_name {
@@ -1274,7 +1290,7 @@ impl<'a> Apply<'a> {
                 }
                 None => {
                     let schema = self.schema(table_id);
-                    let values = Value::Object(project::stored_values(self.replica, &schema, record)?).to_string();
+                    let values = Value::Object(objects::stored_values(self.replica, &schema, record)?).to_string();
                     let times = times::of(self.replica, record)?;
                     let created_by = self.replica.get(record, "createdBy")?.as_str().unwrap_or_default().to_owned();
                     let id = self.index.record_ids.assign(record);
@@ -1623,11 +1639,12 @@ impl DeriveHost for Apply<'_> {
     }
 
     fn begin_compute(&mut self, id: i64) -> Result<Option<String>> {
+        self.recomputed += 1;
         Ok(self.index.record(id).map(|row| row.values.clone()))
     }
 
     fn record_stored_values(&self, schema: &TableSchema, key: &str) -> Result<Map<String, Value>> {
-        project::stored_values(self.replica, schema, &ObjectId::from_string(key.to_owned()))
+        objects::stored_values(self.replica, schema, &ObjectId::from_string(key.to_owned()))
     }
 
     fn store_derived(&mut self, id: i64, table: i64, key: &str, current: String, values: Map<String, Value>) -> Result<HashSet<String>> {

@@ -42,7 +42,7 @@ impl TableFile {
 
     /// The `(hash, bytes)` of every blob the session holds that `content` names.
     fn named_blobs(&self, content: &[u8]) -> Result<Vec<(String, Vec<u8>)>> {
-        if !self.has_blob_table()? {
+        if !self.session.holds_blobs() {
             return Ok(Vec::new());
         }
         let mut found = Vec::new();
@@ -57,7 +57,7 @@ impl TableFile {
     /// Takes the attachments a package carried (`(sha256, bytes)`, checked against their names)
     /// into the session's blobs, with the name and MIME type the first attachment value naming
     /// each one gives (by its bytes' signature when none does). Not an edit: no undo step.
-    pub(crate) fn take_packed_assets(&self, assets: &[(String, Vec<u8>)]) -> Result<()> {
+    pub(crate) fn take_packed_assets(&mut self, assets: &[(String, Vec<u8>)]) -> Result<()> {
         let mut metadata: BTreeMap<&str, (String, String)> = BTreeMap::new();
         for record in self.index.live_records() {
             let cells: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&record.values)?;
@@ -73,18 +73,12 @@ impl TableFile {
                 });
             }
         }
-        let tx = rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;
-        tx.execute_batch(crate::blobs::CREATE_TABLE)?;
-        let now = kition_time::now_millis();
         for (hash, bytes) in assets {
             let (name, mime) = metadata.get(hash.as_str()).cloned().unwrap_or_default();
             let mime = if mime.is_empty() { crate::blobs::sniff_mime(bytes).to_owned() } else { mime };
-            tx.execute(
-                "INSERT OR IGNORE INTO kition_blobs (hash, mime, name, size, bytes, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                rusqlite::params![hash, mime, name, bytes.len() as i64, bytes, now],
-            )?;
+            let info = crate::BlobInfo { hash: hash.clone(), mime, name, size: bytes.len() as u64 };
+            self.session.put_blob(info, bytes);
         }
-        tx.commit()?;
         Ok(())
     }
 }

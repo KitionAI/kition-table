@@ -3,11 +3,11 @@
 //! A `.ktable` file is the Kition document file ([`container`], KitModel M25 to M27): a ZIP whose
 //! `content.json` is the table document's KDM content (its tables, fields, views, view
 //! configuration, records and record links), with no history. A [`TableFile`] is a document open
-//! for editing, held in memory: the replica, and its relational projection in an in-memory SQLite
-//! database. Attachments are assets the host keeps, which records name by hash (see [`assets`]);
-//! blobs the session holds ([`blobs`]) are what `attachment.add` still writes for a caller
-//! without a host, and a file saved with them is a package carrying their bytes. Every timestamp
-//! is Unix milliseconds.
+//! for editing, held in memory: the replica, the [`index`] derived from it, and what the
+//! [`session`] keeps beside them. Attachments are assets the host keeps, which records name by
+//! hash (see [`assets`]); blobs the session holds ([`blobs`]) are what `attachment.add` still
+//! writes for a caller without a host, and a file saved with them is a package carrying their
+//! bytes. Every timestamp is Unix milliseconds.
 
 pub mod assets;
 pub mod blobs;
@@ -25,7 +25,6 @@ pub mod index;
 mod json;
 pub mod kdm;
 mod links;
-mod schema;
 pub mod session;
 mod source;
 mod view_config;
@@ -36,16 +35,15 @@ pub use computed::formula_references;
 pub use dashboards::Dashboard;
 pub use file::{CreateOptions, FORMAT, FORMAT_VERSION, Info, SCHEMA_VERSION, TableFile};
 pub use history::{HistoryAction, HistoryEntry};
+pub use index::TableChange;
 pub use json::internal_name;
 pub use kdm::changes::{RecordChange, RecordChanges};
 pub use kdm::commit::ReplicaImport;
 pub use kdm::ops::{CellEdit, CreateAt, TableOp};
-pub use kdm::project::TableChange;
 pub use links::LinkRef;
 pub use session::Session;
 pub use source::{
-    Attachment, AttachmentSpec, FIELD_TYPES, Field, FieldPatch, FieldSpec, ObjectKind, Record, Table, TablePatch, TableSpec, VIEW_TYPES, View,
-    ViewPatch, ViewSpec,
+    FIELD_TYPES, Field, FieldPatch, FieldSpec, ObjectKind, Record, Table, TablePatch, TableSpec, VIEW_TYPES, View, ViewPatch, ViewSpec,
 };
 pub use view_config::{FilterRule, FilterTree, FilterTreeChild, ViewField, ViewFieldPatch, ViewGroup, ViewSort};
 
@@ -64,20 +62,9 @@ pub enum TableFileError {
     #[error("ktable file is read-only: {0}")]
     ReadOnly(String),
     #[error(transparent)]
-    Sql(rusqlite::Error),
-    #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error(transparent)]
     Json(#[from] serde_json::Error),
-}
-
-impl From<rusqlite::Error> for TableFileError {
-    fn from(error: rusqlite::Error) -> Self {
-        match error {
-            rusqlite::Error::QueryReturnedNoRows => TableFileError::NotFound,
-            other => TableFileError::Sql(other),
-        }
-    }
 }
 
 impl From<kition_kdm::KdmError> for TableFileError {

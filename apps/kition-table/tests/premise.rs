@@ -134,7 +134,7 @@ async fn a_step_with_on_and_at_part_updates_exactly_that_record_and_the_receipt_
     assert_eq!(ids(&ran["changes"]["changed"]), [pack["row_key"].as_str().unwrap().to_owned()], "{ran}");
     let edit = &ran["changes"]["changed"][0]["edits"][0];
     let saved = TableDocument::open("Work.ktable", &f.bytes()).unwrap();
-    let title: String = saved.file().conn().query_row("SELECT kdm_id FROM kition_fields WHERE id = 4", [], |row| row.get(0)).unwrap();
+    let title: String = saved.file().tool_id(kition_table_file::ObjectKind::Field, 4).unwrap();
     assert_eq!(edit["field"], format!("cells.{title}"), "{ran}");
     assert_eq!((&edit["before"], &edit["after"]), (&json!("Pack"), &json!("Pack light")), "{ran}");
     for table in [1, 2] {

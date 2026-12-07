@@ -1,18 +1,24 @@
 //! What a session holds beside its document and never saves (plan 2026-12-06-table-no-sqlite,
-//! section 3).
+//! section 3): the record history of its writes, the origin log, and the attachment bytes it
+//! holds.
 //!
-//! Since stage 6b it holds the record history: one entry per change a write made to a record
-//! (its creation, each stored cell that changed, its deletion), as the index applied the write
-//! ([`crate::index::Index::apply_with_history`]). `record.history` reads it (stage 7); the
-//! relational `kition_record_history` is still written beside it, and it answers exactly what that
-//! table answers (`tests/index_apply.rs`, `tests/kdm_project.rs`). The origin log and the attachment bytes join it when
-//! the relational store goes (stage 8).
+//! - Record history: one entry per change a write made to a record (its creation, each stored
+//!   cell that changed, its deletion), as the index applied the write
+//!   ([`crate::index::Index::apply_with_history`]). `record.history` reads it.
+//! - Origin log: the version each write brought the replica to and the write's origin, the newest
+//!   [`ORIGIN_LOG_ROWS`] of them, and the version the newest dropped one had reached
+//!   ([`crate::kdm::changes`] reads it).
+//! - Attachment bytes: content-addressed blobs ([`crate::blobs`]) the session holds, keyed by
+//!   their SHA-256. Nothing deletes them (undo may bring back a value that names one).
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::sync::Arc;
 
+use kition_kdm::Version;
 use kition_time::Millis;
 use serde_json::Value;
 
+use crate::blobs::{Blob, BlobInfo};
 use crate::history::{HistoryAction, HistoryEntry, parse_payload};
 use crate::{Result, TableFileError};
 
@@ -37,7 +43,16 @@ pub struct Session {
     history: Vec<HistoryRow>,
     /// The entries of each `(table, record)`, oldest first.
     by_record: HashMap<(i64, i64), Vec<usize>>,
+    /// The origin log, oldest first: `(version reached, encoded origin)`.
+    origins: VecDeque<(Version, String)>,
+    /// The version of the newest entry the origin log dropped, if it dropped any.
+    origin_floor: Option<Version>,
+    /// The attachment bytes the session holds, by hash.
+    blobs: BTreeMap<String, Arc<Blob>>,
 }
+
+/// How many entries the origin log ([`Session::record_origin`]) keeps: the newest ones.
+pub const ORIGIN_LOG_ROWS: usize = 1000;
 
 /// An entry as the relational row holds it: values as JSON text.
 #[derive(Debug, Clone)]
@@ -92,6 +107,53 @@ impl Session {
             newest.collect()
         };
         Ok((entries, total))
+    }
+
+    /// Notes in the origin log that a write of `origin` (an encoded [`kition_kdm::Origin`])
+    /// brought the replica to `version`. The log keeps the newest [`ORIGIN_LOG_ROWS`] entries;
+    /// the version of the newest it drops is kept as its floor.
+    pub fn record_origin(&mut self, version: Version, origin: &str) {
+        self.origins.push_back((version, origin.to_owned()));
+        while self.origins.len() > ORIGIN_LOG_ROWS {
+            if let Some((dropped, _)) = self.origins.pop_front() {
+                self.origin_floor = Some(dropped);
+            }
+        }
+    }
+
+    /// The origin log's entries, oldest first: `(version, encoded origin)`.
+    pub fn origin_log(&self) -> impl Iterator<Item = &(Version, String)> {
+        self.origins.iter()
+    }
+
+    /// The version of the newest entry the origin log dropped, if it dropped any.
+    pub fn origin_log_floor(&self) -> Option<&Version> {
+        self.origin_floor.as_ref()
+    }
+
+    /// Holds `bytes` as the blob `info.hash` unless it is held already (the first MIME type and
+    /// name stay); answers whether it was new.
+    pub(crate) fn put_blob(&mut self, info: BlobInfo, bytes: &[u8]) -> bool {
+        if self.blobs.contains_key(&info.hash) {
+            return false;
+        }
+        self.blobs.insert(info.hash.clone(), Arc::new(Blob { info, bytes: bytes.to_vec() }));
+        true
+    }
+
+    /// The blob `hash`, when the session holds it.
+    pub(crate) fn blob(&self, hash: &str) -> Option<&Blob> {
+        self.blobs.get(hash).map(Arc::as_ref)
+    }
+
+    /// The hashes of the blobs the session holds, in order.
+    pub(crate) fn blob_hashes(&self) -> impl Iterator<Item = &String> {
+        self.blobs.keys()
+    }
+
+    /// Whether the session holds any blob.
+    pub(crate) fn holds_blobs(&self) -> bool {
+        !self.blobs.is_empty()
     }
 
     /// Every entry of this session, oldest first.
