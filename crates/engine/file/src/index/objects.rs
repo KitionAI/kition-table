@@ -6,12 +6,13 @@ use std::collections::{HashMap, HashSet};
 use kition_kdm::{ObjectId, Replica};
 use serde_json::{Map, Value};
 
-use crate::Result;
 use crate::kdm::cells;
+use crate::kdm::model::BASE;
 use crate::kdm::model::is_computed;
 use crate::kdm::read::LinkData;
 use crate::kdm::view_store;
 use crate::source::Field;
+use crate::{Result, TableFileError};
 
 /// What one write changed, by integer id. Every list is sorted and holds no repeats.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
@@ -128,4 +129,40 @@ pub(crate) fn live(replica: &Replica, id: &ObjectId, field: &str) -> Result<Vec<
 /// A JSON document column: `null` is `{}`.
 pub(crate) fn json_text(value: &Value) -> String {
     if value.is_null() { "{}".to_owned() } else { value.to_string() }
+}
+
+/// Refuses a replica whose base lists two live tables of one name, or a table that lists two
+/// live fields of one name: the API addresses tables and fields by name, the model and its repair
+/// keep names unique, and a replica that breaks this was not repaired. `base` is the base the
+/// index knows (else the replica's first). [`TableFileError::Invalid`], starting
+/// `unrepaired replica: duplicate table name` or `... duplicate field name`.
+pub(crate) fn check_unique_names(replica: &Replica, base: Option<&ObjectId>) -> Result<()> {
+    let base = match base.filter(|base| replica.object_type(base).is_ok_and(|ty| ty == BASE)) {
+        Some(base) => base.clone(),
+        None => match replica.objects_of_type(BASE).into_iter().next() {
+            Some(base) => base,
+            None => return Ok(()),
+        },
+    };
+    let name = |id: &ObjectId| -> Result<String> { Ok(replica.get(id, "name")?.as_str().unwrap_or_default().to_owned()) };
+    let tables = live(replica, &base, "tables")?;
+    let mut table_names = HashSet::new();
+    for table in &tables {
+        let table_name = name(table)?;
+        if !table_names.insert(table_name.clone()) {
+            return Err(unrepaired(&format!("duplicate table name `{table_name}`")));
+        }
+        let mut field_names = HashSet::new();
+        for field in live(replica, table, "fields")? {
+            let field_name = name(&field)?;
+            if !field_names.insert(field_name.clone()) {
+                return Err(unrepaired(&format!("duplicate field name `{field_name}` in table `{table_name}`")));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn unrepaired(what: &str) -> TableFileError {
+    TableFileError::invalid(format!("unrepaired replica: {what}; repair the replica before applying it"))
 }

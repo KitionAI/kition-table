@@ -15,14 +15,14 @@
 //! nothing nests without bound. A running total is circular per field but not per record, and
 //! computes exactly.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::fmt::Write as _;
 use std::rc::Rc;
 
 use serde_json::{Map, Value};
 
 use super::objects::TableSchema;
-use crate::computed::{DeriveSource, Deriver, LinkTarget, formula_references};
+use crate::computed::{DeriveSource, Deriver, formula_references};
 use crate::source::Field;
 use crate::{Result, json};
 

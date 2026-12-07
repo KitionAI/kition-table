@@ -26,8 +26,10 @@ use crate::source::Field;
 use crate::{Result, json};
 
 impl Index {
-    /// The index of `replica` (see the module documentation of [`super`]).
+    /// The index of `replica` (see the module documentation of [`super`]). Refuses a replica with
+    /// two live tables, or two live fields of a table, of one name (`unrepaired replica: ...`).
     pub fn build(replica: &Replica) -> Result<Index> {
+        objects::check_unique_names(replica, None)?;
         let mut builder = Builder { replica, view: ModelView::new(replica), index: Index::default(), schemas: HashMap::new() };
         builder.structure()?;
         builder.derive()?;

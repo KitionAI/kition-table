@@ -2,11 +2,11 @@
 //!
 //! A write runs the transaction on the replica, repairs what it changed when it can break the
 //! model's rules (imports, merges, undo and redo can bring back what others changed meanwhile: a
-//! name since taken), stamps the times of a local write, notes the version it reached in the
-//! session's origin log, and applies what changed to the index ([`Index::apply_with_history`]),
-//! whose report is the write's [`TableChange`]. On a failure before the index takes the write,
-//! the replica is taken back to the version before it ([`Replica::take_back_to`]): an error
-//! leaves nothing behind.
+//! name since taken), stamps the times of a local write, applies what changed to the index
+//! ([`Index::apply_with_history`], whose report is the write's [`TableChange`]), and notes the
+//! version it reached in the session's origin log. On a failure, the index's refusal included (a
+//! replica with two tables or two fields of one name), the replica is taken back to the version
+//! before the write ([`Replica::take_back_to`]): an error leaves nothing behind.
 
 use std::collections::BTreeSet;
 
@@ -114,13 +114,8 @@ impl TableFile {
                 return Err(err);
             }
         };
-        if !start.includes(&self.replica.version()) {
-            self.session.record_origin(self.replica.version(), label);
-        }
-        if self.base.is_none() {
-            self.base = ModelView::new(&self.replica).base();
-        }
-        // The index takes what the write changed, and the session the record history of it.
+        // The index takes what the write changed, and the session the record history of it. A
+        // write the index refuses (an unrepaired replica) is taken back.
         let indexed = match self.index.apply_with_history(&self.replica, &changed) {
             Ok((indexed, events)) => {
                 self.session.log(events, &actor, now);
@@ -128,10 +123,18 @@ impl TableFile {
             }
             Err(err) => {
                 self.index_change = None;
-                self.index.apply_all(&self.replica)?;
+                self.take_back(&start);
+                // What the index applied before it failed goes too.
+                let _ = self.index.apply_all(&self.replica);
                 return Err(err);
             }
         };
+        if !start.includes(&self.replica.version()) {
+            self.session.record_origin(self.replica.version(), label);
+        }
+        if self.base.is_none() {
+            self.base = ModelView::new(&self.replica).base();
+        }
         self.index_change = Some(indexed.clone());
         self.last_change = Some(indexed.clone());
         Ok((value, indexed, repaired))
@@ -158,9 +161,10 @@ impl TableFile {
         self.base = file::find_base(&self.index, &self.replica);
     }
 
-    /// Runs `f` as one transaction of the replica as `origin`, like every write: for writes the model has no function for, such as a file's state written over the
-    /// replica (`kition_kit::session::write_state`, when a file read again was saved from changes
-    /// this replica lacks).
+    /// Runs `f` as one transaction of the replica as `origin`, like every write: for writes the
+    /// model has no function for, such as a file's state written over the replica
+    /// (`kition_kit::session::write_state`, when a file read again was saved from changes this
+    /// replica lacks).
     /// The write brings the times it writes: nothing is stamped.
     pub fn transact_as<R>(&mut self, origin: &Origin, f: impl FnOnce(&mut Tx<'_>) -> Result<R>) -> Result<(R, TableChange)> {
         self.commit_with(origin, false, f)
@@ -204,8 +208,8 @@ impl TableFile {
 
     /// Makes `replica` (the replica a host stored for this document, with its history, the file
     /// taken into it: `kition_kit::session::take_file`) this handle's: repaired, and applied to
-    /// the index whole, so the integer ids of objects that stay are kept. Undo history starts anew. A replica of another document is
-    /// [`TableFileError::Invalid`].
+    /// the index whole, so the integer ids of objects that stay are kept. Undo history starts
+    /// anew. A replica of another document is [`TableFileError::Invalid`].
     pub fn adopt_replica(&mut self, mut replica: Replica) -> Result<TableChange> {
         self.writable()?;
         if replica.doc_id() != self.replica.doc_id() {
@@ -217,13 +221,16 @@ impl TableFile {
             repair::run(&mut replica, &changed)?;
         }
         replica.take_changed();
+        // Applied to a copy first: a replica the index refuses changes nothing.
+        if !same {
+            let mut index = self.index.clone();
+            index.apply_all(&replica)?;
+            self.index = index;
+        }
         self.repair_index = repair::RepairIndex::default();
         self.floor = replica.version();
         self.session_start = replica.version();
         self.replica = replica;
-        if !same {
-            self.index.apply_all(&self.replica)?;
-        }
         self.base = file::find_base(&self.index, &self.replica);
         // Every live table, view and record: a reader's state may differ from it anywhere.
         let change = self.index.everything();

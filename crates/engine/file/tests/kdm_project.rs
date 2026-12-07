@@ -132,6 +132,9 @@ struct Projected {
     /// The base's title.
     title: RefCell<String>,
     document_id: String,
+    /// How many record recomputations the last projection ran ([`index::last_recompute_count`]
+    /// right after it, before the checks apply the replica again).
+    recomputed: std::cell::Cell<u64>,
 }
 
 impl Projected {
@@ -160,6 +163,7 @@ fn new_projected(dir: &Path, name: &str) -> Projected {
         applied: RefCell::new(false),
         title: RefCell::new(String::new()),
         document_id,
+        recomputed: std::cell::Cell::new(0),
     }
 }
 
@@ -173,6 +177,7 @@ fn project_into(file: &Projected, replica: &mut Replica, actor: &str, now: i64) 
 fn project_changes_into(file: &Projected, replica: &Replica, changed: &Changes, actor: &str, now: i64) -> TableChange {
     let before = file.index.borrow().clone();
     let (indexed, events) = ok(file.index.borrow_mut().apply_with_history(replica, changed));
+    file.recomputed.set(index::last_recompute_count());
     file.session.borrow_mut().log(events, actor, now);
     file.follow(replica, &before, "projection");
     indexed
@@ -1731,6 +1736,7 @@ fn rebuild_keeps_ids_and_equals_the_incremental_projection() {
         applied: RefCell::new(true),
         title: RefCell::new(t.file.title.borrow().clone()),
         document_id: t.file.document_id.clone(),
+        recomputed: std::cell::Cell::new(0),
     };
     rebuild_both(&missed, &t.replica, 14);
     assert_same(&before, &snapshot(&missed, &Labels::identity(), true), "rebuild repairs");
@@ -2053,7 +2059,7 @@ fn running_total(n: i64, reverse: bool) {
     write(&mut replica, |tx| model::set_cells(tx, &table, &first, &object(json!({ num.as_str(): 10 }))));
     project_into(&file, &mut replica, "", 4);
     assert_eq!(total(&file), Some(json!(expected_total(9))), "edited, n = {n}");
-    let recomputed = index::last_recompute_count();
+    let recomputed = file.recomputed.get();
     assert!(recomputed <= (n + 1) as u64, "{recomputed} recomputes for n = {n}");
 }
 
@@ -2091,11 +2097,11 @@ fn editing_a_field_nobody_reads_recomputes_only_its_record() {
     let table = target.table.clone();
     write(&mut replica, |tx| model::set_cells(tx, &table, &x, &object(json!({ note.as_str(): "n" }))));
     project_into(&file, &mut replica, "", 3);
-    assert_eq!(index::last_recompute_count(), 1);
+    assert_eq!(file.recomputed.get(), 1);
     // The primary field is read by every chip and lookup.
     write(&mut replica, |tx| model::set_cells(tx, &table, &x, &object(json!({ title.as_str(): "y" }))));
     project_into(&file, &mut replica, "", 4);
-    assert_eq!(index::last_recompute_count(), 10_001);
+    assert_eq!(file.recomputed.get(), 10_001);
     assert_eq!(record_values(&file, "refs", &nth(&sources, 77)).get("target_title"), Some(&json!(["y"])));
 }
 
@@ -2106,18 +2112,18 @@ fn schema_changes_recompute_only_tables_that_need_it() {
     // A stored field nobody names: no record changes.
     let age = write(&mut t.replica, |tx| model::create_field(tx, &people, &field("Age", "number")));
     project_into(&t.file, &mut t.replica, "", 11);
-    assert_eq!(index::last_recompute_count(), 0);
+    assert_eq!(t.file.recomputed.get(), 0);
     // Moving fields of a table without formulas changes no value either.
     write(&mut t.replica, |tx| model::move_fields(tx, &people, std::slice::from_ref(&age), 0));
     project_into(&t.file, &mut t.replica, "", 12);
-    assert_eq!(index::last_recompute_count(), 0);
+    assert_eq!(t.file.recomputed.get(), 0);
     // A formula naming a new field recomputes its table's records.
     formula_field(&mut t.replica, &people, "Older", "{years} + 1");
     project_into(&t.file, &mut t.replica, "", 13);
-    assert_eq!(index::last_recompute_count(), 2);
+    assert_eq!(t.file.recomputed.get(), 2);
     write(&mut t.replica, |tx| model::create_field(tx, &people, &field("Years", "number")));
     project_into(&t.file, &mut t.replica, "", 14);
-    assert_eq!(index::last_recompute_count(), 2);
+    assert_eq!(t.file.recomputed.get(), 2);
 }
 
 #[test]
@@ -2139,6 +2145,39 @@ fn formulas_settle_through_long_forward_chains() {
     let fresh = new_projected(t.dir.path(), "fresh.ktable");
     rebuild_into(&fresh, &t.replica, 12);
     assert_same(&snapshot(&t.file, &Labels::identity(), false), &snapshot(&fresh, &Labels::identity(), false), "forward chain");
+}
+
+#[test]
+fn an_unrepaired_replica_with_duplicate_names_is_refused() {
+    let mut t = linked();
+    let tasks = t.tasks.table.clone();
+    let notes = write(&mut t.replica, |tx| model::create_field(tx, &tasks, &field("Notes", "text")));
+    project_into(&t.file, &mut t.replica, "", 11);
+    write(&mut t.replica, |tx| tx.set(&notes, "name", json!("title")).map_err(kition_table_file::TableFileError::from));
+    let changed = t.replica.take_changes();
+    let before = index::dump(&t.file.index.borrow());
+    let failed = t.file.index.borrow_mut().apply_with_history(&t.replica, &changed);
+    match failed {
+        Err(kition_table_file::TableFileError::Invalid(message)) => {
+            assert!(message.starts_with("unrepaired replica: duplicate field name"), "{message}");
+        }
+        other => panic!("expected a refusal, got {other:?}"),
+    }
+    assert_eq!(index::dump(&t.file.index.borrow()), before, "a refused write applies nothing");
+
+    let people = t.people.table.clone();
+    write(&mut t.replica, |tx| tx.set(&people, "name", json!("tasks")).map_err(kition_table_file::TableFileError::from));
+    let failed = t.file.index.borrow_mut().apply_all(&t.replica);
+    assert!(
+        matches!(&failed, Err(kition_table_file::TableFileError::Invalid(message)) if message.starts_with("unrepaired replica: duplicate")),
+        "{failed:?}"
+    );
+    let built = Index::build(&t.replica);
+    assert!(
+        matches!(&built, Err(kition_table_file::TableFileError::Invalid(message)) if message.starts_with("unrepaired replica: duplicate")),
+        "{:?}",
+        built.err()
+    );
 }
 
 fn positions(file: &impl Reads, table: &str) -> Vec<(String, i64)> {

@@ -47,6 +47,7 @@ impl Index {
     /// Applies what a write changed (`changed`, as [`Replica::take_changes`] reported it) to the
     /// index; answers what changed. See the module documentation.
     pub fn apply(&mut self, replica: &Replica, changed: &Changes) -> Result<TableChange> {
+        self.check_names(replica, changed)?;
         let mut apply = Apply::new(self, replica, false);
         apply.changes = Some(changed);
         let plan = apply.classify(changed.objects())?;
@@ -57,6 +58,7 @@ impl Index {
     /// [`Index::apply`], also answering the record changes of the write, for the session's record
     /// history (see the module documentation).
     pub fn apply_with_history(&mut self, replica: &Replica, changed: &Changes) -> Result<(TableChange, Vec<RecordEvent>)> {
+        self.check_names(replica, changed)?;
         let mut apply = Apply::new(self, replica, false);
         apply.changes = Some(changed);
         apply.history = Some(Vec::new());
@@ -69,9 +71,20 @@ impl Index {
     /// Applies the whole replica: afterwards the index holds what applying every change from an
     /// empty index would, with the ids of objects it already had kept.
     pub fn apply_all(&mut self, replica: &Replica) -> Result<TableChange> {
+        objects::check_unique_names(replica, self.base.as_ref())?;
         let mut apply = Apply::new(self, replica, true);
         apply.run_counted(Plan { full: true, base: true, dashboards: true, ..Plan::default() })?;
         Ok(apply.out.finish())
+    }
+
+    /// Refuses, before anything is applied, a write that leaves two live tables or two live
+    /// fields of a table with one name ([`objects::check_unique_names`]). A write that changed
+    /// only records the index knows changes no name, and is not checked.
+    fn check_names(&self, replica: &Replica, changed: &Changes) -> Result<()> {
+        if changed.objects().iter().all(|id| self.record_ids.id(id).is_some()) {
+            return Ok(());
+        }
+        objects::check_unique_names(replica, self.base.as_ref())
     }
 
     /// A change naming every live table, view and record, for a reader that must read

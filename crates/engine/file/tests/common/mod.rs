@@ -84,8 +84,8 @@ fn view_lines(index: &Index) -> BTreeMap<i64, Vec<String>> {
 /// The change of a write from `before` to `after` names every table whose row differs, every
 /// table whose fields differ (`schema`), every view whose row, configuration or columns differ,
 /// every record whose row differs but for its position (`records_upserted`), every record that
-/// went (`records_deleted`), and every table whose records' order or positions differ
-/// (`records_reordered`).
+/// went (`records_deleted`), and every table where the records live on both sides changed their
+/// order or positions (`records_reordered`).
 pub fn change_names_what_changed(before: &Index, after: &Index, change: &TableChange, context: &str) {
     let tables: BTreeSet<i64> = before.tables().chain(after.tables()).map(|row| row.id).collect();
     for table in tables {
@@ -99,8 +99,16 @@ pub fn change_names_what_changed(before: &Index, after: &Index, change: &TableCh
                 "{context}: the fields of table {table} changed and are not reported: {change:?}"
             );
         }
-        let records = |index: &Index| index.records(table).map(|row| (row.id, row.position)).collect::<Vec<_>>();
-        if after.table(table).is_some() && before.table(table).is_some() && records(before) != records(after) {
+        // The records live on both sides, in order with their positions: a record created is
+        // reported upserted, one deleted deleted.
+        let records = |index: &Index, other: &Index| {
+            index
+                .records(table)
+                .filter(|row| other.record(row.id).is_some_and(|row| row.table == table))
+                .map(|row| (row.id, row.position))
+                .collect::<Vec<_>>()
+        };
+        if after.table(table).is_some() && before.table(table).is_some() && records(before, after) != records(after, before) {
             assert!(
                 change.records_reordered.contains(&table) || change.tables.contains(&table),
                 "{context}: the order of table {table}'s records changed and is not reported: {change:?}"
