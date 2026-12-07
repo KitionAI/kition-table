@@ -360,8 +360,8 @@ impl DeriveHost for Builder<'_> {
     }
 
     fn store_derived(&mut self, id: i64, _table: i64, _key: &str, _current: String, values: Map<String, Value>) -> Result<HashSet<String>> {
-        // Every record is new to the index: what it reads as changed is everything, as the
-        // projection reads a row it created. Nothing changed keeps the values it holds.
+        // Every record is new to the index: what it reads as changed is everything, as an
+        // applied write reads a record it created. Nothing changed keeps the values it holds.
         let changed = derive::changed_names(&Map::new(), &values);
         if !changed.is_empty()
             && let Some(row) = self.index.record_mut(id)

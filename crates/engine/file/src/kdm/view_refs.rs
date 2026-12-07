@@ -3,7 +3,7 @@
 //! Writers (the editor, the API) name a view config's fields by name (`field_name` in the entries
 //! of `filter_tree`, `sorts` and `groups`; `cover_field_name`, `hidden_field_names`), and the
 //! API's sorts and groups also by the field's integer id (`field_id`), which is local to one
-//! file's projection. The document names them by object id instead (`field`, `cover_field`,
+//! open document's index. The document names them by object id instead (`field`, `cover_field`,
 //! `hidden_fields`), so the references
 //! survive a rename and mean the same field in every replica; [`config_to_kdm`] and
 //! [`config_from_kdm`] convert between the two forms. A name that names no field of the view's
@@ -17,7 +17,7 @@ use serde_json::{Map, Value, json};
 
 /// Config keys whose value is a list of entries naming a field.
 const ENTRY_LISTS: [&str; 2] = ["sorts", "groups"];
-/// Entry lists whose entries the projection also gives the field's integer id, as the API wrote them.
+/// Entry lists whose entries the API's form also gives the field's integer id, as the API wrote them.
 const WITH_LOCAL_IDS: [&str; 2] = ["sorts", "groups"];
 /// `(relational, document)` keys naming one field.
 const FIELD_KEYS: [(&str, &str); 1] = [("cover_field_name", "cover_field")];
@@ -101,7 +101,7 @@ fn tree_to_kdm(node: &mut Value, field_of_name: &dyn Fn(&str) -> Option<ObjectId
     }
 }
 
-/// What the projection names a field by: its name, and its integer id when it has a row.
+/// What the API's form names a field by: its name, and its integer id when the index has one.
 pub type Described = Option<(String, Option<i64>)>;
 
 /// The relational form of a document view config: every field reference by name

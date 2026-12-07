@@ -1,7 +1,7 @@
 //! The words the document stores (`KitModel` M28, M29) and the words commands, the API and the
 //! editor use.
 //!
-//! Commands, the API, the editor and the relational projection keep their words (`long_text`,
+//! Commands, the API, the editor and the index keep their words (`long_text`,
 //! `target_table_id`, `row_height`); the document stores lower camel case (`longText`,
 //! `targetTable`, `rowHeight`). The words change only here, where a value is written to the
 //! replica or read from it:

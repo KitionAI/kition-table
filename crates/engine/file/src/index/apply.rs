@@ -204,7 +204,7 @@ impl Index {
         Some(row)
     }
 
-    /// A view configuration with its fields by name and id, as the projection holds it: a field
+    /// A view configuration with its fields by name and id, as the API's form holds it: a field
     /// that is gone keeps the name of its last row.
     fn relational_config(&self, config: &Value) -> Value {
         let describe = |object: &ObjectId| -> view_refs::Described {
@@ -256,7 +256,7 @@ impl Index {
         changed || (config_changed && !fresh)
     }
 
-    /// Every live view's state, as the projection's rebuild writes it.
+    /// Every live view's state, as applying the whole replica gives it.
     pub(super) fn init_view_states(&mut self, replica: &Replica) -> Result<()> {
         let Some(base) = self.base.clone() else {
             return Ok(());
@@ -462,7 +462,7 @@ struct Apply<'a> {
     record_lists: BTreeSet<i64>,
     /// Whether no live table has a derived field, once known.
     underived: Option<bool>,
-    /// The record changes the projection writes as history, when asked for.
+    /// The record changes of the write, for the history, when asked for.
     history: Option<Vec<RecordEvent>>,
     /// How many record recomputations derivation ran.
     recomputed: u64,

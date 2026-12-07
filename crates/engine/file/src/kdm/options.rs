@@ -3,7 +3,7 @@
 //! The relational API names tables and fields in field options and dashboard configs by their
 //! integer ids (`target_table_id: 3`). The KDM document stores object ids instead, under keys
 //! without the `_id` suffix (`target_table: "<object id>"`), because integer ids are local to one
-//! SQLite projection. [`ID_KEYS`] is the one list of such keys; [`options_to_kdm`] and
+//! open document's index. [`ID_KEYS`] is the one list of such keys; [`options_to_kdm`] and
 //! [`options_from_kdm`] convert between the two forms.
 
 use serde_json::{Map, Value};

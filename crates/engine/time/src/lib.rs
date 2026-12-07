@@ -1,7 +1,7 @@
 //! Millisecond timestamps.
 //!
 //! Every instant Kition stores or returns is a Unix timestamp in milliseconds
-//! (`i64`): SQLite columns, HTTP JSON, and files Kition writes. Text
+//! (`i64`): HTTP JSON and the files Kition writes. Text
 //! timestamps written by older runtimes are read only by [`parse_legacy`].
 //!
 //! This crate has no runtime dependencies, so table documents

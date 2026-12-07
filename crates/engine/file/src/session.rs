@@ -54,7 +54,7 @@ pub struct Session {
 /// How many entries the origin log ([`Session::record_origin`]) keeps: the newest ones.
 pub const ORIGIN_LOG_ROWS: usize = 1000;
 
-/// An entry as the relational row holds it: values as JSON text.
+/// An entry as the session holds it: values as JSON text.
 #[derive(Debug, Clone)]
 struct HistoryRow {
     table_id: i64,

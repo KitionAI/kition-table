@@ -20,8 +20,8 @@
 //! document link (a path) as a `kdm.Link`, `{"kind": "link", "target": {"path": ...}}`.
 //!
 //! Readers ([`decode`]) answer the plain values (option names, the text); writers give plain
-//! values and [`Encoder`] stores them. The relational projection, the API and the editor only see
-//! plain values, and a field's options in the projection list its choices by name
+//! values and [`Encoder`] stores them. The index, the API and the editor only see
+//! plain values, and a field's options in the index list its choices by name
 //! (`options.choices`, and `options.choice_tones` by name for the colors).
 
 use std::collections::HashMap;

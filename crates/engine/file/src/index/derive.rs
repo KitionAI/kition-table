@@ -1,5 +1,5 @@
-//! The index as a source of derived values ([`DeriveSource`]): what the relational projection's
-//! queries answer, from the rows in memory.
+//! The index as a source of derived values ([`DeriveSource`]): the live fields, link targets and
+//! linked records' values, from the rows in memory.
 
 use super::Index;
 use crate::computed::{DeriveSource, LinkTarget};

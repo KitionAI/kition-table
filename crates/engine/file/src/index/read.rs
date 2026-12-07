@@ -1,12 +1,12 @@
 //! What a [`crate::TableFile`] reads, answered by the index (plan 2026-12-06-table-no-sqlite,
-//! stage 7): the API's tables, fields, views, records, column layouts and links, exactly as the
-//! relational projection's queries answered them.
+//! stage 7): the API's tables, fields, views, records, column layouts and links, as the relational
+//! queries answered them before (`tests/index_reads.rs`).
 //!
 //! - Order: tables, fields, views and records by their position, then their id (`ORDER BY
 //!   position ASC, id ASC`); column layouts by their position, then the field's id; links by their
 //!   id, which is their order.
 //! - Only live rows answer; one that is not is [`TableFileError::NotFound`] (`sql: no rows in result
-//!   set`), and the link reads keep the projection's messages.
+//!   set`), and the link reads keep their messages.
 //! - A record's values are its JSON text parsed whole; a read of some fields answers, for each one,
 //!   the value the record holds under its name (`null` included) and leaves out the ones it holds
 //!   none of ([`Index::record_cells`]).
@@ -217,7 +217,7 @@ impl Index {
     }
 
     /// A link field's target table and that table's primary field (a live field of it, when the
-    /// table names one), as the relational projection resolved them: a field that is not live,
+    /// table names one), as the relational queries resolved them: a field that is not live,
     /// one without a target table, and a target table that is not live are
     /// [`TableFileError::Invalid`].
     pub fn link_target_of(&self, field_id: i64) -> Result<(i64, Option<Field>)> {

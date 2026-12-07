@@ -43,10 +43,7 @@ pnpm dev                                           # http://localhost:5189/dev.h
 ## Requirements
 
 - Rust 1.95 or newer, with the `wasm32-unknown-unknown` target for the page's engine.
-- [wasm-pack](https://rustwasm.github.io/wasm-pack/) to build the engine for the editor. SQLite is
-  compiled into the engine, so the WebAssembly build needs a C compiler that targets wasm32:
-  Homebrew's LLVM on macOS (`brew install llvm`; the build script finds it), or set
-  `CC_wasm32_unknown_unknown` and `AR_wasm32_unknown_unknown`. Apple's clang cannot target wasm32.
+- [wasm-pack](https://rustwasm.github.io/wasm-pack/) to build the engine for the editor.
 - A current Node.js (22 or newer) and pnpm 10 for the editor.
 - The four fonts the engine draws text with, in a folder named by `KITION_FONTS_DIR` (see
   [Fonts](#fonts)). They are not in this repository.
@@ -54,8 +51,8 @@ pnpm dev                                           # http://localhost:5189/dev.h
 The Rust crates of the [Kition SDK](https://github.com/KitionAI/kition-sdk) and Kition Tessera are
 git dependencies pinned by commit in `Cargo.toml`; Cargo fetches them.
 
-Run Cargo from the repository: `.cargo/config.toml` sets how the bundled SQLite is compiled. SQLite
-is the engine's index of the open document, in memory only; a `.ktable` file holds no database.
+The engine's index of the open document is worked out from the file's content when it opens and
+kept in memory only; a `.ktable` file holds no database.
 
 ## Fonts
 

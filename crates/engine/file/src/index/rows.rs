@@ -1,4 +1,4 @@
-//! The rows an [`super::Index`] holds: what the relational tables held, by integer id.
+//! The rows an [`super::Index`] holds, by integer id.
 
 use kition_kdm::ObjectId;
 
@@ -70,8 +70,7 @@ pub struct RecordRow {
     /// Unix milliseconds; its `created_at` when the record has none.
     pub updated_at: i64,
     pub created_by: String,
-    /// Its stored cells by field name, then its derived values: compact JSON text, as
-    /// `values_json` held it.
+    /// Its stored cells by field name, then its derived values: compact JSON text.
     pub values: String,
 }
 

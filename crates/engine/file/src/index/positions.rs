@@ -1,4 +1,4 @@
-//! Positions of list items in their relational rows, rewriting as few rows as possible.
+//! Positions of list items in the index's rows, rewriting as few rows as possible.
 //!
 //! Legacy positions leave gaps (a delete renumbers nothing), and so do these: deletes renumber
 //! nothing, and an insert or a move rewrites only the rows whose position must change.

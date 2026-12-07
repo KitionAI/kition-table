@@ -13,9 +13,6 @@ these third-party libraries. Versions are the ones `Cargo.lock` and `web/pnpm-lo
 
 | Library | Version | License | Where |
 |---|---|---|---|
-| [SQLite](https://sqlite.org) | as bundled by libsqlite3-sys and sqlite-wasm-rs | Public domain | Engine: the open document's index, in memory |
-| [rusqlite](https://github.com/rusqlite/rusqlite) / libsqlite3-sys | 0.38.0 / 0.36.0 | MIT | Engine (native and headless) |
-| [sqlite-wasm-rs](https://github.com/Spxg/sqlite-wasm-rs) | 0.5.5 | MIT | Engine (WebAssembly) |
 | `kition-tessera-icons` ([kition-tessera](https://github.com/KitionAI/kition-tessera)) | pinned by commit | Apache-2.0; its `lucide:` icons are [Lucide](https://lucide.dev) path data, ISC (Feather-derived ones MIT, Copyright (c) 2013-present Cole Bemis); texts in [NOTICE](../NOTICE) | Engine: the picture renderer |
 | Inter, Nanum Gothic, Noto Color Emoji, Droid Sans Fallback | The upstream files `tools/scripts/fetch-fonts.sh` downloads and checks ([development.md](development.md#fonts)) | SIL OFL 1.1 (Inter, Nanum Gothic, Noto Color Emoji), Apache-2.0 (Droid Sans Fallback); OFL text in [NOTICE](../NOTICE) | The headless executable (`crates/view/fonts`, `embed` feature) and the web package (`web/public/fonts/`, copied by `web/scripts/fonts.mjs` and checked against `web/fonts.lock.json`, each file with its license) |
 | [resvg](https://github.com/linebender/resvg), usvg | 0.50.0 | Apache-2.0 OR MIT | Engine: SVG attachments drawn as thumbnails (no text, nothing loaded from outside the file) |
