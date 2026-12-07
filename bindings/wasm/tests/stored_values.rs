@@ -5,7 +5,7 @@
 //! member that is not set is left out), no member name is snake_case (the host's own `meta`
 //! aside), a field's type is a lower camelCase word, a record's `createdAt` is an ISO 8601 UTC
 //! time, an attachment is the shared asset reference `{"asset":"kition-asset:<sha256>","mime",…}`
-//! with nothing beside it but the kit's `packed` when the document's package carries the bytes,
+//! with nothing beside it (whether the session holds the bytes is never in the file),
 //! and a document link is a `kdm.Link`. The schema describes every value the table stores
 //! (`KitModel` M31), and the content holds exactly what it describes: the conformance check is
 //! clean for that document, read back from its bytes too. The commands and the API keep their
@@ -213,10 +213,10 @@ fn a_document_using_every_value_stores_them_by_the_stored_value_rules() {
     assert_eq!(
         **files,
         json!([
-            { "asset": format!("kition-asset:{held_hash}"), "mime": "image/png", "name": "held.png", "size": 17, "packed": true },
+            { "asset": format!("kition-asset:{held_hash}"), "mime": "image/png", "name": "held.png", "size": 17 },
             { "asset": format!("kition-asset:{HOSTED}"), "mime": "image/png", "name": "hosted.png", "size": 3 },
         ]),
-        "attachments are asset references; the one whose bytes the package carries says so"
+        "attachments are plain asset references, the one whose bytes the session holds too"
     );
     assert!(files.as_array().unwrap().iter().all(is_asset_ref_value));
     assert!(cells.contains(&&json!({ "kind": "link", "target": { "path": "notes/Plan.md" } })), "a document link is a kdm.Link: {cells:?}");
@@ -228,7 +228,7 @@ fn a_document_using_every_value_stores_them_by_the_stored_value_rules() {
 /// The schema describes every value a table stores (`KitModel` M31): nothing is undescribed, every
 /// type it names resolves, and the document using every value holds what the schema describes, the
 /// view's columns, a dashboard's widgets with their places, queries and settings, the editor's own
-/// options and the attachments as `Attachment`s among them. Read back from its saved bytes, it
+/// options and the attachments as `kdm.AssetRef`s among them. Read back from its saved bytes, it
 /// conforms too.
 #[test]
 fn a_document_using_every_value_conforms_to_the_schema() {

@@ -82,7 +82,9 @@ impl TableFile {
     /// Newest first; `limit <= 0` returns everything. Also returns the total. The session keeps
     /// the history of its own writes ([`crate::session::Session`]).
     pub fn list_record_history(&self, table_id: i64, record_id: i64, limit: i64, offset: i64) -> Result<(Vec<HistoryEntry>, i64)> {
-        self.session.record_history(table_id, record_id, limit, offset)
+        let (mut entries, total) = self.session.record_history(table_id, record_id, limit, offset)?;
+        self.name_held_history(&mut entries)?;
+        Ok((entries, total))
     }
 }
 

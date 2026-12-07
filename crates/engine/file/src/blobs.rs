@@ -279,6 +279,35 @@ impl TableFile {
             .optional()?)
     }
 
+    /// The hashes of the bytes the session holds: what a read names as the session's own
+    /// ([`crate::assets::held_urls`]).
+    pub(crate) fn held_hashes(&self) -> Result<std::collections::HashSet<String>> {
+        Ok(self.blob_hashes()?.into_iter().collect())
+    }
+
+    /// Names the bytes the session holds as its own in `records`' values.
+    pub(crate) fn name_held(&self, records: &mut [crate::Record]) -> Result<()> {
+        let held = self.held_hashes()?;
+        if !held.is_empty() {
+            for value in records.iter_mut().flat_map(|record| record.values.values_mut()) {
+                crate::assets::held_urls(value, &|hash| held.contains(hash));
+            }
+        }
+        Ok(())
+    }
+
+    /// Names the bytes the session holds as their own in history entries' values.
+    pub(crate) fn name_held_history(&self, entries: &mut [crate::HistoryEntry]) -> Result<()> {
+        let held = self.held_hashes()?;
+        if !held.is_empty() {
+            for entry in entries {
+                crate::assets::held_urls(&mut entry.before, &|hash| held.contains(hash));
+                crate::assets::held_urls(&mut entry.after, &|hash| held.contains(hash));
+            }
+        }
+        Ok(())
+    }
+
     /// The hashes of every blob the file holds, in order.
     pub fn blob_hashes(&self) -> Result<Vec<String>> {
         if !self.has_blob_table()? {

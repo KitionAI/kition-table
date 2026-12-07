@@ -27,9 +27,10 @@ An attachment is an asset reference (`{"asset": "kition-asset:<sha256>", "mime":
 M30) in its record's cell. Usually the host keeps the bytes, and the file holds only the
 reference. When the bytes were added where no host keeps assets (a headless run, a sample, a
 conformance fixture), the engine saves the document as a **package**: the same file with the bytes
-beside the content under `assets/<sha256>`, and the reference says so with the kit's own member
-`"packed": true`. A session opened from a package holds those bytes. Any other entry with a safe
-name is kept byte for byte and written back after these.
+beside the content under `assets/<sha256>`. The reference is the same either way: whether the
+engine holds an asset's bytes is the state of its session, not of the file, and a session opened
+from a package holds those bytes. Any other entry with a safe name is kept byte for byte and
+written back after these.
 
 A reader refuses a file, opening nothing, with one of three codes: `not-a-table` (no stored
 `mimetype` first entry naming the table's media type, or a `meta.json` that names another format),
@@ -369,16 +370,6 @@ What the host's model does for an AI field. The instruction of the action is the
 | `imageQuality` | one of `low`, `medium`, `high` |  |  | imageGeneration, imageCustomization: the quality asked for; left out, `low`. |
 | `*` | any |  |  | A member the kit does not read, stored as it was written. |
 
-### `Attachment`
-
-A file in an attachment cell: the shared asset reference, with the kit's own `packed` beside it when the document's package carries the bytes.
-
-Also has every member of [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref).
-
-| Member | Value | Unit | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| `packed` | `true` |  |  | The bytes were added where no host keeps assets (`attachment.add`), so the saved document is a package that carries them under `assets/<sha256>`, and every session opened from it holds them. Left out of a reference to an asset a host keeps. |
-
 ### `ButtonAction`
 
 What a button does, told apart by `kind`.
@@ -398,13 +389,13 @@ Value: string, or number, or boolean, or array of [`Cell`](#cell), or [`CellObje
 
 ### `CellObject`
 
-An object in a cell: an attachment (it holds `asset`), a document link (it holds `target`), or another object stored as it was written, such as an attachment named by a web address (`{"url", "name", "mimeType"}`).
+An object in a cell: an attachment, the shared asset reference (it holds `asset`; whether a session holds its bytes is the session's, never the file's), a document link (it holds `target`), or another object stored as it was written, such as an attachment named by a web address (`{"url", "name", "mimeType"}`).
 
 Value: object that is one of `asset`, `target`.
 
 Told apart by the one member it holds:
 
-- `asset`: [`Attachment`](#attachment)
+- `asset`: [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref)
 - `target`: [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink)
 - none of them: object
 

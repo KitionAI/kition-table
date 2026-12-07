@@ -397,6 +397,7 @@ impl TableFile {
             prev = next;
         }
         entries.reverse();
+        self.name_held_history(&mut entries)?;
         Ok(entries)
     }
 

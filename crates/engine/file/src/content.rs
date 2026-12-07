@@ -62,7 +62,11 @@ impl TableFile {
         for record in self.index.live_records() {
             let cells: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&record.values)?;
             for item in cells.values().filter_map(|cell| cell.as_array()).flatten() {
-                let Some(hash) = item["url"].as_str().and_then(crate::blobs::blob_hash_of_url) else { continue };
+                let Some(hash) =
+                    item["url"].as_str().and_then(|url| crate::blobs::blob_hash_of_url(url).or_else(|| crate::assets::asset_hash_of_url(url)))
+                else {
+                    continue;
+                };
                 let Some((known, _)) = assets.iter().find(|(known, _)| known == hash) else { continue };
                 metadata.entry(known.as_str()).or_insert_with(|| {
                     (item["name"].as_str().unwrap_or_default().to_owned(), item["mimeType"].as_str().unwrap_or_default().to_owned())

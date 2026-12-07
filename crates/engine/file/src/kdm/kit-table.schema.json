@@ -282,22 +282,11 @@
       ]
     },
     "CellObject": {
-      "description": "An object in a cell: an attachment (it holds `asset`), a document link (it holds `target`), or another object stored as it was written, such as an attachment named by a web address (`{\"url\", \"name\", \"mimeType\"}`).",
+      "description": "An object in a cell: an attachment, the shared asset reference (it holds `asset`; whether a session holds its bytes is the session's, never the file's), a document link (it holds `target`), or another object stored as it was written, such as an attachment named by a web address (`{\"url\", \"name\", \"mimeType\"}`).",
       "variants": {
-        "asset": { "type": "Attachment" },
+        "asset": { "type": "kdm.AssetRef" },
         "target": { "type": "kdm.Link" },
         "*": { "kind": "object" }
-      }
-    },
-    "Attachment": {
-      "description": "A file in an attachment cell: the shared asset reference, with the kit's own `packed` beside it when the document's package carries the bytes.",
-      "type": "kdm.AssetRef",
-      "members": {
-        "packed": {
-          "const": true,
-          "optional": true,
-          "description": "The bytes were added where no host keeps assets (`attachment.add`), so the saved document is a package that carries them under `assets/<sha256>`, and every session opened from it holds them. Left out of a reference to an asset a host keeps."
-        }
       }
     },
     "DashboardConfig": {

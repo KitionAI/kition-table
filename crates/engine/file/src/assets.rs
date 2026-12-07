@@ -11,22 +11,17 @@
 //! (`KitModel` M30: `{"asset": "kition-asset:<sha256>", "mime", "name"?, "size"?}`), whatever
 //! keeps its bytes; the attachment values of commands, the API and the editor
 //! (`{url, name, mimeType, sizeBytes, sha256}`) are made from it when it is read
-//! ([`attachment_to_stored`], [`attachment_from_stored`]). A reference to bytes the session holds
-//! ([`crate::blobs`], `url` `kition-blob:<sha256>`), which a saved package carries under
-//! `assets/<sha256>`, also has the kit's own member `packed: true`.
+//! ([`attachment_to_stored`], [`attachment_from_stored`]). The document says nothing about where
+//! the bytes are: whether the engine holds them is the session's state, decided when a value is
+//! read. An attachment value names the host's asset (`kition-asset:<sha256>`) unless the session
+//! holds the bytes ([`crate::blobs`]: added by `attachment.add` without a host, received with a
+//! co-editor's changes, or carried by the package it was opened from under `assets/<sha256>`); then
+//! it names them as the session's (`kition-blob:<sha256>`, [`held_urls`]).
 
 use kition_kdm::asset::{AssetRef, asset_hash_of, is_asset_ref_value};
 use serde_json::{Map, Value, json};
 
 use crate::blobs::{blob_hash_of_url, blob_url, is_blob_hash};
-
-/// The kit's own member of an asset reference (`KitModel` M30) whose bytes travel in the
-/// document's package (`assets/<sha256>`, [`crate::container`]): they were added where no host
-/// keeps assets (`attachment.add`, `url` `kition-blob:<sha256>`), so an engine saves the document
-/// as a package carrying them (plan D4) and every session opened from it holds them. It says
-/// where the document's own copy of the bytes is, as an attachment value's `url` did; it is left
-/// out of a reference to an asset a host keeps.
-pub const PACKED: &str = "packed";
 
 /// The MIME type of an attachment whose value gives none.
 const UNKNOWN_MIME: &str = "application/octet-stream";
@@ -61,11 +56,7 @@ pub fn asset_attachment_value(hash: &str, name: &str, mime: &str, size: u64) -> 
 pub fn attachment_to_stored(item: &Value) -> Option<Value> {
     let map = item.as_object()?;
     let url = map.get("url")?.as_str()?;
-    let (hash, packed) = match (blob_hash_of_url(url), asset_hash_of_url(url)) {
-        (Some(hash), _) => (hash, true),
-        (None, Some(hash)) => (hash, false),
-        (None, None) => return None,
-    };
+    let hash = blob_hash_of_url(url).or_else(|| asset_hash_of_url(url))?;
     let mime = ["mimeType", "mime_type"]
         .iter()
         .find_map(|key| map.get(*key).and_then(Value::as_str))
@@ -79,26 +70,20 @@ pub fn attachment_to_stored(item: &Value) -> Option<Value> {
     if let Some(size) = ["sizeBytes", "size"].iter().find_map(|key| map.get(*key).and_then(Value::as_u64)) {
         reference = reference.with_size(size);
     }
-    let mut value = serde_json::to_value(reference).ok()?;
-    if packed && let Value::Object(members) = &mut value {
-        members.insert(PACKED.to_owned(), Value::Bool(true));
-    }
-    Some(value)
+    serde_json::to_value(reference).ok()
 }
 
 /// The attachment value of a stored asset reference: `{url, name?, mimeType, sizeBytes?,
-/// sha256}`, `url` naming the bytes the session holds (`kition-blob:`) for a packed reference
-/// and the host's asset (`kition-asset:`) otherwise. `None` for a value that is no asset
-/// reference.
+/// sha256}`, `url` naming the host's asset (`kition-asset:`); a read names the bytes the session
+/// holds as its own ([`held_urls`]). `None` for a value that is no asset reference.
 pub fn attachment_from_stored(value: &Value) -> Option<Value> {
     if !is_asset_ref_value(value) {
         return None;
     }
     let map = value.as_object()?;
     let hash = map.get("asset").and_then(Value::as_str).and_then(asset_hash_of)?;
-    let packed = map.get(PACKED) == Some(&Value::Bool(true));
     let mut out = Map::new();
-    out.insert("url".into(), json!(if packed { blob_url(hash) } else { asset_url(hash) }));
+    out.insert("url".into(), json!(asset_url(hash)));
     if let Some(name) = map.get("name") {
         out.insert("name".into(), name.clone());
     }
@@ -108,6 +93,26 @@ pub fn attachment_from_stored(value: &Value) -> Option<Value> {
     }
     out.insert("sha256".into(), json!(hash));
     Some(Value::Object(out))
+}
+
+/// Names the bytes the session holds as its own: every attachment value in `value` (at any
+/// depth: a cell, a list, a lookup of attachments) whose `url` names the asset of a hash `held`
+/// takes gets `kition-blob:<sha256>` instead. Answers whether it changed anything.
+pub fn held_urls(value: &mut Value, held: &dyn Fn(&str) -> bool) -> bool {
+    match value {
+        Value::Array(items) => items.iter_mut().fold(false, |changed, item| held_urls(item, held) | changed),
+        Value::Object(map) => {
+            let mut changed = false;
+            if let Some(Value::String(url)) = map.get_mut("url")
+                && let Some(hash) = asset_hash_of_url(url).filter(|hash| held(hash)).map(str::to_owned)
+            {
+                *url = blob_url(&hash);
+                changed = true;
+            }
+            map.values_mut().fold(changed, |changed, item| held_urls(item, held) | changed)
+        }
+        _ => false,
+    }
 }
 
 #[cfg(test)]
@@ -123,8 +128,17 @@ mod tests {
         assert_eq!(attachment_from_stored(&stored), Some(hosted));
         let held = json!({ "url": blob_url(&hash), "name": "dog.png", "mimeType": "image/png", "sizeBytes": 4, "sha256": hash });
         let stored = attachment_to_stored(&held).unwrap();
-        assert_eq!(stored, json!({ "asset": format!("kition-asset:{hash}"), "mime": "image/png", "name": "dog.png", "size": 4, "packed": true }));
-        assert_eq!(attachment_from_stored(&stored), Some(held));
+        assert_eq!(stored, json!({ "asset": format!("kition-asset:{hash}"), "mime": "image/png", "name": "dog.png", "size": 4 }));
+        // Where the bytes are is the session's: the reference reads as the host's asset, and as
+        // the session's bytes when it holds them.
+        let mut read = attachment_from_stored(&stored).unwrap();
+        assert_eq!(read, json!({ "url": asset_url(&hash), "name": "dog.png", "mimeType": "image/png", "sizeBytes": 4, "sha256": hash }));
+        assert!(!held_urls(&mut read, &|_| false));
+        let mut cell = json!([read.clone(), { "url": "https://example.com/a.png" }, { "nested": [read.clone()] }]);
+        assert!(held_urls(&mut cell, &|known| known == hash));
+        assert_eq!(cell, json!([held.clone(), { "url": "https://example.com/a.png" }, { "nested": [held.clone()] }]));
+        assert!(held_urls(&mut read, &|known| known == hash));
+        assert_eq!(read, held);
         // A value that names no bytes by hash is no reference.
         assert_eq!(attachment_to_stored(&json!({ "url": "https://example.com/a.png", "name": "a.png" })), None);
         assert_eq!(attachment_from_stored(&json!({ "url": "https://example.com/a.png" })), None);

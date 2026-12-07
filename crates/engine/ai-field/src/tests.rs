@@ -163,10 +163,16 @@ fn prepare_names_assets_the_host_keeps_by_hash() {
     let local = fx.record(json!({ fx.photo.name.clone(): [{ "url": "/uploads/a.png", "mimeType": "image/png" }] }));
     let refused = prepare(&fx.file, &json!({ "tableId": fx.table, "fieldId": poster.id, "recordId": local.id }));
     assert_eq!(refused, Err(ApiError::BadRequest("Unsupported attachment URL: /uploads/a.png".into())));
+    // Bytes named as the session's are stored as the plain asset reference: where the bytes are
+    // is the session's state, so while the session does not hold them the value reads as the
+    // host's asset, which the request names by hash.
     let blob = format!("kition-blob:{hash}");
     let held = fx.record(json!({ fx.photo.name.clone(): [{ "url": blob, "mimeType": "image/png" }] }));
-    let refused = prepare(&fx.file, &json!({ "tableId": fx.table, "fieldId": poster.id, "recordId": held.id }));
-    assert_eq!(refused, Err(ApiError::BadRequest(format!("Unsupported attachment URL: {blob}"))));
+    let named = prepare(&fx.file, &json!({ "tableId": fx.table, "fieldId": poster.id, "recordId": held.id })).unwrap();
+    let parts = named["requests"][0]["messages"][0]["parts"].as_array().unwrap();
+    assert_eq!(parts.len(), 2);
+    assert!(parts[0]["text"].as_str().unwrap().contains("Primary request: Make it a poster"));
+    assert_eq!(parts[1], json!({ "type": "image", "hash": hash, "mime": "image/png" }));
     let large = asset_attachment_value(&hash, "large.png", "image/png", MAX_IMAGE_BYTES + 1);
     let large = fx.record(json!({ fx.photo.name.clone(): [large] }));
     let refused = prepare(&fx.file, &json!({ "tableId": fx.table, "fieldId": poster.id, "recordId": large.id }));
@@ -174,6 +180,11 @@ fn prepare_names_assets_the_host_keeps_by_hash() {
     let none = fx.record(json!({}));
     let refused = prepare(&fx.file, &json!({ "tableId": fx.table, "fieldId": poster.id, "recordId": none.id }));
     assert_eq!(refused, Err(ApiError::BadRequest("Source field contains no usable images".into())));
+    // Once the session holds the bytes, the value reads as the session's (`kition-blob:`), which
+    // cannot be named to the host: refused.
+    fx.file.put_blob(PNG, "image/png", "held.png").unwrap();
+    let refused = prepare(&fx.file, &json!({ "tableId": fx.table, "fieldId": poster.id, "recordId": held.id }));
+    assert_eq!(refused, Err(ApiError::BadRequest(format!("Unsupported attachment URL: {blob}"))));
 }
 
 /// [`apply`] as the AI field origin, as the binding runs it.

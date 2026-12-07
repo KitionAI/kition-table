@@ -435,7 +435,9 @@ impl TableFile {
     }
 
     fn record_values(&self, table_id: i64, names: &[String], keep: Option<&mut dyn FnMut(&str) -> bool>) -> Result<Vec<Record>> {
-        Ok(self.index.read_record_cells(table_id, names, keep).into_iter().map(|(record, _)| record).collect())
+        let mut records: Vec<Record> = self.index.read_record_cells(table_id, names, keep).into_iter().map(|(record, _)| record).collect();
+        self.name_held(&mut records)?;
+        Ok(records)
     }
 
     /// [`TableFile::list_record_values`] (of the records `keep` takes, when given), each with its
@@ -448,13 +450,25 @@ impl TableFile {
         names: &[String],
         keep: Option<&mut dyn FnMut(&str) -> bool>,
     ) -> Result<Vec<(Record, Vec<crate::index::Cell>)>> {
-        Ok(self.index.read_record_cells(table_id, names, keep))
+        let mut read = self.index.read_record_cells(table_id, names, keep);
+        let held = self.held_hashes()?;
+        if !held.is_empty() {
+            for (record, cells) in &mut read {
+                let values = record.values.values_mut().chain(cells.iter_mut().filter_map(|cell| cell.value.as_mut()));
+                for value in values {
+                    crate::assets::held_urls(value, &|hash| held.contains(hash));
+                }
+            }
+        }
+        Ok(read)
     }
 
     /// The live records of a table among `row_keys`, whole, in order; a key of no live record of
     /// the table (deleted, or never there) is left out.
     pub fn records_by_row_keys(&self, table_id: i64, row_keys: &[String]) -> Result<Vec<Record>> {
-        Ok(self.index.read_records_by_row_keys(table_id, row_keys))
+        let mut records = self.index.read_records_by_row_keys(table_id, row_keys);
+        self.name_held(&mut records)?;
+        Ok(records)
     }
 
     pub fn count_records(&self, table_id: i64) -> Result<i64> {
@@ -464,11 +478,15 @@ impl TableFile {
     /// With `limit > 0`, returns up to `limit` records whose position is
     /// greater than `offset` (keyset pagination on position).
     pub fn list_records_page(&self, table_id: i64, limit: i64, offset: i64) -> Result<Vec<Record>> {
-        Ok(self.index.read_records_page(table_id, limit, offset))
+        let mut records = self.index.read_records_page(table_id, limit, offset);
+        self.name_held(&mut records)?;
+        Ok(records)
     }
 
     pub fn get_record(&self, table_id: i64, record_id: i64) -> Result<Record> {
-        self.index.read_record(table_id, record_id)
+        let mut record = self.index.read_record(table_id, record_id)?;
+        self.name_held(std::slice::from_mut(&mut record))?;
+        Ok(record)
     }
 
     pub fn create_record(&mut self, table_id: i64, values: &Map<String, Value>) -> Result<Record> {
