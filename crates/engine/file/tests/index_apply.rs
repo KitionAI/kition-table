@@ -747,7 +747,10 @@ fn run_random(seed: u64, steps: usize, ops: usize) {
                 let peer_tables: Vec<i64> = peer.index().tables().map(|row| row.id).collect();
                 let peer_table = nth(&peer_tables, rng.below(peer_tables.len()));
                 let peer_records: Vec<String> = peer.index().records(peer_table).map(|row| row.key.to_string()).collect();
-                let edit = match rng.below(if ops > 20 { 5 } else { 3 }) {
+                // The peer's own write is checked like any other, so the next import at the peer
+                // is checked with the change it reported alone.
+                let choice = rng.below(if ops > 20 { 5 } else { 3 });
+                let edit = attempt(&mut peer, &format!("{context}, the peer's edit"), |peer| match choice {
                     0 => peer.create_field(peer_table, &field(&format!("P{step}"), "text")).map(|_| ()),
                     1 => peer.update_table(peer_table, &TablePatch { title: Some(format!("P{step}")), ..TablePatch::default() }).map(|_| ()),
                     2 => peer.create_view(peer_table, &ViewSpec { title: format!("P{step}"), ..ViewSpec::default() }).map(|_| ()),
@@ -760,8 +763,8 @@ fn run_random(seed: u64, steps: usize, ops: usize) {
                         let records = vec![object(json!({ name: format!("p{step}") }))];
                         peer.transact(&[TableOp::RecordsCreate { table_id: peer_table, at: None, records }]).map(|_| ())
                     }
-                };
-                if edit.is_ok() {
+                });
+                if edit.is_some() {
                     import(&mut file, &peer, &format!("{context}, from the peer"));
                 }
             }
