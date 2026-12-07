@@ -82,7 +82,8 @@ fn view_lines(index: &Index) -> BTreeMap<i64, Vec<String>> {
 }
 
 /// The change of a write from `before` to `after` names every table whose row differs, every
-/// table whose fields differ (`schema`), every view whose row, configuration or columns differ,
+/// table whose fields differ (`schema`), every view whose row, configuration or columns differ
+/// (but the views of a table deleted or brought back, which its table's report covers),
 /// every record whose row differs but for its position (`records_upserted`), every record that
 /// went (`records_deleted`), and every table where the records live on both sides changed their
 /// order or positions (`records_reordered`).
@@ -117,7 +118,12 @@ pub fn change_names_what_changed(before: &Index, after: &Index, change: &TableCh
     }
     let (old_views, new_views) = (view_lines(before), view_lines(after));
     for view in old_views.keys().chain(new_views.keys()).collect::<BTreeSet<_>>() {
-        if old_views.get(view) != new_views.get(view) {
+        // The views of a table deleted or brought back go and come with it: the change names the
+        // table (as the relational projection reported it, stage 7).
+        let table = before.view(*view).or_else(|| after.view(*view)).map(|row| row.table);
+        let with_its_table =
+            table.is_some_and(|table| change.tables.contains(&table) && (before.table(table).is_none() || after.table(table).is_none()));
+        if old_views.get(view) != new_views.get(view) && !with_its_table {
             assert!(change.views.contains(view), "{context}: view {view} changed and is not reported: {change:?}");
         }
     }

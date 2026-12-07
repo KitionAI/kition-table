@@ -715,12 +715,13 @@ fn run_random(seed: u64, steps: usize, ops: usize) {
             }
             12 if !views.is_empty() && !fields.is_empty() => {
                 let (id, _, _) = nth(&fields, rng.below(fields.len()));
-                let patch = ViewFieldPatch {
-                    width: Some(100 + i64::try_from(step).unwrap_or_default()),
-                    visible: Some(rng.below(2) == 0),
-                    ..ViewFieldPatch::default()
-                };
-                attempt(&mut file, &context, |file| file.upsert_view_field(nth(&views, rng.below(views.len())), id, &patch).map(|_| ()));
+                // A width and a visibility are two writes (the width is no undo step): each is
+                // checked with the change it reported. The random draws keep their order.
+                let width = ViewFieldPatch { width: Some(100 + i64::try_from(step).unwrap_or_default()), ..ViewFieldPatch::default() };
+                let visible = ViewFieldPatch { visible: Some(rng.below(2) == 0), ..ViewFieldPatch::default() };
+                let view = nth(&views, rng.below(views.len()));
+                attempt(&mut file, &context, |file| file.upsert_view_field(view, id, &width).map(|_| ()));
+                attempt(&mut file, &context, |file| file.upsert_view_field(view, id, &visible).map(|_| ()));
             }
             13 if views.len() > 1 => {
                 attempt(&mut file, &context, |file| file.delete_view(table, nth(&views, rng.below(views.len()))));
