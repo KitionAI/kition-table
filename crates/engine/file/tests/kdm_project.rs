@@ -216,6 +216,7 @@ fn rebuild_both(file: &Projected, replica: &Replica, now: i64) {
 /// (its index's and its session's).
 trait Reads {
     fn list_tables(&self) -> kition_table_file::Result<Vec<Table>>;
+    fn list_fields(&self, table_id: i64) -> kition_table_file::Result<Vec<Field>>;
     fn list_records(&self, table_id: i64) -> kition_table_file::Result<Vec<Record>>;
     fn count_records(&self, table_id: i64) -> kition_table_file::Result<i64>;
     fn list_record_links(&self, table_id: i64, record_id: i64, field_id: i64) -> kition_table_file::Result<Vec<LinkRef>>;
@@ -228,6 +229,10 @@ trait Reads {
 impl Reads for TableFile {
     fn list_tables(&self) -> kition_table_file::Result<Vec<Table>> {
         TableFile::list_tables(self)
+    }
+
+    fn list_fields(&self, table_id: i64) -> kition_table_file::Result<Vec<Field>> {
+        TableFile::list_fields(self, table_id)
     }
 
     fn list_records(&self, table_id: i64) -> kition_table_file::Result<Vec<Record>> {
@@ -262,6 +267,10 @@ impl Reads for TableFile {
 impl Reads for Projected {
     fn list_tables(&self) -> kition_table_file::Result<Vec<Table>> {
         Ok(self.index.borrow().read_tables())
+    }
+
+    fn list_fields(&self, table_id: i64) -> kition_table_file::Result<Vec<Field>> {
+        Ok(self.index.borrow().read_fields(table_id))
     }
 
     fn list_records(&self, table_id: i64) -> kition_table_file::Result<Vec<Record>> {
