@@ -36,8 +36,6 @@ a kition-sdk checkout next to this repository (or the one `KITION_SDK` names), r
 `KITION_LINK=1 pnpm install` in `web/`; it links that checkout's packages and rewrites
 `web/pnpm-lock.yaml`, which must not be committed.
 
-SQLite needs a C compiler that targets wasm32: Homebrew's LLVM (`brew install llvm`), or `CC_wasm32_unknown_unknown` and `AR_wasm32_unknown_unknown`.
-
 Before you open a pull request, run the check; it must exit 0:
 
 ```sh
