@@ -39,7 +39,7 @@ fn representative_commands_on_every_conformance_file_reopen_as_told() {
         for (command, params) in [
             ("table.set", json!({"tableId":table.id,"title":"Saved title"})),
             ("field.set", json!({"tableId":table.id,"fieldId":field,"title":"Saved field"})),
-            ("tableView.setConfig", json!({"tableId":table.id,"viewId":view,"row_height":"tall"})),
+            ("tableView.setConfig", json!({"tableId":table.id,"viewId":view,"rowHeight":"tall"})),
             ("tableView.setField", json!({"tableId":table.id,"viewId":view,"fieldId":field,"width":5000,"visible":false})),
             ("field.add", json!({"tableId":table.id,"title":"Saved addition","order":2})),
         ] {

@@ -19,18 +19,18 @@ const PEOPLE: &str = "Name,Score,Joined\nAda,10,2024-01-02\nGrace,7.5,2024-02-03
 #[test]
 fn preview_answers_the_contracts_preview_response() {
     let answer = preview(&json!({ "fileName": "people.csv", "content": b64(PEOPLE) })).unwrap();
-    assert_eq!(answer["import_token"], import_token(PEOPLE.as_bytes()));
-    assert!(answer["import_token"].as_str().unwrap().starts_with("sha256:"));
-    assert!(answer.get("expires_at").is_none(), "the kit's previews do not expire");
-    assert_eq!(answer["source"], json!({ "kind": "upload", "upload_name": "people.csv" }));
+    assert_eq!(answer["importToken"], import_token(PEOPLE.as_bytes()));
+    assert!(answer["importToken"].as_str().unwrap().starts_with("sha256:"));
+    assert!(answer.get("expiresAt").is_none(), "the kit's previews do not expire");
+    assert_eq!(answer["source"], json!({ "kind": "upload", "uploadName": "people.csv" }));
     assert_eq!(answer["filename"], "people.csv");
     assert_eq!(answer["format"], "csv");
     assert_eq!(answer["encoding"], "utf-8");
     assert_eq!(answer["delimiter"], ",");
-    assert_eq!((answer["row_count"].as_i64(), answer["field_count"].as_i64()), (Some(2), Some(3)));
+    assert_eq!((answer["rowCount"].as_i64(), answer["fieldCount"].as_i64()), (Some(2), Some(3)));
     let types: Vec<&str> = answer["fields"].as_array().unwrap().iter().map(|field| field["type"].as_str().unwrap()).collect();
     assert_eq!(types, ["text", "number", "date"]);
-    assert_eq!(answer["sample_rows"][1], json!(["Grace", 7.5, "2024-02-03"]));
+    assert_eq!(answer["sampleRows"][1], json!(["Grace", 7.5, "2024-02-03"]));
     assert_eq!(answer["warnings"], json!([]));
     assert_eq!(answer["sheets"], json!([]));
 }
@@ -38,15 +38,15 @@ fn preview_answers_the_contracts_preview_response() {
 #[test]
 fn preview_reads_a_workspace_source_and_refuses_bad_ones() {
     let answer = preview(&json!({
-        "source": { "kind": "workspace", "workspace_path": "./data\\people.tsv" },
+        "source": { "kind": "workspace", "workspacePath": "./data\\people.tsv" },
         "content": b64("a\tb\n1\t2\n"),
     }))
     .unwrap();
-    assert_eq!(answer["source"], json!({ "kind": "workspace", "workspace_path": "data/people.tsv" }));
+    assert_eq!(answer["source"], json!({ "kind": "workspace", "workspacePath": "data/people.tsv" }));
     assert_eq!(answer["filename"], "people.tsv");
     assert_eq!(answer["format"], "tsv");
     let refuse = |params: Value| preview(&params).unwrap_err().to_string();
-    assert_eq!(refuse(json!({ "source": { "kind": "workspace", "workspace_path": "../x.csv" }, "content": "" })), "Import source path is invalid");
+    assert_eq!(refuse(json!({ "source": { "kind": "workspace", "workspacePath": "../x.csv" }, "content": "" })), "Import source path is invalid");
     assert_eq!(refuse(json!({ "content": b64(PEOPLE) })), "Import file is required");
     assert_eq!(refuse(json!({ "fileName": "a.csv", "content": "not base64!" })), "Import file content must be base64");
     assert_eq!(refuse(json!({ "fileName": "a.txt", "content": b64(PEOPLE) })), "Only CSV, TSV, and XLSX files can be imported");
@@ -64,23 +64,23 @@ fn run_as_import(file: &mut TableFile, document_id: i64, path: &str, params: &Va
 }
 
 fn run_params(target: Value, write_mode: &str, schema_mode: &str, content: &str) -> Value {
-    json!({ "target": target, "write_mode": write_mode, "schema_mode": schema_mode, "fileName": "people.csv", "content": b64(content) })
+    json!({ "target": target, "writeMode": write_mode, "schemaMode": schema_mode, "fileName": "people.csv", "content": b64(content) })
 }
 
 #[test]
 fn run_into_a_new_table_creates_its_fields_and_records_as_the_import_origin() {
     let mut file = new_file();
-    let params = run_params(json!({ "kind": "new_table", "document_id": 1, "table_title": "People" }), "append", "auto", PEOPLE);
+    let params = run_params(json!({ "kind": "newTable", "documentId": 1, "tableTitle": "People" }), "append", "auto", PEOPLE);
     let result = run_as_import(&mut file, 1, "People.ktable", &params).unwrap();
     assert_eq!(
         result,
         json!({
-            "document_id": 1, "table_id": result["table_id"], "path": "People.ktable",
-            "rows_total": 2, "rows_created": 2, "rows_updated": 0, "rows_skipped": 0,
-            "fields_created": 3, "fields_updated": 0, "warnings": [],
+            "documentId": 1, "tableId": result["tableId"], "path": "People.ktable",
+            "rowsTotal": 2, "rowsCreated": 2, "rowsUpdated": 0, "rowsSkipped": 0,
+            "fieldsCreated": 3, "fieldsUpdated": 0, "warnings": [],
         })
     );
-    let table = file.get_table(result["table_id"].as_i64().unwrap()).unwrap();
+    let table = file.get_table(result["tableId"].as_i64().unwrap()).unwrap();
     assert_eq!(table.title, "People");
     let shape: Vec<(&str, &str, bool)> = table.fields.iter().map(|f| (f.title.as_str(), f.field_type.as_str(), f.is_primary)).collect();
     assert_eq!(shape, [("Name", "text", true), ("Score", "number", false), ("Joined", "date", false)]);
@@ -92,10 +92,10 @@ fn run_into_a_new_table_creates_its_fields_and_records_as_the_import_origin() {
     assert!(!file.can_undo());
     let (history, _) = file.list_record_history(table.id, records[0].id, 0, 0).unwrap();
     assert!(history.iter().all(|entry| entry.actor == IMPORT_PRINCIPAL), "{history:?}");
-    // A `new_document` target is a new table in the open document.
-    let params = run_params(json!({ "kind": "new_document", "path": "Other.ktable", "table_title": "Copy" }), "append", "auto", PEOPLE);
+    // A `newDocument` target is a new table in the open document.
+    let params = run_params(json!({ "kind": "newDocument", "path": "Other.ktable", "tableTitle": "Copy" }), "append", "auto", PEOPLE);
     let copy = run_as_import(&mut file, 1, "People.ktable", &params).unwrap();
-    assert_eq!(file.get_table(copy["table_id"].as_i64().unwrap()).unwrap().title, "Copy");
+    assert_eq!(file.get_table(copy["tableId"].as_i64().unwrap()).unwrap().title, "Copy");
     assert_eq!(file.list_tables().unwrap().len(), 2);
 }
 
@@ -104,9 +104,9 @@ fn run_into_a_starter_table_replaces_its_default_schema() {
     let mut file = new_file();
     let table = file.create_table(&seed_to_spec(&default_table_seed("Table"))).unwrap();
     file.create_record(table.id, json!({ table.fields[0].name.clone(): "Old" }).as_object().unwrap()).unwrap();
-    let params = run_params(json!({ "kind": "existing_table", "table_id": table.id }), "append", "auto", "Title,Points\nA,1\nB,2\n");
+    let params = run_params(json!({ "kind": "existingTable", "tableId": table.id }), "append", "auto", "Title,Points\nA,1\nB,2\n");
     let result = run_as_import(&mut file, 1, "", &params).unwrap();
-    assert_eq!((result["fields_updated"].as_i64(), result["fields_created"].as_i64()), (Some(2), Some(0)));
+    assert_eq!((result["fieldsUpdated"].as_i64(), result["fieldsCreated"].as_i64()), (Some(2), Some(0)));
     assert!(result.get("path").is_none());
     let after = file.get_table(table.id).unwrap();
     let shape: Vec<(&str, &str)> = after.fields.iter().map(|f| (f.title.as_str(), f.field_type.as_str())).collect();
@@ -121,9 +121,9 @@ fn run_into_a_blank_starter_table_replaces_its_empty_records() {
     // A blank table a person starts, with its empty records ready to type into.
     let table = add_table(&mut file, &blank_table_seed("Table")).unwrap();
     assert_eq!(file.list_records(table.id).unwrap().len(), BLANK_TABLE_RECORDS);
-    let params = run_params(json!({ "kind": "existing_table", "table_id": table.id }), "append", "auto", "Title,Points\nA,1\nB,2\n");
+    let params = run_params(json!({ "kind": "existingTable", "tableId": table.id }), "append", "auto", "Title,Points\nA,1\nB,2\n");
     let result = run_as_import(&mut file, 1, "", &params).unwrap();
-    assert_eq!(result["rows_created"].as_i64(), Some(2));
+    assert_eq!(result["rowsCreated"].as_i64(), Some(2));
     // The imported rows, not the empty records followed by them.
     let rows = file.list_records(table.id).unwrap();
     let title = &file.get_table(table.id).unwrap().fields[0].name;
@@ -151,15 +151,15 @@ fn run_upserts_by_key_and_adds_missing_fields() {
     let mut file = new_file();
     let (table_id, name, score) = scores_table(&mut file);
     let mut params = run_params(
-        json!({ "kind": "existing_table", "table_id": table_id }),
+        json!({ "kind": "existingTable", "tableId": table_id }),
         "upsert",
         "preserve",
         "Name,Score,Team\nAda,9,Red\nLin,4,Blue\n,3,Gray\n",
     );
-    params["unique_by"] = json!(["name"]);
+    params["uniqueBy"] = json!(["name"]);
     let result = run_as_import(&mut file, 1, "", &params).unwrap();
     assert_eq!(
-        (result["rows_created"].as_i64(), result["rows_updated"].as_i64(), result["rows_skipped"].as_i64(), result["fields_created"].as_i64()),
+        (result["rowsCreated"].as_i64(), result["rowsUpdated"].as_i64(), result["rowsSkipped"].as_i64(), result["fieldsCreated"].as_i64()),
         (Some(1), Some(1), Some(1), Some(1))
     );
     let records = file.list_records(table_id).unwrap();
@@ -177,9 +177,9 @@ fn run_replace_writes_large_sources_in_batches() {
     for index in 0..(write::IMPORT_BATCH * 2 + 7) {
         content.push_str(&format!("Item {index},{index}\n"));
     }
-    let params = run_params(json!({ "kind": "existing_table", "table_id": table_id }), "replace", "preserve", &content);
+    let params = run_params(json!({ "kind": "existingTable", "tableId": table_id }), "replace", "preserve", &content);
     let result = run_as_import(&mut file, 1, "", &params).unwrap();
-    assert_eq!(result["rows_created"].as_u64(), Some(write::IMPORT_BATCH as u64 * 2 + 7));
+    assert_eq!(result["rowsCreated"].as_u64(), Some(write::IMPORT_BATCH as u64 * 2 + 7));
     assert_eq!(file.count_records(table_id).unwrap(), write::IMPORT_BATCH as i64 * 2 + 7);
 }
 
@@ -187,16 +187,16 @@ fn run_replace_writes_large_sources_in_batches() {
 fn run_refuses_bad_requests() {
     let mut file = new_file();
     let (table_id, _, _) = scores_table(&mut file);
-    let target = json!({ "kind": "existing_table", "table_id": table_id });
+    let target = json!({ "kind": "existingTable", "tableId": table_id });
     let mut refuse = |params: Value| run_as_import(&mut file, 1, "", &params).unwrap_err().to_string();
-    assert_eq!(refuse(run_params(target.clone(), "merge", "auto", PEOPLE)), "write_mode must be append, replace, or upsert");
-    assert_eq!(refuse(run_params(target.clone(), "append", "keep", PEOPLE)), "schema_mode must be auto, preserve, or replace");
-    assert_eq!(refuse(run_params(target.clone(), "upsert", "auto", PEOPLE)), "upsert requires unique_by fields");
-    assert_eq!(refuse(run_params(json!({ "kind": "new_table" }), "append", "auto", PEOPLE)), "new_table target requires table_title");
+    assert_eq!(refuse(run_params(target.clone(), "merge", "auto", PEOPLE)), "writeMode must be append, replace, or upsert");
+    assert_eq!(refuse(run_params(target.clone(), "append", "keep", PEOPLE)), "schemaMode must be auto, preserve, or replace");
+    assert_eq!(refuse(run_params(target.clone(), "upsert", "auto", PEOPLE)), "upsert requires uniqueBy fields");
+    assert_eq!(refuse(run_params(json!({ "kind": "newTable" }), "append", "auto", PEOPLE)), "newTable target requires tableTitle");
     assert_eq!(refuse(run_params(json!({ "kind": "elsewhere" }), "append", "auto", PEOPLE)), "unsupported import target");
-    assert_eq!(refuse(run_params(json!({ "kind": "existing_table", "table_id": 99 }), "append", "auto", PEOPLE)), "Table does not exist");
+    assert_eq!(refuse(run_params(json!({ "kind": "existingTable", "tableId": 99 }), "append", "auto", PEOPLE)), "Table does not exist");
     let mut stale = run_params(target, "append", "auto", PEOPLE);
-    stale["import_token"] = json!(import_token(b"another file"));
+    stale["importToken"] = json!(import_token(b"another file"));
     assert_eq!(refuse(stale), "Import preview token is invalid or expired");
 }
 
@@ -204,12 +204,12 @@ fn run_refuses_bad_requests() {
 fn field_overrides_retitle_and_retype_but_never_into_computed_types() {
     let fields = parse::parse("a.csv", ImportSource::default(), "", PEOPLE.as_bytes()).unwrap().fields;
     let overrides = vec![
-        FieldOverride { index: 0, title: " Person ".into(), field_type: "long_text".into(), options: None },
+        FieldOverride { index: 0, title: " Person ".into(), field_type: "longText".into(), options: None },
         FieldOverride { index: 1, title: String::new(), field_type: "formula".into(), options: None },
         FieldOverride { index: 7, title: "Nobody".into(), field_type: "text".into(), options: None },
     ];
     let out = write::apply_overrides(&fields, &overrides);
-    assert_eq!((out[0].title.as_str(), out[0].field_type.as_str()), ("Person", "long_text"));
+    assert_eq!((out[0].title.as_str(), out[0].field_type.as_str()), ("Person", "longText"));
     assert_eq!((out[1].title.as_str(), out[1].field_type.as_str()), ("Score", "number"));
 }
 
@@ -227,10 +227,10 @@ fn preview_reads_every_workbook_format() {
         let content = base64::engine::general_purpose::STANDARD.encode(bytes);
         let answer = preview(&json!({ "fileName": name, "content": content })).unwrap_or_else(|error| panic!("{name}: {error}"));
         assert_eq!(answer["format"], name.rsplit_once('.').unwrap().1, "{name}");
-        assert_eq!((answer["row_count"].as_i64(), answer["field_count"].as_i64()), (Some(2), Some(3)), "{name}");
+        assert_eq!((answer["rowCount"].as_i64(), answer["fieldCount"].as_i64()), (Some(2), Some(3)), "{name}");
         let types: Vec<&str> = answer["fields"].as_array().unwrap().iter().map(|field| field["type"].as_str().unwrap()).collect();
         assert_eq!(types, ["text", "number", "date"], "{name}");
-        assert_eq!(answer["sample_rows"][0], json!(["Alpha", 12.5, "2026-01-15"]), "{name}");
+        assert_eq!(answer["sampleRows"][0], json!(["Alpha", 12.5, "2026-01-15"]), "{name}");
         assert_eq!(answer["sheets"].as_array().map(Vec::len), Some(1), "{name}");
     }
 }
@@ -242,13 +242,13 @@ fn run_imports_a_legacy_workbook_into_a_new_table() {
     let params = json!({
         "fileName": "scores.xls",
         "content": content,
-        "target": { "kind": "new_table", "document_id": 1, "table_title": "Scores" },
-        "write_mode": "append",
-        "schema_mode": "auto",
+        "target": { "kind": "newTable", "documentId": 1, "tableTitle": "Scores" },
+        "writeMode": "append",
+        "schemaMode": "auto",
     });
     let result = run_as_import(&mut file, 1, "Scores.ktable", &params).unwrap();
-    assert_eq!((result["rows_created"].as_i64(), result["fields_created"].as_i64()), (Some(2), Some(3)));
-    let table = file.get_table(result["table_id"].as_i64().unwrap()).unwrap();
+    assert_eq!((result["rowsCreated"].as_i64(), result["fieldsCreated"].as_i64()), (Some(2), Some(3)));
+    let table = file.get_table(result["tableId"].as_i64().unwrap()).unwrap();
     let records = file.list_records(table.id).unwrap();
     let values: Vec<Value> = table.fields.iter().map(|field| records[0].values[&field.name].clone()).collect();
     assert_eq!(values, [json!("Alpha"), json!(12.5), json!("2026-01-15")]);

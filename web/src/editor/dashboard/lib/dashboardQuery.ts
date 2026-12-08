@@ -44,11 +44,11 @@ export function executeDashboardWidgetQuery(
 ): DashboardQueryResult {
   const filtered = records.filter((record) => (
     (widget.query.filters || []).every((filter) => {
-      const value = record.values?.[filter.field_name] ?? null
+      const value = record.values?.[filter.fieldName] ?? null
       switch (filter.operator) {
         case 'equals':
           return valuesEqual(value, filter.value ?? null)
-        case 'not_equals':
+        case 'notEquals':
           return !valuesEqual(value, filter.value ?? null)
         case 'truthy':
           return isTruthyValue(value)
@@ -75,17 +75,17 @@ export function executeDashboardWidgetQuery(
     }
   }
 
-  const groupFieldName = widget.query.group_by_field_name
+  const groupFieldName = widget.query.groupByFieldName
   if (groupFieldName) {
     const counts = new Map<string, number>()
     filtered.forEach((record) => {
       const label = displayGroupValue(record.values?.[groupFieldName] ?? null, labels)
-      const increment = widget.query.aggregation === 'count_true'
-        ? Number(isTruthyValue(record.values?.[widget.query.field_name || ''] ?? null))
+      const increment = widget.query.aggregation === 'countTrue'
+        ? Number(isTruthyValue(record.values?.[widget.query.fieldName || ''] ?? null))
         : 1
       counts.set(label, (counts.get(label) || 0) + increment)
     })
-    const categoryOrder = widget.config?.category_order || []
+    const categoryOrder = widget.config?.categoryOrder || []
     const categoryIndex = new Map(categoryOrder.map((label, index) => [label, index]))
     const points = Array.from(counts, ([label, value]) => ({ label, value }))
       .sort((left, right) => {
@@ -104,9 +104,9 @@ export function executeDashboardWidgetQuery(
 
   return {
     kind: 'metric',
-    value: widget.query.aggregation === 'count_true'
+    value: widget.query.aggregation === 'countTrue'
       ? filtered.filter((record) => (
-        isTruthyValue(record.values?.[widget.query.field_name || ''] ?? null)
+        isTruthyValue(record.values?.[widget.query.fieldName || ''] ?? null)
       )).length
       : filtered.length,
   }

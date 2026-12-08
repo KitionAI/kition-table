@@ -44,9 +44,9 @@ function sample() {
     title: 'Tasks',
     fields: [
       { name: 'task', title: 'Task', type: 'text', primary: true },
-      { name: 'status', title: 'Status', type: 'single_select', options: { choices: ['Backlog', 'In progress', 'In review', 'Done'] } },
-      { name: 'priority', title: 'Priority', type: 'single_select', options: { choices: ['High', 'Medium', 'Low'] } },
-      { name: 'area', title: 'Area', type: 'single_select', options: { choices: ['Product', 'Design', 'Marketing', 'Support'] } },
+      { name: 'status', title: 'Status', type: 'singleSelect', options: { choices: ['Backlog', 'In progress', 'In review', 'Done'] } },
+      { name: 'priority', title: 'Priority', type: 'singleSelect', options: { choices: ['High', 'Medium', 'Low'] } },
+      { name: 'area', title: 'Area', type: 'singleSelect', options: { choices: ['Product', 'Design', 'Marketing', 'Support'] } },
       { name: 'due', title: 'Due', type: 'date' },
       { name: 'estimate', title: 'Estimate (h)', type: 'number' },
       { name: 'confidence', title: 'Confidence', type: 'rating', options: { max: 5, icon: 'star' } },
@@ -57,7 +57,7 @@ function sample() {
     title: 'Team',
     fields: [
       { name: 'name', title: 'Name', type: 'text', primary: true },
-      { name: 'role', title: 'Role', type: 'single_select', options: { choices: ['Product manager', 'Engineer', 'Designer', 'Marketing lead', 'Support lead'] } },
+      { name: 'role', title: 'Role', type: 'singleSelect', options: { choices: ['Product manager', 'Engineer', 'Designer', 'Marketing lead', 'Support lead'] } },
       { name: 'email', title: 'Email', type: 'text' },
     ],
     views: [{ title: 'Everyone', type: 'grid' }],
@@ -72,13 +72,13 @@ function sample() {
   })
   call('table.delete', { tableId: starter.id })
 
-  const owner = call('field.add', { tableId: tasks.id, name: 'owner', title: 'Owner', type: 'link_to_record', options: { target_table_id: team.id } })
-  const milestone = call('field.add', { tableId: tasks.id, name: 'milestone', title: 'Milestone', type: 'link_to_record', options: { target_table_id: milestones.id } })
-  const teamTasks = call('field.add', { tableId: team.id, name: 'tasks', title: 'Tasks', type: 'link_to_record', options: { target_table_id: tasks.id, allow_multiple: true, symmetric_field_id: owner.id } })
-  call('field.add', { tableId: team.id, name: 'open_hours', title: 'Hours planned', type: 'rollup', options: { link_field_id: teamTasks.id, target_field_id: tasks.fields.find((field) => field.name === 'estimate').id, aggregation: 'sum' } })
-  const milestoneTasks = call('field.add', { tableId: milestones.id, name: 'tasks', title: 'Tasks', type: 'link_to_record', options: { target_table_id: tasks.id, allow_multiple: true, symmetric_field_id: milestone.id } })
-  call('field.add', { tableId: milestones.id, name: 'task_count', title: 'Task count', type: 'rollup', options: { link_field_id: milestoneTasks.id, aggregation: 'count' } })
-  call('field.add', { tableId: tasks.id, name: 'owner_role', title: 'Owner role', type: 'lookup', options: { link_field_id: owner.id, target_field_id: team.fields.find((field) => field.name === 'role').id } })
+  const owner = call('field.add', { tableId: tasks.id, name: 'owner', title: 'Owner', type: 'linkToRecord', options: { targetTableId: team.id } })
+  const milestone = call('field.add', { tableId: tasks.id, name: 'milestone', title: 'Milestone', type: 'linkToRecord', options: { targetTableId: milestones.id } })
+  const teamTasks = call('field.add', { tableId: team.id, name: 'tasks', title: 'Tasks', type: 'linkToRecord', options: { targetTableId: tasks.id, allowMultiple: true, symmetricFieldId: owner.id } })
+  call('field.add', { tableId: team.id, name: 'open_hours', title: 'Hours planned', type: 'rollup', options: { linkFieldId: teamTasks.id, targetFieldId: tasks.fields.find((field) => field.name === 'estimate').id, aggregation: 'sum' } })
+  const milestoneTasks = call('field.add', { tableId: milestones.id, name: 'tasks', title: 'Tasks', type: 'linkToRecord', options: { targetTableId: tasks.id, allowMultiple: true, symmetricFieldId: milestone.id } })
+  call('field.add', { tableId: milestones.id, name: 'task_count', title: 'Task count', type: 'rollup', options: { linkFieldId: milestoneTasks.id, aggregation: 'count' } })
+  call('field.add', { tableId: tasks.id, name: 'owner_role', title: 'Owner role', type: 'lookup', options: { linkFieldId: owner.id, targetFieldId: team.fields.find((field) => field.name === 'role').id } })
 
   // Column widths that fit each table in the shots' 1440-pixel view.
   const widths = (table, sizes) => {
@@ -93,7 +93,7 @@ function sample() {
   widths(milestones.id, { milestone: 220, date: 140, tasks: 300, task_count: 130 })
   call('tableView.set', { tableId: tasks.id, viewId: tasks.views[0].id, title: 'All tasks' })
   // Extra-tall rows on Team, so each person's linked tasks show one per line.
-  call('tableView.set', { tableId: team.id, viewId: team.views[0].id, config: { row_height: 'extra_tall' } })
+  call('tableView.set', { tableId: team.id, viewId: team.views[0].id, config: { rowHeight: 'extraTall' } })
 
   const people = {}
   for (const [name, role] of [
@@ -139,25 +139,25 @@ function sample() {
   call('dashboard.set', {
     dashboardId: dashboard,
     title: 'Launch overview',
-    source_table_id: tasks.id,
+    sourceTableId: tasks.id,
     layout: [
-      { widget_id: 'total', x: 0, y: 0, w: 3, h: 2, min_w: 2, min_h: 2 },
-      { widget_id: 'done', x: 3, y: 0, w: 3, h: 2, min_w: 2, min_h: 2 },
-      { widget_id: 'review', x: 6, y: 0, w: 3, h: 2, min_w: 2, min_h: 2 },
-      { widget_id: 'high', x: 9, y: 0, w: 3, h: 2, min_w: 2, min_h: 2 },
-      { widget_id: 'by-status', x: 0, y: 2, w: 4, h: 4, min_w: 3, min_h: 3 },
-      { widget_id: 'by-area', x: 4, y: 2, w: 4, h: 4, min_w: 3, min_h: 3 },
-      { widget_id: 'open-by-priority', x: 8, y: 2, w: 4, h: 4, min_w: 3, min_h: 3 },
+      { widgetId: 'total', x: 0, y: 0, w: 3, h: 2, minWidth: 2, minHeight: 2 },
+      { widgetId: 'done', x: 3, y: 0, w: 3, h: 2, minWidth: 2, minHeight: 2 },
+      { widgetId: 'review', x: 6, y: 0, w: 3, h: 2, minWidth: 2, minHeight: 2 },
+      { widgetId: 'high', x: 9, y: 0, w: 3, h: 2, minWidth: 2, minHeight: 2 },
+      { widgetId: 'by-status', x: 0, y: 2, w: 4, h: 4, minWidth: 3, minHeight: 3 },
+      { widgetId: 'by-area', x: 4, y: 2, w: 4, h: 4, minWidth: 3, minHeight: 3 },
+      { widgetId: 'open-by-priority', x: 8, y: 2, w: 4, h: 4, minWidth: 3, minHeight: 3 },
     ],
-    // Dashboards count records (`count`, or `count_true` of a checkbox).
+    // Dashboards count records (`count`, or `countTrue` of a checkbox).
     widgets: [
-      { id: 'total', title: 'Tasks', description: 'Everything on the launch plan', type: 'metric', query: { aggregation: 'count' }, config: { value_label: 'tasks', color: '#5645d4' } },
-      { id: 'done', title: 'Done', description: 'Finished and shipped', type: 'metric', query: { aggregation: 'count', filters: [{ field_name: 'status', operator: 'equals', value: 'Done' }] }, config: { value_label: 'tasks', color: '#1aae39' } },
-      { id: 'review', title: 'In review', description: 'Waiting for a second look', type: 'metric', query: { aggregation: 'count', filters: [{ field_name: 'status', operator: 'equals', value: 'In review' }] }, config: { value_label: 'tasks', color: '#2a9d99' } },
-      { id: 'high', title: 'High priority open', description: 'Not done yet', type: 'metric', query: { aggregation: 'count', filters: [{ field_name: 'priority', operator: 'equals', value: 'High' }, { field_name: 'status', operator: 'not_equals', value: 'Done' }] }, config: { value_label: 'tasks', color: '#dd5b00' } },
-      { id: 'by-status', title: 'Tasks by status', description: 'Where the work stands', type: 'pie', query: { aggregation: 'count', group_by_field_name: 'status' }, config: { category_order: ['Backlog', 'In progress', 'In review', 'Done'] } },
-      { id: 'by-area', title: 'Tasks by area', description: 'Who the launch needs most', type: 'bar', query: { aggregation: 'count', group_by_field_name: 'area' }, config: { color: '#5645d4' } },
-      { id: 'open-by-priority', title: 'Open tasks by priority', description: 'What is left before launch day', type: 'bar', query: { aggregation: 'count', group_by_field_name: 'priority', filters: [{ field_name: 'status', operator: 'not_equals', value: 'Done' }] }, config: { color: '#2a9d99', category_order: ['High', 'Medium', 'Low'] } },
+      { id: 'total', title: 'Tasks', description: 'Everything on the launch plan', type: 'metric', query: { aggregation: 'count' }, config: { valueLabel: 'tasks', color: '#5645d4' } },
+      { id: 'done', title: 'Done', description: 'Finished and shipped', type: 'metric', query: { aggregation: 'count', filters: [{ fieldName: 'status', operator: 'equals', value: 'Done' }] }, config: { valueLabel: 'tasks', color: '#1aae39' } },
+      { id: 'review', title: 'In review', description: 'Waiting for a second look', type: 'metric', query: { aggregation: 'count', filters: [{ fieldName: 'status', operator: 'equals', value: 'In review' }] }, config: { valueLabel: 'tasks', color: '#2a9d99' } },
+      { id: 'high', title: 'High priority open', description: 'Not done yet', type: 'metric', query: { aggregation: 'count', filters: [{ fieldName: 'priority', operator: 'equals', value: 'High' }, { fieldName: 'status', operator: 'notEquals', value: 'Done' }] }, config: { valueLabel: 'tasks', color: '#dd5b00' } },
+      { id: 'by-status', title: 'Tasks by status', description: 'Where the work stands', type: 'pie', query: { aggregation: 'count', groupByFieldName: 'status' }, config: { categoryOrder: ['Backlog', 'In progress', 'In review', 'Done'] } },
+      { id: 'by-area', title: 'Tasks by area', description: 'Who the launch needs most', type: 'bar', query: { aggregation: 'count', groupByFieldName: 'area' }, config: { color: '#5645d4' } },
+      { id: 'open-by-priority', title: 'Open tasks by priority', description: 'What is left before launch day', type: 'bar', query: { aggregation: 'count', groupByFieldName: 'priority', filters: [{ fieldName: 'status', operator: 'notEquals', value: 'Done' }] }, config: { color: '#2a9d99', categoryOrder: ['High', 'Medium', 'Low'] } },
     ],
   })
 

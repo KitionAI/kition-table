@@ -522,12 +522,12 @@ export function TableBarDialogs() {
       <TableFileImportDialog
         open={Boolean(importFile)}
         file={importFile}
-        target={{ kind: 'new_table', documentId }}
+        target={{ kind: 'newTable', documentId }}
         onOpenChange={(open) => {
           if (!open) setImportFile(null)
         }}
         onCompleted={(result: DataImportResult) => {
-          if (result.table_id != null) onSelect({ kind: 'table', id: result.table_id })
+          if (result.tableId != null) onSelect({ kind: 'table', id: result.tableId })
         }}
       />
     </>

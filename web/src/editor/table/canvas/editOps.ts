@@ -16,15 +16,15 @@ import { boundsOf, type GridSelection, normalizeRanges } from './selection'
 
 /** Fields whose values a person cannot write: computed, system or link fields. */
 const COMPUTED = new Set<string>([
-  'auto_number',
-  'created_time',
-  'last_modified_time',
-  'created_by',
-  'last_modified_by',
+  'autoNumber',
+  'createdTime',
+  'lastModifiedTime',
+  'createdBy',
+  'lastModifiedBy',
   'lookup',
   'rollup',
   'formula',
-  'link_to_record',
+  'linkToRecord',
   'user',
   'button',
 ])
@@ -105,7 +105,7 @@ export function pasteOps(tableId: number, text: string, targets: GridRecord[], f
     })
     if (!Object.keys(values).length) return
     const record = targets[index]
-    if (record) updates.push({ rowKey: record.row_key, values })
+    if (record) updates.push({ rowKey: record.rowKey, values })
     else created.push(values)
   })
   const ops: TableOp[] = []
@@ -128,7 +128,7 @@ export function emptyValues(fields: DataField[]): Record<string, DataRecordValue
 export function clearOps(tableId: number, records: GridRecord[], fields: DataField[]): TableOp[] {
   const empty = emptyValues(fields)
   if (!Object.keys(empty).length || !records.length) return []
-  return [{ op: 'cells.set', tableId, records: records.map((record) => ({ rowKey: record.row_key, values: { ...empty } })) } as TableOp]
+  return [{ op: 'cells.set', tableId, records: records.map((record) => ({ rowKey: record.rowKey, values: { ...empty } })) } as TableOp]
 }
 
 /**
@@ -143,7 +143,7 @@ export function fillOps(tableId: number, sources: GridRecord[], targets: GridRec
     const source = down ? sources[step % sources.length] : sources[sources.length - 1 - (step % sources.length)]
     // The values as they are stored (a number stays a number): a fill copies, it does not parse.
     const values = Object.fromEntries(writableFields.map((field) => [field.name, (source.values[field.name] ?? null) as DataRecordValue]))
-    return { rowKey: target.row_key, values }
+    return { rowKey: target.rowKey, values }
   })
   return [{ op: 'cells.set', tableId, records } as TableOp]
 }

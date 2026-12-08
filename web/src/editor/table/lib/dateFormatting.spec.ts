@@ -24,11 +24,11 @@ describe('formatTableFieldValue', () => {
 
     expect(formatTableFieldValue({
       type: 'datetime',
-      options: { date_format: 'year_month_day_time_zone_dash' },
+      options: { dateFormat: 'yearMonthDayTimeZoneDash' },
     }, value)).toMatch(/^2026-\d{2}-\d{2} \d{2}:\d{2} \(GMT[+-]\d{1,2}(?::\d{2})?\)$/)
     expect(formatTableFieldValue({
       type: 'datetime',
-      options: { date_format: 'day_month_year_slash' },
+      options: { dateFormat: 'dayMonthYearSlash' },
     }, value)).toMatch(/^\d{2}\/\d{2}\/2026$/)
   })
 

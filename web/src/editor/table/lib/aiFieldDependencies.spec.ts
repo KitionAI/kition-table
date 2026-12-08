@@ -14,19 +14,19 @@ function field(
 ): DataField {
   return {
     id,
-    user_id: 1,
-    document_id: 1,
-    table_id: 1,
+    userId: 1,
+    documentId: 1,
+    tableId: 1,
     name,
     title: name,
-    type: 'long_text',
+    type: 'longText',
     required: false,
     unique: false,
     readonly: false,
-    is_primary: false,
+    isPrimary: false,
     order: id,
-    created_at: '',
-    updated_at: '',
+    createdAt: '',
+    updatedAt: '',
     ...overrides,
   }
 }
@@ -34,54 +34,54 @@ function field(
 const fields: DataField[] = [
   field(1, 'key_message', { required: true }),
   field(2, 'face_photo', { type: 'attachment', required: true }),
-  field(3, 'content_type', { type: 'single_select', required: true }),
-  field(4, 'core_emotion', { type: 'single_select', required: true }),
+  field(3, 'content_type', { type: 'singleSelect', required: true }),
+  field(4, 'core_emotion', { type: 'singleSelect', required: true }),
   field(5, 'thumbnail_title_16_9', {
-    ai_config: {
+    aiConfig: {
       type: 'customize',
       enabled: true,
-      auto_update: true,
+      autoUpdate: true,
       prompt: '{{key_message}} {{content_type}} {{core_emotion}}',
     },
   }),
   field(6, 'thumbnail_title_9_16', {
-    ai_config: {
+    aiConfig: {
       type: 'customize',
       enabled: true,
-      auto_update: true,
+      autoUpdate: true,
       prompt: '{{key_message}} {{content_type}} {{core_emotion}}',
     },
   }),
-  field(7, 'thumbnail_layout', { type: 'single_select' }),
-  field(8, 'hook_strength', { type: 'single_select' }),
+  field(7, 'thumbnail_layout', { type: 'singleSelect' }),
+  field(8, 'hook_strength', { type: 'singleSelect' }),
   field(9, 'thumbnail_16_9', {
     type: 'attachment',
-    ai_config: {
-      type: 'image_customization',
+    aiConfig: {
+      type: 'imageCustomization',
       enabled: true,
-      auto_update: true,
-      source_field_id: 2,
+      autoUpdate: true,
+      sourceFieldId: 2,
       prompt: '{{face_photo}} {{thumbnail_title_16_9}} {{content_type}} {{core_emotion}} {{thumbnail_layout}} {{hook_strength}}',
       n: 3,
       quality: 'medium',
-      aspect_ratio: '16:9',
+      aspectRatio: '16:9',
       resolution: '1K',
-      image_use_case: 'cover_illustration',
+      imageUseCase: 'coverIllustration',
     },
   }),
   field(10, 'thumbnail_9_16', {
     type: 'attachment',
-    ai_config: {
-      type: 'image_customization',
+    aiConfig: {
+      type: 'imageCustomization',
       enabled: true,
-      auto_update: true,
-      source_field_id: 2,
+      autoUpdate: true,
+      sourceFieldId: 2,
       prompt: '{{face_photo}} {{thumbnail_title_9_16}} {{content_type}} {{core_emotion}} {{thumbnail_layout}} {{hook_strength}}',
       n: 3,
       quality: 'medium',
-      aspect_ratio: '9:16',
+      aspectRatio: '9:16',
       resolution: '2K',
-      image_use_case: 'cover_illustration',
+      imageUseCase: 'coverIllustration',
     },
   }),
 ]
@@ -89,14 +89,14 @@ const fields: DataField[] = [
 function record(values: DataRecord['values']): DataRecord {
   return {
     id: 1,
-    user_id: 1,
-    document_id: 1,
-    table_id: 1,
-    row_key: 'row-1',
+    userId: 1,
+    documentId: 1,
+    tableId: 1,
+    rowKey: 'row-1',
     order: 1,
     values,
-    created_at: '',
-    updated_at: '',
+    createdAt: '',
+    updatedAt: '',
   }
 }
 
@@ -128,31 +128,31 @@ describe('AI field dependencies', () => {
       field(1, 'concept_description'),
       field(2, 'designs', {
         type: 'attachment',
-        ai_config: {
-          type: 'image_generation',
+        aiConfig: {
+          type: 'imageGeneration',
           enabled: true,
-          auto_update: true,
-          source_field_id: 1,
+          autoUpdate: true,
+          sourceFieldId: 1,
           n: 2,
           quality: 'high',
-          aspect_ratio: '4:3',
+          aspectRatio: '4:3',
           resolution: '1K',
-          image_use_case: 'product_showcase',
+          imageUseCase: 'productShowcase',
         },
       }),
       field(3, 'orthographic_views', {
         type: 'attachment',
-        ai_config: {
-          type: 'image_customization',
+        aiConfig: {
+          type: 'imageCustomization',
           enabled: true,
-          auto_update: true,
-          source_field_id: 2,
+          autoUpdate: true,
+          sourceFieldId: 2,
           prompt: 'Preserve the attached product design.',
           n: 1,
           quality: 'high',
-          aspect_ratio: '16:9',
+          aspectRatio: '16:9',
           resolution: '1K',
-          image_use_case: 'product_showcase',
+          imageUseCase: 'productShowcase',
         },
       }),
     ]
@@ -177,18 +177,18 @@ describe('AI field dependencies', () => {
     const cyclicFields = [
       field(1, 'key_message'),
       field(2, 'title_a', {
-        ai_config: {
+        aiConfig: {
           type: 'customize',
           enabled: true,
-          auto_update: true,
+          autoUpdate: true,
           prompt: '{{key_message}} {{title_b}}',
         },
       }),
       field(3, 'title_b', {
-        ai_config: {
+        aiConfig: {
           type: 'customize',
           enabled: true,
-          auto_update: true,
+          autoUpdate: true,
           prompt: '{{title_a}}',
         },
       }),

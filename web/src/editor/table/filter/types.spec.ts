@@ -10,7 +10,7 @@ describe('createEmptyFilterCondition', () => {
   it('returns a condition with default operator "is" and null value', () => {
     const cond: FilterCondition = createEmptyFilterCondition()
     expect(cond.kind).toBe('condition')
-    expect(cond.field_name).toBe('')
+    expect(cond.fieldName).toBe('')
     expect(cond.operator).toBe('is')
     expect(cond.value).toBeNull()
     expect(cond.id).toMatch(/^cond_/)

@@ -41,19 +41,19 @@ fn document() -> (TableDocument, i64, i64, i64) {
     let table = call(&mut doc, "file.get", json!({}))["tables"][0].clone();
     let table_id = table["id"].as_i64().unwrap();
     let grid = table["views"][0]["id"].as_i64().unwrap();
-    let primary = table["fields"].as_array().unwrap().iter().find(|field| field["is_primary"] == true).unwrap()["name"].as_str().unwrap().to_owned();
-    for field in table["fields"].as_array().unwrap().iter().filter(|field| field["is_primary"] != true) {
+    let primary = table["fields"].as_array().unwrap().iter().find(|field| field["isPrimary"] == true).unwrap()["name"].as_str().unwrap().to_owned();
+    for field in table["fields"].as_array().unwrap().iter().filter(|field| field["isPrimary"] != true) {
         call(&mut doc, "field.delete", json!({ "tableId": table_id, "fieldId": field["id"] }));
     }
     let mut field = |title: &str, kind: &str, options: Value| {
         let made = call(&mut doc, "field.add", json!({ "tableId": table_id, "title": title, "type": kind, "options": options }));
         if made["field"].is_object() { made["field"].clone() } else { made }
     };
-    let status = field("Status", "single_select", json!({ "choices": ["To do", "Done"] }));
+    let status = field("Status", "singleSelect", json!({ "choices": ["To do", "Done"] }));
     let score = field("Score", "rating", json!({ "max": 5, "icon": "star" }));
     let done = field("Done", "checkbox", Value::Null);
     let amount = field("Amount", "number", Value::Null);
-    let notes = field("Notes", "long_text", Value::Null);
+    let notes = field("Notes", "longText", Value::Null);
     let records: Vec<Value> = (0..70)
         .map(|i| {
             json!({
@@ -72,7 +72,7 @@ fn document() -> (TableDocument, i64, i64, i64) {
     call(
         &mut doc,
         "tableView.setGroups",
-        json!({ "tableId": table_id, "viewId": grouped, "items": [{ "field_id": status["id"], "direction": "asc" }] }),
+        json!({ "tableId": table_id, "viewId": grouped, "items": [{ "fieldId": status["id"], "direction": "asc" }] }),
     );
     (doc, table_id, grid, grouped)
 }
@@ -141,7 +141,7 @@ fn the_axes_lay_out_the_arrangement_with_the_editors_geometry() {
 fn the_axes_follow_the_editors_config_before_it_is_saved() {
     let (mut doc, table_id, grid, _) = document();
     let axis = doc.grid_open(&json!({ "tableId": table_id, "viewId": grid })).unwrap();
-    let config = json!({ "hidden_field_names": ["notes", "amount"], "row_height": "tall", "frozen_column_count": 2 });
+    let config = json!({ "hiddenFieldNames": ["notes", "amount"], "rowHeight": "tall", "frozenColumnCount": 2 });
     let laid = doc.grid_axes(&axis, &json!({ "tableId": table_id, "viewId": grid, "config": config })).unwrap();
     assert_eq!(laid["rowRuns"], json!([[56.0, 70], [32.0, 1]]), "tall rows");
     let columns = laid["columns"].as_array().unwrap();
@@ -152,7 +152,7 @@ fn the_axes_follow_the_editors_config_before_it_is_saved() {
     assert_eq!(stored["rowRuns"], json!([[40.0, 70], [32.0, 1]]));
     assert_eq!(stored["columns"].as_array().unwrap().len(), 7);
     // Groups the editor has not saved yet: headers, and no drag handle in the row head.
-    let groups = json!({ "groups": [{ "id": "g", "field_name": "status", "direction": "asc" }] });
+    let groups = json!({ "groups": [{ "id": "g", "fieldName": "status", "direction": "asc" }] });
     let axis = doc.grid_open(&json!({ "tableId": table_id, "viewId": grid, "config": groups.clone() })).unwrap();
     let grouped = doc.grid_axes(&axis, &json!({ "tableId": table_id, "viewId": grid, "config": groups })).unwrap();
     assert_eq!(grouped["rowHeadWidth"], json!(48.0));
@@ -174,7 +174,7 @@ fn the_bands_read_dates_in_the_page_s_zone() {
     let (table_id, view) = (table["id"].as_i64().unwrap(), table["views"][0]["id"].as_i64().unwrap());
     let due = call(&mut doc, "field.add", json!({ "tableId": table_id, "title": "Due", "type": "datetime" }));
     let due = if due["field"].is_object() { due["field"].clone() } else { due };
-    let title = table["fields"].as_array().unwrap().iter().find(|field| field["is_primary"] == true).unwrap()["name"].as_str().unwrap().to_owned();
+    let title = table["fields"].as_array().unwrap().iter().find(|field| field["isPrimary"] == true).unwrap()["name"].as_str().unwrap().to_owned();
     call(
         &mut doc,
         "record.add",

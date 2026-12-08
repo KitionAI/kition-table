@@ -5,7 +5,7 @@ export type Choice = { id: string; name: string; color?: string }
 
 /**
  * A select field's options for a filter value: the engine stores them as strings
- * (`options.choices: ["To do", "Done"]`, their tones in `options.choice_tones`), and the
+ * (`options.choices: ["To do", "Done"]`, their tones in `options.choiceTones`), and the
  * editor reads them as the grid and the field settings do (`normalizeChoiceList`: trimmed,
  * each once, numbers and `{ name }` objects from older or agent-written data as their text).
  * Each takes the colour the grid draws it in.

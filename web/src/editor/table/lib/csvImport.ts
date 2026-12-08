@@ -170,7 +170,7 @@ function inferField(values: string[]): Omit<CsvFieldInference, 'title'> {
   const maxLength = Math.max(...populated.map((value) => Array.from(value).length))
   const averageLength = populated.reduce((total, value) => total + Array.from(value).length, 0) / populated.length
   if (maxLength > 120 || averageLength > 80 || populated.some((value) => value.includes('\n'))) {
-    return { type: 'long_text' }
+    return { type: 'longText' }
   }
   if (
     populated.length >= MIN_SINGLE_SELECT_ROWS
@@ -179,7 +179,7 @@ function inferField(values: string[]): Omit<CsvFieldInference, 'title'> {
     && maxLength <= 80
   ) {
     return {
-      type: 'single_select',
+      type: 'singleSelect',
       options: { choices: uniqueValues },
     }
   }
@@ -240,7 +240,7 @@ export function applyCsvFieldTypeOverrides(
   const fields = analysis.fields.map((field, index) => {
     const type = overrideByIndex.get(index)
     if (!type || type === field.type) return field
-    if (type === 'single_select' || type === 'multi_select') {
+    if (type === 'singleSelect' || type === 'multiSelect') {
       const choices = [...new Set(analysis.rows.map((row) => row[index]).filter(Boolean))].slice(0, MAX_SINGLE_SELECT_CHOICES)
       return { ...field, type, options: { choices } }
     }

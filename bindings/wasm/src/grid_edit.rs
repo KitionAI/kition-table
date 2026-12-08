@@ -19,7 +19,7 @@ const SCAN_FROM: usize = 256;
 
 impl crate::TableDocument {
     /// `gridRecords`: `{tableId, ids, fields?}` → the records `ids` of the table, in the order
-    /// asked, as `[{id, row_key, values}]`. With `fields` (field names) a record's values keep
+    /// asked, as `[{id, rowKey, values}]`. With `fields` (field names) a record's values keep
     /// only those. An id that names no record of the table is left out.
     ///
     /// Past `SCAN_FROM` ids with `fields`, the table's records are read in one pass with only
@@ -43,7 +43,7 @@ impl crate::TableDocument {
                 .filter_map(Value::as_i64)
                 .filter_map(|id| {
                     let record = read.get(&id)?;
-                    Some(json!({ "id": record.id, "row_key": record.row_key, "values": record.values }))
+                    Some(json!({ "id": record.id, "rowKey": record.row_key, "values": record.values }))
                 })
                 .collect();
             return Ok(Value::Array(records));
@@ -55,7 +55,7 @@ impl crate::TableDocument {
                 Some(names) => record.values.into_iter().filter(|(name, _)| names.contains(&name.as_str())).collect(),
                 None => record.values,
             };
-            records.push(json!({ "id": record.id, "row_key": record.row_key, "values": values }));
+            records.push(json!({ "id": record.id, "rowKey": record.row_key, "values": values }));
         }
         Ok(Value::Array(records))
     }
@@ -98,7 +98,7 @@ mod web {
 
     #[wasm_bindgen(js_class = "TableDocument", wasm_bindgen = kition_kit::wasm_bindgen)]
     impl WebDocument {
-        /// The records of some ids (`{tableId, ids, fields?}`), as JSON `[{id, row_key, values}]`.
+        /// The records of some ids (`{tableId, ids, fields?}`), as JSON `[{id, rowKey, values}]`.
         #[wasm_bindgen(js_name = gridRecords)]
         pub fn grid_records(&self, params: &str) -> Result<String, JsError> {
             let params = kition_kit::parse_params(params).map_err(|message| JsError::new(&message))?;

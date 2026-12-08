@@ -101,9 +101,9 @@ const ENGINE_PARAMS: &[(&str, &str)] = &[
     ("file.previewImport", "{fileName, content (base64 of the bytes), source?, sheet?}: the data-import preview request"),
     (
         "file.runImport",
-        "the data-import execute request (its destination table, write_mode, schema_mode, unique_by?, field_overrides?, import_token?) with fileName, content (base64 of the bytes), and sheet?",
+        "the data-import execute request (its destination table, writeMode, schemaMode, uniqueBy?, fieldOverrides?, importToken?) with fileName, content (base64 of the bytes), and sheet?",
     ),
-    ("ai.prepare", "{tableId, fieldId, recordId? | record_ids?, limit?, action?, config?}: the prompts of an AI field run, for the host to generate"),
+    ("ai.prepare", "{tableId, fieldId, recordId? | recordIds?, limit?, action?, config?}: the prompts of an AI field run, for the host to generate"),
     (
         "ai.apply",
         "{tableId, fieldId, recordId?, action?, config?, results: [{recordId, text? | image? | images? | error?}]}: what the host generated",
@@ -517,16 +517,16 @@ impl TableDocument {
         let title = info.as_ref().map(|info| info.title.clone()).filter(|title| !title.is_empty()).unwrap_or_else(|| stem.to_owned());
         json!({
             "id": self.doc.document_id,
-            "user_id": self.doc.user_id,
-            "workspace_root": "",
+            "userId": self.doc.user_id,
+            "workspaceRoot": "",
             "path": self.name,
             "title": title,
             "description": "",
             "icon": "",
             "color": "",
             "meta": null,
-            "created_at": info.as_ref().map_or(0, |info| info.created_at),
-            "updated_at": info.as_ref().map_or(0, |info| info.updated_at),
+            "createdAt": info.as_ref().map_or(0, |info| info.created_at),
+            "updatedAt": info.as_ref().map_or(0, |info| info.updated_at),
             "tables": tables_of(&self.doc, &self.file),
             "dashboards": dashboards_of(&self.file),
         })
@@ -919,7 +919,7 @@ fn describe(method: &str) -> &'static str {
         "table.delete" => "Deletes a table with its fields, records and views, and every link to or from its records.",
         "field.list" => "Lists a table's fields (columns) in order, with their ids, names, types and options.",
         "field.add" => {
-            "Adds a field (column) to a table: its title, its type (text, number, single_select, date, link_to_record, formula, ai, ...) and the options that type reads; answers the field with its id and name."
+            "Adds a field (column) to a table: its title, its type (text, number, singleSelect, date, linkToRecord, formula, ai, ...) and the options that type reads; answers the field with its id and name."
         }
         "field.set" => {
             "Changes a field's title, type, options, formula, AI prompt, flags or primary status; values already stored stay as they are when the type changes."
@@ -929,7 +929,7 @@ fn describe(method: &str) -> &'static str {
             "Adds a copy of a field's definition (type, options, formula) next to it, titled with \"copy\"; the copy starts with no values."
         }
         "field.linkCandidates" => {
-            "Searches the records a link_to_record field can link to (in its target table) by their display text, for choosing link values; changes nothing."
+            "Searches the records a linkToRecord field can link to (in its target table) by their display text, for choosing link values; changes nothing."
         }
         "tableView.list" => "Lists a table's views (grid, kanban, calendar, gallery) with their ids, types and configuration.",
         "tableView.add" => {
@@ -952,7 +952,7 @@ fn describe(method: &str) -> &'static str {
         "tableView.setField" => "Shows, hides, resizes, moves or freezes one field in one view.",
         "record.list" => "Reads a table's records (rows) with their values keyed by field name, a page at a time (limit, offset), with the total.",
         "record.add" => {
-            "Adds one record to a table with values keyed by field name (not title); a key that names no field is refused and nothing is written. Answers the record with its id and row_key."
+            "Adds one record to a table with values keyed by field name (not title); a key that names no field is refused and nothing is written. Answers the record with its id and rowKey."
         }
         "record.set" => {
             "Changes values of one record, keyed by field name (null clears one); fields not named keep their values, and a key that names no field is refused, changing nothing."
@@ -961,11 +961,11 @@ fn describe(method: &str) -> &'static str {
         "record.history" => {
             "Reads one record's change history, newest first: its creation and each field update, with the values before and after, who made it and when."
         }
-        "record.bulkDelete" => "Deletes many records at once by row_key, as one step; answers how many went and which keys named no record.",
-        "record.bulkCopy" => "Copies records by row_key into the same table at a position, as one step; answers the copies' row keys.",
-        "recordLink.list" => "Reads the records one record links to through a link_to_record field, as row keys and display text.",
-        "recordLink.replace" => "Sets the records one record links to through a link_to_record field, replacing its current links.",
-        "recordLink.delete" => "Removes some of one record's links in a link_to_record field, by the linked records' row keys.",
+        "record.bulkDelete" => "Deletes many records at once by rowKey, as one step; answers how many went and which keys named no record.",
+        "record.bulkCopy" => "Copies records by rowKey into the same table at a position, as one step; answers the copies' row keys.",
+        "recordLink.list" => "Reads the records one record links to through a linkToRecord field, as row keys and display text.",
+        "recordLink.replace" => "Sets the records one record links to through a linkToRecord field, replacing its current links.",
+        "recordLink.delete" => "Removes some of one record's links in a linkToRecord field, by the linked records' row keys.",
         "file.importCsv" => {
             "Adds one record per row of CSV text to an existing table; the header row names fields by title or name, and other columns are left out."
         }

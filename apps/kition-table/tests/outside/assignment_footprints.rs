@@ -9,8 +9,8 @@ async fn text_assignment_footprints_state_identical_assignments_once() {
         json!({"ops":[{"op":"records.create","tableId":1,"records":(3..200).map(|_|json!({"title":"Before"})).collect::<Vec<_>>()}]}),
     );
     let records = f.disk().file().list_records(1).unwrap();
-    let table = f.disk().inspect().unwrap()["tables"][0]["tool_id"].clone();
-    let title = f.disk().inspect().unwrap()["tables"][0]["fields"][0]["tool_id"].clone();
+    let table = f.disk().inspect().unwrap()["tables"][0]["toolId"].clone();
+    let title = f.disk().inspect().unwrap()["tables"][0]["fields"][0]["toolId"].clone();
     let edits = |value: Value| json!({"ops":[{"op":"cells.set","tableId":table,"records":records.iter().map(|r| json!({"rowKey":r.row_key,"values":{"title":value}})).collect::<Vec<_>>()}]});
     let basis = f.basis().await;
     let answer = f.write(basis, "edit.transact", edits(json!("Same edit"))).await.unwrap();

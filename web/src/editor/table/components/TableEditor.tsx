@@ -259,7 +259,7 @@ function TableEditorBody({
       frozenColumnCount,
     })
     return {
-      filter_tree: config.filter_tree,
+      filterTree: config.filterTree,
       sorts: config.sorts ?? [],
       groups: config.groups ?? [],
     } as Record<string, unknown>
@@ -314,13 +314,13 @@ function TableEditorBody({
     if (tableId == null || documentId == null || !ids.length) return []
     const made = (await dataSource.grid.records({ tableId, ids })).map((item): DataRecord => ({
       ...item,
-      table_id: tableId,
-      document_id: documentId,
+      tableId: tableId,
+      documentId: documentId,
       // Not part of what the grid reads, and nothing the editor shows.
-      user_id: 0,
+      userId: 0,
       order: 0,
-      created_at: '',
-      updated_at: '',
+      createdAt: '',
+      updatedAt: '',
     }))
     setRecords((current) => {
       const byId = new Map(current.map((record) => [record.id, record]))
@@ -388,7 +388,7 @@ function TableEditorBody({
   useTableLiveChanges(documentId, {
     ...liveChanges,
     onRecords(upserted, deleted) {
-      if (selectedRecord && deleted.some(([table, key]) => table === activeTable?.id && key === selectedRecord.row_key)) {
+      if (selectedRecord && deleted.some(([table, key]) => table === activeTable?.id && key === selectedRecord.rowKey)) {
         setSelectedRecord(null)
         notify.error('The open record was deleted.')
       }
@@ -522,13 +522,13 @@ function TableEditorBody({
   /** A button cell: its link opens, or its workflow runs in the host (without one, nothing happens). */
   function runButton(recordId: number, field: DataField) {
     const { action } = buttonConfig(field, '')
-    if (action.kind === 'open_url' && action.url && (!readOnly || isOpenableUrl(action.url))) window.open(action.url, '_blank', 'noopener,noreferrer')
-    else if (!readOnly && action.kind === 'run_workflow' && action.workflow_id != null) void host.runWorkflow?.({ workflowId: action.workflow_id, tableId: field.table_id, recordId })
+    if (action.kind === 'openUrl' && action.url && (!readOnly || isOpenableUrl(action.url))) window.open(action.url, '_blank', 'noopener,noreferrer')
+    else if (!readOnly && action.kind === 'runWorkflow' && action.workflowId != null) void host.runWorkflow?.({ workflowId: action.workflowId, tableId: field.tableId, recordId })
   }
 
   /** A document link cell opens its document in the host. */
   async function openLink(recordId: number, field: DataField) {
-    if (field.type !== 'document_link' || !onOpenDocument) return
+    if (field.type !== 'documentLink' || !onOpenDocument) return
     const record = await gridRecord(recordId)
     const path = record?.values?.[field.name]
     if (typeof path === 'string' && path) onOpenDocument(path)
@@ -711,7 +711,7 @@ function TableEditorBody({
       <TableFileImportDialog
         open={Boolean(importFile)}
         file={importFile}
-        target={{ kind: 'existing_table', documentId: document.id, table: activeTable }}
+        target={{ kind: 'existingTable', documentId: document.id, table: activeTable }}
         onOpenChange={(nextOpen) => {
           if (!nextOpen) setImportFile(null)
         }}
@@ -719,8 +719,8 @@ function TableEditorBody({
           await refreshDocument(activeTable.id)
           await loadRecords()
           notify.success(t('fileImport.completedSummary', {
-            fields: result.fields_created + result.fields_updated,
-            rows: result.rows_created + result.rows_updated,
+            fields: result.fieldsCreated + result.fieldsUpdated,
+            rows: result.rowsCreated + result.rowsUpdated,
           }))
         }}
       />
@@ -952,8 +952,8 @@ function TableEditorBody({
                   documentId: document.id,
                   tableId: activeTable.id,
                   recordId: selectedRecord.id,
-                  field_id: field.id,
-                  target_row_keys: rowKeys,
+                  fieldId: field.id,
+                  targetRowKeys: rowKeys,
                 })
                 setRecords((items) =>
                   items.map((record) =>

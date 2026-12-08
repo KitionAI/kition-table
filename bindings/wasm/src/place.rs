@@ -76,7 +76,7 @@ fn is_select(file: &TableFile, field: &ObjectId) -> bool {
         .get(field, "type")
         .ok()
         .map(|ty| kition_table_file::kdm::words::field_type_of(&ty))
-        .is_some_and(|ty| ty == "single_select" || ty == "multi_select")
+        .is_some_and(|ty| ty == "singleSelect" || ty == "multiSelect")
 }
 
 #[derive(Default)]
@@ -142,13 +142,8 @@ impl Needs {
     }
 }
 
-const SETTINGS: &[(&str, &str)] = &[
-    ("row_height", "rowHeight"),
-    ("frozen_column_count", "frozenColumnCount"),
-    ("filter_tree", "filterTree"),
-    ("sorts", "sorts"),
-    ("groups", "groups"),
-];
+const SETTINGS: &[(&str, &str)] =
+    &[("rowHeight", "rowHeight"), ("frozenColumnCount", "frozenColumnCount"), ("filterTree", "filterTree"), ("sorts", "sorts"), ("groups", "groups")];
 
 pub fn derived(file: &TableFile, ids: &[Value], names: &[String]) -> Result<Vec<kition_kit::DerivedValues>, String> {
     let mut result = file
@@ -214,10 +209,10 @@ fn cells(file: &TableFile, needs: &mut Needs, table: i64, record: Option<String>
         // options too, a select's by its choices (their names: a value names one). The required
         // check only refuses the call, and no write reads `readonly` or a formula, so neither is
         // held.
-        let select = matches!(field.field_type.as_str(), "single_select" | "multi_select");
+        let select = matches!(field.field_type.as_str(), "singleSelect" | "multiSelect");
         let read: &[&str] = match field.field_type.as_str() {
-            "link_to_record" => &["name", "type", "options"],
-            "single_select" | "multi_select" => &["choices", "name", "type"],
+            "linkToRecord" => &["name", "type", "options"],
+            "singleSelect" | "multiSelect" => &["choices", "name", "type"],
             _ => &["name", "type"],
         };
         needs.add(id.clone(), strings(read));
@@ -227,9 +222,9 @@ fn cells(file: &TableFile, needs: &mut Needs, table: i64, record: Option<String>
             }
         }
         held.push(format!("cells.{id}"));
-        if field.field_type == "link_to_record" {
+        if field.field_type == "linkToRecord" {
             for value in values[&field.name].as_array().into_iter().flatten() {
-                let value = value.get("row_key").unwrap_or(value);
+                let value = value.get("rowKey").unwrap_or(value);
                 if let Some(id) = resolve(file, "Record", value) {
                     needs.add(id, Vec::new());
                 }
@@ -280,12 +275,12 @@ pub fn under(file: &TableFile, command: &KitCommand, params: &Value) -> Result<O
             if let Some(table) = table {
                 needs.set(
                     table,
-                    patches(params, &[("title", "title"), ("description", "description"), ("meta", "meta"), ("primary_field_id", "primaryField")]),
+                    patches(params, &[("title", "title"), ("description", "description"), ("meta", "meta"), ("primaryFieldId", "primaryField")]),
                     Vec::new(),
                 );
             }
             // The new primary field: that it is one of the table's fields (`~owner`), nothing of it.
-            if let Some(field) = named("primary_field_id", "Field") {
+            if let Some(field) = named("primaryFieldId", "Field") {
                 needs.exists(field);
             }
         }
@@ -302,19 +297,19 @@ pub fn under(file: &TableFile, command: &KitCommand, params: &Value) -> Result<O
                             ("readonly", "readonly"),
                             ("options", "options"),
                             ("formula", "formula"),
-                            ("ai_prompt", "aiPrompt"),
+                            ("aiPrompt", "aiPrompt"),
                             ("meta", "meta"),
                         ],
                     ),
                     Vec::new(),
                 );
-                if params.get("is_primary").is_some()
+                if params.get("isPrimary").is_some()
                     && let Some(table) = table
                 {
                     needs.add(table, strings(&["primaryField"]));
                 }
                 // An AI action's instruction in the options is the field's `aiPrompt` text.
-                if params["options"].get("ai_config").is_some() {
+                if params["options"].get("aiConfig").is_some() {
                     needs.add(field.clone(), strings(&["aiPrompt"]));
                 }
                 // New options name the choices: each of the field's choices is kept, renamed or
@@ -391,12 +386,12 @@ pub fn under(file: &TableFile, command: &KitCommand, params: &Value) -> Result<O
             }
         }
         "record.bulkCopy" => {
-            for value in params::values(params, "row_keys") {
+            for value in params::values(params, "rowKeys") {
                 if let Some(id) = resolve(file, "Record", value) {
                     needs.set(id, strings(&["cells"]), Vec::new());
                 }
             }
-            if let (Some(table), Some(position)) = (table, params["target_position"].as_i64().filter(|v| *v > 0)) {
+            if let (Some(table), Some(position)) = (table, params["targetPosition"].as_i64().filter(|v| *v > 0)) {
                 let records = file.list_records(params["tableId"].as_i64().unwrap_or_default()).map_err(|e| e.to_string())?;
                 let at = records.iter().position(|r| r.order >= position).unwrap_or(records.len());
                 within.push(gap(file, &table, "records", at));
@@ -551,13 +546,13 @@ fn owners(file: &TableFile, command: &KitCommand, params: &Value, selected: &mut
 pub fn places(command: &str) -> &'static [&'static str] {
     match command {
         "table.add" => &["title", "name"],
-        "file.runImport" => &["target.table_title"],
+        "file.runImport" => &["target.tableTitle"],
         // The new table's title: the `title`, else the lent file's name.
         "file.import" => &["path", "title"],
         "record.set" => &["order", "values"],
         "record.add" => &["values"],
         "field.add" => &["order"],
-        "record.bulkCopy" => &["target_position"],
+        "record.bulkCopy" => &["targetPosition"],
         "tableView.setField" => &["position", "frozen", "width", "visible"],
         "edit.transact" => &["ops"],
         _ => &[],

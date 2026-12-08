@@ -28,19 +28,19 @@ fn main() -> Result<(), String> {
         ("table order", json!({ "tableId": table_id, "viewId": all, "config": {} })),
         (
             "sort by Text 1",
-            json!({ "tableId": table_id, "viewId": all, "config": { "sorts": [{ "id": "s", "field_name": text, "direction": "asc" }] } }),
+            json!({ "tableId": table_id, "viewId": all, "config": { "sorts": [{ "id": "s", "fieldName": text, "direction": "asc" }] } }),
         ),
         ("view Grouped as stored", json!({ "tableId": table_id, "viewId": view("Grouped").unwrap_or(all) })),
         (
             "filter Number 1 > 500",
-            json!({ "tableId": table_id, "viewId": all, "config": { "filter_tree": { "id": "g", "kind": "group", "conjunction": "and", "children": [
-                { "id": "c", "kind": "condition", "field_name": number, "operator": "isGreater", "value": 500 },
+            json!({ "tableId": table_id, "viewId": all, "config": { "filterTree": { "id": "g", "kind": "group", "conjunction": "and", "children": [
+                { "id": "c", "kind": "condition", "fieldName": number, "operator": "isGreater", "value": 500 },
             ] } } }),
         ),
         ("search \"review\"", json!({ "tableId": table_id, "viewId": all, "config": {}, "query": "review" })),
         (
             "sort by Text 1 again",
-            json!({ "tableId": table_id, "viewId": all, "config": { "sorts": [{ "id": "s", "field_name": text, "direction": "asc" }] } }),
+            json!({ "tableId": table_id, "viewId": all, "config": { "sorts": [{ "id": "s", "fieldName": text, "direction": "asc" }] } }),
         ),
     ];
     for (label, params) in &scenarios {

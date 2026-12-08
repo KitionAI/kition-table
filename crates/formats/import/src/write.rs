@@ -14,6 +14,7 @@ use crate::parse::{self, ImportField, ImportWarning, is_zero};
 
 /// `DataImportResult`.
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ImportResult {
     #[serde(skip_serializing_if = "is_zero")]
     pub document_id: i64,
@@ -30,8 +31,9 @@ pub struct ImportResult {
     pub warnings: Vec<ImportWarning>,
 }
 
-/// The execute request's `target`. `document_id` is not checked: the kit has one document.
+/// The execute request's `target`. `documentId` is not checked: the kit has one document.
 #[derive(Debug, Clone, Default, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct Target {
     #[serde(default, deserialize_with = "nullable")]
     pub kind: String,
@@ -46,6 +48,7 @@ pub struct Target {
 }
 
 #[derive(Debug, Clone, Default, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct FieldOverride {
     #[serde(default, deserialize_with = "nullable")]
     pub index: i64,
@@ -57,9 +60,10 @@ pub struct FieldOverride {
     pub options: Option<Map<String, Value>>,
 }
 
-/// `DataImportExecuteRequest`. `import_token` is optional here (see [`crate::import_token`]);
-/// `idempotency_key` is accepted and unused (a run is one synchronous request).
+/// `DataImportExecuteRequest`. `importToken` is optional here (see [`crate::import_token`]);
+/// `idempotencyKey` is accepted and unused (a run is one synchronous request).
 #[derive(Debug, Clone, Default, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct ExecuteRequest {
     #[serde(default, deserialize_with = "nullable")]
     pub import_token: String,
@@ -77,24 +81,24 @@ pub struct ExecuteRequest {
     pub idempotency_key: String,
 }
 
-/// Checks the request as Kition's route did. A `new_document` target is a new table in the open
-/// document (the kit holds one document): it needs `table_title`, and its `path` is not used.
+/// Checks the request as Kition's route did. A `newDocument` target is a new table in the open
+/// document (the kit holds one document): it needs `tableTitle`, and its `path` is not used.
 pub fn validate(request: &ExecuteRequest) -> Result<(), &'static str> {
     if !matches!(request.write_mode.as_str(), "append" | "replace" | "upsert") {
-        return Err("write_mode must be append, replace, or upsert");
+        return Err("writeMode must be append, replace, or upsert");
     }
     if !matches!(request.schema_mode.as_str(), "auto" | "preserve" | "replace") {
-        return Err("schema_mode must be auto, preserve, or replace");
+        return Err("schemaMode must be auto, preserve, or replace");
     }
     let target = &request.target;
     match target.kind.as_str() {
-        "existing_table" if target.table_id <= 0 => return Err("existing_table target requires table_id"),
-        "new_table" | "new_document" if target.table_title.trim().is_empty() => return Err("new_table target requires table_title"),
-        "existing_table" | "new_table" | "new_document" => {}
+        "existingTable" if target.table_id <= 0 => return Err("existingTable target requires tableId"),
+        "newTable" | "newDocument" if target.table_title.trim().is_empty() => return Err("newTable target requires tableTitle"),
+        "existingTable" | "newTable" | "newDocument" => {}
         _ => return Err("unsupported import target"),
     }
     if request.write_mode == "upsert" && request.unique_by.is_empty() {
-        return Err("upsert requires unique_by fields");
+        return Err("upsert requires uniqueBy fields");
     }
     Ok(())
 }
@@ -123,7 +127,7 @@ pub fn apply_overrides(fields: &[ImportField], overrides: &[FieldOverride]) -> V
 /// Fills select choices from the data when a select field has no options.
 pub fn ensure_select_options(fields: &mut [ImportField], rows: &[Vec<String>]) {
     for (index, field) in fields.iter_mut().enumerate() {
-        if !matches!(field.field_type.as_str(), "single_select" | "multi_select") || field.options.is_some() {
+        if !matches!(field.field_type.as_str(), "singleSelect" | "multiSelect") || field.options.is_some() {
             continue;
         }
         let mut seen = HashSet::new();
@@ -183,7 +187,7 @@ pub fn write_import(
     }
     let data = rows.get(1..).unwrap_or_default();
     ensure_select_options(&mut fields, data);
-    let (table, fields_created, fields_updated) = if matches!(request.target.kind.as_str(), "new_table" | "new_document") {
+    let (table, fields_created, fields_updated) = if matches!(request.target.kind.as_str(), "newTable" | "newDocument") {
         let table = file.create_table(&import_table_spec(&request.target.table_title, &fields)).map_err(|e| e.to_string())?;
         (table, fields.len(), 0)
     } else {
@@ -213,8 +217,8 @@ pub fn write_import(
 fn is_default_schema(fields: &[Field]) -> bool {
     matches!(fields, [title, status, notes]
         if title.title == "Title" && title.field_type == "text"
-            && status.title == "Status" && status.field_type == "single_select"
-            && notes.title == "Notes" && notes.field_type == "long_text")
+            && status.title == "Status" && status.field_type == "singleSelect"
+            && notes.title == "Notes" && notes.field_type == "longText")
 }
 
 /// Adapts the target table's schema. Returns (created, updated, replaced).
@@ -292,7 +296,7 @@ fn key_text(value: Option<&Value>) -> String {
     }
 }
 
-/// The upsert key of `values` over the `unique_by` fields (by title or name, case-insensitive);
+/// The upsert key of `values` over the `uniqueBy` fields (by title or name, case-insensitive);
 /// empty when a key field is unknown or empty.
 pub fn values_key(fields: &[Field], values: &Map<String, Value>, unique_by: &[String]) -> String {
     let mut names: HashMap<String, String> = HashMap::new();

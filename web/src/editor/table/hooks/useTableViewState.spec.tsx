@@ -10,22 +10,22 @@ import { useTableViewState, viewConfigOf, viewConfigUnchanged, viewSettingsOf } 
 ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 function view(config: DataView['config']): DataView {
-  return { id: 7, user_id: 1, document_id: 1, table_id: 3, title: 'Grid', type: 'grid', order: 0, locked: false, config, created_at: 0, updated_at: 0 }
+  return { id: 7, userId: 1, documentId: 1, tableId: 3, title: 'Grid', type: 'grid', order: 0, locked: false, config, createdAt: 0, updatedAt: 0 }
 }
 
 function documentWith(activeView: DataView): DataDocument {
   return {
     id: 1,
-    user_id: 1,
-    workspace_root: '',
+    userId: 1,
+    workspaceRoot: '',
     path: 'Tasks.ktable',
     title: 'Tasks',
     description: '',
     icon: '',
     color: '',
-    tables: [{ id: 3, user_id: 1, document_id: 1, name: 't', title: 'Tasks', description: '', order: 0, fields: [], views: [activeView], created_at: 0, updated_at: 0 }],
-    created_at: 0,
-    updated_at: 0,
+    tables: [{ id: 3, userId: 1, documentId: 1, name: 't', title: 'Tasks', description: '', order: 0, fields: [], views: [activeView], createdAt: 0, updatedAt: 0 }],
+    createdAt: 0,
+    updatedAt: 0,
   }
 }
 
@@ -98,7 +98,7 @@ describe('useTableViewState', () => {
   it.each([
     ['no config', null],
     ['an empty config', {}],
-    ['a config with settings', { hidden_field_names: ['notes'], sorts: [{ id: 'sort_1', field_name: 'name', direction: 'desc' }], row_height: 'tall', frozen_column_count: 2 }],
+    ['a config with settings', { hiddenFieldNames: ['notes'], sorts: [{ id: 'sort_1', fieldName: 'name', direction: 'desc' }], rowHeight: 'tall', frozenColumnCount: 2 }],
   ])('opening a view with %s writes nothing', async (_name, config) => {
     mount(config as DataView['config'])
     await settle()
@@ -123,7 +123,7 @@ describe('useTableViewState', () => {
     act(() => state.setRowHeightKey('tall'))
     await settle()
     expect(update).toHaveBeenCalledTimes(1)
-    expect(update.mock.calls[0][0]).toMatchObject({ documentId: 1, tableId: 3, viewId: 7, config: { row_height: 'tall', frozen_column_count: 1 } })
+    expect(update.mock.calls[0][0]).toMatchObject({ documentId: 1, tableId: 3, viewId: 7, config: { rowHeight: 'tall', frozenColumnCount: 1 } })
     expect(state.rowHeightKey).toBe('tall')
   })
 
@@ -142,7 +142,7 @@ describe('useTableViewState', () => {
     mount({})
     await settle()
     const answers = heldSaves()
-    const rule = { id: 'sort_1', field_name: 'received_at', direction: 'desc' as const }
+    const rule = { id: 'sort_1', fieldName: 'received_at', direction: 'desc' as const }
     act(() => state.setSortItems([rule]))
     // The first save starts half a second after the change, and is under way.
     await advance(500)
@@ -171,7 +171,7 @@ describe('useTableViewState', () => {
     act(() => state.setRowHeightKey('short'))
     await advance(500)
     expect(update).toHaveBeenCalledTimes(2)
-    expect(update.mock.calls[1][0].config.row_height).toBe('short')
+    expect(update.mock.calls[1][0].config.rowHeight).toBe('short')
     // The second save answers first, then the first one.
     await answer(answers, 1)
     await answer(answers, 0)
@@ -183,9 +183,9 @@ describe('useTableViewState', () => {
 
 describe('viewConfigUnchanged', () => {
   it('takes the defaults the editor spells out for what a stored config leaves out', () => {
-    const stored = view({ sorts: [{ field_name: 'name', direction: 'asc' }] })
+    const stored = view({ sorts: [{ fieldName: 'name', direction: 'asc' }] })
     expect(viewConfigUnchanged(stored, viewConfigOf(viewSettingsOf(stored)))).toBe(true)
-    expect(viewConfigUnchanged(view(null), { hidden_field_names: [], row_height: 'medium', frozen_column_count: 1 })).toBe(true)
-    expect(viewConfigUnchanged(stored, { ...viewConfigOf(viewSettingsOf(stored)), row_height: 'short' })).toBe(false)
+    expect(viewConfigUnchanged(view(null), { hiddenFieldNames: [], rowHeight: 'medium', frozenColumnCount: 1 })).toBe(true)
+    expect(viewConfigUnchanged(stored, { ...viewConfigOf(viewSettingsOf(stored)), rowHeight: 'short' })).toBe(false)
   })
 })

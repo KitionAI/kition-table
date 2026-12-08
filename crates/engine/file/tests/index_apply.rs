@@ -202,7 +202,7 @@ struct Rich {
 fn rich(file: &mut TableFile) -> Rich {
     let people = ok(file.create_table(&table_spec(
         "People",
-        vec![primary("Name"), field("Age", "number"), FieldSpec { options: json!({ "choices": ["Red", "Blue"] }), ..field("Team", "single_select") }],
+        vec![primary("Name"), field("Age", "number"), FieldSpec { options: json!({ "choices": ["Red", "Blue"] }), ..field("Team", "singleSelect") }],
     )));
     applied(file, "create People");
     let tasks = ok(file.create_table(&table_spec("Tasks", vec![primary("Title"), field("Points", "number")])));
@@ -211,15 +211,14 @@ fn rich(file: &mut TableFile) -> Rich {
     let tasks_fields = ok(file.list_fields(tasks.id));
     let (name, age) = (nth(&people_fields, 0).id, nth(&people_fields, 1).id);
     let points = nth(&tasks_fields, 1).id;
-    let owner = ok(file.create_field(tasks.id, &FieldSpec { options: json!({ "target_table_id": people.id }), ..field("Owner", "link_to_record") }));
+    let owner = ok(file.create_field(tasks.id, &FieldSpec { options: json!({ "targetTableId": people.id }), ..field("Owner", "linkToRecord") }));
     applied(file, "create a link field");
     let who =
-        ok(file
-            .create_field(tasks.id, &FieldSpec { options: json!({ "link_field_id": owner.id, "target_field_id": name }), ..field("Who", "lookup") }));
+        ok(file.create_field(tasks.id, &FieldSpec { options: json!({ "linkFieldId": owner.id, "targetFieldId": name }), ..field("Who", "lookup") }));
     applied(file, "create a lookup");
     ok(file.create_field(
         tasks.id,
-        &FieldSpec { options: json!({ "link_field_id": owner.id, "target_field_id": age, "aggregation": "sum" }), ..field("Ages", "rollup") },
+        &FieldSpec { options: json!({ "linkFieldId": owner.id, "targetFieldId": age, "aggregation": "sum" }), ..field("Ages", "rollup") },
     ));
     applied(file, "create a rollup");
     ok(file.create_field(tasks.id, &FieldSpec { formula: "{points} * 2".into(), ..field("Score", "formula") }));
@@ -454,23 +453,23 @@ struct Derived {
 fn derived_fields(file: &mut TableFile, d: &Rich) -> Derived {
     ok(file.create_field(
         d.tasks,
-        &FieldSpec { options: json!({ "link_field_id": d.owner, "target_field_id": d.name, "aggregation": "count" }), ..field("Owners", "rollup") },
+        &FieldSpec { options: json!({ "linkFieldId": d.owner, "targetFieldId": d.name, "aggregation": "count" }), ..field("Owners", "rollup") },
     ));
     applied(file, "create a count");
     let lead = ok(file.create_field(
         d.tasks,
-        &FieldSpec { options: json!({ "target_table_id": d.people, "allow_multiple": false }), ..field("Lead", "link_to_record") },
+        &FieldSpec { options: json!({ "targetTableId": d.people, "allowMultiple": false }), ..field("Lead", "linkToRecord") },
     ));
     applied(file, "create a single-target link field");
-    ok(file.create_field(d.tasks, &FieldSpec { options: json!({ "link_field_id": lead.id, "target_field_id": d.age }), ..field("Years", "lookup") }));
+    ok(file.create_field(d.tasks, &FieldSpec { options: json!({ "linkFieldId": lead.id, "targetFieldId": d.age }), ..field("Years", "lookup") }));
     applied(file, "create a lookup through it");
     ok(file.create_field(d.tasks, &FieldSpec { formula: "{ages} + {points}".into(), ..field("Total", "formula") }));
     applied(file, "create a formula reading a rollup");
     ok(file.create_field(d.people, &FieldSpec { formula: "{age} + 1".into(), ..field("Next", "formula") }));
     applied(file, "create a formula of People");
-    let notes = ok(file.create_field(d.tasks, &field("Notes", "long_text")));
+    let notes = ok(file.create_field(d.tasks, &field("Notes", "longText")));
     applied(file, "create a long text");
-    let tags = ok(file.create_field(d.people, &FieldSpec { options: json!({ "choices": ["x", "y", "z"] }), ..field("Tags", "multi_select") }));
+    let tags = ok(file.create_field(d.people, &FieldSpec { options: json!({ "choices": ["x", "y", "z"] }), ..field("Tags", "multiSelect") }));
     applied(file, "create a multi select");
     Derived { lead, notes, tags }
 }
@@ -678,7 +677,7 @@ fn run_random(seed: u64, steps: usize, ops: usize) {
                     }
                     _ => {
                         let target = nth(&tables, rng.below(tables.len()));
-                        FieldSpec { options: json!({ "target_table_id": target }), ..field(&format!("F{step}"), "link_to_record") }
+                        FieldSpec { options: json!({ "targetTableId": target }), ..field(&format!("F{step}"), "linkToRecord") }
                     }
                 };
                 let at = rng.below(3);
@@ -781,11 +780,11 @@ fn record_op(file: &mut TableFile, rng: &mut Rng, op: usize, table: i64, step: u
         .index()
         .fields(table)
         .map(|row| {
-            let target = row.field.options.get("target_table_id").and_then(Value::as_i64).unwrap_or_default();
+            let target = row.field.options.get("targetTableId").and_then(Value::as_i64).unwrap_or_default();
             (row.id(), row.field.name.clone(), row.field.field_type.clone(), target)
         })
         .collect();
-    let links: Vec<&(i64, String, String, i64)> = fields.iter().filter(|(_, _, ty, _)| ty == "link_to_record").collect();
+    let links: Vec<&(i64, String, String, i64)> = fields.iter().filter(|(_, _, ty, _)| ty == "linkToRecord").collect();
     let plain: Vec<&(i64, String, String, i64)> = fields.iter().filter(|(_, _, ty, _)| ty == "text" || ty == "number").collect();
     let pick = |rng: &mut Rng, keys: &[String]| -> Vec<String> {
         let count = rng.below(3);
@@ -847,13 +846,13 @@ fn record_op(file: &mut TableFile, rng: &mut Rng, op: usize, table: i64, step: u
             let read: Vec<i64> = file.index().fields(target).map(|row| row.id()).collect();
             let Some(read) = read.get(rng.below(read.len().max(1))).copied() else { return };
             let spec = match rng.below(3) {
-                0 => FieldSpec { options: json!({ "link_field_id": link, "target_field_id": read }), ..field(&format!("L{step}"), "lookup") },
+                0 => FieldSpec { options: json!({ "linkFieldId": link, "targetFieldId": read }), ..field(&format!("L{step}"), "lookup") },
                 1 => FieldSpec {
-                    options: json!({ "link_field_id": link, "target_field_id": read, "aggregation": "count" }),
+                    options: json!({ "linkFieldId": link, "targetFieldId": read, "aggregation": "count" }),
                     ..field(&format!("C{step}"), "rollup")
                 },
                 _ => FieldSpec {
-                    options: json!({ "link_field_id": link, "target_field_id": read, "aggregation": "sum" }),
+                    options: json!({ "linkFieldId": link, "targetFieldId": read, "aggregation": "sum" }),
                     ..field(&format!("S{step}"), "rollup")
                 },
             };

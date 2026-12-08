@@ -7,7 +7,7 @@
 //!   tables, fields, records, views and dashboards it holds. A table file has no metadata a
 //!   person may change, so `metadata` is empty and a `set` that names a key is refused.
 //! - `file.import` brings a CSV, TSV or workbook (XLSX, XLSM, XLS, ODS) file into the document as
-//!   a new table, its fields' types read from the file (the import's `schema_mode` `auto`). `path` is a typed file
+//!   a new table, its fields' types read from the file (the import's `schemaMode` `auto`). `path` is a typed file
 //!   parameter (`files::FILES`): a host lends the file, and the engine never sees a path.
 //!
 //! The first two read only and answer at the top level; `file.import` writes as one undo step
@@ -144,9 +144,9 @@ pub fn import_request(params: &Value, document_id: i64) -> Result<Value, String>
     let mut request = json!({
         "fileName": file_name,
         "content": base64::engine::general_purpose::STANDARD.encode(bytes),
-        "target": { "kind": "new_table", "document_id": document_id, "table_title": title },
-        "write_mode": "append",
-        "schema_mode": "auto",
+        "target": { "kind": "newTable", "documentId": document_id, "tableTitle": title },
+        "writeMode": "append",
+        "schemaMode": "auto",
     });
     if let Some(sheet) = params.get("sheet").and_then(Value::as_str) {
         request["sheet"] = json!(sheet);
@@ -164,9 +164,9 @@ pub fn import_declared(params: &Value, document_id: i64) -> Value {
     let stem = named.map(|name| name.rsplit_once('.').map_or(name, |(stem, _)| stem));
     let title = params.get("title").and_then(Value::as_str).map(str::trim).filter(|title| !title.is_empty()).or(stem).unwrap_or(DEFAULT_TITLE);
     json!({
-        "target": { "kind": "new_table", "document_id": document_id, "table_title": title },
-        "write_mode": "append",
-        "schema_mode": "auto",
+        "target": { "kind": "newTable", "documentId": document_id, "tableTitle": title },
+        "writeMode": "append",
+        "schemaMode": "auto",
     })
 }
 

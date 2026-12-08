@@ -35,16 +35,16 @@ export function TranslateForm({
         <SourceFieldPicker
           fields={fields}
           currentFieldId={currentFieldId}
-          value={value.source_field_id}
-          onChange={(id) => onChange({ ...value, source_field_id: id })}
+          value={value.sourceFieldId}
+          onChange={(id) => onChange({ ...value, sourceFieldId: id })}
         />
       </label>
       <label>
         <span>{t('aiConfig.targetLanguage')}</span>
         <Select
           aria-label={t('aiConfig.targetLanguage')}
-          value={value.target_language}
-          onChange={(event) => onChange({ ...value, target_language: event.target.value })}
+          value={value.targetLanguage}
+          onChange={(event) => onChange({ ...value, targetLanguage: event.target.value })}
         >
           {LANGUAGES.map((language) => (
             <option key={language.code} value={language.code}>{t(language.labelKey)}</option>
@@ -53,8 +53,8 @@ export function TranslateForm({
       </label>
       <Checkbox
         className="data-inline-ai-config-checkbox"
-        checked={value.auto_update}
-        onChange={(checked) => onChange({ ...value, auto_update: checked })}
+        checked={value.autoUpdate}
+        onChange={(checked) => onChange({ ...value, autoUpdate: checked })}
         label={t('aiConfig.autoRegenerateSource')}
       />
     </div>

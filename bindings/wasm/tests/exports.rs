@@ -79,7 +79,7 @@ fn every_exports_entry_writes_a_file_a_reader_reads_back() {
                     let names: Vec<String> =
                         read["fields"].as_array().unwrap().iter().map(|field| field["title"].as_str().unwrap().to_owned()).collect();
                     assert_eq!(names, titles, "{read}");
-                    assert_eq!(read["row_count"].as_u64().unwrap() as usize, records, "{read}");
+                    assert_eq!(read["rowCount"].as_u64().unwrap() as usize, records, "{read}");
                 }
                 "md" => {
                     let lines: Vec<&str> = content.lines().collect();

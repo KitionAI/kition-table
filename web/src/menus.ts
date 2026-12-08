@@ -21,7 +21,7 @@ const ROW_HEIGHT = ['View', 'Row height']
 /** The view types a new view can be, in the add-view menu's order. */
 export const NEW_VIEW_TYPES = ['grid', 'gallery', 'kanban', 'calendar'] as const
 /** The row heights, in the toolbar's order. */
-export const ROW_HEIGHTS = ['short', 'medium', 'tall', 'extra_tall'] as const
+export const ROW_HEIGHTS = ['short', 'medium', 'tall', 'extraTall'] as const
 
 /** The File menu's own row (KitCommon CM-S1, the kit's group). */
 export const FROM_FILES = { label: 'New Table from Files…', command: 'kit:from-files' }
@@ -55,7 +55,7 @@ export const TABLE_MENUS: readonly MenuRow[] = [
   kit(ROW_HEIGHT, 'Short', 'row-height-short'),
   kit(ROW_HEIGHT, 'Medium', 'row-height-medium'),
   kit(ROW_HEIGHT, 'Tall', 'row-height-tall'),
-  kit(ROW_HEIGHT, 'Extra tall', 'row-height-extra_tall'),
+  kit(ROW_HEIGHT, 'Extra tall', 'row-height-extraTall'),
   SEPARATOR(VIEW),
   kit(VIEW, 'Tables and dashboards', 'sidebar'),
 ]

@@ -12,12 +12,14 @@ use crate::links::dedupe;
 use crate::{Result, TableFile, TableFileError};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct BulkDeleteResult {
     pub deleted_count: i64,
     pub missing_keys: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct BulkCopyResult {
     pub copied_count: i64,
     pub new_row_keys: Vec<String>,
@@ -32,7 +34,7 @@ impl TableFile {
     pub fn bulk_delete_records(&mut self, table_id: i64, row_keys: &[String]) -> Result<BulkDeleteResult> {
         self.writable()?;
         if table_id <= 0 {
-            return Err(TableFileError::invalid("table_id is required"));
+            return Err(TableFileError::invalid("tableId is required"));
         }
         let cleaned = dedupe(row_keys);
         if cleaned.is_empty() {
@@ -49,12 +51,12 @@ impl TableFile {
         Ok(BulkDeleteResult { deleted_count: i64::try_from(deleted).unwrap_or(i64::MAX), missing_keys })
     }
 
-    /// Copies records (in the order given) to `target_position`: just before the first record at
-    /// that position or later. `target_position <= 0` appends.
+    /// Copies records (in the order given) to `targetPosition`: just before the first record at
+    /// that position or later. `targetPosition <= 0` appends.
     pub fn bulk_copy_records(&mut self, table_id: i64, row_keys: &[String], target_position: i64) -> Result<BulkCopyResult> {
         self.writable()?;
         if table_id <= 0 {
-            return Err(TableFileError::invalid("table_id is required"));
+            return Err(TableFileError::invalid("tableId is required"));
         }
         let cleaned = dedupe(row_keys);
         if cleaned.is_empty() {

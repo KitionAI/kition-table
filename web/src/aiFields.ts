@@ -29,7 +29,7 @@ type Outcome =
 type RunParams = {
   tableId: number
   fieldId: number
-  record_ids: number[]
+  recordIds: number[]
   /** The run's action and config, as the editor's AI controls give them; without them the field's own. */
   action?: string
   config?: unknown
@@ -78,19 +78,19 @@ export function engineAIHost(
     loadModelOptions: async () => [],
     async runCell({ tableId, recordId, fieldId, action, config }, options) {
       const answer = await run<RunDataAIFieldCellResponse | RunDataAIFieldBatchResponse>(
-        { tableId, fieldId, record_ids: [recordId], action, config },
+        { tableId, fieldId, recordIds: [recordId], action, config },
         options?.signal,
       )
       if ('record' in answer) return answer
       const item = answer.items.find((entry) => entry.record.id === recordId)
       if (!item) {
-        const error = answer.errors?.find((entry) => entry.record_id === recordId)
+        const error = answer.errors?.find((entry) => entry.recordId === recordId)
         throw new Error(error?.message || 'AI generation failed')
       }
       return { record: item.record, field: answer.field, state: item.state }
     },
-    runBatch: ({ tableId, fieldId, record_ids, limit, action, config }, options) =>
-      run<RunDataAIFieldBatchResponse>({ tableId, fieldId, record_ids, limit, action, config }, options?.signal),
+    runBatch: ({ tableId, fieldId, recordIds, limit, action, config }, options) =>
+      run<RunDataAIFieldBatchResponse>({ tableId, fieldId, recordIds, limit, action, config }, options?.signal),
   }
 }
 
@@ -168,7 +168,7 @@ export function engineAIRun(
     const prepared = await source.command<Prepared>('ai.prepare', {
       tableId,
       fieldId,
-      record_ids: params.record_ids,
+      recordIds: params.recordIds,
       ...(params.limit != null ? { limit: params.limit } : {}),
       action,
       config: params.config,

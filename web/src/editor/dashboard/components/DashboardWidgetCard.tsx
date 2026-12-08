@@ -59,7 +59,7 @@ function DashboardWidgetContent({
           {result.value.toLocaleString()}
         </div>
         <div className="mt-2 text-sm text-muted-foreground">
-          {widget.config?.value_label || 'items'}
+          {widget.config?.valueLabel || 'items'}
         </div>
       </div>
     )

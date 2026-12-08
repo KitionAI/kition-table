@@ -19,19 +19,19 @@ fn field(id: i64, name: &str, options: Value) -> Field {
 fn parses_and_validates_configs() {
     let config = |raw: Value| {
         let mut options = Map::new();
-        options.insert("ai_config".into(), raw);
+        options.insert("aiConfig".into(), raw);
         parse_config(&options, "")
     };
-    assert!(config(json!({ "type": "summarize", "source_field_id": 1 })).is_ok());
+    assert!(config(json!({ "type": "summarize", "sourceFieldId": 1 })).is_ok());
     assert!(config(json!({ "type": "summarize" })).is_err());
-    assert!(config(json!({ "type": "translate", "source_field_id": 1 })).is_err());
-    assert!(config(json!({ "type": "classify", "source_field_id": 1, "categories": ["a"] })).is_err());
-    let image = config(json!({ "type": "image_generation", "source_field_id": 1, "aspect_ratio": "16:9" })).unwrap_or_default();
+    assert!(config(json!({ "type": "translate", "sourceFieldId": 1 })).is_err());
+    assert!(config(json!({ "type": "classify", "sourceFieldId": 1, "categories": ["a"] })).is_err());
+    let image = config(json!({ "type": "imageGeneration", "sourceFieldId": 1, "aspectRatio": "16:9" })).unwrap_or_default();
     assert_eq!((image.image_size.as_str(), image.image_count, image.image_quality.as_str()), ("1536x1024", 3, "low"));
-    assert!(config(json!({ "type": "summarize", "source_field_id": 1, "enabled": false })).is_err());
+    assert!(config(json!({ "type": "summarize", "sourceFieldId": 1, "enabled": false })).is_err());
     let legacy = parse_config(&Map::new(), "Write a tagline").unwrap_or_default();
     assert_eq!(legacy.action, "customize");
-    let model = config(json!({ "type": "summarize", "source_field_id": 1, "runtime_model": "writer" })).unwrap_or_default();
+    let model = config(json!({ "type": "summarize", "sourceFieldId": 1, "runtimeModel": "writer" })).unwrap_or_default();
     assert_eq!(model.model, "writer");
 }
 
@@ -39,8 +39,8 @@ fn parses_and_validates_configs() {
 fn resolves_ai_and_source_fields() {
     let fields = vec![
         field(1, "body", json!({})),
-        field(2, "summary", json!({ "ai_config": { "type": "summarize", "source_field_id": 1 } })),
-        field(3, "loop", json!({ "ai_config": { "type": "summarize", "source_field_id": 3 } })),
+        field(2, "summary", json!({ "aiConfig": { "type": "summarize", "sourceFieldId": 1 } })),
+        field(3, "loop", json!({ "aiConfig": { "type": "summarize", "sourceFieldId": 3 } })),
     ];
     let (target, source, _) = resolve_field(&fields, 2).unwrap_or_else(|err| panic!("{err}"));
     assert_eq!((target.id, source.map(|s| s.id)), (2, Some(1)));
@@ -53,11 +53,11 @@ fn resolves_ai_and_source_fields() {
 #[test]
 fn applying_the_execution_config_keeps_the_stored_action() {
     let stored =
-        parse_config(&json!({ "ai_config": { "type": "customize", "prompt": "Stored" } }).as_object().cloned().unwrap_or_default(), "").unwrap();
+        parse_config(&json!({ "aiConfig": { "type": "customize", "prompt": "Stored" } }).as_object().cloned().unwrap_or_default(), "").unwrap();
     let raw = json!({ "type": "customize", "prompt": "For this record" }).as_object().cloned().unwrap_or_default();
     assert_eq!(apply_execution(stored.clone(), "customize", &raw).unwrap().custom_prompt, "For this record");
     assert!(apply_execution(stored.clone(), "summarize", &raw).is_err());
-    let other = json!({ "type": "text_generation", "prompt": "x" }).as_object().cloned().unwrap_or_default();
+    let other = json!({ "type": "textGeneration", "prompt": "x" }).as_object().cloned().unwrap_or_default();
     assert!(apply_execution(stored, "", &other).is_err());
 }
 
@@ -78,7 +78,7 @@ fn fixture() -> Fixture {
     let spec = TableSpec {
         title: "Notes".into(),
         fields: vec![
-            FieldSpec { title: "Body".into(), field_type: "long_text".into(), primary: true, ..FieldSpec::default() },
+            FieldSpec { title: "Body".into(), field_type: "longText".into(), primary: true, ..FieldSpec::default() },
             FieldSpec { title: "Photo".into(), field_type: "attachment".into(), ..FieldSpec::default() },
         ],
         ..TableSpec::default()
@@ -91,7 +91,7 @@ fn fixture() -> Fixture {
 
 impl Fixture {
     fn ai_field(&mut self, title: &str, field_type: &str, config: Value) -> Field {
-        let spec = FieldSpec { title: title.into(), field_type: field_type.into(), options: json!({ "ai_config": config }), ..FieldSpec::default() };
+        let spec = FieldSpec { title: title.into(), field_type: field_type.into(), options: json!({ "aiConfig": config }), ..FieldSpec::default() };
         self.file.create_field(self.table, &spec).unwrap()
     }
 
@@ -103,11 +103,11 @@ impl Fixture {
 #[test]
 fn prepare_builds_text_prompts_and_skips_records_it_cannot_run() {
     let mut fx = fixture();
-    let summary = fx.ai_field("Summary", "text", json!({ "type": "summarize", "source_field_id": fx.body.id, "runtime_model": "writer" }));
+    let summary = fx.ai_field("Summary", "text", json!({ "type": "summarize", "sourceFieldId": fx.body.id, "runtimeModel": "writer" }));
     let full = fx.record(json!({ fx.body.name.clone(): "A long story about tables." }));
     let empty = fx.record(json!({}));
     let params =
-        json!({ "tableId": fx.table, "fieldId": summary.id, "record_ids": [full.id, empty.id, full.id, 999], "scope": "selection", "force": true });
+        json!({ "tableId": fx.table, "fieldId": summary.id, "recordIds": [full.id, empty.id, full.id, 999], "scope": "selection", "force": true });
     let answer = prepare(&fx.file, &params).unwrap();
     assert_eq!(answer["fieldId"], summary.id);
     assert_eq!(answer["output"], "text");
@@ -124,10 +124,10 @@ fn prepare_builds_text_prompts_and_skips_records_it_cannot_run() {
         json!([{ "recordId": empty.id, "reason": "Source field is empty" }, { "recordId": 999, "reason": "Record does not exist" }])
     );
     // `limit` caps the batch; no records is refused; one cell that cannot run is an error.
-    let limited = prepare(&fx.file, &json!({ "tableId": fx.table, "fieldId": summary.id, "record_ids": [full.id, empty.id], "limit": 1 })).unwrap();
+    let limited = prepare(&fx.file, &json!({ "tableId": fx.table, "fieldId": summary.id, "recordIds": [full.id, empty.id], "limit": 1 })).unwrap();
     assert_eq!(limited["requests"].as_array().unwrap().len(), 1);
     assert_eq!(limited["skipped"], json!([]));
-    assert!(prepare(&fx.file, &json!({ "tableId": fx.table, "fieldId": summary.id, "record_ids": [] })).is_err());
+    assert!(prepare(&fx.file, &json!({ "tableId": fx.table, "fieldId": summary.id, "recordIds": [] })).is_err());
     let cell = prepare(&fx.file, &json!({ "tableId": fx.table, "fieldId": summary.id, "recordId": empty.id }));
     assert_eq!(cell, Err(ApiError::BadRequest("Source field is empty".into())));
     // A field without an AI configuration is refused.
@@ -144,7 +144,7 @@ fn prepare_names_assets_the_host_keeps_by_hash() {
     let poster = fx.ai_field(
         "Poster",
         "attachment",
-        json!({ "type": "image_customization", "prompt": "Make it a poster", "source_field_id": fx.photo.id, "aspect_ratio": "16:9", "n": 2 }),
+        json!({ "type": "imageCustomization", "prompt": "Make it a poster", "sourceFieldId": fx.photo.id, "aspectRatio": "16:9", "n": 2 }),
     );
     let record = fx.record(json!({ fx.photo.name.clone(): [cat, remote, pdf] }));
     let answer = prepare(&fx.file, &json!({ "tableId": fx.table, "fieldId": poster.id, "recordId": record.id })).unwrap();
@@ -199,7 +199,7 @@ fn apply_as_ai(file: &mut TableFile, doc: &DocRef, params: &Value) -> ApiResult<
 #[test]
 fn apply_writes_text_results_as_the_ai_field_origin() {
     let mut fx = fixture();
-    let summary = fx.ai_field("Summary", "text", json!({ "type": "summarize", "source_field_id": fx.body.id }));
+    let summary = fx.ai_field("Summary", "text", json!({ "type": "summarize", "sourceFieldId": fx.body.id }));
     let first = fx.record(json!({ fx.body.name.clone(): "First" }));
     let second = fx.record(json!({ fx.body.name.clone(): "Second" }));
     let doc = DocRef { document_id: 1, user_id: 0 };
@@ -215,12 +215,12 @@ fn apply_writes_text_results_as_the_ai_field_origin() {
     let answer = apply_as_ai(&mut fx.file, &doc, &params).unwrap();
     assert_eq!((answer["accepted"].as_i64(), answer["completed"].as_i64(), answer["failed"].as_i64()), (Some(2), Some(1), Some(1)));
     assert_eq!(answer["limit"], BATCH_MAX_ROWS);
-    assert_eq!(answer["errors"], json!([{ "record_id": second.id, "message": "The model is busy" }]));
+    assert_eq!(answer["errors"], json!([{ "recordId": second.id, "message": "The model is busy" }]));
     assert_eq!(answer["field"]["id"], summary.id);
     let item = &answer["items"][0];
     assert_eq!(item["record"]["values"][&summary.name], "The first one.");
     assert_eq!(item["state"]["status"], "done");
-    assert_eq!(item["state"]["source_hash"], format!("sha256:{}", sha256("First")));
+    assert_eq!(item["state"]["sourceHash"], format!("sha256:{}", sha256("First")));
     assert_eq!(fx.file.get_record(fx.table, first.id).unwrap().values[&summary.name], "The first one.");
     // The writes were the AI field's (a system write leaves no actor).
     let (history, _) = fx.file.list_record_history(fx.table, first.id, 10, 0).unwrap();
@@ -234,7 +234,7 @@ fn apply_writes_text_results_as_the_ai_field_origin() {
 #[test]
 fn apply_names_generated_images_the_host_keeps() {
     let mut fx = fixture();
-    let cover = fx.ai_field("Cover", "attachment", json!({ "type": "image_generation", "source_field_id": fx.body.id }));
+    let cover = fx.ai_field("Cover", "attachment", json!({ "type": "imageGeneration", "sourceFieldId": fx.body.id }));
     let record = fx.record(json!({ fx.body.name.clone(): "A red fox" }));
     let doc = DocRef { document_id: 1, user_id: 0 };
     let hash = blob_hash(PNG);
@@ -251,7 +251,7 @@ fn apply_names_generated_images_the_host_keeps() {
         value,
         &json!({ "url": format!("kition-asset:{hash}"), "name": "generated-1.png", "mimeType": "image/png", "sizeBytes": PNG.len(), "sha256": hash })
     );
-    assert!(answer["state"]["source_hash"].as_str().unwrap().starts_with("sha256:"));
+    assert!(answer["state"]["sourceHash"].as_str().unwrap().starts_with("sha256:"));
     // The file holds no image bytes.
     assert!(fx.file.blob_hashes().unwrap().is_empty());
     // An image sent as its bytes, or named any other way, is refused: the host keeps images.

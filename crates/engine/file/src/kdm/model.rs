@@ -12,7 +12,7 @@
 //!
 //! Every function here only stages operations: run them inside [`transact`] (or
 //! [`kition_kdm::Replica::transact`]) so a failure anywhere leaves the document unchanged. Object
-//! ids are UUID v7 (a record's is its `row_key`). Options and configs
+//! ids are UUID v7 (a record's is its `rowKey`). Options and configs
 //! name tables and fields by object id; see [`super::options`] for the relational form.
 //!
 //! Lists can hold an id more than once after a merge (two replicas inserting one object); the
@@ -43,10 +43,10 @@ pub const DASHBOARD: &str = "Dashboard";
 pub const CHOICE: &str = "Choice";
 pub const CELL_TEXT: &str = "CellText";
 
-/// Field types whose values are derived, never stored in `Record.cells`. A `link_to_record`'s
+/// Field types whose values are derived, never stored in `Record.cells`. A `linkToRecord`'s
 /// display value is derived from its `Link` objects.
 pub const COMPUTED_FIELD_TYPES: [&str; 9] =
-    ["formula", "lookup", "rollup", "link_to_record", "auto_number", "created_time", "last_modified_time", "created_by", "last_modified_by"];
+    ["formula", "lookup", "rollup", "linkToRecord", "autoNumber", "createdTime", "lastModifiedTime", "createdBy", "lastModifiedBy"];
 
 /// The column width range of a view, as the relational view configuration clamps it.
 pub const MIN_WIDTH: i64 = 40;
@@ -199,7 +199,7 @@ fn create_table_as(tx: &mut Tx<'_>, base: &ObjectId, spec: &TableSpec, index: Op
 pub fn update_table(tx: &mut Tx<'_>, table: &ObjectId, patch: &TablePatch, primary_field: Option<&ObjectId>) -> Result<()> {
     require(tx, table, TABLE)?;
     if patch.primary_field_id.is_some() {
-        return Err(TableFileError::invalid("primary_field_id is a relational id; pass the primary field's object id"));
+        return Err(TableFileError::invalid("primaryFieldId is a relational id; pass the primary field's object id"));
     }
     if let Some(title) = patch.title.as_deref().map(str::trim)
         && !title.is_empty()
@@ -333,7 +333,7 @@ fn create_field_as(tx: &mut Tx<'_>, table: &ObjectId, spec: &FieldSpec, check_cy
 /// so is a change that makes a derived field depend on itself ([`check_acyclic`]).
 ///
 /// Options that name `choices` make the field list them ([`cells::write_choices`]); a new
-/// `ai_prompt` replaces the text, all of it (see [`update_field_known`]). A new type stores the
+/// `aiPrompt` replaces the text, all of it (see [`update_field_known`]). A new type stores the
 /// cells as the type stores them: a select's names become choices, a long text's text a
 /// `CellText`, and back.
 pub fn update_field(tx: &mut Tx<'_>, field: &ObjectId, patch: &FieldPatch) -> Result<()> {
@@ -438,7 +438,7 @@ fn convert_cells(tx: &mut Tx<'_>, field: &ObjectId, kind: CellKind, texts: &Text
 /// depends on itself through the document's field dependencies, as spreadsheets refuse circular
 /// references. A formula depends on the fields of its table it names; a lookup on its target
 /// field; a rollup on its target field, or without one on every field of its link field's target
-/// table; a `link_to_record` field on the primary field of its target table. The graph is per
+/// table; a `linkToRecord` field on the primary field of its target table. The graph is per
 /// field, not per record: a running total (a rollup of the previous record's formula that adds
 /// the rollup) is refused too. Concurrent edits can still merge into a cycle; the index
 /// gives such fields bounded values ([`crate::index`]).
@@ -446,7 +446,7 @@ pub fn check_acyclic(tx: &Tx<'_>, field: &ObjectId) -> Result<()> {
     if !is_a(tx, field, FIELD) {
         return Ok(());
     }
-    let derived = |ty: &str| matches!(ty, "formula" | "lookup" | "rollup" | "link_to_record");
+    let derived = |ty: &str| matches!(ty, "formula" | "lookup" | "rollup" | "linkToRecord");
     if !derived(&field_type(tx, field)?) {
         return Ok(());
     }
@@ -483,7 +483,7 @@ pub fn check_acyclic(tx: &Tx<'_>, field: &ObjectId) -> Result<()> {
         let Some(node) = nodes.get(id) else {
             return Vec::new();
         };
-        let table_of_link = |link: Option<ObjectId>| -> Option<ObjectId> { option(nodes.get(&link?)?, "target_table") };
+        let table_of_link = |link: Option<ObjectId>| -> Option<ObjectId> { option(nodes.get(&link?)?, "targetTable") };
         match node.ty.as_str() {
             "formula" => {
                 let names = crate::computed::formula_references(&node.formula);
@@ -495,12 +495,12 @@ pub fn check_acyclic(tx: &Tx<'_>, field: &ObjectId) -> Result<()> {
                     .cloned()
                     .collect()
             }
-            "lookup" => option(node, "target_field").into_iter().collect(),
-            "rollup" => match option(node, "target_field").filter(|f| nodes.contains_key(f)) {
+            "lookup" => option(node, "targetField").into_iter().collect(),
+            "rollup" => match option(node, "targetField").filter(|f| nodes.contains_key(f)) {
                 Some(target) => vec![target],
-                None => table_of_link(option(node, "link_field")).and_then(|table| table_fields.get(&table).cloned()).unwrap_or_default(),
+                None => table_of_link(option(node, "linkField")).and_then(|table| table_fields.get(&table).cloned()).unwrap_or_default(),
             },
-            "link_to_record" => option(node, "target_table").and_then(|table| primaries.get(&table).cloned()).into_iter().collect(),
+            "linkToRecord" => option(node, "targetTable").and_then(|table| primaries.get(&table).cloned()).into_iter().collect(),
             _ => Vec::new(),
         }
     };
@@ -690,7 +690,7 @@ pub fn delete_view(tx: &mut Tx<'_>, table: &ObjectId, view: &ObjectId) -> Result
 // Records.
 
 /// Creates one record per row at `at` (`None`: at the end), in order, with `createdAt = now`
-/// (Unix milliseconds) and `createdBy = created_by`. Rows are keyed by field object id; keys that
+/// (Unix milliseconds) and `createdBy = createdBy`. Rows are keyed by field object id; keys that
 /// are not stored fields of the table (unknown or computed) and `null` values are skipped.
 /// Required fields are not checked here. An anchor that is not a record of the table is
 /// [`TableFileError::NotFound`].
@@ -737,7 +737,7 @@ pub fn create_records(
 /// Gives every object what a create gives it and a raw model create may leave out (the
 /// schema's `optional` fields of [`TABLE`], [`FIELD`] and [`RECORD`]): a table's `description`
 /// and a field's `formula` are `""` (a receipt leaves empty strings out of a created object's
-/// values), a record without `createdAt` gets the time now and `created_by`, as
+/// values), a record without `createdAt` gets the time now and `createdBy`, as
 /// [`create_records`] gives them, and every object of the base, a table, a field, a view or a
 /// record without its times gets those of a create now ([`super::times::settle`]). Writes nothing
 /// when every object has them.
@@ -884,12 +884,12 @@ pub fn move_records(tx: &mut Tx<'_>, table: &ObjectId, records: &[ObjectId], bef
 
 /// Makes the links of `field` from `from` go to `targets` (duplicates ignored), creating and
 /// deleting `Link` objects only for the difference. Links read back in creation order, so new
-/// targets follow kept ones. `field` must be a `link_to_record` field
+/// targets follow kept ones. `field` must be a `linkToRecord` field
 /// ([`TableFileError::Invalid`]); `from` and every target must be records
 /// ([`TableFileError::NotFound`]).
 ///
 /// Concurrent replaces of one field of one record merge as a union: each replica only adds and
-/// removes its own difference. For a single-target field (`allow_multiple: false`),
+/// removes its own difference. For a single-target field (`allowMultiple: false`),
 /// [`super::repair`] then keeps the link with the lowest id.
 pub fn replace_links(tx: &mut Tx<'_>, from: &ObjectId, field: &ObjectId, targets: &[ObjectId]) -> Result<()> {
     replace_links_many(tx, field, &[(from.clone(), targets.to_vec())])
@@ -897,8 +897,8 @@ pub fn replace_links(tx: &mut Tx<'_>, from: &ObjectId, field: &ObjectId, targets
 
 /// [`replace_links`] for many records and one field, scanning the links once.
 ///
-/// A link field with a symmetric field (its `symmetric_field`, or a field of the target table
-/// whose `symmetric_field` is this one, linking back to this field's table) shows the other side
+/// A link field with a symmetric field (its `symmetricField`, or a field of the target table
+/// whose `symmetricField` is this one, linking back to this field's table) shows the other side
 /// of each link: every link added or removed here is added to or removed from the target's
 /// symmetric field. For a single-target symmetric field the new link replaces the target's other
 /// link, and that record loses its link back.
@@ -949,20 +949,20 @@ fn replace_links_mirrored(tx: &mut Tx<'_>, field: &ObjectId, edits: &[(ObjectId,
     replace_links_mirrored(tx, &partner, &mirrored, depth + 1)
 }
 
-/// The link field that shows the other side of `field`'s links, if any: its `symmetric_field`,
+/// The link field that shows the other side of `field`'s links, if any: its `symmetricField`,
 /// else a link field that names it as its own; either way one of the target table's link fields
 /// that links back to `field`'s table.
 fn symmetric_partner(tx: &Tx<'_>, field: &ObjectId) -> Result<Option<ObjectId>> {
     let option = |id: &ObjectId, key: &str| -> Result<Option<ObjectId>> {
         Ok(words::from_stored(&tx.get(id, "options")?).get(key).and_then(Value::as_str).filter(|value| !value.is_empty()).map(ObjectId::from_string))
     };
-    let is_link = |id: &ObjectId| -> Result<bool> { Ok(is_a(tx, id, FIELD) && field_type(tx, id)? == "link_to_record") };
-    let declared = match option(field, "symmetric_field")? {
+    let is_link = |id: &ObjectId| -> Result<bool> { Ok(is_a(tx, id, FIELD) && field_type(tx, id)? == "linkToRecord") };
+    let declared = match option(field, "symmetricField")? {
         Some(partner) if is_link(&partner)? => Some(partner),
         _ => {
             let mut naming = None;
             for other in tx.objects_of_type(FIELD) {
-                if other != *field && is_link(&other)? && option(&other, "symmetric_field")?.as_ref() == Some(field) {
+                if other != *field && is_link(&other)? && option(&other, "symmetricField")?.as_ref() == Some(field) {
                     naming = Some(other);
                     break;
                 }
@@ -976,16 +976,15 @@ fn symmetric_partner(tx: &Tx<'_>, field: &ObjectId) -> Result<Option<ObjectId>> 
     let (Some(own_table), Some(partner_table)) = (table_of_field(tx, field)?, table_of_field(tx, &partner)?) else {
         return Ok(None);
     };
-    let links_back =
-        option(&partner, "target_table")?.as_ref() == Some(&own_table) && option(field, "target_table")?.as_ref() == Some(&partner_table);
+    let links_back = option(&partner, "targetTable")?.as_ref() == Some(&own_table) && option(field, "targetTable")?.as_ref() == Some(&partner_table);
     Ok(links_back.then_some(partner))
 }
 
 /// Replaces the links of one field; answers each change as `(from, to, added)`.
 fn replace_links_once(tx: &mut Tx<'_>, field: &ObjectId, edits: &[(ObjectId, Vec<ObjectId>)]) -> Result<Vec<(ObjectId, ObjectId, bool)>> {
     require(tx, field, FIELD)?;
-    if field_type(tx, field)? != "link_to_record" {
-        return Err(TableFileError::invalid(format!("field {} is not link_to_record", string(tx, field, "name")?)));
+    if field_type(tx, field)? != "linkToRecord" {
+        return Err(TableFileError::invalid(format!("field {} is not linkToRecord", string(tx, field, "name")?)));
     }
     let single = is_single_target(tx, field)?;
     let mut changes = Vec::new();
@@ -1057,16 +1056,16 @@ pub(crate) fn all_links(tx: &Tx<'_>) -> Result<Vec<LinkEnds>> {
     Ok(links)
 }
 
-/// Whether a link field takes one target (`options.allow_multiple: false`).
+/// Whether a link field takes one target (`options.allowMultiple: false`).
 pub(crate) fn is_single_target(tx: &Tx<'_>, field: &ObjectId) -> Result<bool> {
-    Ok(words::from_stored(&tx.get(field, "options")?).get("allow_multiple") == Some(&Value::Bool(false)))
+    Ok(words::from_stored(&tx.get(field, "options")?).get("allowMultiple") == Some(&Value::Bool(false)))
 }
 
 // ---------------------------------------------------------------------------
 // Dashboards.
 
 /// Creates or updates a dashboard of the base. `config` is the dashboard without its widgets
-/// (title, order, layout, `source_table` as an object id; see [`super::options`]); `widgets` are
+/// (title, order, layout, `sourceTable` as an object id; see [`super::options`]); `widgets` are
 /// keyed by widget id, their queries naming fields by object id ([`super::widgets`]). The layout's
 /// entries are kept with their widgets (`Widget.layout`).
 /// `id: None` creates one with a new id; an id that names no object creates one under that id
@@ -1182,7 +1181,7 @@ pub(crate) fn string(tx: &Tx<'_>, id: &ObjectId, field: &str) -> Result<String> 
     Ok(tx.get(id, field)?.as_str().unwrap_or_default().to_owned())
 }
 
-/// A field's type in the words of commands ([`words::field_type`]).
+/// A field's type ([`words::field_type_of`]).
 pub(crate) fn field_type(tx: &Tx<'_>, field: &ObjectId) -> Result<String> {
     Ok(words::field_type_of(&tx.get(field, "type")?))
 }
@@ -1299,26 +1298,26 @@ fn check_field_type(field_type: &str) -> Result<()> {
     }
 }
 
-/// The `ai_config` key that holds the instruction of an AI action, which the document keeps as
+/// The `aiConfig` key that holds the instruction of an AI action, which the document keeps as
 /// the field's `aiPrompt` text (so it merges per character), not in the options.
 pub(crate) fn instruction_key(ai_config: &Value) -> Option<&'static str> {
-    let action = ai_config.get("type").or_else(|| ai_config.get("action_type")).and_then(Value::as_str)?;
+    let action = ai_config.get("type").or_else(|| ai_config.get("actionType")).and_then(Value::as_str)?;
     match action.trim() {
-        "customize" | "text_generation" | "image_generation" | "image_customization" => Some("prompt"),
-        "extract" => Some("extract_instruction"),
-        "improve" => Some("improve_instruction"),
-        "summarize" => Some("summary_instruction"),
+        "customize" | "textGeneration" | "imageGeneration" | "imageCustomization" => Some("prompt"),
+        "extract" => Some("extractInstruction"),
+        "improve" => Some("improveInstruction"),
+        "summarize" => Some("summaryInstruction"),
         _ => None,
     }
 }
 
-/// Takes the instruction out of `options.ai_config` (`prompt`, or `custom_prompt`, for the
+/// Takes the instruction out of `options.aiConfig` (`prompt`, or `customPrompt`, for the
 /// actions that write one; the action's own instruction key otherwise): the options left and the
 /// instruction, `Some("")` for an action whose config has none, `None` when the options configure
 /// no action with an instruction.
 fn split_instruction(options: Value) -> (Value, Option<String>) {
     let mut options = options;
-    let Some(config) = options.get_mut("ai_config").and_then(Value::as_object_mut) else {
+    let Some(config) = options.get_mut("aiConfig").and_then(Value::as_object_mut) else {
         return (options, None);
     };
     let Some(key) = instruction_key(&Value::Object(config.clone())) else {
@@ -1326,7 +1325,7 @@ fn split_instruction(options: Value) -> (Value, Option<String>) {
     };
     let mut text = config.remove(key).and_then(|value| value.as_str().map(str::to_owned));
     if key == "prompt"
-        && let Some(alias) = config.remove("custom_prompt")
+        && let Some(alias) = config.remove("customPrompt")
         && text.as_deref().is_none_or(str::is_empty)
     {
         text = alias.as_str().map(str::to_owned);
@@ -1334,14 +1333,14 @@ fn split_instruction(options: Value) -> (Value, Option<String>) {
     (options, Some(text.unwrap_or_default()))
 }
 
-/// Puts the field's instruction (`aiPrompt`) back into `options.ai_config` under its action's key,
+/// Puts the field's instruction (`aiPrompt`) back into `options.aiConfig` under its action's key,
 /// as readers see the options.
 pub(crate) fn with_instruction(options: Value, prompt: &str) -> Value {
     let mut options = options;
     if prompt.is_empty() {
         return options;
     }
-    if let Some(config) = options.get_mut("ai_config").and_then(Value::as_object_mut)
+    if let Some(config) = options.get_mut("aiConfig").and_then(Value::as_object_mut)
         && let Some(key) = instruction_key(&Value::Object(config.clone()))
     {
         config.insert(key.to_owned(), json!(prompt));

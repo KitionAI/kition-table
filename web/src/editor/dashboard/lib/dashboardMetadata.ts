@@ -6,22 +6,22 @@ import type {
 
 /** Seeds (template dashboards, naming their source table by name) into dashboards ready for
  * the data source's `dashboard.set`, once `document`'s tables exist to resolve
- * `source_table_name` against. */
+ * `sourceTableName` against. */
 export function materializeDashboardSeeds(
   document: DataDocument,
   seeds: DataDashboardSeed[],
 ): DataDashboard[] {
   return seeds.map((seed) => {
     const table = document.tables?.find((item) => (
-      item.name === seed.source_table_name || item.title === seed.source_table_name
+      item.name === seed.sourceTableName || item.title === seed.sourceTableName
     ))
     if (!table) {
-      throw new Error(`Dashboard source table was not created: ${seed.source_table_name}`)
+      throw new Error(`Dashboard source table was not created: ${seed.sourceTableName}`)
     }
-    const { source_table_name: _sourceTableName, ...dashboard } = seed
+    const { sourceTableName: _sourceTableName, ...dashboard } = seed
     return {
       ...dashboard,
-      source_table_id: table.id,
+      sourceTableId: table.id,
     }
   })
 }

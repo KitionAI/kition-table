@@ -5,7 +5,7 @@
 //!
 //! The commands, `on` and `table_inspect` name tables, fields, views and records by the file's
 //! integer ids; receipts (`changes`, `others`) name them by the object model's ids, which are the
-//! replica's object ids (a record's is its `row_key`): the replica holds no integer ids, so no
+//! replica's object ids (a record's is its `rowKey`): the replica holds no integer ids, so no
 //! tool id can be declared.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
@@ -128,10 +128,10 @@ async fn a_step_with_on_and_at_part_updates_exactly_that_record_and_the_receipt_
         )
         .await;
     assert_eq!(ran["completed"][0]["result"]["result"]["id"], json!(4), "{ran}");
-    assert_eq!(ran["completed"][0]["result"]["change"]["recordsUpserted"], json!([[2, pack["row_key"]]]), "{ran}");
-    // The receipt names that record alone, by its object id (its row_key), and its cells before
+    assert_eq!(ran["completed"][0]["result"]["change"]["recordsUpserted"], json!([[2, pack["rowKey"]]]), "{ran}");
+    // The receipt names that record alone, by its object id (its rowKey), and its cells before
     // and after.
-    assert_eq!(ids(&ran["changes"]["changed"]), [pack["row_key"].as_str().unwrap().to_owned()], "{ran}");
+    assert_eq!(ids(&ran["changes"]["changed"]), [pack["rowKey"].as_str().unwrap().to_owned()], "{ran}");
     let edit = &ran["changes"]["changed"][0]["edits"][0];
     let saved = TableDocument::open("Work.ktable", &f.bytes()).unwrap();
     let title: String = saved.file().tool_id(kition_table_file::ObjectKind::Field, 4).unwrap();
@@ -233,7 +233,7 @@ async fn integer_ids_from_an_earlier_inspect_name_the_same_objects_after_a_new_s
 async fn another_agents_edit_of_another_record_is_reported_and_my_write_applies() {
     let f = Fixture::new();
     let (_, basis) = f.tables().await;
-    let theirs = f.record(2, 3).await["row_key"].as_str().unwrap().to_owned();
+    let theirs = f.record(2, 3).await["rowKey"].as_str().unwrap().to_owned();
     f.by(OTHER, "run", json!({ "steps": [{ "command": "record.set", "on": [3], "params": { "tableId": 2, "values": { "title": "Book early" } } }] }))
         .await;
     let ran = f

@@ -45,8 +45,8 @@ fn fixture() -> TableDocument {
         "table.add",
         json!({ "title": "Projects", "name": "projects", "fields": [
             { "title": "Title", "name": "title", "type": "text", "primary": true },
-            { "title": "Status", "name": "status", "type": "single_select", "options": { "choices": ["Open", "Done"] } },
-            { "title": "Lead", "name": "lead", "type": "link_to_record", "options": { "target_table_id": people_id } },
+            { "title": "Status", "name": "status", "type": "singleSelect", "options": { "choices": ["Open", "Done"] } },
+            { "title": "Lead", "name": "lead", "type": "linkToRecord", "options": { "targetTableId": people_id } },
         ] }),
     );
     let projects_id = projects["id"].as_i64().unwrap();
@@ -66,12 +66,12 @@ fn fixture() -> TableDocument {
     result(
         &mut doc,
         "tableView.setFilterTree",
-        json!({ "tableId": projects_id, "viewId": view_id, "tree": { "conjunction": "and", "children": [{ "condition": { "field_id": status, "operator": "neq", "value": "Done" } }] } }),
+        json!({ "tableId": projects_id, "viewId": view_id, "tree": { "conjunction": "and", "children": [{ "condition": { "fieldId": status, "operator": "neq", "value": "Done" } }] } }),
     );
     result(
         &mut doc,
         "tableView.setSorts",
-        json!({ "tableId": projects_id, "viewId": view_id, "items": [{ "field_id": title, "direction": "desc" }] }),
+        json!({ "tableId": projects_id, "viewId": view_id, "items": [{ "fieldId": title, "direction": "desc" }] }),
     );
     doc
 }
@@ -145,10 +145,10 @@ fn inspect_answers_tables_fields_views_and_records_with_the_ids_the_commands_tak
     assert_eq!(projects["recordCount"], 30);
     assert_eq!(field(projects, "title")["label"], "Title");
     assert_eq!(field(projects, "title")["primary"], true);
-    assert_eq!(field(projects, "status")["type"], "single_select");
+    assert_eq!(field(projects, "status")["type"], "singleSelect");
     assert_eq!(field(projects, "status")["options"]["choices"], json!(["Open", "Done"]));
-    assert_eq!(field(projects, "lead")["type"], "link_to_record");
-    assert_eq!(field(projects, "lead")["options"]["target_table_id"], people["id"]);
+    assert_eq!(field(projects, "lead")["type"], "linkToRecord");
+    assert_eq!(field(projects, "lead")["options"]["targetTableId"], people["id"]);
     let view = &projects["views"].as_array().unwrap().iter().find(|view| view["label"] == "Open work").unwrap_or_else(|| panic!("{projects}"));
     assert_eq!(view["type"], "grid");
     assert_eq!(view["filter"], "status neq \"Done\"");
@@ -173,7 +173,7 @@ fn inspect_answers_tables_fields_views_and_records_with_the_ids_the_commands_tak
     w.run(
         &id,
         "tableView.setSorts",
-        json!({ "tableId": table_id, "viewId": view_id, "items": [{ "field_id": field(projects, "status")["id"], "direction": "asc" }] }),
+        json!({ "tableId": table_id, "viewId": view_id, "items": [{ "fieldId": field(projects, "status")["id"], "direction": "asc" }] }),
     );
 }
 

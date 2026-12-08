@@ -51,16 +51,16 @@ async function fixture() {
   const tableId = table.id
   const grid = table.views[0].id
   call('table.set', { tableId, title: 'Parity' })
-  const primary = table.fields.find((field) => field.is_primary)
-  for (const field of table.fields.filter((field) => !field.is_primary)) call('field.delete', { tableId, fieldId: field.id })
+  const primary = table.fields.find((field) => field.isPrimary)
+  for (const field of table.fields.filter((field) => !field.isPrimary)) call('field.delete', { tableId, fieldId: field.id })
   const field = (title, type, options) => {
     const made = call('field.add', { tableId, title, type, ...(options ? { options } : {}) })
     return made.field ?? made
   }
-  const notes = field('Notes', 'long_text')
+  const notes = field('Notes', 'longText')
   const amount = field('Amount', 'number')
-  const status = field('Status', 'single_select', { choices: ['To do', 'In progress', 'Done', '待处理'] })
-  const tags = field('Tags', 'multi_select', { choices: ['red', 'green', 'design', '市场', '디자인'] })
+  const status = field('Status', 'singleSelect', { choices: ['To do', 'In progress', 'Done', '待处理'] })
+  const tags = field('Tags', 'multiSelect', { choices: ['red', 'green', 'design', '市场', '디자인'] })
   const done = field('Done', 'checkbox')
   const score = field('Score', 'rating', { max: 5, icon: 'star' })
   const due = field('Due', 'date')
@@ -99,13 +99,13 @@ async function fixture() {
     })
   }
   call('edit.transact', { ops: [{ op: 'records.create', tableId, at: null, records }] })
-  call('tableView.setConfig', { tableId, viewId: grid, frozen_column_count: 1 })
+  call('tableView.setConfig', { tableId, viewId: grid, frozenColumnCount: 1 })
   const tall = call('tableView.add', { tableId, title: 'Tall', type: 'grid' })
   const tallId = tall.id ?? tall.view.id
-  call('tableView.setConfig', { tableId, viewId: tallId, row_height: 'extra_tall' })
+  call('tableView.setConfig', { tableId, viewId: tallId, rowHeight: 'extraTall' })
   const grouped = call('tableView.add', { tableId, title: 'Grouped', type: 'grid' })
   const groupedId = grouped.id ?? grouped.view.id
-  call('tableView.setGroups', { tableId, viewId: groupedId, items: [{ field_id: status.id, direction: 'asc' }] })
+  call('tableView.setGroups', { tableId, viewId: groupedId, items: [{ fieldId: status.id, direction: 'asc' }] })
   doc.markSaved()
   const bytes = doc.save()
   doc.free()

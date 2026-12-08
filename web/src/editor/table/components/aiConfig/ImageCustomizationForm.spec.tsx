@@ -28,8 +28,8 @@ async function unmount() {
 }
 
 const fields = [
-  { id: 1, name: 'self', title: 'Self', type: 'attachment', is_primary: false, readonly: false, options: {} },
-  { id: 2, name: 'src', title: 'Source image', type: 'attachment', is_primary: false, readonly: false, options: {} },
+  { id: 1, name: 'self', title: 'Self', type: 'attachment', isPrimary: false, readonly: false, options: {} },
+  { id: 2, name: 'src', title: 'Source image', type: 'attachment', isPrimary: false, readonly: false, options: {} },
 ] as any
 
 describe('ImageCustomizationForm', () => {
@@ -40,15 +40,15 @@ describe('ImageCustomizationForm', () => {
   it('updates prompt', async () => {
     const onChange = vi.fn()
     const config: AttachmentAIConfig = {
-      type: 'image_customization',
+      type: 'imageCustomization',
       enabled: true,
-      auto_update: false,
+      autoUpdate: false,
       prompt: 'Make it watercolor',
       n: 1,
       quality: 'medium',
-      aspect_ratio: '1:1',
+      aspectRatio: '1:1',
       resolution: '1K',
-      image_use_case: 'inline_illustration',
+      imageUseCase: 'inlineIllustration',
     }
     await mount(
       createElement(ImageCustomizationForm, {
@@ -71,15 +71,15 @@ describe('ImageCustomizationForm', () => {
   it('renders all 6 use case options', async () => {
     const onChange = vi.fn()
     const config: AttachmentAIConfig = {
-      type: 'image_customization',
+      type: 'imageCustomization',
       enabled: true,
-      auto_update: false,
+      autoUpdate: false,
       prompt: 'Make it watercolor',
       n: 1,
       quality: 'medium',
-      aspect_ratio: '1:1',
+      aspectRatio: '1:1',
       resolution: '1K',
-      image_use_case: 'inline_illustration',
+      imageUseCase: 'inlineIllustration',
     }
     await mount(
       createElement(ImageCustomizationForm, {
@@ -93,27 +93,27 @@ describe('ImageCustomizationForm', () => {
     expect(useCaseSelect).not.toBeNull()
     const optionValues = Array.from(useCaseSelect.options).map((o) => o.value)
     expect(optionValues).toEqual([
-      'cover_illustration',
-      'inline_illustration',
-      'infographic_diagram',
-      'product_showcase',
-      'icon_brand',
+      'coverIllustration',
+      'inlineIllustration',
+      'infographicDiagram',
+      'productShowcase',
+      'iconBrand',
       'other',
     ])
   })
 
-  it('reflects config.image_use_case as the selected value', async () => {
+  it('reflects config.imageUseCase as the selected value', async () => {
     const onChange = vi.fn()
     const config: AttachmentAIConfig = {
-      type: 'image_customization',
+      type: 'imageCustomization',
       enabled: true,
-      auto_update: false,
+      autoUpdate: false,
       prompt: 'Make it watercolor',
       n: 1,
       quality: 'medium',
-      aspect_ratio: '1:1',
+      aspectRatio: '1:1',
       resolution: '1K',
-      image_use_case: 'product_showcase',
+      imageUseCase: 'productShowcase',
     }
     await mount(
       createElement(ImageCustomizationForm, {
@@ -125,21 +125,21 @@ describe('ImageCustomizationForm', () => {
     )
     const useCaseSelect = container.querySelector('select[aria-label="Use case"]') as HTMLSelectElement
     expect(useCaseSelect).not.toBeNull()
-    expect(useCaseSelect.value).toBe('product_showcase')
+    expect(useCaseSelect.value).toBe('productShowcase')
   })
 
-  it('calls onChange with updated image_use_case when selection changes', async () => {
+  it('calls onChange with updated imageUseCase when selection changes', async () => {
     const onChange = vi.fn()
     const config: AttachmentAIConfig = {
-      type: 'image_customization',
+      type: 'imageCustomization',
       enabled: true,
-      auto_update: false,
+      autoUpdate: false,
       prompt: 'Make it watercolor',
       n: 1,
       quality: 'medium',
-      aspect_ratio: '1:1',
+      aspectRatio: '1:1',
       resolution: '1K',
-      image_use_case: 'inline_illustration',
+      imageUseCase: 'inlineIllustration',
     }
     await mount(
       createElement(ImageCustomizationForm, {
@@ -152,11 +152,11 @@ describe('ImageCustomizationForm', () => {
     const useCaseSelect = container.querySelector('select[aria-label="Use case"]') as HTMLSelectElement
     expect(useCaseSelect).not.toBeNull()
     await act(async () => {
-      useCaseSelect.value = 'icon_brand'
+      useCaseSelect.value = 'iconBrand'
       useCaseSelect.dispatchEvent(new Event('change', { bubbles: true }))
     })
     expect(onChange).toHaveBeenCalledWith(
-      expect.objectContaining({ image_use_case: 'icon_brand' as DataFieldAIImageUseCase }),
+      expect.objectContaining({ imageUseCase: 'iconBrand' as DataFieldAIImageUseCase }),
     )
   })
 })

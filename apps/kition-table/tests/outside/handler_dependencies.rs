@@ -1,7 +1,7 @@
 use super::*;
 
 fn table(f: &Fixture) -> Value {
-    f.disk().inspect().unwrap()["tables"][0]["tool_id"].clone()
+    f.disk().inspect().unwrap()["tables"][0]["toolId"].clone()
 }
 fn field(f: &Fixture, name: &str) -> Value {
     let doc = f.disk();
@@ -15,7 +15,7 @@ fn row(f: &Fixture, id: i64) -> Value {
 async fn numeric_link_targets_hold_their_local_window() {
     for before in [true, false] {
         let f = Fixture::new(Guard::Premise);
-        f.colleague("field.add", json!({"tableId":1,"name":"friends","type":"link_to_record","options":{"target_table_id":1}}));
+        f.colleague("field.add", json!({"tableId":1,"name":"friends","type":"linkToRecord","options":{"targetTableId":1}}));
         let (table, record, anchor) = (table(&f), row(&f, 1), row(&f, if before { 1 } else { 3 }));
         let basis = f.basis().await;
         f.colleague("edit.transact", json!({"ops":[{"op":"records.create","tableId":1,"at":{"before":anchor},"records":[{"title":"Theirs"}]}]}));
@@ -36,7 +36,7 @@ async fn named_fields_moved_out_hold_their_previous_owner() {
         f.colleague("table.add", json!({"title":"Second"}));
         let source = field(&f, if related { "notes" } else { "status" });
         let doc = f.disk();
-        let second = doc.inspect().unwrap()["tables"][1]["tool_id"].clone();
+        let second = doc.inspect().unwrap()["tables"][1]["toolId"].clone();
         let first = table(&f);
         let listing = doc.file().replica().list(&kition_kit::kdm::ObjectId::from_string(first.as_str().unwrap()), "fields").unwrap();
         let index = listing.iter().position(|id| Some(id.as_str()) == source.as_str()).unwrap();
@@ -59,7 +59,7 @@ async fn named_fields_moved_out_hold_their_previous_owner() {
 async fn replacing_link_cells_holds_membership_but_not_other_cells() {
     for related in [true, false] {
         let f = Fixture::new(Guard::Premise);
-        f.colleague("field.add", json!({"tableId":1,"name":"friends","type":"link_to_record","options":{"target_table_id":1}}));
+        f.colleague("field.add", json!({"tableId":1,"name":"friends","type":"linkToRecord","options":{"targetTableId":1}}));
         let target = row(&f, 2);
         f.colleague("record.set", json!({"tableId":1,"recordId":1,"values":{"friends":[target]}}));
         let (table, record) = (table(&f), row(&f, 1));
@@ -83,10 +83,10 @@ async fn replacing_link_cells_holds_membership_but_not_other_cells() {
 async fn symmetric_link_writes_hold_the_partner_membership() {
     for related in [true, false] {
         let f = Fixture::new(Guard::Premise);
-        f.colleague("field.add", json!({"tableId":1,"name":"friends","type":"link_to_record","options":{"target_table_id":1}}));
+        f.colleague("field.add", json!({"tableId":1,"name":"friends","type":"linkToRecord","options":{"targetTableId":1}}));
         f.colleague(
             "field.add",
-            json!({"tableId":1,"name":"back","type":"link_to_record","options":{"target_table_id":1,"symmetric_field_id":4,"allow_multiple":false}}),
+            json!({"tableId":1,"name":"back","type":"linkToRecord","options":{"targetTableId":1,"symmetricFieldId":4,"allowMultiple":false}}),
         );
         let (table, record, target) = (table(&f), row(&f, 1), row(&f, 2));
         let basis = f.basis().await;
@@ -111,7 +111,7 @@ async fn ai_results_hold_the_source_cell() {
         let f = Fixture::new(Guard::Premise);
         f.colleague(
             "field.add",
-            json!({"tableId":1,"name":"summary","type":"ai","options":{"ai_config":{"type":"summarize","source_field_name":"title"}}}),
+            json!({"tableId":1,"name":"summary","type":"ai","options":{"aiConfig":{"type":"summarize","sourceFieldName":"title"}}}),
         );
         let (table, record, output) = (table(&f), row(&f, 1), field(&f, "summary"));
         let basis = f.basis().await;
@@ -229,12 +229,12 @@ async fn nested_dashboard_field_names_and_ids_are_dependencies() {
             let f = Fixture::new(Guard::Premise);
             let basis = f.basis().await;
             f.colleague("field.set", json!({"tableId":1,"fieldId":if related {3} else {2},"type":"text"}));
-            let query = if by_name { json!({"field_name":"notes"}) } else { json!({"field_id":3}) };
+            let query = if by_name { json!({"fieldName":"notes"}) } else { json!({"fieldId":3}) };
             let answer = f
                 .write(
                     basis,
                     "dashboard.set",
-                    json!({"dashboardId":"report","title":"Report","source_table_id":1,"widgets":[{"id":"w","type":"metric","query":query}]}),
+                    json!({"dashboardId":"report","title":"Report","sourceTableId":1,"widgets":[{"id":"w","type":"metric","query":query}]}),
                 )
                 .await;
             // A widget is stored as given: a field it names by id need only be there; the
@@ -249,11 +249,11 @@ async fn nested_dashboard_field_names_and_ids_are_dependencies() {
 async fn view_config_names_hold_the_field_definition() {
     for related in [true, false] {
         let f = Fixture::new(Guard::Premise);
-        let (table, view) = (table(&f), f.disk().inspect().unwrap()["tables"][0]["views"][0]["tool_id"].clone());
+        let (table, view) = (table(&f), f.disk().inspect().unwrap()["tables"][0]["views"][0]["toolId"].clone());
         let basis = f.basis().await;
         f.colleague("field.set", json!({"tableId":1,"fieldId":if related {3} else {2},"type":"text"}));
         let answer = f
-            .write(basis, "tableView.set", json!({"tableId":table,"viewId":view,"config":{"sorts":[{"field_name":"notes","direction":"asc"}]}}))
+            .write(basis, "tableView.set", json!({"tableId":table,"viewId":view,"config":{"sorts":[{"fieldName":"notes","direction":"asc"}]}}))
             .await;
         // A view config is stored as given: a field it names by name is a name's membership; the
         // source's type change is unrelated.
@@ -267,7 +267,7 @@ async fn link_targets_exist_for_scalar_and_array_cells() {
     for array in [true, false] {
         for related in [true, false] {
             let f = Fixture::new(Guard::Premise);
-            f.colleague("field.add", json!({"tableId":1,"name":"friends","type":"link_to_record","options":{"target_table_id":1}}));
+            f.colleague("field.add", json!({"tableId":1,"name":"friends","type":"linkToRecord","options":{"targetTableId":1}}));
             let (table, record, target) = (table(&f), row(&f, 1), row(&f, 2));
             let basis = f.basis().await;
             if related {
@@ -292,12 +292,12 @@ async fn computed_ai_sources_hold_their_inputs() {
     for source_type in ["formula", "lookup", "rollup"] {
         for related in [true, false] {
             let f = Fixture::new(Guard::Premise);
-            f.colleague("field.add", json!({"tableId":1,"name":"friends","type":"link_to_record","options":{"target_table_id":1}}));
+            f.colleague("field.add", json!({"tableId":1,"name":"friends","type":"linkToRecord","options":{"targetTableId":1}}));
             f.colleague("record.set", json!({"tableId":1,"recordId":1,"values":{"friends":[row(&f,2)]}}));
-            f.colleague("field.add", json!({"tableId":1,"name":"input","type":source_type,"formula":"{notes}","options":{"link_field_id":4,"target_field_id":3,"aggregation":"concat"}}));
+            f.colleague("field.add", json!({"tableId":1,"name":"input","type":source_type,"formula":"{notes}","options":{"linkFieldId":4,"targetFieldId":3,"aggregation":"concat"}}));
             f.colleague(
                 "field.add",
-                json!({"tableId":1,"name":"summary","type":"ai","options":{"ai_config":{"type":"summarize","source_field_name":"input"}}}),
+                json!({"tableId":1,"name":"summary","type":"ai","options":{"aiConfig":{"type":"summarize","sourceFieldName":"input"}}}),
             );
             let (table, record, output) = (table(&f), row(&f, 1), field(&f, "summary"));
             let basis = f.basis().await;
@@ -329,13 +329,13 @@ async fn whole_record_rollup_ai_sources_hold_linked_values() {
         f.colleague("table.add", json!({"title":"Other","fields":[{"name":"title","type":"text","primary":true},{"name":"notes","type":"text"}]}));
         f.colleague("record.add", json!({"tableId":2,"values":{"title":"Target","notes":"N"}}));
         let target = f.disk().file().list_records(2).unwrap().remove(0);
-        f.colleague("field.add", json!({"tableId":1,"name":"friends","type":"link_to_record","options":{"target_table_id":2}}));
+        f.colleague("field.add", json!({"tableId":1,"name":"friends","type":"linkToRecord","options":{"targetTableId":2}}));
         let link = f.disk().file().list_fields(1).unwrap().into_iter().find(|field| field.name == "friends").unwrap().id;
         f.colleague("record.set", json!({"tableId":1,"recordId":1,"values":{"friends":[target.row_key]}}));
-        f.colleague("field.add", json!({"tableId":1,"name":"input","type":"rollup","options":{"link_field_id":link,"aggregation":"concat"}}));
+        f.colleague("field.add", json!({"tableId":1,"name":"input","type":"rollup","options":{"linkFieldId":link,"aggregation":"concat"}}));
         f.colleague(
             "field.add",
-            json!({"tableId":1,"name":"summary","type":"ai","options":{"ai_config":{"type":"summarize","source_field_name":"input"}}}),
+            json!({"tableId":1,"name":"summary","type":"ai","options":{"aiConfig":{"type":"summarize","sourceFieldName":"input"}}}),
         );
         let (table, record, output) = (table(&f), row(&f, 1), field(&f, "summary"));
         let basis = f.basis().await;
@@ -359,14 +359,14 @@ async fn view_filter_sort_and_group_ids_hold_field_definitions() {
     for method in ["setFilterTree", "setSorts", "setGroups"] {
         for related in [true, false] {
             let f = Fixture::new(Guard::Premise);
-            let (table, view, source) = (table(&f), f.disk().inspect().unwrap()["tables"][0]["views"][0]["tool_id"].clone(), field(&f, "notes"));
+            let (table, view, source) = (table(&f), f.disk().inspect().unwrap()["tables"][0]["views"][0]["toolId"].clone(), field(&f, "notes"));
             let basis = f.basis().await;
             f.colleague("field.set", json!({"tableId":1,"fieldId":if related {3} else {2},"type":"text"}));
             let mut params = json!({"tableId":table,"viewId":view});
             if method == "setFilterTree" {
-                params["tree"] = json!({"conjunction":"and","children":[{"group":{"conjunction":"or","children":[{"condition":{"field_id":source,"operator":"is","value":"N"}}]}}]});
+                params["tree"] = json!({"conjunction":"and","children":[{"group":{"conjunction":"or","children":[{"condition":{"fieldId":source,"operator":"is","value":"N"}}]}}]});
             } else {
-                params["items"] = json!([{"field_id":source,"direction":"asc"}]);
+                params["items"] = json!([{"fieldId":source,"direction":"asc"}]);
             }
             let answer = f.write(basis, &format!("tableView.{method}"), params).await;
             // A filter, sort or group writes its field's name beside its id, not its type; the

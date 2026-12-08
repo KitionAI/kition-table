@@ -104,8 +104,8 @@ fn main() -> Result<(), String> {
     doc.call("tableView.set", json!({ "tableId": table_id, "viewId": first_view, "title": "All rows" }))?;
     let fields = table["fields"].as_array().cloned().unwrap_or_default();
     let primary =
-        fields.iter().find(|field| field["is_primary"] == true).and_then(|field| field["name"].as_str()).ok_or("no primary field")?.to_owned();
-    for field in fields.iter().filter(|field| field["is_primary"] != true) {
+        fields.iter().find(|field| field["isPrimary"] == true).and_then(|field| field["name"].as_str()).ok_or("no primary field")?.to_owned();
+    for field in fields.iter().filter(|field| field["isPrimary"] != true) {
         doc.call("field.delete", json!({ "tableId": table_id, "fieldId": field["id"] }))?;
     }
 
@@ -125,16 +125,16 @@ fn main() -> Result<(), String> {
         make(&mut doc, format!("Text {i}"), "text", Value::Null)?;
     }
     for i in 1..=4 {
-        make(&mut doc, format!("Notes {i}"), "long_text", Value::Null)?;
+        make(&mut doc, format!("Notes {i}"), "longText", Value::Null)?;
     }
     for i in 1..=8 {
         make(&mut doc, format!("Number {i}"), "number", Value::Null)?;
     }
     for i in 1..=6 {
-        make(&mut doc, format!("Status {i}"), "single_select", json!({ "choices": CHOICES }))?;
+        make(&mut doc, format!("Status {i}"), "singleSelect", json!({ "choices": CHOICES }))?;
     }
     for i in 1..=3 {
-        make(&mut doc, format!("Tags {i}"), "multi_select", json!({ "choices": TAGS }))?;
+        make(&mut doc, format!("Tags {i}"), "multiSelect", json!({ "choices": TAGS }))?;
     }
     for i in 1..=4 {
         make(&mut doc, format!("Date {i}"), "date", Value::Null)?;
@@ -166,7 +166,7 @@ fn main() -> Result<(), String> {
     let value = |rng: &mut Rng, kind: &str| -> Option<Value> {
         Some(match kind {
             "text" => json!(text(rng, 1, 4)),
-            "long_text" => {
+            "longText" => {
                 if rng.chance(10) {
                     json!(format!("{}.\n{}.", text(rng, 25, 25), text(rng, 10, 15)))
                 } else {
@@ -180,8 +180,8 @@ fn main() -> Result<(), String> {
                     json!(rng.below(100_000_000) as f64 / 100.0)
                 }
             }
-            "single_select" => json!(rng.pick(&CHOICES)),
-            "multi_select" => {
+            "singleSelect" => json!(rng.pick(&CHOICES)),
+            "multiSelect" => {
                 let mut tags: Vec<&str> = (0..1 + rng.below(3)).map(|_| rng.pick(&TAGS)).collect();
                 tags.dedup();
                 json!(tags)
@@ -224,17 +224,17 @@ fn main() -> Result<(), String> {
         }
     }
 
-    let status = made.iter().find(|(_, kind, _)| *kind == "single_select").map(|field| field.2).ok_or("no status field")?;
+    let status = made.iter().find(|(_, kind, _)| *kind == "singleSelect").map(|field| field.2).ok_or("no status field")?;
     let number = made.iter().find(|(_, kind, _)| *kind == "number").map(|field| field.2).ok_or("no number field")?;
-    doc.call("tableView.setConfig", json!({ "tableId": table_id, "viewId": first_view, "frozen_column_count": 1 }))?;
+    doc.call("tableView.setConfig", json!({ "tableId": table_id, "viewId": first_view, "frozenColumnCount": 1 }))?;
     let grouped = doc.call("tableView.add", json!({ "tableId": table_id, "title": "Grouped", "type": "grid" }))?;
     let grouped = grouped["id"].as_i64().or_else(|| grouped["view"]["id"].as_i64()).ok_or("no grouped view")?;
-    doc.call("tableView.setGroups", json!({ "tableId": table_id, "viewId": grouped, "items": [{ "field_id": status, "direction": "asc" }] }))?;
-    doc.call("tableView.setSorts", json!({ "tableId": table_id, "viewId": grouped, "items": [{ "field_id": number, "direction": "asc" }] }))?;
-    doc.call("tableView.setConfig", json!({ "tableId": table_id, "viewId": grouped, "frozen_column_count": 1 }))?;
+    doc.call("tableView.setGroups", json!({ "tableId": table_id, "viewId": grouped, "items": [{ "fieldId": status, "direction": "asc" }] }))?;
+    doc.call("tableView.setSorts", json!({ "tableId": table_id, "viewId": grouped, "items": [{ "fieldId": number, "direction": "asc" }] }))?;
+    doc.call("tableView.setConfig", json!({ "tableId": table_id, "viewId": grouped, "frozenColumnCount": 1 }))?;
     let tall = doc.call("tableView.add", json!({ "tableId": table_id, "title": "Tall", "type": "grid" }))?;
     let tall = tall["id"].as_i64().or_else(|| tall["view"]["id"].as_i64()).ok_or("no tall view")?;
-    doc.call("tableView.setConfig", json!({ "tableId": table_id, "viewId": tall, "row_height": "extra_tall", "frozen_column_count": 1 }))?;
+    doc.call("tableView.setConfig", json!({ "tableId": table_id, "viewId": tall, "rowHeight": "extraTall", "frozenColumnCount": 1 }))?;
 
     let bytes = doc.0.saved_bytes()?;
     let content = doc.0.file().replica().content_snapshot().map_err(|error| error.to_string())?.len();

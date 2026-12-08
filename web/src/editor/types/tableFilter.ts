@@ -18,7 +18,7 @@ export type FilterValue = string | number | boolean | string[] | null
 export type FilterCondition = {
   id: string
   kind: 'condition'
-  field_name: string
+  fieldName: string
   operator: FilterOperator
   value: FilterValue
 }

@@ -142,7 +142,7 @@ fn scale_size_and_parts() {
     let view = k.run("tableView.add", json!({ "tableId": 1, "title": "Open", "type": "grid" })).unwrap()["result"]["id"].clone();
     k.run(
         "tableView.setFilterTree",
-        json!({ "tableId": 1, "viewId": view, "tree": { "conjunction": "and", "children": [{ "condition": { "field_id": 2, "operator": "neq", "value": "Done" } }] } }),
+        json!({ "tableId": 1, "viewId": view, "tree": { "conjunction": "and", "children": [{ "condition": { "fieldId": 2, "operator": "neq", "value": "Done" } }] } }),
     )
     .unwrap();
     let open_work = k.render(json!({ "target": { "path": format!("tables/1/views/{view}") } }));

@@ -15,7 +15,7 @@ function describeObjectValue(value: Record<string, unknown>) {
     || value.name
     || value.title
     || value.label
-    || value.row_key
+    || value.rowKey
     || '',
   ).trim()
 }

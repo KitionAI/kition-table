@@ -12,7 +12,7 @@ use crate::kdm::widgets;
 use crate::{Result, TableFile, TableFileError};
 
 /// One dashboard, in the relational API's shape: `config`'s table reference (when present) is
-/// a local `source_table_id`, not a KDM object id (see
+/// a local `sourceTableId`, not a KDM object id (see
 /// [`options::options_to_kdm`]/[`options::options_from_kdm`]). `widgets` are keyed by widget id.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Dashboard {
@@ -50,14 +50,14 @@ impl TableFile {
             .collect()
     }
 
-    /// The fields of a dashboard's table (its `source_table`, by object id), as `key` to `value`.
+    /// The fields of a dashboard's table (its `sourceTable`, by object id), as `key` to `value`.
     fn field_names(
         &self,
         config: &Value,
         key: impl Fn(&crate::kdm::read::FieldData) -> String,
         value: impl Fn(&crate::kdm::read::FieldData) -> String,
     ) -> std::collections::HashMap<String, String> {
-        let Some(table) = config.get("source_table").and_then(Value::as_str).map(ObjectId::from_string) else {
+        let Some(table) = config.get("sourceTable").and_then(Value::as_str).map(ObjectId::from_string) else {
             return std::collections::HashMap::new();
         };
         self.model_view().fields(&table).unwrap_or_default().iter().map(|field| (key(field), value(field))).collect()

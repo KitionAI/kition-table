@@ -41,11 +41,11 @@ export function coerceConditionOnChange(
   next: Partial<FilterCondition>,
   fields: DataField[],
 ): FilterCondition {
-  if (next.field_name !== undefined && next.field_name !== prev.field_name) {
-    const newField = fields.find((f) => f.name === next.field_name)
+  if (next.fieldName !== undefined && next.fieldName !== prev.fieldName) {
+    const newField = fields.find((f) => f.name === next.fieldName)
     return {
       ...prev,
-      field_name: next.field_name,
+      fieldName: next.fieldName,
       operator: pickDefaultOperator(newField),
       value: null,
     }

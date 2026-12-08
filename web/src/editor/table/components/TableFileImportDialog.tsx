@@ -16,12 +16,12 @@ import { Button, Modal, ModalBody, ModalCloseButton, ModalContent, ModalFooter, 
 
 const IMPORT_FIELD_TYPES: DataImportField['type'][] = [
   'text',
-  'long_text',
+  'longText',
   'number',
   'date',
   'datetime',
-  'single_select',
-  'multi_select',
+  'singleSelect',
+  'multiSelect',
   'checkbox',
   'url',
 ]
@@ -46,7 +46,7 @@ export function TableFileImportDialog({
   onCompleted: (result: DataImportResult) => void | Promise<void>
   onOpenChange: (open: boolean) => void
   open: boolean
-  target: Extract<TableFileImportTarget, { kind: 'existing_table' }> | { kind: 'new_table'; documentId: number }
+  target: Extract<TableFileImportTarget, { kind: 'existingTable' }> | { kind: 'newTable'; documentId: number }
 }) {
   const { t } = useTranslation('table')
   const { fileImport } = useTableHost()
@@ -70,8 +70,8 @@ export function TableFileImportDialog({
         if (!active) return
         setPrepared(next)
         setFieldTypes(next.preview.fields.map((field) => field.type))
-        if (!selectedSheet && next.preview.selected_sheet) {
-          setSelectedSheet(next.preview.selected_sheet)
+        if (!selectedSheet && next.preview.selectedSheet) {
+          setSelectedSheet(next.preview.selectedSheet)
         }
       })
       .catch((requestError) => {
@@ -86,7 +86,7 @@ export function TableFileImportDialog({
   }, [file, fileImport, open, selectedSheet, t])
 
   useEffect(() => {
-    if (!open || target.kind !== 'new_table') return
+    if (!open || target.kind !== 'newTable') return
     setTableTitle(defaultTableTitle(file))
   }, [file, open, target.kind])
 
@@ -106,9 +106,9 @@ export function TableFileImportDialog({
       const completed = await fileImport.execute({
         fieldTypes,
         prepared,
-        target: target.kind === 'existing_table'
+        target: target.kind === 'existingTable'
           ? target
-          : { kind: 'new_table', documentId: target.documentId, tableTitle: tableTitle.trim() || defaultTableTitle(file) },
+          : { kind: 'newTable', documentId: target.documentId, tableTitle: tableTitle.trim() || defaultTableTitle(file) },
         writeMode,
       })
       await onCompleted(completed.result)
@@ -163,9 +163,9 @@ export function TableFileImportDialog({
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {[
                   [t('fileImport.format'), preview.format.toUpperCase()],
-                  [t('fileImport.rows'), preview.row_count.toLocaleString()],
-                  [t('fileImport.fields'), preview.field_count.toLocaleString()],
-                  [t('fileImport.sheet'), preview.selected_sheet || t('fileImport.notApplicable')],
+                  [t('fileImport.rows'), preview.rowCount.toLocaleString()],
+                  [t('fileImport.fields'), preview.fieldCount.toLocaleString()],
+                  [t('fileImport.sheet'), preview.selectedSheet || t('fileImport.notApplicable')],
                 ].map(([label, value]) => (
                   <div key={label} className="rounded-xl border bg-card p-3">
                     <p className="text-xs text-muted-foreground">{label}</p>
@@ -180,14 +180,14 @@ export function TableFileImportDialog({
                   <Select size="lg" value={selectedSheet} onChange={(event) => setSelectedSheet(event.target.value)} disabled={running}>
                     {preview.sheets.filter((sheet) => !sheet.hidden).map((sheet) => (
                       <option key={sheet.name} value={sheet.name}>
-                        {sheet.name} ({sheet.row_count.toLocaleString()} {t('fileImport.rows').toLocaleLowerCase()})
+                        {sheet.name} ({sheet.rowCount.toLocaleString()} {t('fileImport.rows').toLocaleLowerCase()})
                       </option>
                     ))}
                   </Select>
                 </label>
               ) : null}
 
-              {target.kind === 'new_table' ? (
+              {target.kind === 'newTable' ? (
                 <label className="grid gap-1.5 text-sm sm:max-w-md">
                   <span className="font-medium">{t('fileImport.newTableTitle')}</span>
                   <TextInput
@@ -201,7 +201,7 @@ export function TableFileImportDialog({
                 </label>
               ) : null}
 
-              {target.kind === 'existing_table' ? (
+              {target.kind === 'existingTable' ? (
                 <label className="grid gap-1.5 text-sm sm:max-w-xs">
                   <span className="font-medium">{t('fileImport.writeMode')}</span>
                   <Select size="lg" value={writeMode} onChange={(event) => setWriteMode(event.target.value as DataImportWriteMode)} disabled={running}>
@@ -241,7 +241,7 @@ export function TableFileImportDialog({
                             </Select>
                           </td>
                           <td className="max-w-80 truncate px-3 py-2 text-muted-foreground">
-                            {field.sample_values.slice(0, 3).map(displayCellValue).filter(Boolean).join(', ') || '—'}
+                            {field.sampleValues.slice(0, 3).map(displayCellValue).filter(Boolean).join(', ') || '—'}
                           </td>
                         </tr>
                       ))}
@@ -271,7 +271,7 @@ export function TableFileImportDialog({
           <Button size="md" variant="ghost" disabled={running} onClick={() => onOpenChange(false)}>
             {t('fileImport.cancel')}
           </Button>
-          <Button variant="primary" size="md" onClick={() => void handleImport()} disabled={!prepared || loading || running || Boolean(error) || (target.kind === 'new_table' && !tableTitle.trim())}>
+          <Button variant="primary" size="md" onClick={() => void handleImport()} disabled={!prepared || loading || running || Boolean(error) || (target.kind === 'newTable' && !tableTitle.trim())}>
             {running ? <LoaderCircle className="size-4 animate-spin" /> : null}
             {running ? t('fileImport.importing') : t('fileImport.import')}
           </Button>

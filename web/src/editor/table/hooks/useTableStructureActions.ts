@@ -76,7 +76,7 @@ export function useTableStructureActions({
       title: field.title,
       name: field.name,
       type: field.type,
-      primary: field.is_primary,
+      primary: field.isPrimary,
       required: false,
       readonly: field.readonly,
       options: field.options,
@@ -273,7 +273,7 @@ export function useTableStructureActions({
         documentId: document.id,
         tableId: activeTable.id,
         viewId: created.id,
-        fieldId: field.field_id,
+        fieldId: field.fieldId,
         visible: field.visible,
         width: field.width,
         position: field.position,
@@ -396,7 +396,7 @@ export function useTableStructureActions({
   }
 
   async function removeField(field: DataField) {
-    if (!document || !activeTable || field.is_primary) return
+    if (!document || !activeTable || field.isPrimary) return
     setBusy(true)
     try {
       await dataSource.fields.delete({ documentId: document.id, tableId: activeTable.id, fieldId: field.id })

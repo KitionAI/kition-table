@@ -103,7 +103,7 @@ fn definition(file: &TableFile, needs: &mut Needs, field: &Field) -> Option<Stri
     if field.field_type == "formula" {
         fields.push("formula".into());
     }
-    if matches!(field.field_type.as_str(), "link_to_record" | "lookup" | "rollup") {
+    if matches!(field.field_type.as_str(), "linkToRecord" | "lookup" | "rollup") {
         fields.push("options".into());
     }
     needs.add(id.clone(), fields);
@@ -116,7 +116,7 @@ type Labels = BTreeMap<String, Option<BTreeSet<String>>>;
 
 fn select_labels(file: &TableFile, labels: &mut Labels, table: i64, values: &Value) {
     for field in file.list_fields(table).unwrap_or_default() {
-        if !matches!(field.field_type.as_str(), "single_select" | "multi_select") {
+        if !matches!(field.field_type.as_str(), "singleSelect" | "multiSelect") {
             continue;
         }
         let Some(value) = values.get(&field.name) else { continue };
@@ -155,10 +155,10 @@ fn narrow_select_labels(file: &TableFile, needs: &mut Needs, labels: &Labels) {
 fn creation_names(file: &TableFile, needs: &mut Needs, selected: &mut Selection, method: &str, params: &Value) {
     let table = params["tableId"].as_i64().unwrap_or_default();
     let table_creation =
-        method == "table.add" || (method == "file.runImport" && matches!(params["target"]["kind"].as_str(), Some("new_table" | "new_document")));
+        method == "table.add" || (method == "file.runImport" && matches!(params["target"]["kind"].as_str(), Some("newTable" | "newDocument")));
     let title = match method {
         "table.add" => params["title"].as_str().filter(|title| !title.trim().is_empty()).unwrap_or("Table").to_owned(),
-        "file.runImport" if table_creation => params["target"]["table_title"].as_str().unwrap_or("Table").to_owned(),
+        "file.runImport" if table_creation => params["target"]["tableTitle"].as_str().unwrap_or("Table").to_owned(),
         "field.add" => params["title"].as_str().filter(|title| !title.trim().is_empty()).unwrap_or("Field").to_owned(),
         "field.duplicate" => {
             let Ok(field) = file.get_field(table, params["fieldId"].as_i64().unwrap_or_default()) else { return };
@@ -208,19 +208,19 @@ fn schema(file: &TableFile, needs: &mut Needs, selected: &mut Selection, table: 
             selected.name(table, &name);
         }
     }
-    for key in ["link_field_id", "target_field_id", "symmetric_field_id"] {
+    for key in ["linkFieldId", "targetFieldId", "symmetricFieldId"] {
         if let Some(id) = options[key].as_i64().and_then(|id| resolve(file, "Field", &json!(id))) {
             needs.exists(id);
         }
     }
-    if let Some(id) = options["target_table_id"].as_i64().and_then(|id| resolve(file, "Table", &json!(id))) {
+    if let Some(id) = options["targetTableId"].as_i64().and_then(|id| resolve(file, "Table", &json!(id))) {
         needs.exists(id);
     }
-    let config = &options["ai_config"];
-    if let Some(name) = config["source_field_name"].as_str().filter(|s| !s.is_empty()) {
+    let config = &options["aiConfig"];
+    if let Some(name) = config["sourceFieldName"].as_str().filter(|s| !s.is_empty()) {
         selected.name(table, name);
     }
-    if let Some(id) = config["source_field_id"].as_i64().and_then(|id| resolve(file, "Field", &json!(id))) {
+    if let Some(id) = config["sourceFieldId"].as_i64().and_then(|id| resolve(file, "Field", &json!(id))) {
         needs.exists(id);
     }
 }
@@ -228,10 +228,10 @@ fn schema(file: &TableFile, needs: &mut Needs, selected: &mut Selection, table: 
 fn values(file: &TableFile, needs: &mut Needs, selected: &mut Selection, table: i64, record: Option<String>, values: &Value) {
     for (name, value) in values.as_object().into_iter().flatten() {
         selected.name(table, name);
-        if let Some(field) = file.list_fields(table).unwrap_or_default().iter().find(|f| f.name == *name && f.field_type == "link_to_record") {
+        if let Some(field) = file.list_fields(table).unwrap_or_default().iter().find(|f| f.name == *name && f.field_type == "linkToRecord") {
             let mut targets = Vec::new();
             for value in value.as_array().map(Vec::as_slice).unwrap_or(std::slice::from_ref(value)).iter().filter(|v| !v.is_null()) {
-                let value = value.get("row_key").unwrap_or(value);
+                let value = value.get("rowKey").unwrap_or(value);
                 selected.windows.extend(crate::address::window(file, "Record", value));
                 if let Some(id) = resolve(file, "Record", value) {
                     needs.add(id.clone(), Vec::new());
@@ -245,13 +245,13 @@ fn values(file: &TableFile, needs: &mut Needs, selected: &mut Selection, table: 
 }
 
 fn symmetric(file: &TableFile, field: &Field) -> Option<Field> {
-    let mut fields: Vec<_> = file.list_tables().ok()?.into_iter().flat_map(|t| t.fields).filter(|f| f.field_type == "link_to_record").collect();
+    let mut fields: Vec<_> = file.list_tables().ok()?.into_iter().flat_map(|t| t.fields).filter(|f| f.field_type == "linkToRecord").collect();
     fields.sort_by_key(|f| resolve(file, "Field", &json!(f.id)));
-    let declared = field.options.get("symmetric_field_id").and_then(Value::as_i64).and_then(|id| fields.iter().find(|f| f.id == id));
+    let declared = field.options.get("symmetricFieldId").and_then(Value::as_i64).and_then(|id| fields.iter().find(|f| f.id == id));
     let partner = declared
-        .or_else(|| fields.iter().find(|f| f.id != field.id && f.options.get("symmetric_field_id").and_then(Value::as_i64) == Some(field.id)))?;
-    (partner.options.get("target_table_id").and_then(Value::as_i64) == Some(field.table_id)
-        && field.options.get("target_table_id").and_then(Value::as_i64) == Some(partner.table_id))
+        .or_else(|| fields.iter().find(|f| f.id != field.id && f.options.get("symmetricFieldId").and_then(Value::as_i64) == Some(field.id)))?;
+    (partner.options.get("targetTableId").and_then(Value::as_i64) == Some(field.table_id)
+        && field.options.get("targetTableId").and_then(Value::as_i64) == Some(partner.table_id))
     .then(|| partner.clone())
 }
 
@@ -297,24 +297,24 @@ fn source_value(file: &TableFile, needs: &mut Needs, selected: &mut Selection, f
             }
         }
     }
-    let link = if field.field_type == "link_to_record" {
+    let link = if field.field_type == "linkToRecord" {
         Some(field.id)
     } else if matches!(field.field_type.as_str(), "lookup" | "rollup") {
-        field.options.get("link_field_id").and_then(Value::as_i64)
+        field.options.get("linkFieldId").and_then(Value::as_i64)
     } else {
         None
     };
     if let Some(link) = link.and_then(|id| fields.iter().find(|f| f.id == id)) {
         let Some(link_id) = definition(file, needs, link) else { return };
         selected.links.insert((record.to_owned(), link_id.clone()));
-        let target = if field.field_type == "link_to_record" {
+        let target = if field.field_type == "linkToRecord" {
             link.options
-                .get("target_table_id")
+                .get("targetTableId")
                 .and_then(Value::as_i64)
                 .and_then(|t| file.get_table(t).ok())
                 .and_then(|t| t.fields.into_iter().find(|f| f.is_primary))
         } else {
-            let target = field.options.get("target_field_id").and_then(Value::as_i64);
+            let target = field.options.get("targetFieldId").and_then(Value::as_i64);
             file.list_tables().unwrap_or_default().into_iter().flat_map(|t| t.fields).find(|f| Some(f.id) == target)
         };
         for object in file.replica().objects_of_type("Link") {
@@ -329,7 +329,7 @@ fn source_value(file: &TableFile, needs: &mut Needs, selected: &mut Selection, f
                     source_value(file, needs, selected, target, to, seen);
                 } else if field.field_type == "rollup"
                     && field.options.get("aggregation").and_then(Value::as_str) == Some("concat")
-                    && let Some(table) = link.options.get("target_table_id").and_then(Value::as_i64)
+                    && let Some(table) = link.options.get("targetTableId").and_then(Value::as_i64)
                 {
                     for source in table_schema(file, needs, selected, table) {
                         source_value(file, needs, selected, &source, to, seen);
@@ -350,7 +350,7 @@ fn references(file: &TableFile, needs: &mut Needs, selected: &mut Selection, tab
             }
         }
         Value::Object(map) => {
-            let table = ["tableId", "table_id", "source_table_id", "sourceTableId"]
+            let table = ["tableId", "tableId", "sourceTableId", "sourceTableId"]
                 .iter()
                 .find_map(|key| map.get(*key).and_then(Value::as_i64))
                 .unwrap_or(table);
@@ -368,11 +368,11 @@ fn references(file: &TableFile, needs: &mut Needs, selected: &mut Selection, tab
                         }
                     }
                 }
-                if matches!(key.as_str(), "field_name" | "cover_field_name" | "group_by_field_name" | "source_field_name") {
+                if matches!(key.as_str(), "fieldName" | "coverFieldName" | "groupByFieldName" | "sourceFieldName") {
                     if let Some(name) = value.as_str() {
                         selected.name(table, name);
                     }
-                } else if matches!(key.as_str(), "columns" | "hidden_field_names") {
+                } else if matches!(key.as_str(), "columns" | "hiddenFieldNames") {
                     for name in value.as_array().into_iter().flatten().filter_map(Value::as_str) {
                         selected.name(table, name);
                     }
@@ -394,7 +394,7 @@ fn table_schema(file: &TableFile, needs: &mut Needs, selected: &mut Selection, t
         selected.name(table, &field.name);
         // A column finds its field by name or title, in field order; its text is converted by
         // the field's type (a link's by its options). The required check only refuses.
-        let read: &[&str] = if field.field_type == "link_to_record" { &["name", "title", "type", "options"] } else { &["name", "title", "type"] };
+        let read: &[&str] = if field.field_type == "linkToRecord" { &["name", "title", "type", "options"] } else { &["name", "title", "type"] };
         if let Some(id) = resolve(file, "Field", &json!(field.id)) {
             needs.add(id, strings(read));
         }
@@ -422,7 +422,7 @@ fn import(file: &TableFile, needs: &mut Needs, selected: &mut Selection, params:
     for field in &request.field_overrides {
         schema(file, needs, selected, table, None, &json!(field.options));
     }
-    if request.target.kind != "existing_table" {
+    if request.target.kind != "existingTable" {
         return;
     }
     let Some(id) = resolve(file, "Table", &json!(table)) else { return };
@@ -430,7 +430,7 @@ fn import(file: &TableFile, needs: &mut Needs, selected: &mut Selection, params:
     let fields = table_schema(file, needs, selected, table);
     let schema_replaced = request.schema_mode == "replace"
         || (request.schema_mode == "auto"
-            && matches!(fields.as_slice(),[a,b,c] if a.title == "Title" && a.field_type == "text" && b.title == "Status" && b.field_type == "single_select" && c.title == "Notes" && c.field_type == "long_text"));
+            && matches!(fields.as_slice(),[a,b,c] if a.title == "Title" && a.field_type == "text" && b.title == "Status" && b.field_type == "singleSelect" && c.title == "Notes" && c.field_type == "longText"));
     // A replaced schema deletes the fields past the source's columns except the primary one.
     if schema_replaced {
         let columns = serde_json::from_value::<SourceParams>(params.clone())
@@ -528,19 +528,18 @@ pub(crate) fn refine(file: &TableFile, method: &str, params: &Value, needs: &mut
             }
         }
         "recordLink.replace" | "recordLink.delete" => {
-            for value in crate::params::values(params, "target_row_keys") {
+            for value in crate::params::values(params, "targetRowKeys") {
                 if let Some(id) = resolve(file, "Record", value) {
                     needs.set(id, Vec::new(), Vec::new());
                 }
             }
-            if let (Some(record), Some(field)) = (resolve(file, "Record", &params["recordId"]), resolve(file, "Field", &params["field_id"])) {
+            if let (Some(record), Some(field)) = (resolve(file, "Record", &params["recordId"]), resolve(file, "Field", &params["fieldId"])) {
                 needs.set(record.clone(), Vec::new(), Vec::new());
                 needs.exists(field.clone());
                 selected.links.insert((record, field));
             }
-            if let Ok(field) = file.get_field(table, params["field_id"].as_i64().unwrap_or_default()) {
-                let targets: Vec<_> =
-                    crate::params::values(params, "target_row_keys").into_iter().filter_map(|v| resolve(file, "Record", v)).collect();
+            if let Ok(field) = file.get_field(table, params["fieldId"].as_i64().unwrap_or_default()) {
+                let targets: Vec<_> = crate::params::values(params, "targetRowKeys").into_iter().filter_map(|v| resolve(file, "Record", v)).collect();
                 let record = resolve(file, "Record", &params["recordId"]);
                 link_write(file, needs, &mut selected, &field, record.as_deref(), &targets);
             }
@@ -570,7 +569,7 @@ pub(crate) fn refine(file: &TableFile, method: &str, params: &Value, needs: &mut
                             if let Some(id) = definition(file, needs, source) {
                                 needs.add(id.clone(), vec!["title".into()]);
                                 cells.push(format!("cells.{id}"));
-                                if source.field_type == "link_to_record" {
+                                if source.field_type == "linkToRecord" {
                                     selected.links.insert((record.clone(), id));
                                 }
                             }
@@ -597,7 +596,7 @@ pub(crate) fn refine(file: &TableFile, method: &str, params: &Value, needs: &mut
     if method == "dashboard.set" {
         // Widgets are stored as given: the fields they name by id are there, those by name are
         // the table's names.
-        let table = params["source_table_id"].as_i64().unwrap_or_default();
+        let table = params["sourceTableId"].as_i64().unwrap_or_default();
         references(file, needs, &mut selected, table, &params["widgets"], &[]);
     }
     // A type change writes the stored cells again in the new type's shape, from what they hold
@@ -612,7 +611,7 @@ pub(crate) fn refine(file: &TableFile, method: &str, params: &Value, needs: &mut
         }
     }
     if matches!(method, "record.delete" | "record.bulkDelete") {
-        for value in params.get("recordId").into_iter().chain(crate::params::values(params, "row_keys")) {
+        for value in params.get("recordId").into_iter().chain(crate::params::values(params, "rowKeys")) {
             if let Some(id) = resolve(file, "Record", value) {
                 selected.record_links.insert(id);
             }
@@ -693,7 +692,7 @@ pub(crate) fn derived(file: &TableFile, ids: &[Value], names: &[String]) -> Vec<
         .unwrap_or_default()
         .into_iter()
         .flat_map(|t| t.fields)
-        .filter(|f| f.field_type == "link_to_record")
+        .filter(|f| f.field_type == "linkToRecord")
         .filter_map(|field| {
             let id = resolve(file, "Field", &json!(field.id))?;
             let partner = symmetric(file, &field).and_then(|f| resolve(file, "Field", &json!(f.id)));

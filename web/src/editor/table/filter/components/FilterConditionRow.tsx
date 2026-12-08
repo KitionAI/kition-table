@@ -20,13 +20,13 @@ export function FilterConditionRow({
   onRemove: () => void
 }) {
   const { t } = useTranslation('table')
-  const field = fields.find((f) => f.name === condition.field_name)
+  const field = fields.find((f) => f.name === condition.fieldName)
   return (
     <div className="data-inline-filter-condition">
       <FilterFieldSelect
         fields={fields}
-        value={condition.field_name}
-        onChange={(name) => onUpdate(coerceConditionOnChange(condition, { field_name: name }, fields))}
+        value={condition.fieldName}
+        onChange={(name) => onUpdate(coerceConditionOnChange(condition, { fieldName: name }, fields))}
       />
       <FilterOperatorSelect
         field={field}

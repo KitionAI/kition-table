@@ -464,11 +464,11 @@
       "high": "High"
     },
     "useCases": {
-      "inline_illustration": "Inline illustration",
-      "cover_illustration": "Cover illustration",
-      "icon_brand": "Icon / brand",
-      "product_showcase": "Product showcase",
-      "infographic_diagram": "Infographic / diagram",
+      "inlineIllustration": "Inline illustration",
+      "coverIllustration": "Cover illustration",
+      "iconBrand": "Icon / brand",
+      "productShowcase": "Product showcase",
+      "infographicDiagram": "Infographic / diagram",
       "other": "Other"
     }
   },
@@ -593,12 +593,12 @@
     "completedSummary": "Imported {{rows}} records across {{fields}} fields",
     "types": {
       "text": "Text",
-      "long_text": "Long text",
+      "longText": "Long text",
       "number": "Number",
       "date": "Date",
       "datetime": "Date and time",
-      "single_select": "Single select",
-      "multi_select": "Multi select",
+      "singleSelect": "Single select",
+      "multiSelect": "Multi select",
       "checkbox": "Checkbox",
       "url": "URL"
     }

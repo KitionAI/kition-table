@@ -8,7 +8,7 @@ const ROWS: [(&str, &str); 5] =
     [("formula", "CAAAAAAA"), ("lookup", "ACRDAAAA"), ("rollup", "ACRDAAAA"), ("count", "AARDAAAA"), ("link display", "AARDCAAA")];
 
 fn table(f: &Fixture) -> Value {
-    f.disk().inspect().unwrap()["tables"][0]["tool_id"].clone()
+    f.disk().inspect().unwrap()["tables"][0]["toolId"].clone()
 }
 fn row(f: &Fixture, id: i64) -> Value {
     json!(f.disk().file().get_record(1, id).unwrap().row_key)
@@ -33,24 +33,24 @@ async fn derived_value_matrix() {
             for title in ["Linked one", "Linked two"] {
                 f.colleague("record.add", json!({"tableId":2,"values":{"title":title,"notes":"N"}}));
             }
-            f.colleague("field.add", json!({"tableId":1,"name":"friends","type":"link_to_record","options":{"target_table_id":2}}));
+            f.colleague("field.add", json!({"tableId":1,"name":"friends","type":"linkToRecord","options":{"targetTableId":2}}));
             let doc = f.disk();
             let targets = doc.file().list_records(2).unwrap();
-            f.colleague("recordLink.replace", json!({"tableId":1,"recordId":1,"field_id":6,"target_row_keys":[targets[0].row_key]}));
+            f.colleague("recordLink.replace", json!({"tableId":1,"recordId":1,"fieldId":6,"targetRowKeys":[targets[0].row_key]}));
             if kind != "link display" {
                 let options = if kind == "count" {
-                    json!({"link_field_id":6,"aggregation":"count"})
+                    json!({"linkFieldId":6,"aggregation":"count"})
                 } else if kind == "formula" {
                     json!({})
                 } else {
-                    json!({"link_field_id":6,"target_field_id":5,"aggregation":"concat"})
+                    json!({"linkFieldId":6,"targetFieldId":5,"aggregation":"concat"})
                 };
                 f.colleague(
                     "field.add",
                     json!({"tableId":1,"name":"input","type":if kind == "count" {"rollup"} else {kind},"formula":"{notes}","options":options}),
                 );
             }
-            f.colleague("field.add", json!({"tableId":1,"name":"summary","type":"ai","options":{"ai_config":{"type":"summarize","source_field_name":if kind == "link display" {"friends"} else {"input"}}}}));
+            f.colleague("field.add", json!({"tableId":1,"name":"summary","type":"ai","options":{"aiConfig":{"type":"summarize","sourceFieldName":if kind == "link display" {"friends"} else {"input"}}}}));
             let (table, record, output) = (table(&f), row(&f, 1), field(&f, "summary"));
             let basis = f.basis().await;
             match column {
@@ -58,7 +58,7 @@ async fn derived_value_matrix() {
                 1 => f.colleague("record.set", json!({"tableId":2,"recordId":4,"values":{"notes":"New linked"}})),
                 2 => f.colleague(
                     "recordLink.replace",
-                    json!({"tableId":1,"recordId":1,"field_id":6,"target_row_keys":[targets[0].row_key,targets[1].row_key]}),
+                    json!({"tableId":1,"recordId":1,"fieldId":6,"targetRowKeys":[targets[0].row_key,targets[1].row_key]}),
                 ),
                 3 => f.colleague("record.delete", json!({"tableId":2,"recordId":4})),
                 4 => f.colleague("record.set", json!({"tableId":2,"recordId":4,"values":{"title":"New display"}})),
@@ -119,13 +119,13 @@ async fn copy_and_type_matrix() {
                 0 => f.colleague("record.set", json!({"tableId":1,"recordId":1,"values":{"notes":"Theirs"}})),
                 1 => f.colleague("record.set", json!({"tableId":1,"recordId":2,"values":{"title":"Unrelated"}})),
                 2 => f.colleague("record.set", json!({"tableId":1,"recordId":1,"order":3})),
-                3 => f.colleague("tableView.setConfig", json!({"tableId":1,"viewId":1,"row_height":"tall"})),
+                3 => f.colleague("tableView.setConfig", json!({"tableId":1,"viewId":1,"rowHeight":"tall"})),
                 4 => f.colleague("table.set", json!({"tableId":1,"title":"Renamed table"})),
                 _ => unreachable!(),
             }
             let before = f.bytes();
             let (command, params) = if kind == "duplicate record" {
-                ("record.bulkCopy", json!({"tableId":table,"row_keys":[record]}))
+                ("record.bulkCopy", json!({"tableId":table,"rowKeys":[record]}))
             } else {
                 ("field.set", json!({"tableId":table,"fieldId":notes,"type":"text"}))
             };

@@ -61,7 +61,7 @@ export function RecordDetailDrawer({
   const [copied, setCopied] = useState(false)
 
   const handleCopyLink = useCallback(async () => {
-    const link = buildRecordDeepLink(documentId, tableId, record.row_key)
+    const link = buildRecordDeepLink(documentId, tableId, record.rowKey)
     try {
       await navigator.clipboard.writeText(link)
       setCopied(true)
@@ -69,7 +69,7 @@ export function RecordDetailDrawer({
     } catch {
       setCopied(false)
     }
-  }, [documentId, tableId, record.row_key])
+  }, [documentId, tableId, record.rowKey])
 
   const title = primaryField ? displayValue(record.values?.[primaryField.name] ?? null) || t('drawer.untitled') : t('drawer.untitled')
   // The Sheet takes Escape (Tessera's layer stack) and closes; the editor around it must not take
@@ -131,7 +131,7 @@ export function RecordDetailDrawer({
         </div>
         <div className="data-inline-record-fields">
           {fields.map((field) => (
-            <label key={record.row_key + field.id} data-live-field={field.id}>
+            <label key={record.rowKey + field.id} data-live-field={field.id}>
               <span>{field.title}</span>
               {readOnly ? (
                 <DataCellDisplay
@@ -141,7 +141,7 @@ export function RecordDetailDrawer({
                   onPreviewAttachments={onPreviewAttachments}
                   onOpenDocument={onOpenDocument}
                 />
-              ) : field.type === 'link_to_record' && onReplaceLinks ? (
+              ) : field.type === 'linkToRecord' && onReplaceLinks ? (
                 <LinkFieldEditor
                   field={field}
                   value={record.values?.[field.name] ?? null}
@@ -253,8 +253,8 @@ function RecordHistoryPanel({
       {sessionOnly}
       <ol className="data-inline-record-history-list">
         {entries.map((entry) => {
-          const field = entry.field_id ? fieldById.get(entry.field_id) : null
-          const fieldLabel = field?.title || (entry.field_id ? t('drawer.fieldId', { id: entry.field_id }) : null)
+          const field = entry.fieldId ? fieldById.get(entry.fieldId) : null
+          const fieldLabel = field?.title || (entry.fieldId ? t('drawer.fieldId', { id: entry.fieldId }) : null)
           return (
             <li key={entry.id} className="data-inline-record-history-item">
               <div className="data-inline-record-history-meta">
@@ -263,9 +263,9 @@ function RecordHistoryPanel({
                 </span>
                 {fieldLabel ? <span className="data-inline-record-history-field">{fieldLabel}</span> : null}
                 {entry.actor ? <span className="data-inline-record-history-actor">{entry.actor}</span> : null}
-                <span className="data-inline-record-history-time">{formatHistoryTime(entry.created_at, locale)}</span>
+                <span className="data-inline-record-history-time">{formatHistoryTime(entry.createdAt, locale)}</span>
               </div>
-              {entry.action === 'update' && entry.field_id ? (
+              {entry.action === 'update' && entry.fieldId ? (
                 <div className="data-inline-record-history-diff">
                   <span className="data-inline-record-history-before">{displayValue(entry.before as DataRecordValue) || '∅'}</span>
                   <ArrowRight className="data-inline-record-history-arrow size-3 shrink-0" aria-hidden />

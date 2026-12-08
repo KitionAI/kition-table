@@ -13,17 +13,17 @@ import { GridRows, RowKind } from './rows'
 import { cellSelection } from './selection'
 
 const field = (id: number, name: string, type: DataField['type'], extra: Partial<DataField> = {}): DataField =>
-  ({ id, name, title: name, type, readonly: false, is_primary: false, order: id, required: false, unique: false, user_id: 0, document_id: 0, table_id: 1, created_at: '', updated_at: '', ...extra }) as DataField
+  ({ id, name, title: name, type, readonly: false, isPrimary: false, order: id, required: false, unique: false, userId: 0, documentId: 0, tableId: 1, createdAt: '', updatedAt: '', ...extra }) as DataField
 
-const TITLE = field(1, 'title', 'text', { is_primary: true })
+const TITLE = field(1, 'title', 'text', { isPrimary: true })
 const AMOUNT = field(2, 'amount', 'number')
 const DUE = field(3, 'due', 'datetime')
-const TAGS = field(4, 'tags', 'multi_select')
+const TAGS = field(4, 'tags', 'multiSelect')
 const DONE = field(5, 'done', 'checkbox')
 const FORMULA = field(6, 'total', 'formula')
 const LOCKED = field(7, 'locked', 'text', { readonly: true })
 
-const record = (id: number, values: GridRecord['values']): GridRecord => ({ id, row_key: `r${id}`, values })
+const record = (id: number, values: GridRecord['values']): GridRecord => ({ id, rowKey: `r${id}`, values })
 
 // A group header, three records, the add row; a group header, two records, the add row.
 const ROWS = GridRows.of(1, [

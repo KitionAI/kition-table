@@ -20,9 +20,9 @@ export type TableTemplateCategory =
   | 'projects'
 
 type TableTemplateAIConfigFor<Config extends AnyAIConfig> =
-  Config extends { source_field_id: number }
-    ? Omit<Config, 'source_field_id'> & { sourceFieldTitle: string }
-    : Omit<Config, 'source_field_id'> & { sourceFieldTitle?: string }
+  Config extends { sourceFieldId: number }
+    ? Omit<Config, 'sourceFieldId'> & { sourceFieldTitle: string }
+    : Omit<Config, 'sourceFieldId'> & { sourceFieldTitle?: string }
 
 export type TableTemplateAIFieldConfig = AnyAIConfig extends infer Config
   ? Config extends AnyAIConfig
@@ -191,13 +191,13 @@ export function getBuiltinTableTemplates(
           { title: 'Company', type: 'text', primary: true },
           { title: 'Contact name', type: 'text' },
           { title: 'Work email', type: 'text' },
-          { title: 'Company size', type: 'single_select', options: { choices: ['1–10', '11–50', '51–200', '201–1000', '1000+'] } },
-          { title: 'Use case', type: 'multi_select', options: { choices: ['CRM', 'Operations', 'Content', 'Project management', 'Customer support'] } },
-          { title: 'Source', type: 'single_select', options: { choices: ['Organic search', 'Partner', 'Social', 'Event', 'Referral'] } },
-          { title: 'Stage', type: 'single_select', options: { choices: ['New', 'Qualified', 'Demo booked', 'Nurture', 'Closed'] } },
+          { title: 'Company size', type: 'singleSelect', options: { choices: ['1–10', '11–50', '51–200', '201–1000', '1000+'] } },
+          { title: 'Use case', type: 'multiSelect', options: { choices: ['CRM', 'Operations', 'Content', 'Project management', 'Customer support'] } },
+          { title: 'Source', type: 'singleSelect', options: { choices: ['Organic search', 'Partner', 'Social', 'Event', 'Referral'] } },
+          { title: 'Stage', type: 'singleSelect', options: { choices: ['New', 'Qualified', 'Demo booked', 'Nurture', 'Closed'] } },
           { title: 'Estimated value', type: 'number' },
           { title: 'Submitted at', type: 'datetime' },
-          { title: 'Notes', type: 'long_text' },
+          { title: 'Notes', type: 'longText' },
         ],
         views: [gridView, { title: 'Pipeline', type: 'kanban' }],
         records: [
@@ -226,14 +226,14 @@ export function getBuiltinTableTemplates(
           { title: 'Account', type: 'text', primary: true },
           { title: 'Contact', type: 'text' },
           { title: 'Phone', type: 'text' },
-          { title: 'Territory', type: 'single_select', options: { choices: ['North America', 'Europe', 'Asia Pacific', 'Latin America'] } },
-          { title: 'Priority', type: 'single_select', options: { choices: ['Low', 'Medium', 'High'] } },
-          { title: 'Call stage', type: 'single_select', options: { choices: ['Ready', 'Attempted', 'Connected', 'Meeting booked', 'Do not call'] } },
+          { title: 'Territory', type: 'singleSelect', options: { choices: ['North America', 'Europe', 'Asia Pacific', 'Latin America'] } },
+          { title: 'Priority', type: 'singleSelect', options: { choices: ['Low', 'Medium', 'High'] } },
+          { title: 'Call stage', type: 'singleSelect', options: { choices: ['Ready', 'Attempted', 'Connected', 'Meeting booked', 'Do not call'] } },
           { title: 'Attempts', type: 'number' },
           { title: 'Last call', type: 'datetime' },
           { title: 'Next call', type: 'datetime' },
           { title: 'Owner', type: 'text' },
-          { title: 'Call notes', type: 'long_text' },
+          { title: 'Call notes', type: 'longText' },
         ],
         views: [gridView, { title: 'Call stages', type: 'kanban' }, { title: 'Call calendar', type: 'calendar' }],
         records: [
@@ -260,14 +260,14 @@ export function getBuiltinTableTemplates(
         description: 'Launch-site sections, content ownership, assets, and readiness.',
         fields: [
           { title: 'Section', type: 'text', primary: true },
-          { title: 'Purpose', type: 'long_text' },
+          { title: 'Purpose', type: 'longText' },
           { title: 'Headline', type: 'text' },
           { title: 'Owner', type: 'text' },
-          { title: 'Status', type: 'single_select', options: { choices: ['Draft', 'Design', 'Review', 'Ready', 'Published'] } },
+          { title: 'Status', type: 'singleSelect', options: { choices: ['Draft', 'Design', 'Review', 'Ready', 'Published'] } },
           { title: 'Publish date', type: 'date' },
           { title: 'Asset URL', type: 'url' },
           { title: 'Mobile ready', type: 'checkbox' },
-          { title: 'Notes', type: 'long_text' },
+          { title: 'Notes', type: 'longText' },
         ],
         views: [gridView, { title: 'Production board', type: 'kanban' }, { title: 'Launch calendar', type: 'calendar' }],
         records: [
@@ -297,13 +297,13 @@ export function getBuiltinTableTemplates(
             { title: 'Company', type: 'text', primary: true },
             { title: 'Primary contact', type: 'text' },
             { title: 'Email', type: 'text' },
-            { title: 'Stage', type: 'single_select', options: { choices: ['Lead', 'Discovery', 'Proposal', 'Active', 'Renewal', 'Closed'] } },
+            { title: 'Stage', type: 'singleSelect', options: { choices: ['Lead', 'Discovery', 'Proposal', 'Active', 'Renewal', 'Closed'] } },
             { title: 'Deal value', type: 'number' },
             { title: 'Owner', type: 'text' },
             { title: 'Next follow-up', type: 'date' },
-            { title: 'Services', type: 'multi_select', options: { choices: ['Strategy', 'Design', 'Development', 'Support', 'Training'] } },
-            { title: 'Health', type: 'single_select', options: { choices: ['Strong', 'Watch', 'At risk'] } },
-            { title: 'Notes', type: 'long_text' },
+            { title: 'Services', type: 'multiSelect', options: { choices: ['Strategy', 'Design', 'Development', 'Support', 'Training'] } },
+            { title: 'Health', type: 'singleSelect', options: { choices: ['Strong', 'Watch', 'At risk'] } },
+            { title: 'Notes', type: 'longText' },
           ],
           views: [gridView, { title: 'Sales pipeline', type: 'kanban' }, { title: 'Follow-up calendar', type: 'calendar' }],
           records: [
@@ -324,7 +324,7 @@ export function getBuiltinTableTemplates(
             { title: 'Quote', type: 'text', primary: true },
             { title: 'Client', type: 'text' },
             { title: 'Amount', type: 'number' },
-            { title: 'Status', type: 'single_select', options: { choices: ['Draft', 'Sent', 'Accepted', 'Declined', 'Expired'] } },
+            { title: 'Status', type: 'singleSelect', options: { choices: ['Draft', 'Sent', 'Accepted', 'Declined', 'Expired'] } },
             { title: 'Sent date', type: 'date' },
             { title: 'Valid until', type: 'date' },
             { title: 'Owner', type: 'text' },
@@ -354,11 +354,11 @@ export function getBuiltinTableTemplates(
             { title: 'Guest', type: 'text', primary: true },
             { title: 'Reservation time', type: 'datetime' },
             { title: 'Party size', type: 'number' },
-            { title: 'Experience', type: 'single_select', options: { choices: ['Dining room', 'Chef counter', 'Terrace', 'Private room'] } },
-            { title: 'Status', type: 'single_select', options: { choices: ['Requested', 'Confirmed', 'Seated', 'Completed', 'Cancelled'] } },
+            { title: 'Experience', type: 'singleSelect', options: { choices: ['Dining room', 'Chef counter', 'Terrace', 'Private room'] } },
+            { title: 'Status', type: 'singleSelect', options: { choices: ['Requested', 'Confirmed', 'Seated', 'Completed', 'Cancelled'] } },
             { title: 'Phone', type: 'text' },
-            { title: 'Occasion', type: 'single_select', options: { choices: ['None', 'Birthday', 'Anniversary', 'Business', 'Celebration'] } },
-            { title: 'Dietary notes', type: 'long_text' },
+            { title: 'Occasion', type: 'singleSelect', options: { choices: ['None', 'Birthday', 'Anniversary', 'Business', 'Celebration'] } },
+            { title: 'Dietary notes', type: 'longText' },
             { title: 'VIP', type: 'checkbox' },
             { title: 'Table', type: 'text' },
           ],
@@ -384,10 +384,10 @@ export function getBuiltinTableTemplates(
             { title: 'Phone', type: 'text' },
             { title: 'Event date', type: 'datetime' },
             { title: 'Guests', type: 'number' },
-            { title: 'Room', type: 'single_select', options: { choices: ['Salon', 'Terrace', 'Full venue'] } },
-            { title: 'Status', type: 'single_select', options: { choices: ['Inquiry', 'Qualified', 'Proposal', 'Confirmed', 'Completed', 'Declined'] } },
+            { title: 'Room', type: 'singleSelect', options: { choices: ['Salon', 'Terrace', 'Full venue'] } },
+            { title: 'Status', type: 'singleSelect', options: { choices: ['Inquiry', 'Qualified', 'Proposal', 'Confirmed', 'Completed', 'Declined'] } },
             { title: 'Budget', type: 'number' },
-            { title: 'Menu notes', type: 'long_text' },
+            { title: 'Menu notes', type: 'longText' },
           ],
           views: [gridView, { title: 'Event calendar', type: 'calendar' }, { title: 'Event pipeline', type: 'kanban' }],
           records: [

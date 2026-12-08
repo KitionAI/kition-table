@@ -17,8 +17,8 @@ import {
 /** A blank table's fields and view; the engine gives it its empty records (`blank`). */
 export const BLANK_TABLE_FIELDS: DataFieldSeed[] = [
   { title: 'Title', type: 'text', primary: true, required: false },
-  { title: 'Status', type: 'single_select', required: false, options: { choices: ['Not started', 'In progress', 'Done'] } },
-  { title: 'Notes', type: 'long_text', required: false },
+  { title: 'Status', type: 'singleSelect', required: false, options: { choices: ['Not started', 'In progress', 'Done'] } },
+  { title: 'Notes', type: 'longText', required: false },
 ]
 export const BLANK_TABLE_VIEWS: DataViewSeed[] = [{ title: 'Grid view', type: 'grid' }]
 
@@ -61,13 +61,13 @@ async function configureAIFields(source: TableDataSource, documentId: number, { 
     const resolved = {
       ...config,
       ...('prompt' in config ? { prompt: resolvePrompt(config.prompt, fieldByTitle) } : {}),
-      ...(sourceField?.id ? { source_field_id: sourceField.id } : {}),
+      ...(sourceField?.id ? { sourceFieldId: sourceField.id } : {}),
     }
     await source.fields.update({
       documentId,
       tableId: table.id,
       fieldId: field.id,
-      options: { ...(field.options || {}), ai_config: resolved },
+      options: { ...(field.options || {}), aiConfig: resolved },
     })
   }
 }
@@ -88,7 +88,7 @@ async function configureViews(source: TableDataSource, documentId: number, { tem
         documentId,
         tableId: table.id,
         viewId: view.id,
-        config: { ...(view.config || {}), ...(viewTemplate.config || {}), ...(hidden.length ? { hidden_field_names: hidden } : {}) },
+        config: { ...(view.config || {}), ...(viewTemplate.config || {}), ...(hidden.length ? { hiddenFieldNames: hidden } : {}) },
       })
     }
     if (!viewTemplate.fieldLayouts?.length) continue

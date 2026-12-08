@@ -6,10 +6,10 @@ import { Select } from '@kition/sdk/editor'
 const SUBTITLE_KEYS: Partial<Record<DataFieldType, string>> = {
   attachment: 'fieldTypeSubtitles.attachment',
   text: 'fieldTypeSubtitles.text',
-  long_text: 'fieldTypeSubtitles.longText',
+  longText: 'fieldTypeSubtitles.longText',
   number: 'fieldTypeSubtitles.number',
-  single_select: 'fieldTypeSubtitles.singleSelect',
-  multi_select: 'fieldTypeSubtitles.multiSelect',
+  singleSelect: 'fieldTypeSubtitles.singleSelect',
+  multiSelect: 'fieldTypeSubtitles.multiSelect',
   date: 'fieldTypeSubtitles.date',
   formula: 'fieldTypeSubtitles.formula',
 }

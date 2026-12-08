@@ -39,7 +39,7 @@ function setup(served: string[]) {
 }
 
 const run = (host: ReturnType<typeof setup>['host']) =>
-  host.ai!.runBatch({ documentId: 1, tableId: 2, fieldId: 3, record_ids: [7], scope: 'column-menu', limit: 100, action: 'text', config: {} as never })
+  host.ai!.runBatch({ documentId: 1, tableId: 2, fieldId: 3, recordIds: [7], scope: 'column-menu', limit: 100, action: 'text', config: {} as never })
 
 describe('an AI field run the host cannot serve', () => {
   beforeEach(() => vi.clearAllMocks())

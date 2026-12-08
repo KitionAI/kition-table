@@ -144,9 +144,9 @@ export function useTableColumnHeaderActions({
     setFilterTree((tree) => {
       const next = tree ? { ...tree, children: [...tree.children] } : createEmptyFilterGroup('and')
       const condition = createEmptyFilterCondition()
-      condition.field_name = field.name
+      condition.fieldName = field.name
       next.children = [...next.children.filter((child) => {
-        return !(child.kind === 'condition' && child.field_name === '' && child.value === '')
+        return !(child.kind === 'condition' && child.fieldName === '' && child.value === '')
       }), condition]
       return next
     })
@@ -154,13 +154,13 @@ export function useTableColumnHeaderActions({
   }
 
   function addSortForField(field: DataField) {
-    if (sortItems.some((item) => item.field_name === field.name)) {
+    if (sortItems.some((item) => item.fieldName === field.name)) {
       setToolbarPanel('sort')
       return
     }
     const next: DataInlineSortItem = {
       id: `sort_${Date.now().toString(36)}_${field.id}`,
-      field_name: field.name,
+      fieldName: field.name,
       direction: 'asc',
     }
     setSortItems([...sortItems, next])
@@ -170,7 +170,7 @@ export function useTableColumnHeaderActions({
   function setGroupField(field: DataField) {
     setGroupItems([{
       id: `grp_${Date.now().toString(36)}_${field.id}`,
-      field_name: field.name,
+      fieldName: field.name,
       direction: 'asc',
     }])
     setToolbarPanel('group')
@@ -183,7 +183,7 @@ export function useTableColumnHeaderActions({
   }
 
   function hideField(field: DataField) {
-    if (field.is_primary) return
+    if (field.isPrimary) return
     setHiddenFieldNames((current) => {
       const next = new Set(current)
       next.add(field.name)

@@ -106,12 +106,12 @@ fn every_mutation_is_one_write_and_one_undo_step() {
     step(&file, true, "duplicate_field");
     ok(file.update_field(table.id, status.id, &FieldPatch { title: Some("State".into()), ..FieldPatch::default() }));
     step(&file, true, "update_field");
-    let link = ok(file.create_field(table.id, &FieldSpec { options: json!({ "target_table_id": people.id }), ..field("Owner", "link_to_record") }));
+    let link = ok(file.create_field(table.id, &FieldSpec { options: json!({ "targetTableId": people.id }), ..field("Owner", "linkToRecord") }));
     step(&file, true, "create_field (link)");
-    assert_eq!(link.options.get("target_table_id"), Some(&json!(people.id)));
+    assert_eq!(link.options.get("targetTableId"), Some(&json!(people.id)));
     let view = ok(file.create_view(table.id, &ViewSpec { title: "Board".into(), view_type: "kanban".into(), config: Value::Null }));
     step(&file, true, "create_view");
-    ok(file.update_view(table.id, view.id, &ViewPatch { config: Some(json!({ "row_height": "tall" })), ..ViewPatch::default() }));
+    ok(file.update_view(table.id, view.id, &ViewPatch { config: Some(json!({ "rowHeight": "tall" })), ..ViewPatch::default() }));
     step(&file, true, "update_view");
     let record = ok(file.create_record(table.id, &values(json!({ "title": "A" }))));
     step(&file, true, "create_record");
@@ -142,7 +142,7 @@ fn every_mutation_is_one_write_and_one_undo_step() {
     step(&file, true, "replace_view_groups");
     assert_eq!(ok(file.list_view_groups(view.id)), sorts);
     // The table editor writes whole configs without sorts or groups; they are kept.
-    ok(file.update_view(table.id, view.id, &ViewPatch { config: Some(json!({ "row_height": "short" })), ..ViewPatch::default() }));
+    ok(file.update_view(table.id, view.id, &ViewPatch { config: Some(json!({ "rowHeight": "short" })), ..ViewPatch::default() }));
     step(&file, true, "update_view");
     assert_eq!(ok(file.list_view_sorts(view.id)), sorts);
     let layout = ok(file.upsert_view_field(view.id, status.id, &ViewFieldPatch { width: Some(300), ..ViewFieldPatch::default() }));
@@ -191,7 +191,7 @@ fn undo_of_create_table_removes_it_and_redo_restores_the_same_ids() {
     let mut file = create();
     let table = ok(file.create_table(&TableSpec {
         title: "Tasks".into(),
-        fields: vec![field("Title", "text"), field("Notes", "long_text")],
+        fields: vec![field("Title", "text"), field("Notes", "longText")],
         ..TableSpec::default()
     }));
     let (done, change) = ok(file.undo());

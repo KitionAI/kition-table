@@ -33,8 +33,8 @@ async function unmount() {
 }
 
 const fields = [
-  { id: 1, name: 'self', title: 'Self', type: 'text', is_primary: false, readonly: false, options: {} },
-  { id: 2, name: 'src', title: 'Source', type: 'long_text', is_primary: false, readonly: false, options: {} },
+  { id: 1, name: 'self', title: 'Self', type: 'text', isPrimary: false, readonly: false, options: {} },
+  { id: 2, name: 'src', title: 'Source', type: 'longText', isPrimary: false, readonly: false, options: {} },
 ] as any
 
 describe('text action forms', () => {
@@ -44,7 +44,7 @@ describe('text action forms', () => {
 
   it('TextGenerationForm updates prompt', async () => {
     const onChange = vi.fn()
-    const value: TextAIConfig = { type: 'text_generation', enabled: true, auto_update: false, prompt: '' }
+    const value: TextAIConfig = { type: 'textGeneration', enabled: true, autoUpdate: false, prompt: '' }
     await mount(createElement(TextGenerationForm, { value, onChange }))
     const textarea = container.querySelector('textarea[aria-label="Prompt"]') as HTMLTextAreaElement
     expect(textarea).not.toBeNull()
@@ -56,9 +56,9 @@ describe('text action forms', () => {
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'hi' }))
   })
 
-  it('SummarizeForm updates max_words', async () => {
+  it('SummarizeForm updates maxWords', async () => {
     const onChange = vi.fn()
-    const value: TextAIConfig = { type: 'summarize', enabled: true, auto_update: false, source_field_id: 2 }
+    const value: TextAIConfig = { type: 'summarize', enabled: true, autoUpdate: false, sourceFieldId: 2 }
     await mount(createElement(SummarizeForm, { fields, currentFieldId: 1, value, onChange }))
     const input = container.querySelector('input[aria-label="Max words"]') as HTMLInputElement
     expect(input).not.toBeNull()
@@ -67,12 +67,12 @@ describe('text action forms', () => {
       setter.call(input, '50')
       input.dispatchEvent(new Event('input', { bubbles: true }))
     })
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ max_words: 50 }))
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ maxWords: 50 }))
   })
 
   it('ExtractForm updates schema', async () => {
     const onChange = vi.fn()
-    const value: TextAIConfig = { type: 'extract', enabled: true, auto_update: false, source_field_id: 2 }
+    const value: TextAIConfig = { type: 'extract', enabled: true, autoUpdate: false, sourceFieldId: 2 }
     await mount(createElement(ExtractForm, { fields, currentFieldId: 1, value, onChange }))
     const textarea = container.querySelector('textarea[aria-label="Schema"]') as HTMLTextAreaElement
     expect(textarea).not.toBeNull()
@@ -84,9 +84,9 @@ describe('text action forms', () => {
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ schema: '{"x":1}' }))
   })
 
-  it('TranslateForm updates target_language', async () => {
+  it('TranslateForm updates targetLanguage', async () => {
     const onChange = vi.fn()
-    const value: TextAIConfig = { type: 'translate', enabled: true, auto_update: false, source_field_id: 2, target_language: 'en' }
+    const value: TextAIConfig = { type: 'translate', enabled: true, autoUpdate: false, sourceFieldId: 2, targetLanguage: 'en' }
     await mount(createElement(TranslateForm, { fields, currentFieldId: 1, value, onChange }))
     const select = container.querySelector('select[aria-label="Target language"]') as HTMLSelectElement
     expect(select).not.toBeNull()
@@ -94,12 +94,12 @@ describe('text action forms', () => {
       select.value = 'ja'
       select.dispatchEvent(new Event('change', { bubbles: true }))
     })
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ target_language: 'ja' }))
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ targetLanguage: 'ja' }))
   })
 
   it('ClassifyForm parses categories from textarea', async () => {
     const onChange = vi.fn()
-    const value: TextAIConfig = { type: 'classify', enabled: true, auto_update: false, source_field_id: 2, categories: ['a', 'b'] }
+    const value: TextAIConfig = { type: 'classify', enabled: true, autoUpdate: false, sourceFieldId: 2, categories: ['a', 'b'] }
     await mount(createElement(ClassifyForm, { fields, currentFieldId: 1, value, onChange }))
     const textarea = container.querySelector('textarea[aria-label="Categories"]') as HTMLTextAreaElement
     expect(textarea).not.toBeNull()
@@ -113,7 +113,7 @@ describe('text action forms', () => {
 
   it('CustomizeForm updates prompt', async () => {
     const onChange = vi.fn()
-    const value: TextAIConfig = { type: 'customize', enabled: true, auto_update: false, prompt: '' }
+    const value: TextAIConfig = { type: 'customize', enabled: true, autoUpdate: false, prompt: '' }
     await mount(createElement(CustomizeForm, { value, onChange }))
     const textarea = container.querySelector('textarea[aria-label="Prompt"]') as HTMLTextAreaElement
     expect(textarea).not.toBeNull()

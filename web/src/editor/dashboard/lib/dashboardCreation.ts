@@ -40,12 +40,12 @@ export function createStarterDataDashboard(
   const id = createUniqueId(slugify(title) || 'dashboard', existingDashboards)
   const fields = [...(table.fields || [])].sort((left, right) => left.order - right.order)
   const checkboxField = fields.find((field) => field.type === 'checkbox')
-  const selectField = fields.find((field) => field.type === 'single_select')
+  const selectField = fields.find((field) => field.type === 'singleSelect')
   const dateField = fields.find((field) => (
     field.type === 'date'
     || field.type === 'datetime'
-    || field.type === 'created_time'
-    || field.type === 'last_modified_time'
+    || field.type === 'createdTime'
+    || field.type === 'lastModifiedTime'
   ))
   const widgets: DataDashboardWidget[] = []
   const layout: DashboardLayoutItem[] = []
@@ -57,9 +57,9 @@ export function createStarterDataDashboard(
       description: say('allRecordsIn', { table: sourceTitle }),
       type: 'metric',
       query: { aggregation: 'count' },
-      config: { value_label: say('records') },
+      config: { valueLabel: say('records') },
     },
-    layout: { x: 0, y: 0, w: 3, h: 2, min_w: 2, min_h: 2 },
+    layout: { x: 0, y: 0, w: 3, h: 2, minWidth: 2, minHeight: 2 },
   })
 
   if (checkboxField) {
@@ -69,10 +69,10 @@ export function createStarterDataDashboard(
         title: checkboxField.title,
         description: say('checkedRecords', { field: checkboxField.title }),
         type: 'metric',
-        query: { aggregation: 'count_true', field_name: checkboxField.name },
-        config: { value_label: say('records') },
+        query: { aggregation: 'countTrue', fieldName: checkboxField.name },
+        config: { valueLabel: say('records') },
       },
-      layout: { x: 3, y: 0, w: 3, h: 2, min_w: 2, min_h: 2 },
+      layout: { x: 3, y: 0, w: 3, h: 2, minWidth: 2, minHeight: 2 },
     })
   }
 
@@ -83,14 +83,14 @@ export function createStarterDataDashboard(
         title: say('distribution', { field: selectField.title }),
         description: say('countBy', { field: selectField.title }),
         type: 'pie',
-        query: { aggregation: 'count', group_by_field_name: selectField.name },
+        query: { aggregation: 'count', groupByFieldName: selectField.name },
         config: {
-          category_order: Array.isArray(selectField.options?.choices)
+          categoryOrder: Array.isArray(selectField.options?.choices)
             ? selectField.options.choices
             : undefined,
         },
       },
-      layout: { x: 0, y: 2, w: 6, h: 4, min_w: 4, min_h: 3 },
+      layout: { x: 0, y: 2, w: 6, h: 4, minWidth: 4, minHeight: 3 },
     })
   }
 
@@ -101,15 +101,15 @@ export function createStarterDataDashboard(
         title: say('timeline', { field: dateField.title }),
         description: say('countBy', { field: dateField.title }),
         type: 'line',
-        query: { aggregation: 'count', group_by_field_name: dateField.name },
+        query: { aggregation: 'count', groupByFieldName: dateField.name },
       },
       layout: {
         x: selectField ? 6 : 0,
         y: 2,
         w: 6,
         h: 4,
-        min_w: 4,
-        min_h: 3,
+        minWidth: 4,
+        minHeight: 3,
       },
     })
   }
@@ -128,8 +128,8 @@ export function createStarterDataDashboard(
       y: selectField || dateField ? 6 : 2,
       w: 12,
       h: 5,
-      min_w: 5,
-      min_h: 4,
+      minWidth: 5,
+      minHeight: 4,
     },
   })
 
@@ -139,7 +139,7 @@ export function createStarterDataDashboard(
     order: existingDashboards.reduce((maximum, dashboard) => (
       Math.max(maximum, dashboard.order)
     ), -1) + 1,
-    source_table_id: table.id,
+    sourceTableId: table.id,
     layout,
     widgets,
   }
@@ -150,11 +150,11 @@ function addWidget(
   layout: DashboardLayoutItem[],
   item: {
     widget: DataDashboardWidget
-    layout: Omit<DashboardLayoutItem, 'widget_id'>
+    layout: Omit<DashboardLayoutItem, 'widgetId'>
   },
 ) {
   widgets.push(item.widget)
-  layout.push({ widget_id: item.widget.id, ...item.layout })
+  layout.push({ widgetId: item.widget.id, ...item.layout })
 }
 
 function createUniqueTitle(baseTitle: string, dashboards: DataDashboard[]) {

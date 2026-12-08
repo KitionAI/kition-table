@@ -140,7 +140,7 @@ fn the_ids_and_bodies_come_from_the_request_types() {
     assert_eq!(names, ["cells.set", "records.create", "records.delete", "records.move", "fields.move"]);
     let filter = input_schema("tableView.setFilterTree").unwrap();
     assert_eq!(filter["tree"]["properties"]["conjunction"]["type"], "string");
-    assert_eq!(input_schema("recordLink.list").unwrap()["field_id"]["required"], true);
+    assert_eq!(input_schema("recordLink.list").unwrap()["fieldId"]["required"], true);
     assert_eq!(input_schema("attachment.get").unwrap()["hash"]["type"], "string");
     assert!(input_schema("record.add").unwrap().get("asOrigin").is_some());
     assert!(input_schema("record.list").unwrap().get("asOrigin").is_none(), "reads write nothing");
@@ -196,7 +196,7 @@ fn real_answers_and_errors_of_every_command_match_their_schemas() {
     let mut r = Runner { doc: TableDocument::create("Tasks.ktable", 640, 420).unwrap(), ran: BTreeSet::new() };
     let document = r.ok("file.get", json!({}));
     let table = document["tables"][0]["id"].as_i64().unwrap();
-    let primary = document["tables"][0]["primary_field_id"].as_i64().unwrap();
+    let primary = document["tables"][0]["primaryFieldId"].as_i64().unwrap();
     let title = document["tables"][0]["fields"].as_array().unwrap().iter().find(|field| field["id"].as_i64() == Some(primary)).unwrap()["name"]
         .as_str()
         .unwrap()
@@ -219,25 +219,25 @@ fn real_answers_and_errors_of_every_command_match_their_schemas() {
     r.ok("tableView.getFilterTree", json!({ "tableId": table, "viewId": view }));
     r.ok(
         "tableView.setFilterTree",
-        json!({ "tableId": table, "viewId": view, "tree": { "conjunction": "and", "children": [{ "condition": { "field_id": primary, "operator": "is_not_empty", "value": null } }] } }),
+        json!({ "tableId": table, "viewId": view, "tree": { "conjunction": "and", "children": [{ "condition": { "fieldId": primary, "operator": "isNotEmpty", "value": null } }] } }),
     );
     r.ok("tableView.getSorts", json!({ "tableId": table, "viewId": view }));
-    r.ok("tableView.setSorts", json!({ "tableId": table, "viewId": view, "items": [{ "field_id": primary, "direction": "asc" }] }));
+    r.ok("tableView.setSorts", json!({ "tableId": table, "viewId": view, "items": [{ "fieldId": primary, "direction": "asc" }] }));
     r.ok("tableView.getGroups", json!({ "tableId": table, "viewId": view }));
-    r.ok("tableView.setGroups", json!({ "tableId": table, "viewId": view, "items": [{ "field_id": primary, "direction": "desc" }] }));
-    r.ok("tableView.setConfig", json!({ "tableId": table, "viewId": view, "row_height": "short", "frozen_column_count": 1 }));
+    r.ok("tableView.setGroups", json!({ "tableId": table, "viewId": view, "items": [{ "fieldId": primary, "direction": "desc" }] }));
+    r.ok("tableView.setConfig", json!({ "tableId": table, "viewId": view, "rowHeight": "short", "frozenColumnCount": 1 }));
     r.ok("tableView.listFields", json!({ "tableId": table, "viewId": view }));
     r.ok("tableView.setField", json!({ "tableId": table, "viewId": view, "fieldId": score, "visible": false, "width": 120 }));
 
     let record = r.ok("record.add", json!({ "tableId": table, "values": { title.clone(): "Write the plan" } }));
-    let (record_id, row_key) = (record["id"].as_i64().unwrap(), record["row_key"].as_str().unwrap().to_owned());
+    let (record_id, row_key) = (record["id"].as_i64().unwrap(), record["rowKey"].as_str().unwrap().to_owned());
     r.ok("record.set", json!({ "tableId": table, "recordId": record_id, "values": { title.clone(): "Ship it" } }));
     r.ok("record.list", json!({ "tableId": table, "limit": 10, "offset": 0 }));
     r.ok("record.history", json!({ "tableId": table, "recordId": record_id }));
-    r.ok("record.bulkCopy", json!({ "tableId": table, "row_keys": [row_key.clone()], "target_position": 0 }));
-    let _ = r.run("recordLink.list", json!({ "tableId": table, "recordId": record_id, "field_id": primary }));
-    let _ = r.run("recordLink.replace", json!({ "tableId": table, "recordId": record_id, "field_id": primary, "target_row_keys": [] }));
-    let _ = r.run("recordLink.delete", json!({ "tableId": table, "recordId": record_id, "field_id": primary, "target_row_keys": [] }));
+    r.ok("record.bulkCopy", json!({ "tableId": table, "rowKeys": [row_key.clone()], "targetPosition": 0 }));
+    let _ = r.run("recordLink.list", json!({ "tableId": table, "recordId": record_id, "fieldId": primary }));
+    let _ = r.run("recordLink.replace", json!({ "tableId": table, "recordId": record_id, "fieldId": primary, "targetRowKeys": [] }));
+    let _ = r.run("recordLink.delete", json!({ "tableId": table, "recordId": record_id, "fieldId": primary, "targetRowKeys": [] }));
 
     r.ok("file.importCsv", json!({ "tableId": table, "content": format!("{title}\nFrom CSV\n") }));
     r.ok("file.export", json!({ "format": "csv", "tableId": table }));
@@ -257,7 +257,7 @@ fn real_answers_and_errors_of_every_command_match_their_schemas() {
     r.ok("edit.undo", json!({}));
     r.ok("edit.redo", json!({}));
 
-    r.ok("dashboard.set", json!({ "dashboardId": "d1", "title": "Overview", "order": 1, "source_table_id": table, "layout": [], "widgets": [{ "id": "w1", "type": "metric" }] }));
+    r.ok("dashboard.set", json!({ "dashboardId": "d1", "title": "Overview", "order": 1, "sourceTableId": table, "layout": [], "widgets": [{ "id": "w1", "type": "metric" }] }));
     r.ok("dashboard.list", json!({}));
     r.ok("dashboard.delete", json!({ "dashboardId": "d1" }));
 
@@ -270,7 +270,7 @@ fn real_answers_and_errors_of_every_command_match_their_schemas() {
     let _ = r.run("file.previewImport", json!({ "fileName": "people.csv", "content": csv }));
     let _ = r.run(
         "file.runImport",
-        json!({ "fileName": "people.csv", "content": csv, "write_mode": "append", "schema_mode": "create", "target": { "kind": "existing_table", "table_id": other } }),
+        json!({ "fileName": "people.csv", "content": csv, "writeMode": "append", "schemaMode": "create", "target": { "kind": "existingTable", "tableId": other } }),
     );
     let _ = r.run("ai.prepare", json!({ "tableId": table, "fieldId": primary, "recordId": record_id }));
     let _ = r
@@ -296,8 +296,8 @@ fn real_answers_and_errors_of_every_command_match_their_schemas() {
     assert!(r.run("change.list", json!({ "version": "not base64!" })).is_err());
     assert!(r.run("file.render", json!({ "target": { "path": "tables/999" } })).is_err());
 
-    let spare = r.ok("record.add", json!({ "tableId": table, "values": { title.clone(): "Spare" } }))["row_key"].as_str().unwrap().to_owned();
-    r.ok("record.bulkDelete", json!({ "tableId": table, "row_keys": [spare] }));
+    let spare = r.ok("record.add", json!({ "tableId": table, "values": { title.clone(): "Spare" } }))["rowKey"].as_str().unwrap().to_owned();
+    r.ok("record.bulkDelete", json!({ "tableId": table, "rowKeys": [spare] }));
     r.ok("record.delete", json!({ "tableId": table, "recordId": record_id }));
     r.ok("tableView.delete", json!({ "tableId": table, "viewId": view }));
     r.ok("table.delete", json!({ "tableId": other }));
@@ -314,23 +314,23 @@ fn link_ai_and_import_answers_match_their_schemas_key_by_key() {
     let mut r = Runner { doc: TableDocument::create("Tasks.ktable", 640, 420).unwrap(), ran: BTreeSet::new() };
     let people = r.ok("table.add", json!({ "title": "People", "fields": [{ "title": "Name", "type": "text", "primary": true }] }));
     let people_id = people["id"].as_i64().unwrap();
-    let ada = r.ok("record.add", json!({ "tableId": people_id, "values": { "name": "Ada" } }))["row_key"].as_str().unwrap().to_owned();
-    let owner = r.ok("field.add", json!({ "tableId": 1, "title": "Owner", "type": "link_to_record", "options": { "target_table_id": people_id } }));
+    let ada = r.ok("record.add", json!({ "tableId": people_id, "values": { "name": "Ada" } }))["rowKey"].as_str().unwrap().to_owned();
+    let owner = r.ok("field.add", json!({ "tableId": 1, "title": "Owner", "type": "linkToRecord", "options": { "targetTableId": people_id } }));
     let owner_id = owner["id"].as_i64().unwrap();
     let task = r.ok("record.add", json!({ "tableId": 1, "values": { "title": "Plan" } }))["id"].as_i64().unwrap();
-    r.ok("recordLink.replace", json!({ "tableId": 1, "recordId": task, "field_id": owner_id, "target_row_keys": [ada] }));
-    r.ok("recordLink.list", json!({ "tableId": 1, "recordId": task, "field_id": owner_id }));
+    r.ok("recordLink.replace", json!({ "tableId": 1, "recordId": task, "fieldId": owner_id, "targetRowKeys": [ada] }));
+    r.ok("recordLink.list", json!({ "tableId": 1, "recordId": task, "fieldId": owner_id }));
     r.ok("field.linkCandidates", json!({ "tableId": 1, "fieldId": owner_id, "q": "A" }));
-    r.ok("recordLink.delete", json!({ "tableId": 1, "recordId": task, "field_id": owner_id, "target_row_keys": [ada] }));
+    r.ok("recordLink.delete", json!({ "tableId": 1, "recordId": task, "fieldId": owner_id, "targetRowKeys": [ada] }));
 
     let summary = r.ok(
         "field.add",
-        json!({ "tableId": 1, "title": "Summary", "type": "ai", "options": { "ai_config": { "type": "summarize", "source_field_id": 1 } } }),
+        json!({ "tableId": 1, "title": "Summary", "type": "ai", "options": { "aiConfig": { "type": "summarize", "sourceFieldId": 1 } } }),
     )["id"]
         .as_i64()
         .unwrap();
     r.ok("ai.prepare", json!({ "tableId": 1, "fieldId": summary, "recordId": task }));
-    r.ok("ai.prepare", json!({ "tableId": 1, "fieldId": summary, "record_ids": [task] }));
+    r.ok("ai.prepare", json!({ "tableId": 1, "fieldId": summary, "recordIds": [task] }));
     r.ok("ai.apply", json!({ "tableId": 1, "fieldId": summary, "recordId": task, "results": [{ "recordId": task, "text": "A plan." }] }));
     r.ok(
         "ai.apply",
@@ -341,11 +341,11 @@ fn link_ai_and_import_answers_match_their_schemas_key_by_key() {
     r.ok("file.previewImport", json!({ "fileName": "people.csv", "content": csv }));
     r.ok(
         "file.runImport",
-        json!({ "fileName": "people.csv", "content": csv, "write_mode": "append", "schema_mode": "auto", "target": { "kind": "new_table", "table_title": "Imported" } }),
+        json!({ "fileName": "people.csv", "content": csv, "writeMode": "append", "schemaMode": "auto", "target": { "kind": "newTable", "tableTitle": "Imported" } }),
     );
     r.ok(
         "file.runImport",
-        json!({ "fileName": "people.csv", "content": csv, "write_mode": "append", "schema_mode": "auto", "target": { "kind": "existing_table", "table_id": people_id } }),
+        json!({ "fileName": "people.csv", "content": csv, "writeMode": "append", "schemaMode": "auto", "target": { "kind": "existingTable", "tableId": people_id } }),
     );
 }
 

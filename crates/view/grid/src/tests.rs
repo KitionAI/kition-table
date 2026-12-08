@@ -117,7 +117,7 @@ fn geometry_is_the_editors() {
     assert_eq!(heights, vec![(132.0, 40.0), (172.0, 40.0), (212.0, 40.0), (252.0, 32.0)], "header 32, rows, the add row 32");
     assert_eq!(free.height, 32.0 + 3.0 * 40.0 + 32.0);
     assert_eq!(width(&columns, true), 492.0);
-    for (name, height) in [(Some("short"), 32.0), (Some("medium"), 40.0), (Some("tall"), 56.0), (Some("extra_tall"), 88.0), (None, 40.0)] {
+    for (name, height) in [(Some("short"), 32.0), (Some("medium"), 40.0), (Some("tall"), 56.0), (Some("extraTall"), 88.0), (None, 40.0)] {
         assert_eq!(row_height(name), height);
     }
     // Sorted or grouped: no drag handle.
@@ -128,7 +128,7 @@ fn geometry_is_the_editors() {
 
 #[test]
 fn groups_have_headers_and_an_add_row_each() {
-    let stage = field(2, "stage", "single_select", json!({}));
+    let stage = field(2, "stage", "singleSelect", json!({}));
     let columns = vec![column(field(1, "title", "text", json!({}))), column(stage.clone())];
     let records: Vec<Record> = ["Lead", "Lead", "Won"].iter().enumerate().map(|(id, s)| record(id as i64, json!({ "stage": s }))).collect();
     let groups = vec![stage];
@@ -228,7 +228,7 @@ fn text_cells_center_wrap_and_cut() {
     }
     // A URL in the info color, a link in the brand.
     let (_, cells) = one_row(
-        vec![field(1, "site", "url", json!({})), field(2, "rel", "link_to_record", json!({}))],
+        vec![field(1, "site", "url", json!({})), field(2, "rel", "linkToRecord", json!({}))],
         json!({ "site": "https://kition.ai", "rel": "Deal 1" }),
         40.0,
     );
@@ -273,8 +273,8 @@ fn typed_cells() {
     let fields = vec![
         field(1, "done", "checkbox", json!({})),
         field(2, "open", "checkbox", json!({})),
-        field(3, "stage", "single_select", json!({})),
-        field(4, "tags", "multi_select", json!({})),
+        field(3, "stage", "singleSelect", json!({})),
+        field(4, "tags", "multiSelect", json!({})),
         field(5, "stars", "rating", json!({ "max": 5 })),
         field(6, "owner", "user", json!({})),
         field(7, "files", "attachment", json!({})),
@@ -284,7 +284,7 @@ fn typed_cells() {
     let values = json!({
         "done": true, "open": false, "stage": "Lead", "tags": ["urgent", "ops"], "stars": 3,
         "owner": [{ "id": "u1", "name": "ada" }],
-        "files": [{ "url": PHOTO, "name": "photo.png", "mime_type": "image/png" }, { "id": "a2", "name": "brief.pdf", "mime_type": "application/pdf" }],
+        "files": [{ "url": PHOTO, "name": "photo.png", "mimeType": "image/png" }, { "id": "a2", "name": "brief.pdf", "mimeType": "application/pdf" }],
         "go": null, "love": 1,
     });
     let (grid, cells) = one_row(fields, values, 40.0);
@@ -445,7 +445,7 @@ fn thumbnails_take_the_pictures_proportions_and_are_centred() {
     let mut resources = Resources::default();
     let key = resources.image(wide);
     resources.set_image_size(key, 300, 150);
-    let (_, pictures, _) = attachment_cell(json!([picture(wide)]), json!({ "ai_config": { "aspect_ratio": "3:4" } }), 40.0, resources);
+    let (_, pictures, _) = attachment_cell(json!([picture(wide)]), json!({ "aiConfig": { "aspectRatio": "3:4" } }), 40.0, resources);
     assert_eq!((pictures[0].2, pictures[0].3), (25.5, 34.0));
 
     // The same url is one image key; a blob hash without a url names its blob.
@@ -496,8 +496,8 @@ fn pictures_are_known_by_type_or_name() {
     for name in ["a.png", "b.JPG", "c.jpeg", "d.webp", "e.gif", "f.svg", "g.heic", "h.HEIF"] {
         assert!(is_picture(&json!({ "name": name })) && is_picture(&json!(name)), "{name}");
     }
-    assert!(is_picture(&json!({ "name": "scan", "mime_type": "image/heic" })));
-    assert!(!is_picture(&json!({ "name": "logo.svg", "mime_type": "application/octet-stream" })), "the type wins");
+    assert!(is_picture(&json!({ "name": "scan", "mimeType": "image/heic" })));
+    assert!(!is_picture(&json!({ "name": "logo.svg", "mimeType": "application/octet-stream" })), "the type wins");
     assert!(!is_picture(&json!("brief.pdf")));
 }
 

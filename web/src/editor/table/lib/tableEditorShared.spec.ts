@@ -25,14 +25,14 @@ describe('normalizeLegacyViewTitle', () => {
 
 describe('displayValue — link and person refs', () => {
   it('extracts LinkRef.display so filter/sort/search/group see link cells as text', () => {
-    expect(displayValue({ row_key: 'r_1', display: 'Project Alpha' })).toBe('Project Alpha')
-    expect(displayValue([{ row_key: 'r_1', display: 'Alpha' }, { row_key: 'r_2', display: 'Beta' }])).toBe(
+    expect(displayValue({ rowKey: 'r_1', display: 'Project Alpha' })).toBe('Project Alpha')
+    expect(displayValue([{ rowKey: 'r_1', display: 'Alpha' }, { rowKey: 'r_2', display: 'Beta' }])).toBe(
       'Alpha, Beta',
     )
   })
 
-  it('falls back to row_key when LinkRef has no display label', () => {
-    expect(displayValue({ row_key: 'r_999' })).toBe('r_999')
+  it('falls back to rowKey when LinkRef has no display label', () => {
+    expect(displayValue({ rowKey: 'r_999' })).toBe('r_999')
   })
 
   it('extracts UserRef.name', () => {
@@ -47,15 +47,15 @@ describe('displayValue — link and person refs', () => {
 describe('getSortDirectionLabels', () => {
   it('returns A → Z / Z → A for text-group fields', () => {
     expect(getSortDirectionLabels('text')).toEqual({ asc: 'A → Z', desc: 'Z → A' })
-    expect(getSortDirectionLabels('long_text')).toEqual({ asc: 'A → Z', desc: 'Z → A' })
+    expect(getSortDirectionLabels('longText')).toEqual({ asc: 'A → Z', desc: 'Z → A' })
     expect(getSortDirectionLabels('url')).toEqual({ asc: 'A → Z', desc: 'Z → A' })
-    expect(getSortDirectionLabels('single_select')).toEqual({ asc: 'A → Z', desc: 'Z → A' })
+    expect(getSortDirectionLabels('singleSelect')).toEqual({ asc: 'A → Z', desc: 'Z → A' })
   })
 
   it('returns 1 → 9 / 9 → 1 for number-group fields', () => {
     expect(getSortDirectionLabels('number')).toEqual({ asc: '1 → 9', desc: '9 → 1' })
     expect(getSortDirectionLabels('rating')).toEqual({ asc: '1 → 9', desc: '9 → 1' })
-    expect(getSortDirectionLabels('auto_number')).toEqual({ asc: '1 → 9', desc: '9 → 1' })
+    expect(getSortDirectionLabels('autoNumber')).toEqual({ asc: '1 → 9', desc: '9 → 1' })
   })
 
   it('returns Earliest → Latest for date-group fields', () => {
@@ -67,11 +67,11 @@ describe('getSortDirectionLabels', () => {
       asc: 'Earliest → Latest',
       desc: 'Latest → Earliest',
     })
-    expect(getSortDirectionLabels('created_time')).toEqual({
+    expect(getSortDirectionLabels('createdTime')).toEqual({
       asc: 'Earliest → Latest',
       desc: 'Latest → Earliest',
     })
-    expect(getSortDirectionLabels('last_modified_time')).toEqual({
+    expect(getSortDirectionLabels('lastModifiedTime')).toEqual({
       asc: 'Earliest → Latest',
       desc: 'Latest → Earliest',
     })
@@ -85,7 +85,7 @@ describe('getSortDirectionLabels', () => {
   })
 
   it('falls back to Ascending / Descending for non-orderable / multi-value fields', () => {
-    expect(getSortDirectionLabels('multi_select')).toEqual({
+    expect(getSortDirectionLabels('multiSelect')).toEqual({
       asc: 'Ascending',
       desc: 'Descending',
     })

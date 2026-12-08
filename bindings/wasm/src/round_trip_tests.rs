@@ -28,7 +28,7 @@ fn read(doc: &mut TableDocument, command: &str, params: Value) -> Value {
 fn first_table(doc: &mut TableDocument) -> (i64, i64, String) {
     let document = read(doc, "file.get", json!({}));
     let table = &document["tables"][0];
-    let primary = table["primary_field_id"].as_i64().unwrap();
+    let primary = table["primaryFieldId"].as_i64().unwrap();
     let field = table["fields"].as_array().unwrap().iter().find(|field| field["id"].as_i64() == Some(primary)).unwrap();
     (table["id"].as_i64().unwrap(), primary, field["name"].as_str().unwrap().to_owned())
 }
@@ -37,7 +37,7 @@ fn first_table(doc: &mut TableDocument) -> (i64, i64, String) {
 fn primary_name(doc: &mut TableDocument, table_id: i64) -> String {
     let document = read(doc, "file.get", json!({}));
     let table = document["tables"].as_array().unwrap().iter().find(|table| table["id"].as_i64() == Some(table_id)).unwrap().clone();
-    let primary = table["primary_field_id"].as_i64().unwrap();
+    let primary = table["primaryFieldId"].as_i64().unwrap();
     table["fields"].as_array().unwrap().iter().find(|field| field["id"].as_i64() == Some(primary)).unwrap()["name"].as_str().unwrap().to_owned()
 }
 
@@ -86,7 +86,7 @@ fn round_trip_with(doc: &mut TableDocument, ids: fn(&TableDocument, Value) -> Va
 }
 
 /// The read with every field's integer id (a field's `id` in a table's `fields`, and every
-/// `field_id` and `primary_field_id`) replaced by the field's tool id: the ids of a file opened
+/// `fieldId` and `primaryFieldId`) replaced by the field's tool id: the ids of a file opened
 /// again follow creation order (plan D7), so a field deleted before the save leaves no gap and
 /// the fields after it are compared by the identity they keep.
 fn field_tool_ids(doc: &TableDocument, read: Value) -> Value {
@@ -99,7 +99,7 @@ fn field_tool_ids(doc: &TableDocument, read: Value) -> Value {
                 map.into_iter()
                     .map(|(key, value)| {
                         let value = match key.as_str() {
-                            "field_id" | "primary_field_id" => tool_id(doc, &value),
+                            "fieldId" | "primaryFieldId" => tool_id(doc, &value),
                             "id" if in_fields => tool_id(doc, &value),
                             "fields" => walk(doc, value, true),
                             _ => walk(doc, value, false),
@@ -153,11 +153,11 @@ fn views_with_filters_sorts_groups_and_columns_survive_save_and_reopen() {
     run(
         &mut doc,
         "tableView.setFilterTree",
-        json!({ "tableId": table, "viewId": view_id, "tree": { "conjunction": "and", "children": [{ "condition": { "field_id": score, "operator": "greater_than", "value": 2 } }] } }),
+        json!({ "tableId": table, "viewId": view_id, "tree": { "conjunction": "and", "children": [{ "condition": { "fieldId": score, "operator": "isGreater", "value": 2 } }] } }),
     );
-    run(&mut doc, "tableView.setSorts", json!({ "tableId": table, "viewId": view_id, "items": [{ "field_id": score, "direction": "desc" }] }));
-    run(&mut doc, "tableView.setGroups", json!({ "tableId": table, "viewId": view_id, "items": [{ "field_id": primary, "direction": "asc" }] }));
-    run(&mut doc, "tableView.setConfig", json!({ "tableId": table, "viewId": view_id, "row_height": "short", "frozen_column_count": 1 }));
+    run(&mut doc, "tableView.setSorts", json!({ "tableId": table, "viewId": view_id, "items": [{ "fieldId": score, "direction": "desc" }] }));
+    run(&mut doc, "tableView.setGroups", json!({ "tableId": table, "viewId": view_id, "items": [{ "fieldId": primary, "direction": "asc" }] }));
+    run(&mut doc, "tableView.setConfig", json!({ "tableId": table, "viewId": view_id, "rowHeight": "short", "frozenColumnCount": 1 }));
     run(&mut doc, "tableView.setField", json!({ "tableId": table, "viewId": view_id, "fieldId": score, "visible": false, "width": 120 }));
     let at = json!({ "tableId": table, "viewId": view_id });
     let sorts = read(&mut doc, "tableView.getSorts", at.clone());
@@ -176,15 +176,17 @@ fn record_links_survive_save_and_reopen() {
     let name = primary_name(&mut doc, people);
     let ada = run(&mut doc, "record.add", json!({ "tableId": people, "values": { name.clone(): "Ada" } }));
     let grace = run(&mut doc, "record.add", json!({ "tableId": people, "values": { name: "Grace" } }));
-    let owner =
-        run(&mut doc, "field.add", json!({ "tableId": table, "title": "Owner", "type": "link_to_record", "options": { "target_table_id": people } }))
-            ["id"]
-            .as_i64()
-            .unwrap();
+    let owner = run(
+        &mut doc,
+        "field.add",
+        json!({ "tableId": table, "title": "Owner", "type": "linkToRecord", "options": { "targetTableId": people } }),
+    )["id"]
+        .as_i64()
+        .unwrap();
     let task = run(&mut doc, "record.add", json!({ "tableId": table, "values": { title: "Ship" } }))["id"].as_i64().unwrap();
-    let keys = [ada["row_key"].as_str().unwrap(), grace["row_key"].as_str().unwrap()];
-    run(&mut doc, "recordLink.replace", json!({ "tableId": table, "recordId": task, "field_id": owner, "target_row_keys": keys }));
-    let at = json!({ "tableId": table, "recordId": task, "field_id": owner });
+    let keys = [ada["rowKey"].as_str().unwrap(), grace["rowKey"].as_str().unwrap()];
+    run(&mut doc, "recordLink.replace", json!({ "tableId": table, "recordId": task, "fieldId": owner, "targetRowKeys": keys }));
+    let at = json!({ "tableId": table, "recordId": task, "fieldId": owner });
     let links = read(&mut doc, "recordLink.list", at.clone());
     assert!(links.to_string().contains("Ada") && links.to_string().contains("Grace"), "{links}");
     let mut back = round_trip(&mut doc);
@@ -203,7 +205,7 @@ fn csv_imports_survive_save_and_reopen() {
     run(
         &mut doc,
         "file.runImport",
-        json!({ "fileName": "people.csv", "content": csv, "write_mode": "append", "schema_mode": "auto", "target": { "kind": "existing_table", "table_id": people } }),
+        json!({ "fileName": "people.csv", "content": csv, "writeMode": "append", "schemaMode": "auto", "target": { "kind": "existingTable", "tableId": people } }),
     );
     let exported = csv_of(&mut doc, table);
     assert!(exported.contains("Quoted, with a comma"), "{exported}");
@@ -226,13 +228,9 @@ fn dashboards_survive_save_and_reopen() {
     run(
         &mut doc,
         "dashboard.set",
-        json!({ "dashboardId": "d1", "title": "Overview", "order": 1, "source_table_id": table, "layout": [], "widgets": [{ "id": "w1", "type": "metric" }] }),
+        json!({ "dashboardId": "d1", "title": "Overview", "order": 1, "sourceTableId": table, "layout": [], "widgets": [{ "id": "w1", "type": "metric" }] }),
     );
-    run(
-        &mut doc,
-        "dashboard.set",
-        json!({ "dashboardId": "d2", "title": "Spare", "order": 2, "source_table_id": table, "layout": [], "widgets": [] }),
-    );
+    run(&mut doc, "dashboard.set", json!({ "dashboardId": "d2", "title": "Spare", "order": 2, "sourceTableId": table, "layout": [], "widgets": [] }));
     run(&mut doc, "dashboard.delete", json!({ "dashboardId": "d2" }));
     let dashboards = read(&mut doc, "dashboard.list", json!({}));
     assert!(dashboards.to_string().contains("Overview") && !dashboards.to_string().contains("Spare"), "{dashboards}");

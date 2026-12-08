@@ -46,7 +46,7 @@ pub struct FieldData {
     pub field_type: String,
     pub required: bool,
     pub readonly: bool,
-    /// `null` when unset. With the field's choices by name (`choices`, and `choice_tones` for
+    /// `null` when unset. With the field's choices by name (`choices`, and `choiceTones` for
     /// their colors; see [`cells::options_with_choices`]).
     pub options: Value,
     /// The choices the field lists, in order.
@@ -74,7 +74,7 @@ pub struct ViewData {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RecordData {
-    /// The record's `row_key`.
+    /// The record's `rowKey`.
     pub id: ObjectId,
     /// Unix milliseconds.
     pub created_at: i64,
@@ -353,7 +353,7 @@ impl<'a> ModelView<'a> {
                 Some(found) => *found,
                 None => {
                     let found =
-                        super::words::from_stored(&self.replica.get(&link.field, "options")?).get("allow_multiple") == Some(&Value::Bool(false));
+                        super::words::from_stored(&self.replica.get(&link.field, "options")?).get("allowMultiple") == Some(&Value::Bool(false));
                     single.insert(link.field.clone(), found);
                     found
                 }

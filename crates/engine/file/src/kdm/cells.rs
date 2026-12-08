@@ -5,13 +5,13 @@
 //! keep their content in objects, so concurrent edits merge inside it:
 //!
 //! - A select's options are `Choice` objects (`{name, color}`) its `Field.choices` lists in
-//!   order. A `single_select` cell holds a choice id, a `multi_select` cell a list of choice ids, so
+//!   order. A `singleSelect` cell holds a choice id, a `multiSelect` cell a list of choice ids, so
 //!   renaming an option renames it in every cell, and two replicas adding options both keep
 //!   theirs. A value that names no option of the field is a choice the field does not list (an
 //!   "unlisted" choice, which is what a removed option becomes): its cells keep showing it, and the
 //!   kit's check reports it (`table.select-option-missing`). Values that are no text (a number
 //!   written to a select) are stored as they are.
-//! - A `long_text` cell holds the id of a `CellText` object (`{record, field, text}`), whose `text`
+//! - A `longText` cell holds the id of a `CellText` object (`{record, field, text}`), whose `text`
 //!   merges per character: two replicas typing in one cell both keep their typing.
 //! - A field's AI prompt is its `aiPrompt` text.
 //!
@@ -22,7 +22,7 @@
 //! Readers ([`decode`]) answer the plain values (option names, the text); writers give plain
 //! values and [`Encoder`] stores them. The index, the API and the editor only see
 //! plain values, and a field's options in the index list its choices by name
-//! (`options.choices`, and `options.choice_tones` by name for the colors).
+//! (`options.choices`, and `options.choiceTones` by name for the colors).
 
 use std::collections::HashMap;
 
@@ -37,26 +37,26 @@ use crate::{Result, TableFileError};
 pub enum CellKind {
     /// The value itself.
     Plain,
-    /// A choice id (`single_select`).
+    /// A choice id (`singleSelect`).
     Single,
-    /// A list of choice ids (`multi_select`).
+    /// A list of choice ids (`multiSelect`).
     Multi,
-    /// A `CellText` id (`long_text`).
+    /// A `CellText` id (`longText`).
     LongText,
     /// Asset references (`attachment`).
     Attachment,
-    /// A `kdm.Link` (`document_link`).
+    /// A `kdm.Link` (`documentLink`).
     DocumentLink,
 }
 
 impl CellKind {
     pub fn of(field_type: &str) -> Self {
         match field_type {
-            "single_select" => Self::Single,
-            "multi_select" => Self::Multi,
-            "long_text" => Self::LongText,
+            "singleSelect" => Self::Single,
+            "multiSelect" => Self::Multi,
+            "longText" => Self::LongText,
             "attachment" => Self::Attachment,
-            "document_link" => Self::DocumentLink,
+            "documentLink" => Self::DocumentLink,
             _ => Self::Plain,
         }
     }
@@ -98,7 +98,7 @@ pub fn listed_choices(replica: &Replica, field: &ObjectId) -> Result<Vec<ChoiceD
 }
 
 /// A field's options as readers see them: the stored options with `choices` (the listed choices'
-/// names, in order) and, when any choice has a color, `choice_tones` (color by name). A select
+/// names, in order) and, when any choice has a color, `choiceTones` (color by name). A select
 /// field always has `choices`; another field only when it lists some.
 pub fn options_with_choices(stored: &Value, field_type: &str, choices: &[ChoiceData]) -> Value {
     if choices.is_empty() && !always_lists_choices(field_type) {
@@ -112,7 +112,7 @@ pub fn options_with_choices(stored: &Value, field_type: &str, choices: &[ChoiceD
     let tones: Map<String, Value> =
         choices.iter().filter_map(|choice| choice.color.as_ref().map(|color| (choice.name.clone(), json!(color)))).collect();
     if !tones.is_empty() {
-        options.insert("choice_tones".into(), Value::Object(tones));
+        options.insert("choiceTones".into(), Value::Object(tones));
     }
     Value::Object(options)
 }
@@ -274,7 +274,7 @@ pub struct WantedChoice {
 }
 
 /// Takes the choices out of options as writers give them: `choices` is a list of names or of
-/// `{name, color}` objects, and `choice_tones` gives colors by name. Answers the options left
+/// `{name, color}` objects, and `choiceTones` gives colors by name. Answers the options left
 /// (`null` when nothing is left) and the choices; options are replaced whole, so options without
 /// `choices` name none.
 pub fn split_choices(options: &Value) -> (Value, Vec<WantedChoice>) {
@@ -282,7 +282,7 @@ pub fn split_choices(options: &Value) -> (Value, Vec<WantedChoice>) {
         return (options.clone(), Vec::new());
     };
     let mut rest = map.clone();
-    let tones = rest.remove("choice_tones").and_then(|tones| tones.as_object().cloned()).unwrap_or_default();
+    let tones = rest.remove("choiceTones").and_then(|tones| tones.as_object().cloned()).unwrap_or_default();
     let items = match rest.remove("choices") {
         Some(Value::Array(items)) => items,
         _ => Vec::new(),
@@ -504,7 +504,7 @@ pub(crate) fn prepare_live_texts(tx: &mut Tx<'_>, record: &ObjectId, values: &Ma
             continue;
         }
         let field = ObjectId::from_string(key);
-        if super::words::field_type_of(&tx.get(&field, "type")?) != "long_text" {
+        if super::words::field_type_of(&tx.get(&field, "type")?) != "longText" {
             continue;
         }
         let current = tx.map_get(record, "cells", key)?;

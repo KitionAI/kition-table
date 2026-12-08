@@ -18,12 +18,12 @@ const call = (doc, method, params = {}) => JSON.parse(doc.call(method, JSON.stri
 const firstTable = (doc) => call(doc, 'file.get').result.tables[0]
 const titles = (doc) => {
   const table = firstTable(doc)
-  const primary = table.fields.find((field) => field.id === table.primary_field_id).name
+  const primary = table.fields.find((field) => field.id === table.primaryFieldId).name
   return call(doc, 'record.list', { tableId: table.id }).result.items.map((record) => record.values[primary])
 }
 const add = (doc, title) => {
   const table = firstTable(doc)
-  const primary = table.fields.find((field) => field.id === table.primary_field_id).name
+  const primary = table.fields.find((field) => field.id === table.primaryFieldId).name
   return call(doc, 'record.add', { tableId: table.id, values: { [primary]: title } })
 }
 
@@ -137,7 +137,7 @@ test('attachments are put into the file, read back, and synced to a copy beside 
 test('a large table opens, pages, and edits within budget', () => {
   const doc = TableDocument.create('Large.ktable', 0, 0)
   const table = firstTable(doc)
-  const primary = table.fields.find((field) => field.id === table.primary_field_id).name
+  const primary = table.fields.find((field) => field.id === table.primaryFieldId).name
   for (let chunk = 0; chunk < 10; chunk += 1) {
     const records = Array.from({ length: 1000 }, (_, index) => ({ [primary]: `Item ${chunk * 1000 + index}` }))
     call(doc, 'edit.transact', { ops: [{ op: 'records.create', tableId: table.id, at: null, records }] })
@@ -153,7 +153,7 @@ test('a large table opens, pages, and edits within budget', () => {
   assert.equal(page.total, 10000)
   assert.equal(page.items.length, 200)
   started = performance.now()
-  call(opened, 'edit.transact', { ops: [{ op: 'cells.set', tableId: table.id, records: [{ rowKey: page.items[0].row_key, values: { [primary]: 'Edited' } }] }] })
+  call(opened, 'edit.transact', { ops: [{ op: 'cells.set', tableId: table.id, records: [{ rowKey: page.items[0].rowKey, values: { [primary]: 'Edited' } }] }] })
   const editMs = performance.now() - started
   // Undo, redo, and a co-editor's change cost what they change, not the table's size.
   started = performance.now()
@@ -168,7 +168,7 @@ test('a large table opens, pages, and edits within budget', () => {
   // Another replica on the same line of changes (the KDM takes changes in order).
   const peer = TableDocument.openWithReplica('Large.ktable', new Uint8Array(), opened.snapshot(), new Uint8Array())
   const since = opened.version()
-  call(peer, 'edit.transact', { ops: [{ op: 'cells.set', tableId: table.id, records: [{ rowKey: page.items[1].row_key, values: { [primary]: 'From the peer' } }] }] })
+  call(peer, 'edit.transact', { ops: [{ op: 'cells.set', tableId: table.id, records: [{ rowKey: page.items[1].rowKey, values: { [primary]: 'From the peer' } }] }] })
   started = performance.now()
   opened.importChanges(peer.exportChanges(since))
   const importMs = performance.now() - started
@@ -188,7 +188,7 @@ test('a step run as the agent is the agent’s: the agent’s undo and redo take
   const doc = TableDocument.create('Tasks.ktable', 0, 0)
   const agent = JSON.stringify(['agent', 'agent:kition', null])
   const table = firstTable(doc)
-  const primary = table.fields.find((field) => field.id === table.primary_field_id).name
+  const primary = table.fields.find((field) => field.id === table.primaryFieldId).name
   assert.equal(typeof doc.executeAs, 'function')
   const edit = JSON.parse(doc.executeAs('record.add', JSON.stringify({ tableId: table.id, values: { [primary]: 'From the agent' } }), agent))
   assert.equal(edit.change.origin, 'agent:agent:kition')
@@ -225,14 +225,14 @@ test('gridOpen and gridSync answer the arrangement as axis bytes the editor read
   const doc = TableDocument.create('Tasks.ktable', 0, 0)
   for (const title of ['b', 'a', 'c']) add(doc, title)
   const table = firstTable(doc)
-  const primary = table.fields.find((field) => field.id === table.primary_field_id).name
+  const primary = table.fields.find((field) => field.id === table.primaryFieldId).name
   const ids = (bytes) => {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
     assert.equal(String.fromCharCode(...bytes.subarray(0, 4)), 'KTAX')
     return Array.from({ length: view.getUint32(16, true) }, (_, index) => view.getFloat64(32 + index * 8, true))
   }
   const byTitle = Object.fromEntries(call(doc, 'record.list', { tableId: table.id }).result.items.map((record) => [record.values[primary], record.id]))
-  const sorted = doc.gridOpen(JSON.stringify({ tableId: table.id, viewId: table.views[0].id, config: { sorts: [{ id: 's', field_name: primary, direction: 'asc' }] } }))
+  const sorted = doc.gridOpen(JSON.stringify({ tableId: table.id, viewId: table.views[0].id, config: { sorts: [{ id: 's', fieldName: primary, direction: 'asc' }] } }))
   assert.ok(sorted instanceof Uint8Array)
   assert.deepEqual(ids(sorted), [byTitle.a, byTitle.b, byTitle.c])
   assert.equal(doc.gridSync().length, 0)
@@ -247,7 +247,7 @@ test('gridOpen and gridSync answer the arrangement as axis bytes the editor read
 test('gridClear clears many records from their ids in one undo step', () => {
   const doc = TableDocument.create('Tasks.ktable', 0, 0)
   const table = firstTable(doc)
-  const primary = table.fields.find((field) => field.id === table.primary_field_id).name
+  const primary = table.fields.find((field) => field.id === table.primaryFieldId).name
   const amount = call(doc, 'field.add', { tableId: table.id, title: 'Amount', type: 'number' }).result
   const name = (amount.field ?? amount).name
   const records = Array.from({ length: 1500 }, (_, index) => ({ [primary]: `Row ${index}`, [name]: index }))
@@ -302,11 +302,11 @@ test('ordered writers keep separate cells, undo a multi-record change and join a
     for (const title of ['one', 'two', 'three']) add(a, title)
     a.markSaved()
     const table = firstTable(a)
-    const primary = table.fields.find(f => f.is_primary).name
+    const primary = table.fields.find(f => f.isPrimary).name
     const rows = invoke(a, 'record.list', {tableId:table.id}).items
     const set = (doc, edits) => invoke(doc, 'edit.transact', {ops:[{
       op:'cells.set', tableId:table.id, records:edits.map(([index, value]) => ({
-        rowKey:rows[index].row_key, values:{[primary]:value},
+        rowKey:rows[index].rowKey, values:{[primary]:value},
       })),
     }]})
     const b = fork()
@@ -325,7 +325,7 @@ test('ordered writers keep separate cells, undo a multi-record change and join a
     sessions.push(c)
     set(c, [[0, 'late']])
     const touched = JSON.parse(a.touchedObjects([c.exportLive()]))
-    assert.ok(touched[0].includes(rows[0].row_key))
+    assert.ok(touched[0].includes(rows[0].rowKey))
     submit(c)
     let seed = 9721
     const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0)
@@ -396,9 +396,9 @@ test('live history resolves field choices, view rules and dashboard widgets to t
   try {
     const table = firstTable(doc)
     const view = table.views[0]
-    const status = table.fields.find(field => field.type === 'single_select')
-    call(doc, 'tableView.setSorts', {tableId:table.id, viewId:view.id, items:[{field_id:status.id,direction:'asc'}]})
-    call(doc, 'dashboard.set', {dashboardId:'summary', title:'Summary', source_table_id:table.id, layout:[], widgets:[{id:'total',type:'metric',title:'Total'}]})
+    const status = table.fields.find(field => field.type === 'singleSelect')
+    call(doc, 'tableView.setSorts', {tableId:table.id, viewId:view.id, items:[{fieldId:status.id,direction:'asc'}]})
+    call(doc, 'dashboard.set', {dashboardId:'summary', title:'Summary', sourceTableId:table.id, layout:[], widgets:[{id:'total',type:'metric',title:'Total'}]})
     const {objects} = JSON.parse(new TextDecoder().decode(doc.snapshot()))
     const byType = kind => Object.keys(objects).find(id => objects[id].$type === kind)
     const ids = ['Base','Choice','Sort','Dashboard','Widget'].map(byType)

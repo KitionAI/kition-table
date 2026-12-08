@@ -23,7 +23,7 @@ async function fixture(titles) {
     return answer.result
   }
   const table = call('file.get').tables[0]
-  const primary = table.fields.find((field) => field.is_primary)
+  const primary = table.fields.find((field) => field.isPrimary)
   const records = Array.from({ length: 40 }, (_, i) => ({ [primary.name]: titles[i % titles.length] }))
   call('edit.transact', { ops: [{ op: 'records.create', tableId: table.id, at: null, records }] })
   doc.markSaved()

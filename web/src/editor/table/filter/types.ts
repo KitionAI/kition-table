@@ -19,7 +19,7 @@ export function createEmptyFilterCondition(): FilterCondition {
   return {
     id: generateFilterNodeId('cond'),
     kind: 'condition',
-    field_name: '',
+    fieldName: '',
     operator: 'is',
     value: null,
   }

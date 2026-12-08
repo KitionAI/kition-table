@@ -161,7 +161,7 @@ async fn a_field_renamed_away_is_refused_before_invalid_params() {
 async fn a_title_write_by_id_survives_record_and_parent_list_moves() {
     let f = Fixture::new(Guard::Premise);
     f.colleague("table.add", json!({"title":"Second"}));
-    let table = f.disk().inspect().unwrap()["tables"][0]["tool_id"].clone();
+    let table = f.disk().inspect().unwrap()["tables"][0]["toolId"].clone();
     let record = f.disk().file().get_record(1, 1).unwrap().row_key;
     let basis = f.basis().await;
     f.colleague("record.set", json!({"tableId":1,"recordId":1,"order":3}));
@@ -202,7 +202,7 @@ async fn off_allows_a_same_field_write_while_epoch_and_premise_refuse() {
 #[tokio::test]
 async fn view_keys_and_field_properties_are_independent() {
     for (command, other, mine) in [
-        ("tableView.setConfig", json!({"tableId":1,"viewId":1,"frozen_column_count":2}), json!({"tableId":1,"viewId":1,"row_height":"tall"})),
+        ("tableView.setConfig", json!({"tableId":1,"viewId":1,"frozenColumnCount":2}), json!({"tableId":1,"viewId":1,"rowHeight":"tall"})),
         ("field.set", json!({"tableId":1,"fieldId":3,"required":true}), json!({"tableId":1,"fieldId":3,"title":"Mine"})),
         ("table.set", json!({"tableId":1,"description":"Theirs"}), json!({"tableId":1,"title":"Mine"})),
     ] {
@@ -289,7 +289,7 @@ async fn fixed_seed_mixed_table() {
         let kind = (seed % 10) as usize;
         for (form, tallies) in counts[kind].iter_mut().enumerate() {
             let f = Fixture::new(Guard::Premise);
-            let table = f.disk().inspect().unwrap()["tables"][0]["tool_id"].clone();
+            let table = f.disk().inspect().unwrap()["tables"][0]["toolId"].clone();
             let record = f.disk().file().get_record(1, 1).unwrap().row_key;
             let basis = f.basis().await;
             let (command, params) = match kind {
@@ -298,7 +298,7 @@ async fn fixed_seed_mixed_table() {
                 2 => ("record.set", json!({"tableId":1,"recordId":1,"values":{"notes":"Theirs"}})),
                 3 => ("table.set", json!({"tableId":1,"title":"Theirs"})),
                 4 => ("field.set", json!({"tableId":1,"fieldId":1,"title":"Theirs"})),
-                5 => ("tableView.setConfig", json!({"tableId":1,"viewId":1,"row_height":"short"})),
+                5 => ("tableView.setConfig", json!({"tableId":1,"viewId":1,"rowHeight":"short"})),
                 6 => ("field.add", json!({"tableId":1,"title":"Theirs","order":1})),
                 7 => ("field.add", json!({"tableId":1,"title":"Theirs","order":4})),
                 8 => ("record.delete", json!({"tableId":1,"recordId":1})),
@@ -308,7 +308,7 @@ async fn fixed_seed_mixed_table() {
             let (command, params, necessary) = match form {
                 0 => ("table.set", json!({"tableId":1,"title":"Mine"}), kind == 3),
                 1 => ("record.set", json!({"tableId":1,"recordId":1,"values":{"title":"Mine"}}), matches!(kind, 1 | 8)),
-                2 => ("tableView.setConfig", json!({"tableId":1,"viewId":1,"row_height":"tall"}), kind == 5),
+                2 => ("tableView.setConfig", json!({"tableId":1,"viewId":1,"rowHeight":"tall"}), kind == 5),
                 3 => ("field.add", json!({"tableId":1,"title":format!("Mine {round}"),"order":3}), matches!(kind, 6 | 9)),
                 4 => ("record.set", json!({"tableId":table,"recordId":record,"values":{"title":"Mine"}}), matches!(kind, 1 | 8)),
                 _ => ("record.set", json!({"tableId":1,"recordId":1,"values":{"title":"Mine"}}), matches!(kind, 1 | 8)),

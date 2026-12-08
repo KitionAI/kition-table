@@ -81,7 +81,7 @@ fn import_brings_a_lent_file_in_as_a_new_table_in_one_step() {
     set_handles(Some(Box::new(HandleTable::default().grant("fh_1", dir.join("People.csv")))));
     let mut doc = two_tables();
     let answer = doc.execute("file.import", json!({ "path": "fh_1", "title": "People" })).unwrap();
-    assert!(answer["result"]["table_id"].is_i64(), "{answer}");
+    assert!(answer["result"]["tableId"].is_i64(), "{answer}");
     let tables = doc.execute("file.get", json!({})).unwrap()["result"]["tables"].clone();
     let people = tables.as_array().unwrap().iter().find(|table| table["title"] == "People").unwrap_or_else(|| panic!("{tables}"));
     let records = doc.execute("record.list", json!({ "tableId": people["id"] })).unwrap()["result"].to_string();

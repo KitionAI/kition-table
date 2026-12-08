@@ -5,23 +5,23 @@ import type { FilterCondition } from './types'
 
 function field(name: string, type: DataField['type']): DataField {
   return {
-    id: 1, user_id: 1, document_id: 1, table_id: 1,
+    id: 1, userId: 1, documentId: 1, tableId: 1,
     name, title: name, type,
-    required: false, unique: false, readonly: false, is_primary: false,
+    required: false, unique: false, readonly: false, isPrimary: false,
     order: 0,
-    options: null, ai_config: null,
-    created_at: '', updated_at: '',
+    options: null, aiConfig: null,
+    createdAt: '', updatedAt: '',
   }
 }
 
 const textField = field('label', 'text')
 const numberField = field('qty', 'number')
-const singleSelectField = field('stage', 'single_select')
+const singleSelectField = field('stage', 'singleSelect')
 
 const baseCond = (overrides: Partial<FilterCondition> = {}): FilterCondition => ({
   id: 'c1',
   kind: 'condition',
-  field_name: 'label',
+  fieldName: 'label',
   operator: 'is',
   value: 'foo',
   ...overrides,
@@ -30,16 +30,16 @@ const baseCond = (overrides: Partial<FilterCondition> = {}): FilterCondition => 
 describe('coerceConditionOnChange — field change', () => {
   it('resets operator to first allowed of new field and clears value', () => {
     const prev = baseCond()
-    const next = coerceConditionOnChange(prev, { field_name: 'qty' }, [textField, numberField])
-    expect(next.field_name).toBe('qty')
+    const next = coerceConditionOnChange(prev, { fieldName: 'qty' }, [textField, numberField])
+    expect(next.fieldName).toBe('qty')
     expect(next.operator).toBe('is')
     expect(next.value).toBeNull()
   })
 
   it('clears operator to "is" fallback when field is unknown', () => {
     const prev = baseCond()
-    const next = coerceConditionOnChange(prev, { field_name: 'missing' }, [textField])
-    expect(next.field_name).toBe('missing')
+    const next = coerceConditionOnChange(prev, { fieldName: 'missing' }, [textField])
+    expect(next.fieldName).toBe('missing')
     expect(next.operator).toBe('is')
     expect(next.value).toBeNull()
   })
@@ -59,26 +59,26 @@ describe('coerceConditionOnChange — operator change', () => {
     expect(next.value).toBe('foo')
   })
 
-  it('switches single_select from is to isAnyOf -> wraps scalar value in array', () => {
-    const prev: FilterCondition = baseCond({ field_name: 'stage', operator: 'is', value: 'todo' })
+  it('switches singleSelect from is to isAnyOf -> wraps scalar value in array', () => {
+    const prev: FilterCondition = baseCond({ fieldName: 'stage', operator: 'is', value: 'todo' })
     const next = coerceConditionOnChange(prev, { operator: 'isAnyOf' }, [singleSelectField])
     expect(next.value).toEqual(['todo'])
   })
 
-  it('switches single_select from isAnyOf to is -> takes first array element', () => {
-    const prev: FilterCondition = baseCond({ field_name: 'stage', operator: 'isAnyOf', value: ['a', 'b'] })
+  it('switches singleSelect from isAnyOf to is -> takes first array element', () => {
+    const prev: FilterCondition = baseCond({ fieldName: 'stage', operator: 'isAnyOf', value: ['a', 'b'] })
     const next = coerceConditionOnChange(prev, { operator: 'is' }, [singleSelectField])
     expect(next.value).toBe('a')
   })
 
-  it('switches single_select from isAnyOf to is with empty array -> null value', () => {
-    const prev: FilterCondition = baseCond({ field_name: 'stage', operator: 'isAnyOf', value: [] })
+  it('switches singleSelect from isAnyOf to is with empty array -> null value', () => {
+    const prev: FilterCondition = baseCond({ fieldName: 'stage', operator: 'isAnyOf', value: [] })
     const next = coerceConditionOnChange(prev, { operator: 'is' }, [singleSelectField])
     expect(next.value).toBeNull()
   })
 
-  it('switches single_select from is with null value to isAnyOf -> empty array', () => {
-    const prev: FilterCondition = baseCond({ field_name: 'stage', operator: 'is', value: null })
+  it('switches singleSelect from is with null value to isAnyOf -> empty array', () => {
+    const prev: FilterCondition = baseCond({ fieldName: 'stage', operator: 'is', value: null })
     const next = coerceConditionOnChange(prev, { operator: 'isAnyOf' }, [singleSelectField])
     expect(next.value).toEqual([])
   })
@@ -90,6 +90,6 @@ describe('coerceConditionOnChange — value passthrough', () => {
     const next = coerceConditionOnChange(prev, { value: 'bar' }, [textField])
     expect(next.value).toBe('bar')
     expect(next.operator).toBe('is')
-    expect(next.field_name).toBe('label')
+    expect(next.fieldName).toBe('label')
   })
 })

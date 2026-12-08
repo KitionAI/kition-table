@@ -33,7 +33,7 @@ export function engineFileImport(source: EngineTableDataSource): NonNullable<Tab
   return {
     async prepare(file, options) {
       const request: DataImportPreviewRequest = {
-        source: { kind: 'upload', upload_name: file.name },
+        source: { kind: 'upload', uploadName: file.name },
         ...(options?.sheet ? { sheet: options.sheet } : {}),
       }
       const preview = await source.command<DataImportPreview>('file.previewImport', { ...request, ...(await bytesOf(file)) })
@@ -42,14 +42,14 @@ export function engineFileImport(source: EngineTableDataSource): NonNullable<Tab
     async execute({ fieldTypes, prepared, target, writeMode }) {
       const { preview } = prepared
       const request: ExecuteDataImportPayload = {
-        import_token: preview.import_token,
+        importToken: preview.importToken,
         target:
-          target.kind === 'existing_table'
-            ? { kind: 'existing_table', document_id: target.documentId, table_id: target.table.id }
-            : { kind: 'new_table', document_id: target.documentId, table_title: target.tableTitle },
-        write_mode: target.kind === 'new_table' ? 'append' : writeMode,
-        schema_mode: 'auto',
-        field_overrides: preview.fields.map((field, index) => ({
+          target.kind === 'existingTable'
+            ? { kind: 'existingTable', documentId: target.documentId, tableId: target.table.id }
+            : { kind: 'newTable', documentId: target.documentId, tableTitle: target.tableTitle },
+        writeMode: target.kind === 'newTable' ? 'append' : writeMode,
+        schemaMode: 'auto',
+        fieldOverrides: preview.fields.map((field, index) => ({
           index: field.index,
           title: field.title,
           type: fieldTypes[index] || field.type,

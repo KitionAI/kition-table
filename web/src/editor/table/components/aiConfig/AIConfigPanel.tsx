@@ -13,12 +13,12 @@ import { CustomizeForm } from './CustomizeForm'
 import { ModelPicker } from './modelPicker'
 
 const ATTACHMENT_ACTIONS = [
-  { value: 'image_generation', labelKey: 'aiConfig.actions.imageGeneration' },
-  { value: 'image_customization', labelKey: 'aiConfig.actions.imageCustomization' },
+  { value: 'imageGeneration', labelKey: 'aiConfig.actions.imageGeneration' },
+  { value: 'imageCustomization', labelKey: 'aiConfig.actions.imageCustomization' },
 ] as const
 
 const TEXT_ACTIONS = [
-  { value: 'text_generation', labelKey: 'aiConfig.actions.textGeneration' },
+  { value: 'textGeneration', labelKey: 'aiConfig.actions.textGeneration' },
   { value: 'summarize', labelKey: 'aiConfig.actions.summarize' },
   { value: 'extract', labelKey: 'aiConfig.actions.extract' },
   { value: 'translate', labelKey: 'aiConfig.actions.translate' },
@@ -30,29 +30,29 @@ function isAttachmentField(field: DataField) {
   return field.type === 'attachment'
 }
 function isTextField(field: DataField) {
-  return field.type === 'text' || field.type === 'long_text'
+  return field.type === 'text' || field.type === 'longText'
 }
 
 function defaultConfigFor(actionType: string, fields: DataField[], currentFieldId: number): AnyAIConfig | null {
   const firstOther = fields.find((field) => field.id !== currentFieldId)
   const firstOtherId = firstOther?.id ?? 1
   switch (actionType) {
-    case 'image_generation':
-      return { type: 'image_generation', enabled: true, auto_update: false, source_field_id: firstOtherId, n: 1, quality: 'medium', aspect_ratio: '1:1', resolution: '1K', image_use_case: 'inline_illustration' }
-    case 'image_customization':
-      return { type: 'image_customization', enabled: true, auto_update: false, prompt: '', n: 1, quality: 'medium', aspect_ratio: '1:1', resolution: '1K', image_use_case: 'inline_illustration' }
-    case 'text_generation':
-      return { type: 'text_generation', enabled: true, auto_update: false, prompt: '' }
+    case 'imageGeneration':
+      return { type: 'imageGeneration', enabled: true, autoUpdate: false, sourceFieldId: firstOtherId, n: 1, quality: 'medium', aspectRatio: '1:1', resolution: '1K', imageUseCase: 'inlineIllustration' }
+    case 'imageCustomization':
+      return { type: 'imageCustomization', enabled: true, autoUpdate: false, prompt: '', n: 1, quality: 'medium', aspectRatio: '1:1', resolution: '1K', imageUseCase: 'inlineIllustration' }
+    case 'textGeneration':
+      return { type: 'textGeneration', enabled: true, autoUpdate: false, prompt: '' }
     case 'summarize':
-      return { type: 'summarize', enabled: true, auto_update: false, source_field_id: firstOtherId }
+      return { type: 'summarize', enabled: true, autoUpdate: false, sourceFieldId: firstOtherId }
     case 'extract':
-      return { type: 'extract', enabled: true, auto_update: false, source_field_id: firstOtherId }
+      return { type: 'extract', enabled: true, autoUpdate: false, sourceFieldId: firstOtherId }
     case 'translate':
-      return { type: 'translate', enabled: true, auto_update: false, source_field_id: firstOtherId, target_language: 'en' }
+      return { type: 'translate', enabled: true, autoUpdate: false, sourceFieldId: firstOtherId, targetLanguage: 'en' }
     case 'classify':
-      return { type: 'classify', enabled: true, auto_update: false, source_field_id: firstOtherId, categories: ['Category A', 'Category B'] }
+      return { type: 'classify', enabled: true, autoUpdate: false, sourceFieldId: firstOtherId, categories: ['Category A', 'Category B'] }
     case 'customize':
-      return { type: 'customize', enabled: true, auto_update: false, prompt: '' }
+      return { type: 'customize', enabled: true, autoUpdate: false, prompt: '' }
     default:
       return null
   }
@@ -85,12 +85,12 @@ export function AIConfigPanel({
   // works when the runtime model can actually read images. So we filter the
   // model picker to vision-capable models and surface a hint so the user
   // doesn't pick a text-only model and quietly get empty extractions.
-  const sourceFieldId = value && 'source_field_id' in value ? (value as { source_field_id?: number }).source_field_id : undefined
+  const sourceFieldId = value && 'sourceFieldId' in value ? (value as { sourceFieldId?: number }).sourceFieldId : undefined
   const sourceField = typeof sourceFieldId === 'number' ? fields.find((item) => item.id === sourceFieldId) : undefined
   const isTextActionWithAttachmentSource = !!value
     && (value.type === 'summarize' || value.type === 'extract' || value.type === 'translate' || value.type === 'classify')
     && sourceField?.type === 'attachment'
-  const modelCapability: 'image' | 'vision' | 'text' = value?.type === 'image_generation' || value?.type === 'image_customization'
+  const modelCapability: 'image' | 'vision' | 'text' = value?.type === 'imageGeneration' || value?.type === 'imageCustomization'
     ? 'image'
     : isTextActionWithAttachmentSource
       ? 'vision'
@@ -114,7 +114,7 @@ export function AIConfigPanel({
         </Select>
       </label>
 
-      {value.type === 'image_generation' && (
+      {value.type === 'imageGeneration' && (
         <ImageGenerationForm
           fields={fields}
           currentFieldId={field.id}
@@ -122,7 +122,7 @@ export function AIConfigPanel({
           onChange={onChange as (v: AttachmentAIConfig) => void}
         />
       )}
-      {value.type === 'image_customization' && (
+      {value.type === 'imageCustomization' && (
         <ImageCustomizationForm
           fields={fields}
           currentFieldId={field.id}
@@ -130,7 +130,7 @@ export function AIConfigPanel({
           onChange={onChange as (v: AttachmentAIConfig) => void}
         />
       )}
-      {value.type === 'text_generation' && (
+      {value.type === 'textGeneration' && (
         <TextGenerationForm value={value} onChange={onChange as (v: TextAIConfig) => void} />
       )}
       {value.type === 'summarize' && (
@@ -172,9 +172,9 @@ export function AIConfigPanel({
       <label>
         <span>{t('aiConfig.runtimeModelOverride')}</span>
         <ModelPicker
-          value={value.runtime_model}
+          value={value.runtimeModel}
           capability={modelCapability}
-          onChange={(model) => onChange({ ...value, runtime_model: model })}
+          onChange={(model) => onChange({ ...value, runtimeModel: model })}
         />
       </label>
       {isTextActionWithAttachmentSource && (

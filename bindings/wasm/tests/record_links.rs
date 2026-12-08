@@ -1,7 +1,7 @@
 //! Link values are written with the records: `record.add`, `record.set`
-//! and `transact` take a `link_to_record` field's value as a list of row keys, record ids or the
-//! `{row_key}` objects `record.list` answers, and link the records. A link field whose
-//! `symmetric_field_id` names the target table's field that links back shows the links made from
+//! and `transact` take a `linkToRecord` field's value as a list of row keys, record ids or the
+//! `{rowKey}` objects `record.list` answers, and link the records. A link field whose
+//! `symmetricFieldId` names the target table's field that links back shows the links made from
 //! the other side. `record.add` and `record.set` answer `changed`.
 
 #![allow(clippy::unwrap_used)]
@@ -43,15 +43,15 @@ fn teams() -> Teams {
     let person_teams = call(
         &mut doc,
         "field.add",
-        json!({ "tableId": people, "name": "teams", "title": "Teams", "type": "link_to_record", "options": { "target_table_id": teams, "allow_multiple": true } }),
+        json!({ "tableId": people, "name": "teams", "title": "Teams", "type": "linkToRecord", "options": { "targetTableId": teams, "allowMultiple": true } }),
     )["id"]
         .as_i64()
         .unwrap();
     call(
         &mut doc,
         "field.add",
-        json!({ "tableId": teams, "name": "members", "title": "Members", "type": "link_to_record",
-                "options": { "target_table_id": people, "allow_multiple": true, "symmetric_field_id": person_teams } }),
+        json!({ "tableId": teams, "name": "members", "title": "Members", "type": "linkToRecord",
+                "options": { "targetTableId": people, "allowMultiple": true, "symmetricFieldId": person_teams } }),
     );
     let created = call(
         &mut doc,
@@ -92,7 +92,7 @@ fn transact_creates_records_with_their_links() {
         "edit.transact",
         json!({ "ops": [{ "op": "records.create", "tableId": teams, "records": [
             { "team": "Core", "members": [keys[0], keys[1]] },
-            { "team": "Docs", "members": [{ "row_key": keys[2], "display": "Cy" }] },
+            { "team": "Docs", "members": [{ "rowKey": keys[2], "display": "Cy" }] },
         ] }] }),
     );
     assert_eq!(linked(&mut doc, teams, "team", "members"), pairs(&[("Core", &["Ada", "Bo"]), ("Docs", &["Cy"])]));
@@ -144,12 +144,12 @@ fn a_symmetric_field_shows_links_made_from_the_other_side() {
         .as_array()
         .unwrap()
         .iter()
-        .map(|r| r["row_key"].as_str().unwrap().to_owned())
+        .map(|r| r["rowKey"].as_str().unwrap().to_owned())
         .collect();
     call(
         &mut doc,
         "recordLink.replace",
-        json!({ "tableId": people, "recordId": person_ids[2], "field_id": person_teams, "target_row_keys": [team_keys[1]] }),
+        json!({ "tableId": people, "recordId": person_ids[2], "fieldId": person_teams, "targetRowKeys": [team_keys[1]] }),
     );
     call(&mut doc, "record.set", json!({ "tableId": people, "recordId": person_ids[0], "values": { "teams": [] } }));
     assert_eq!(linked(&mut doc, teams, "team", "members"), pairs(&[("Core", &["Bo"]), ("Docs", &["Cy"])]));

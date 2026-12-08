@@ -31,18 +31,18 @@ const COVER_AVOID: &[&str] = &[
 /// The known use cases; anything else is an inline illustration.
 pub fn parse_use_case(raw: &str) -> &'static str {
     match raw.trim() {
-        "cover_illustration" => "cover_illustration",
-        "infographic_diagram" => "infographic_diagram",
-        "product_showcase" => "product_showcase",
-        "icon_brand" => "icon_brand",
+        "coverIllustration" => "coverIllustration",
+        "infographicDiagram" => "infographicDiagram",
+        "productShowcase" => "productShowcase",
+        "iconBrand" => "iconBrand",
         "other" => "other",
-        _ => "inline_illustration",
+        _ => "inlineIllustration",
     }
 }
 
 fn preset(use_case: &str) -> Preset {
     match use_case {
-        "cover_illustration" => Preset {
+        "coverIllustration" => Preset {
             asset_type: "blog / newsletter hero illustration",
             style: "Purple-led palette (around #7C3AED) with teal/amber accents; cinematic editorial illustration, clean geometry + light 3D, not cartoon",
             composition: "Single subject offset to the right third, generous left margin for a title; 16:9 landscape",
@@ -50,7 +50,7 @@ fn preset(use_case: &str) -> Preset {
             constraints: SHARED_CONSTRAINTS,
             avoid: COVER_AVOID,
         },
-        "infographic_diagram" => Preset {
+        "infographicDiagram" => Preset {
             asset_type: "infographic / flowchart / comparison diagram",
             style: "Flat vector style, high contrast, nodes + connectors; no gradients, not photorealistic",
             composition: "Top-to-bottom or left-to-right flow, nodes strictly aligned to an invisible grid",
@@ -58,7 +58,7 @@ fn preset(use_case: &str) -> Preset {
             constraints: INFOGRAPHIC_CONSTRAINTS,
             avoid: SHARED_AVOID,
         },
-        "product_showcase" => Preset {
+        "productShowcase" => Preset {
             asset_type: "product / UI / packaging showcase",
             style: "Neutral background (off-white or #f5f5f7), realistic materials, studio light",
             composition: "Subject centered or on a third; slight perspective angle",
@@ -66,7 +66,7 @@ fn preset(use_case: &str) -> Preset {
             constraints: SHARED_CONSTRAINTS,
             avoid: SHARED_AVOID,
         },
-        "icon_brand" => Preset {
+        "iconBrand" => Preset {
             asset_type: "single icon / logo / symbol",
             style: "Single symbol, flat color blocks, strong silhouette, scalable and legible at small sizes",
             composition: "Centered, generous padding on all sides; not touching edges",
@@ -122,8 +122,8 @@ mod tests {
     #[test]
     fn wraps_with_presets() {
         let prompt = wrap("A fox", "unknown", "1024x1024");
-        assert!(prompt.starts_with("Use case: inline_illustration\nPrimary request: A fox\n"));
+        assert!(prompt.starts_with("Use case: inlineIllustration\nPrimary request: A fox\n"));
         assert!(prompt.contains("Aspect: 1024x1024\n"));
-        assert!(wrap("x", "cover_illustration", "").contains("Purple-led palette"));
+        assert!(wrap("x", "coverIllustration", "").contains("Purple-led palette"));
     }
 }

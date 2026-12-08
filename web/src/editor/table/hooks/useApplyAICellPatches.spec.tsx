@@ -49,18 +49,18 @@ function Harness({ patches, fields, initialRecords, onRecords }: HarnessProps): 
 
 const fieldA: DataField = {
   id: 21,
-  user_id: 1,
-  document_id: 1,
-  table_id: 1,
+  userId: 1,
+  documentId: 1,
+  tableId: 1,
   name: 'summary',
   title: 'Summary',
-  type: 'long_text',
+  type: 'longText',
   order: 1,
-  is_primary: false,
+  isPrimary: false,
   readonly: true,
   options: null,
-  created_at: '',
-  updated_at: '',
+  createdAt: '',
+  updatedAt: '',
 } as unknown as DataField
 
 const fieldB: DataField = {
@@ -72,20 +72,20 @@ const fieldB: DataField = {
 
 const recordA: DataRecord = {
   id: 11,
-  user_id: 1,
-  document_id: 1,
-  table_id: 1,
-  row_key: 'a',
+  userId: 1,
+  documentId: 1,
+  tableId: 1,
+  rowKey: 'a',
   order: 1,
   values: { other: 'left alone' },
-  created_at: '',
-  updated_at: '',
+  createdAt: '',
+  updatedAt: '',
 }
 
 const recordB: DataRecord = {
   ...recordA,
   id: 12,
-  row_key: 'b',
+  rowKey: 'b',
 }
 
 describe('useApplyAICellPatches', () => {

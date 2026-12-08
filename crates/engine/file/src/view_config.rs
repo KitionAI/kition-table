@@ -14,11 +14,11 @@ use crate::source::ViewPatch;
 use crate::{Result, TableFile, TableFileError};
 
 /// The view config keys the filter tree, sorts, and groups are kept under.
-const FILTER_TREE_KEY: &str = "filter_tree";
+const FILTER_TREE_KEY: &str = "filterTree";
 const SORTS_KEY: &str = "sorts";
 const GROUPS_KEY: &str = "groups";
 /// The hidden columns (`View.hiddenFields`, which `tableView.setField`'s visibility writes too).
-const HIDDEN_KEY: &str = "hidden_field_names";
+const HIDDEN_KEY: &str = "hiddenFieldNames";
 
 /// A new view config that keeps the sorts, groups and hidden columns of `current` unless it
 /// names its own:
@@ -52,17 +52,17 @@ fn field_ids_by_name(index: &Index, table_id: i64) -> HashMap<String, i64> {
     index.fields(table_id).map(|row| (row.field.name.clone(), row.field.id)).collect()
 }
 
-/// A config entry's field: by `field_name` when it names a live field, else its `field_id`.
+/// A config entry's field: by `fieldName` when it names a live field, else its `fieldId`.
 fn config_field_id(item: &Value, ids: &HashMap<String, i64>) -> i64 {
-    item.get("field_name")
+    item.get("fieldName")
         .and_then(Value::as_str)
         .and_then(|name| ids.get(name).copied())
-        .or_else(|| item.get("field_id").and_then(Value::as_i64))
+        .or_else(|| item.get("fieldId").and_then(Value::as_i64))
         .unwrap_or(0)
 }
 
 /// A filter tree in the table editor's form: `{id, kind: "group", conjunction, children}` and
-/// `{id, kind: "condition", field_name, operator, value}`, plus the field's integer id.
+/// `{id, kind: "condition", fieldName, operator, value}`, plus the field's integer id.
 fn tree_to_config(tree: &FilterTree, names: &HashMap<i64, String>) -> Value {
     let children: Vec<Value> = tree
         .children
@@ -72,8 +72,8 @@ fn tree_to_config(tree: &FilterTree, names: &HashMap<i64, String>) -> Value {
             (None, Some(rule)) => Some(json!({
                 "id": crate::ids::uuid().to_string(),
                 "kind": "condition",
-                "field_name": names.get(&rule.field_id).cloned().unwrap_or_default(),
-                "field_id": rule.field_id,
+                "fieldName": names.get(&rule.field_id).cloned().unwrap_or_default(),
+                "fieldId": rule.field_id,
                 "operator": rule.operator,
                 "value": rule.value,
             })),
@@ -131,6 +131,7 @@ pub struct FilterTreeChild {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct FilterRule {
     #[serde(default)]
     pub field_id: i64,
@@ -141,6 +142,7 @@ pub struct FilterRule {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct ViewSort {
     #[serde(default)]
     pub field_id: i64,
@@ -151,6 +153,7 @@ pub struct ViewSort {
 pub type ViewGroup = ViewSort;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ViewField {
     pub view_id: i64,
     pub field_id: i64,
@@ -195,7 +198,7 @@ fn validate_tree(tree: &FilterTree) -> Result<()> {
             (Some(group), None) => validate_tree(group)?,
             (None, Some(condition)) => {
                 if condition.field_id <= 0 {
-                    return Err(TableFileError::InvalidFilterTree(format!("condition[{index}] missing field_id")));
+                    return Err(TableFileError::InvalidFilterTree(format!("condition[{index}] missing fieldId")));
                 }
                 if condition.operator.trim().is_empty() {
                     return Err(TableFileError::InvalidFilterTree(format!("condition[{index}] missing operator")));
@@ -216,7 +219,7 @@ impl TableFile {
     }
 
     /// The view's filter tree, or `None` when it has no filters: the one in the view's config
-    /// (`filter_tree`, as the table editor writes it).
+    /// (`filterTree`, as the table editor writes it).
     pub fn load_filter_tree(&self, view_id: i64) -> Result<Option<FilterTree>> {
         self.assert_view_exists(view_id)?;
         let (table_id, config) = self.view_config(view_id)?;
@@ -224,7 +227,7 @@ impl TableFile {
     }
 
     /// Replaces the view's filters; `None` clears them. Written to the view's config
-    /// (`filter_tree`), in the table editor's form (fields by name).
+    /// (`filterTree`), in the table editor's form (fields by name).
     pub fn save_filter_tree(&mut self, view_id: i64, tree: Option<&FilterTree>) -> Result<()> {
         self.writable()?;
         self.assert_view_exists(view_id)?;
@@ -278,7 +281,7 @@ impl TableFile {
         for (index, item) in items.iter().enumerate() {
             validate_direction(&item.direction).map_err(|err| TableFileError::invalid(format!("{label}[{index}]: {err}")))?;
             if item.field_id <= 0 {
-                return Err(TableFileError::invalid(format!("{label}[{index}]: field_id is required")));
+                return Err(TableFileError::invalid(format!("{label}[{index}]: fieldId is required")));
             }
         }
         let (table_id, _) = self.view_config(view_id)?;
@@ -289,9 +292,9 @@ impl TableFile {
                 .map(|item| {
                     let mut entry = Map::new();
                     if let Some(name) = names.get(&item.field_id) {
-                        entry.insert("field_name".into(), Value::String(name.clone()));
+                        entry.insert("fieldName".into(), Value::String(name.clone()));
                     }
-                    entry.insert("field_id".into(), Value::from(item.field_id));
+                    entry.insert("fieldId".into(), Value::from(item.field_id));
                     entry.insert("direction".into(), Value::String(normalize_direction(&item.direction).to_owned()));
                     Value::Object(entry)
                 })
@@ -337,8 +340,8 @@ impl TableFile {
         }
         if patch.position.is_some() || patch.frozen.is_some() {
             let (_, mut config) = self.view_config(view_id)?;
-            let layout = config.entry("field_layout").or_insert_with(|| json!({}));
-            let layout = layout.as_object_mut().ok_or_else(|| TableFileError::invalid("field_layout must be an object"))?;
+            let layout = config.entry("fieldLayout").or_insert_with(|| json!({}));
+            let layout = layout.as_object_mut().ok_or_else(|| TableFileError::invalid("fieldLayout must be an object"))?;
             let field_layout = layout.entry(field.as_str()).or_insert_with(|| json!({}));
             let field_layout = field_layout.as_object_mut().ok_or_else(|| TableFileError::invalid("a field layout must be an object"))?;
             if let Some(position) = patch.position {

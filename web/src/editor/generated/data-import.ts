@@ -6,14 +6,14 @@
 
 export type DataImportFormat = "csv" | "tsv" | "xlsx" | "xlsm" | "xls" | "ods"
 
-export type DataImportFieldType = "text" | "long_text" | "number" | "date" | "datetime" | "single_select" | "multi_select" | "checkbox" | "url"
+export type DataImportFieldType = "text" | "longText" | "number" | "date" | "datetime" | "singleSelect" | "multiSelect" | "checkbox" | "url"
 
 export type DataImportSource = {
   kind: "workspace"
-  workspace_path: string
+  workspacePath: string
 } | {
   kind: "upload"
-  upload_name: string
+  uploadName: string
 }
 
 export type DataImportWarning = {
@@ -30,15 +30,15 @@ export type DataImportField = {
   type: DataImportFieldType
   nullable: boolean
   options?: Record<string, unknown>
-  sample_values: Array<string | number | boolean | null>
+  sampleValues: Array<string | number | boolean | null>
 }
 
 export type DataImportSheet = {
   name: string
   index: number
   hidden: boolean
-  row_count: number
-  field_count: number
+  rowCount: number
+  fieldCount: number
 }
 
 export type DataImportPreviewRequest = {
@@ -47,34 +47,34 @@ export type DataImportPreviewRequest = {
 }
 
 export type DataImportPreviewResponse = {
-  import_token: string
-  expires_at?: string
+  importToken: string
+  expiresAt?: string
   source: DataImportSource
   filename?: string
   format: DataImportFormat
   encoding?: string
   delimiter?: string
-  selected_sheet?: string
-  row_count: number
-  field_count: number
+  selectedSheet?: string
+  rowCount: number
+  fieldCount: number
   fields: DataImportField[]
-  sample_rows: Array<Array<string | number | boolean | null>>
+  sampleRows: Array<Array<string | number | boolean | null>>
   warnings: DataImportWarning[]
   sheets: DataImportSheet[]
 }
 
 export type DataImportTarget = {
-  kind: "new_document"
+  kind: "newDocument"
   path: string
-  table_title: string
+  tableTitle: string
 } | {
-  kind: "new_table"
-  document_id: number
-  table_title: string
+  kind: "newTable"
+  documentId: number
+  tableTitle: string
 } | {
-  kind: "existing_table"
-  document_id: number
-  table_id: number
+  kind: "existingTable"
+  documentId: number
+  tableId: number
 }
 
 export type DataImportFieldOverride = {
@@ -85,25 +85,25 @@ export type DataImportFieldOverride = {
 }
 
 export type DataImportExecuteRequest = {
-  import_token: string
+  importToken: string
   target: DataImportTarget
-  write_mode: "replace" | "append" | "upsert"
-  schema_mode: "auto" | "preserve" | "replace"
-  unique_by?: string[]
-  field_overrides?: DataImportFieldOverride[]
-  idempotency_key?: string
+  writeMode: "replace" | "append" | "upsert"
+  schemaMode: "auto" | "preserve" | "replace"
+  uniqueBy?: string[]
+  fieldOverrides?: DataImportFieldOverride[]
+  idempotencyKey?: string
 }
 
 export type DataImportResult = {
-  document_id?: number
-  table_id?: number
+  documentId?: number
+  tableId?: number
   path?: string
-  rows_total: number
-  rows_created: number
-  rows_updated: number
-  rows_skipped: number
-  fields_created: number
-  fields_updated: number
+  rowsTotal: number
+  rowsCreated: number
+  rowsUpdated: number
+  rowsSkipped: number
+  fieldsCreated: number
+  fieldsUpdated: number
   warnings: DataImportWarning[]
 }
 
@@ -118,8 +118,8 @@ export type DataImportJob = {
     code: string
     message: string
   }
-  created_at: string
-  updated_at: string
+  createdAt: string
+  updatedAt: string
 }
 
 /**

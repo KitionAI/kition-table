@@ -93,7 +93,7 @@ fn an_unknown_field_type_is_invalid_params_naming_type_and_the_valid_values() {
         let error = kit.execute(&id, command, params(call), Origin::System).unwrap_err();
         assert_eq!(error.reason(), Some(ErrorReason::InvalidParams), "{command}: {error:?}");
         let detail = error.data.as_ref().and_then(|data| data["detail"].as_str()).unwrap_or_default().to_owned();
-        assert!(detail.contains(at) && detail.contains("\"single_select\"") && detail.contains("\"url\""), "{command}: {detail}");
+        assert!(detail.contains(at) && detail.contains("\"singleSelect\"") && detail.contains("\"url\""), "{command}: {detail}");
     }
     let tables = kit.execute(&id, "table.list", params(json!({})), Origin::Agent).unwrap().result.unwrap();
     assert_eq!(tables["result"]["total"], 1, "nothing was made");

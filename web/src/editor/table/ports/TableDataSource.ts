@@ -93,7 +93,7 @@ export type GridLayoutParams = {
 }
 
 /** A record as the grid reads it to edit (`gridRecords`): its id, its row key and its values by field name. */
-export type GridRecordRead = { id: number; row_key: string; values: Record<string, DataRecordValue> }
+export type GridRecordRead = { id: number; rowKey: string; values: Record<string, DataRecordValue> }
 
 /** How many shown records hold a number in a field, and their sum (`gridSummary`). */
 export type GridFieldSummary = { field: string; count: number; sum: number }
@@ -116,8 +116,8 @@ export interface TableDataSource {
   collaboration?: TableCollaboration
   documents: {
     get(params: DocumentParams): Promise<DataDocument>
-    open(params: { path: string; workspace_root?: string }): Promise<DataDocument>
-    list(params: { query?: string; workspace_root?: string }): Promise<DataListResponse<DataDocument>>
+    open(params: { path: string; workspaceRoot?: string }): Promise<DataDocument>
+    list(params: { query?: string; workspaceRoot?: string }): Promise<DataListResponse<DataDocument>>
   }
   tables: {
     create(params: DocumentParams & CreateDataTablePayload): Promise<DataTable>
@@ -148,7 +148,7 @@ export interface TableDataSource {
     bulkCopy(params: TableParams & BulkCopyRecordsPayload): Promise<BulkCopyRecordsResult>
   }
   links: {
-    replace(params: RecordParams & { field_id: number; target_row_keys: string[] }): Promise<LinkRef[]>
+    replace(params: RecordParams & { fieldId: number; targetRowKeys: string[] }): Promise<LinkRef[]>
   }
   /** Applies every op as one transaction and one undo step. */
   transact(params: DocumentParams & { ops: TableOp[] }): Promise<DataDocumentsTransactTransactResponse>

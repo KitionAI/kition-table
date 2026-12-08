@@ -21,7 +21,7 @@ fn table() -> Table {
     let document = doc.call("file.get", &Value::Null).unwrap()["result"].clone();
     let table = document["tables"][0]["id"].as_i64().unwrap();
     let view = document["tables"][0]["views"][0]["id"].as_i64().unwrap();
-    let title = document["tables"][0]["fields"].as_array().unwrap().iter().find(|field| field["is_primary"] == json!(true)).unwrap()["name"]
+    let title = document["tables"][0]["fields"].as_array().unwrap().iter().find(|field| field["isPrimary"] == json!(true)).unwrap()["name"]
         .as_str()
         .unwrap()
         .to_owned();
@@ -75,7 +75,7 @@ impl Table {
     }
 
     fn sorted_by_title(&self) -> Value {
-        json!({ "config": { "sorts": [{ "id": "s", "field_name": self.title, "direction": "asc" }] } })
+        json!({ "config": { "sorts": [{ "id": "s", "fieldName": self.title, "direction": "asc" }] } })
     }
 }
 
@@ -88,8 +88,8 @@ fn the_axis_follows_the_editor_s_settings_before_they_are_saved() {
     let sorted = t.open(t.sorted_by_title());
     assert_eq!(t.titles(&sorted), ["a", "b", "c"]);
     assert!(sorted.epoch > plain.epoch);
-    let filtered = t.open(json!({ "config": { "filter_tree": { "id": "g", "kind": "group", "conjunction": "and", "children": [
-        { "id": "c", "kind": "condition", "field_name": t.score, "operator": "isGreater", "value": 1 },
+    let filtered = t.open(json!({ "config": { "filterTree": { "id": "g", "kind": "group", "conjunction": "and", "children": [
+        { "id": "c", "kind": "condition", "fieldName": t.score, "operator": "isGreater", "value": 1 },
     ] } } }));
     assert_eq!(t.titles(&filtered), ["b", "a"]);
     let searched = t.open(json!({ "query": "A" }));
@@ -193,7 +193,7 @@ fn the_view_s_engine_sorts_and_a_changed_schema_arrange_again() {
     t.open(json!({ "config": {} }));
     let score_id = t.doc.file().get_table(t.table).unwrap().fields.iter().find(|field| field.name == t.score).unwrap().id;
     t.doc
-        .call("tableView.setSorts", &json!({ "tableId": t.table, "viewId": t.view, "items": [{ "field_id": score_id, "direction": "asc" }] }))
+        .call("tableView.setSorts", &json!({ "tableId": t.table, "viewId": t.view, "items": [{ "fieldId": score_id, "direction": "asc" }] }))
         .unwrap();
     assert_eq!(t.synced(), ["c", "b", "a"]);
     // A field the order reads, deleted: the order falls back to the table's.
@@ -223,7 +223,7 @@ fn changes_imported_from_another_replica_are_arranged() {
 #[test]
 fn collapsed_groups_are_marked_without_arranging_again() {
     let mut t = table();
-    let config = json!({ "config": { "groups": [{ "id": "g", "field_name": t.score, "direction": "desc" }] } });
+    let config = json!({ "config": { "groups": [{ "id": "g", "fieldName": t.score, "direction": "desc" }] } });
     let open = t.open(config.clone());
     assert_eq!(t.titles(&open), ["a", "b", "c"]);
     assert_eq!(open.groups.iter().map(|group| group.id.as_str()).collect::<Vec<_>>(), ["g0:3", "g0:2", "g0:1"]);
@@ -247,7 +247,7 @@ fn the_agent_reads_a_view_in_the_editor_s_order() {
     let mut t = table();
     let score_id = t.doc.file().get_table(t.table).unwrap().fields.iter().find(|field| field.name == t.score).unwrap().id;
     t.doc
-        .call("tableView.setSorts", &json!({ "tableId": t.table, "viewId": t.view, "items": [{ "field_id": score_id, "direction": "desc" }] }))
+        .call("tableView.setSorts", &json!({ "tableId": t.table, "viewId": t.view, "items": [{ "fieldId": score_id, "direction": "desc" }] }))
         .unwrap();
     let axis = t.open(json!({}));
     let read = t.doc.call("file.read", &json!({ "viewId": t.view })).unwrap()["result"].clone();

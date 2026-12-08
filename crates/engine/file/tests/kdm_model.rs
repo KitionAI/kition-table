@@ -102,7 +102,7 @@ fn computed_field_types_are_exactly_the_derived_ones() {
     let computed: Vec<&str> = FIELD_TYPES.iter().copied().filter(|ty| model::is_computed(ty)).collect();
     assert_eq!(
         computed,
-        vec!["formula", "link_to_record", "lookup", "rollup", "created_time", "last_modified_time", "created_by", "last_modified_by", "auto_number",]
+        vec!["formula", "linkToRecord", "lookup", "rollup", "createdTime", "lastModifiedTime", "createdBy", "lastModifiedBy", "autoNumber",]
     );
     assert!(!model::is_computed("ai"));
     assert!(!model::is_computed("attachment"));
@@ -159,7 +159,7 @@ fn every_field_type_and_view_type_round_trips() {
         .map(|ty| ViewSpec {
             title: format!("View {ty}"),
             view_type: (*ty).into(),
-            config: json!({ "row_height": "tall", "sorts": [{ "field": null, "direction": "desc" }] }),
+            config: json!({ "rowHeight": "tall", "sorts": [{ "field": null, "direction": "desc" }] }),
         })
         .collect();
     let ids = table_with(
@@ -209,7 +209,7 @@ fn every_field_type_and_view_type_round_trips() {
         let value = match spec.field_type.as_str() {
             "number" | "rating" => json!(4),
             "checkbox" => json!(true),
-            "multi_select" => json!(["A", "B"]),
+            "multiSelect" => json!(["A", "B"]),
             "attachment" => json!([{ "name": "a.png", "url": "kition://a.png", "sizeBytes": 3 }]),
             "user" => json!([{ "id": "u1", "name": "Ann" }]),
             other => json!(format!("value of {other}")),
@@ -245,32 +245,32 @@ fn template_shapes_round_trip() {
     let base = base_in(&mut replica);
     let companies = simple_table(&mut replica, &base, "Companies");
     let ai_config = json!({
-        "type": "image_customization",
+        "type": "imageCustomization",
         "sourceFieldTitle": "Face Photo",
         "prompt": "Make a cover",
         "enabled": true,
-        "auto_update": true,
+        "autoUpdate": true,
         "n": 2,
         "quality": "high",
-        "aspect_ratio": "16:9",
+        "aspectRatio": "16:9",
     });
     let fields = vec![
         FieldSpec { primary: true, ..field("Company", "text") },
-        FieldSpec { options: json!({ "choices": ["1–10", "11–50", "51–200"] }), ..field("Company size", "single_select") },
-        FieldSpec { options: json!({ "choices": ["CRM", "Operations"] }), ..field("Use case", "multi_select") },
+        FieldSpec { options: json!({ "choices": ["1–10", "11–50", "51–200"] }), ..field("Company size", "singleSelect") },
+        FieldSpec { options: json!({ "choices": ["CRM", "Operations"] }), ..field("Use case", "multiSelect") },
         FieldSpec {
             name: "thumbnail_16_9".into(),
-            options: json!({ "description": "Two variants", "ai_config": ai_config }),
+            options: json!({ "description": "Two variants", "aiConfig": ai_config }),
             ..field("Thumbnail (16:9)", "attachment")
         },
-        FieldSpec { options: json!({ "date_format": "year_month_day_dash" }), ..field("Start Date", "date") },
-        FieldSpec { options: json!({ "target_table": companies.table.as_str(), "allow_multiple": true }), ..field("Parent", "link_to_record") },
+        FieldSpec { options: json!({ "dateFormat": "yearMonthDayDash" }), ..field("Start Date", "date") },
+        FieldSpec { options: json!({ "targetTable": companies.table.as_str(), "allowMultiple": true }), ..field("Parent", "linkToRecord") },
         FieldSpec { options: json!({ "max": 5, "icon": "star" }), ..field("Score", "rating") },
-        FieldSpec { options: json!({ "label": "Open", "action": { "kind": "open_url", "url": "https://example.com" } }), ..field("Open", "button") },
+        FieldSpec { options: json!({ "label": "Open", "action": { "kind": "openUrl", "url": "https://example.com" } }), ..field("Open", "button") },
     ];
     let views = vec![
         view("Grid", "grid"),
-        ViewSpec { config: json!({ "group_by": "company_size", "card_fields": ["company"] }), ..view("Pipeline", "kanban") },
+        ViewSpec { config: json!({ "groupBy": "company_size", "cardFields": ["company"] }), ..view("Pipeline", "kanban") },
         ViewSpec { config: json!({ "date_field": "start_date" }), ..view("Calendar", "calendar") },
         view("Gallery", "gallery"),
     ];
@@ -308,7 +308,7 @@ fn field_names_are_unique_within_a_table_and_order_inserts() {
     let base = base_in(&mut replica);
     let ids = simple_table(&mut replica, &base, "T");
     let (a, b, c) = write(&mut replica, |tx| {
-        let a = model::create_field(tx, &ids.table, &field("Status", "single_select"))?;
+        let a = model::create_field(tx, &ids.table, &field("Status", "singleSelect"))?;
         let b = model::create_field(tx, &ids.table, &field("Status", "text"))?;
         let c = model::create_field(tx, &ids.table, &FieldSpec { order: Some(1), ..field("First", "text") })?;
         Ok((a, b, c))
@@ -365,7 +365,7 @@ fn updates_patch_tables_fields_and_views() {
         model::update_view(
             tx,
             &grid,
-            &ViewPatch { title: Some("Board".into()), view_type: Some("kanban".into()), config: Some(json!({ "group_by": "name" })) },
+            &ViewPatch { title: Some("Board".into()), view_type: Some("kanban".into()), config: Some(json!({ "groupBy": "name" })) },
         )?;
         model::set_view_width(tx, &grid, &name, 5)?;
         model::set_view_width(tx, &grid, &notes, 5000)?;
@@ -382,7 +382,7 @@ fn updates_patch_tables_fields_and_views() {
     let board = ok(read.view(&grid));
     assert_eq!((board.title.as_str(), board.view_type.as_str()), ("Board", "kanban"));
     // The hidden column is the config's too: one representation (`View.hiddenFields`).
-    assert_eq!(board.config, json!({ "group_by": "name", "hidden_fields": [notes.as_str()] }));
+    assert_eq!(board.config, json!({ "groupBy": "name", "hiddenFields": [notes.as_str()] }));
     assert_eq!(board.widths.get(&name), Some(&40));
     assert_eq!(board.widths.get(&notes), Some(&1200));
     assert_eq!(board.hidden.get(&notes), Some(&true));
@@ -400,7 +400,7 @@ fn updates_patch_tables_fields_and_views() {
     let foreign =
         model::transact(&mut replica, &person(), |tx| model::update_table(tx, &ids.table, &TablePatch::default(), Some(&nth(&other.fields, 0))));
     assert!(matches!(foreign, Err(TableFileError::NotFound)));
-    // `is_primary` on a field moves the table's primary field.
+    // `isPrimary` on a field moves the table's primary field.
     write(&mut replica, |tx| model::update_field(tx, &name, &FieldPatch { is_primary: Some(true), ..FieldPatch::default() }));
     assert_eq!(ok(ModelView::new(&replica).table(&ids.table)).primary_field, Some(name));
 }
@@ -484,7 +484,7 @@ fn replace_links_changes_only_the_difference() {
     let mut replica = new_replica();
     let base = base_in(&mut replica);
     let ids = simple_table(&mut replica, &base, "T");
-    let link = write(&mut replica, |tx| model::create_field(tx, &ids.table, &field("Related", "link_to_record")));
+    let link = write(&mut replica, |tx| model::create_field(tx, &ids.table, &field("Related", "linkToRecord")));
     let rows = records(&mut replica, &ids.table, vec![json!({}), json!({}), json!({}), json!({})]);
     let (from, a, b, c) = (nth(&rows, 0), nth(&rows, 1), nth(&rows, 2), nth(&rows, 3));
     write(&mut replica, |tx| model::replace_links(tx, &from, &link, &[a.clone(), b.clone()]));
@@ -520,13 +520,13 @@ fn circular_references_are_refused() {
     let tasks = simple_table(&mut replica, &base, "Tasks");
     let people = simple_table(&mut replica, &base, "People");
     let to_people = write(&mut replica, |tx| {
-        model::create_field(tx, &tasks.table, &with_options("Owner", "link_to_record", json!({ "target_table": people.table.as_str() })))
+        model::create_field(tx, &tasks.table, &with_options("Owner", "linkToRecord", json!({ "targetTable": people.table.as_str() })))
     });
     let to_tasks = write(&mut replica, |tx| {
-        model::create_field(tx, &people.table, &with_options("Tasks", "link_to_record", json!({ "target_table": tasks.table.as_str() })))
+        model::create_field(tx, &people.table, &with_options("Tasks", "linkToRecord", json!({ "targetTable": tasks.table.as_str() })))
     });
     let self_link = write(&mut replica, |tx| {
-        model::create_field(tx, &tasks.table, &with_options("Parent", "link_to_record", json!({ "target_table": tasks.table.as_str() })))
+        model::create_field(tx, &tasks.table, &with_options("Parent", "linkToRecord", json!({ "targetTable": tasks.table.as_str() })))
     });
 
     // A formula naming itself, or two formulas naming each other.
@@ -545,14 +545,14 @@ fn circular_references_are_refused() {
         model::create_field(
             tx,
             &tasks.table,
-            &with_options("Up", "lookup", json!({ "link_field": self_link.as_str(), "target_field": first.as_str() })),
+            &with_options("Up", "lookup", json!({ "linkField": self_link.as_str(), "targetField": first.as_str() })),
         )
     });
     let refused = model::transact(&mut replica, &person(), |tx| {
         model::update_field(
             tx,
             &lookup,
-            &FieldPatch { options: Some(json!({ "link_field": self_link.as_str(), "target_field": lookup.as_str() })), ..FieldPatch::default() },
+            &FieldPatch { options: Some(json!({ "linkField": self_link.as_str(), "targetField": lookup.as_str() })), ..FieldPatch::default() },
         )
         .map(|()| lookup.clone())
     });
@@ -563,10 +563,10 @@ fn circular_references_are_refused() {
         model::create_field(
             tx,
             &people.table,
-            &with_options("Task up", "lookup", json!({ "link_field": to_tasks.as_str(), "target_field": lookup.as_str() })),
+            &with_options("Task up", "lookup", json!({ "linkField": to_tasks.as_str(), "targetField": lookup.as_str() })),
         )
     });
-    let mutual = with_options("Owner back", "lookup", json!({ "link_field": to_people.as_str(), "target_field": back.as_str() }));
+    let mutual = with_options("Owner back", "lookup", json!({ "linkField": to_people.as_str(), "targetField": back.as_str() }));
     let mutual_id = try_field(&mut replica, &tasks.table, mutual.clone());
     assert!(mutual_id.is_ok(), "no cycle yet: Up reads First");
     // ... until Up reads Owner back, which reads Task up, which reads Up.
@@ -575,31 +575,31 @@ fn circular_references_are_refused() {
         model::update_field(
             tx,
             &lookup,
-            &FieldPatch { options: Some(json!({ "link_field": self_link.as_str(), "target_field": target.as_str() })), ..FieldPatch::default() },
+            &FieldPatch { options: Some(json!({ "linkField": self_link.as_str(), "targetField": target.as_str() })), ..FieldPatch::default() },
         )
         .map(|()| target)
     });
     assert!(circular(refused));
 
     // A rollup of whole records of its own table, and two rollups reading each other.
-    let whole = with_options("All", "rollup", json!({ "link_field": self_link.as_str(), "aggregation": "count" }));
+    let whole = with_options("All", "rollup", json!({ "linkField": self_link.as_str(), "aggregation": "count" }));
     assert!(circular(try_field(&mut replica, &tasks.table, whole)));
     let count = write(&mut replica, |tx| {
         model::create_field(
             tx,
             &people.table,
-            &with_options("Count", "rollup", json!({ "link_field": to_tasks.as_str(), "target_field": first.as_str(), "aggregation": "sum" })),
+            &with_options("Count", "rollup", json!({ "linkField": to_tasks.as_str(), "targetField": first.as_str(), "aggregation": "sum" })),
         )
     });
     let reads_count =
-        with_options("Owner count", "rollup", json!({ "link_field": to_people.as_str(), "target_field": count.as_str(), "aggregation": "sum" }));
+        with_options("Owner count", "rollup", json!({ "linkField": to_people.as_str(), "targetField": count.as_str(), "aggregation": "sum" }));
     let reads_count = ok(try_field(&mut replica, &tasks.table, reads_count));
     let refused = model::transact(&mut replica, &person(), |tx| {
         model::update_field(
             tx,
             &count,
             &FieldPatch {
-                options: Some(json!({ "link_field": to_tasks.as_str(), "target_field": reads_count.as_str(), "aggregation": "sum" })),
+                options: Some(json!({ "linkField": to_tasks.as_str(), "targetField": reads_count.as_str(), "aggregation": "sum" })),
                 ..FieldPatch::default()
             },
         )
@@ -610,7 +610,7 @@ fn circular_references_are_refused() {
     // A running total is circular per field, though not per record.
     let cum =
         write(&mut replica, |tx| model::create_field(tx, &tasks.table, &FieldSpec { formula: "{prev_cum} + 1".into(), ..field("Cum", "formula") }));
-    let prev = with_options("Prev cum", "rollup", json!({ "link_field": self_link.as_str(), "target_field": cum.as_str(), "aggregation": "sum" }));
+    let prev = with_options("Prev cum", "rollup", json!({ "linkField": self_link.as_str(), "targetField": cum.as_str(), "aggregation": "sum" }));
     assert!(circular(try_field(&mut replica, &tasks.table, prev)));
 
     // A table spec with formulas naming each other.
@@ -639,7 +639,7 @@ fn deleting_records_and_tables_removes_their_links() {
     let base = base_in(&mut replica);
     let one = simple_table(&mut replica, &base, "One");
     let two = simple_table(&mut replica, &base, "Two");
-    let link = write(&mut replica, |tx| model::create_field(tx, &one.table, &field("Two", "link_to_record")));
+    let link = write(&mut replica, |tx| model::create_field(tx, &one.table, &field("Two", "linkToRecord")));
     let from = records(&mut replica, &one.table, vec![json!({}), json!({})]);
     let to = records(&mut replica, &two.table, vec![json!({}), json!({})]);
     write(&mut replica, |tx| {
@@ -672,9 +672,9 @@ fn dashboards_upsert_and_delete() {
     let base = base_in(&mut replica);
     let widgets = object(json!({
         "w1": { "id": "w1", "title": "Count", "type": "metric", "query": { "aggregation": "count" } },
-        "w2": { "id": "w2", "title": "By stage", "type": "bar", "query": { "aggregation": "count", "group_by_field_name": "stage" } },
+        "w2": { "id": "w2", "title": "By stage", "type": "bar", "query": { "aggregation": "count", "groupByFieldName": "stage" } },
     }));
-    let config = json!({ "title": "Sales", "order": 1, "source_table": "t", "layout": [{ "widget_id": "w1", "x": 0, "y": 0, "w": 3, "h": 2 }] });
+    let config = json!({ "title": "Sales", "order": 1, "sourceTable": "t", "layout": [{ "widgetId": "w1", "x": 0, "y": 0, "w": 3, "h": 2 }] });
     let id = write(&mut replica, |tx| model::upsert_dashboard(tx, &base, None, "Sales", config.clone(), &widgets));
     let chosen = ObjectId::from_string("dashboard-ops");
     write(&mut replica, |tx| model::upsert_dashboard(tx, &base, Some(&chosen), "Ops", Value::Null, &Map::new()));
@@ -719,7 +719,7 @@ fn repair_fixes_lists_primary_fields_and_links() {
     let mut replica = new_replica();
     let base = base_in(&mut replica);
     let ids = simple_table(&mut replica, &base, "T");
-    let link = write(&mut replica, |tx| model::create_field(tx, &ids.table, &field("Rel", "link_to_record")));
+    let link = write(&mut replica, |tx| model::create_field(tx, &ids.table, &field("Rel", "linkToRecord")));
     let rows = records(&mut replica, &ids.table, vec![json!({}), json!({})]);
     let (a, b) = (nth(&rows, 0), nth(&rows, 1));
     write(&mut replica, |tx| model::replace_links(tx, &a, &link, std::slice::from_ref(&b)));
@@ -811,7 +811,7 @@ fn links_group_by_field() {
     let mut replica = new_replica();
     let base = base_in(&mut replica);
     let ids = simple_table(&mut replica, &base, "T");
-    let link = write(&mut replica, |tx| model::create_field(tx, &ids.table, &field("Rel", "link_to_record")));
+    let link = write(&mut replica, |tx| model::create_field(tx, &ids.table, &field("Rel", "linkToRecord")));
     let rows = records(&mut replica, &ids.table, vec![json!({}), json!({}), json!({})]);
     let (a, b, c) = (nth(&rows, 0), nth(&rows, 1), nth(&rows, 2));
     write(&mut replica, |tx| model::replace_links_many(tx, &link, &[(a.clone(), vec![b.clone(), c.clone()]), (b.clone(), vec![c.clone()])]));
@@ -837,23 +837,23 @@ fn options_convert_between_relational_and_object_ids() {
         _ => None,
     };
     let relational = json!({
-        "target_table_id": 3,
-        "symmetric_field_id": null,
-        "link_field_id": "7",
-        "target_field_id": 0,
-        "allow_multiple": false,
-        "ai_config": { "type": "summarize", "source_field_id": 7 },
+        "targetTableId": 3,
+        "symmetricFieldId": null,
+        "linkFieldId": "7",
+        "targetFieldId": 0,
+        "allowMultiple": false,
+        "aiConfig": { "type": "summarize", "sourceFieldId": 7 },
     });
     let kdm = ok(options_to_kdm(&relational, resolve));
     assert_eq!(
         kdm,
         json!({
-            "target_table": "table-a",
-            "symmetric_field": null,
-            "link_field": "field-b",
-            "target_field": null,
-            "allow_multiple": false,
-            "ai_config": { "type": "summarize", "source_field": "field-b" },
+            "targetTable": "table-a",
+            "symmetricField": null,
+            "linkField": "field-b",
+            "targetField": null,
+            "allowMultiple": false,
+            "aiConfig": { "type": "summarize", "sourceField": "field-b" },
         })
     );
     let local = |id: &ObjectId| match id.as_str() {
@@ -864,19 +864,19 @@ fn options_convert_between_relational_and_object_ids() {
     assert_eq!(
         options_from_kdm(&kdm, local),
         json!({
-            "target_table_id": 3,
-            "symmetric_field_id": null,
-            "link_field_id": 7,
-            "target_field_id": null,
-            "allow_multiple": false,
-            "ai_config": { "type": "summarize", "source_field_id": 7 },
+            "targetTableId": 3,
+            "symmetricFieldId": null,
+            "linkFieldId": 7,
+            "targetFieldId": null,
+            "allowMultiple": false,
+            "aiConfig": { "type": "summarize", "sourceFieldId": 7 },
         })
     );
-    let dashboard = ok(options_to_kdm(&json!({ "source_table_id": 3, "order": 1 }), resolve));
-    assert_eq!(dashboard, json!({ "source_table": "table-a", "order": 1 }));
+    let dashboard = ok(options_to_kdm(&json!({ "sourceTableId": 3, "order": 1 }), resolve));
+    assert_eq!(dashboard, json!({ "sourceTable": "table-a", "order": 1 }));
     // A dangling reference reads back as null.
-    assert_eq!(options_from_kdm(&json!({ "target_table": "gone" }), local), json!({ "target_table_id": null }));
-    for bad in [json!({ "target_table_id": 99 }), json!({ "link_field_id": "x" })] {
+    assert_eq!(options_from_kdm(&json!({ "targetTable": "gone" }), local), json!({ "targetTableId": null }));
+    for bad in [json!({ "targetTableId": 99 }), json!({ "linkFieldId": "x" })] {
         assert!(matches!(options_to_kdm(&bad, resolve), Err(TableFileError::Invalid(_))));
     }
     assert_eq!(ok(options_to_kdm(&Value::Null, resolve)), Value::Null);
@@ -893,11 +893,11 @@ fn relational_ids_and_foreign_records_are_refused() {
     });
     assert!(matches!(refused, Err(TableFileError::Invalid(_))));
     let relational = model::transact(&mut replica, &person(), |tx| {
-        model::create_field(tx, &one.table, &FieldSpec { options: json!({ "ai_config": { "source_field_id": 1 } }), ..field("AI", "ai") })
+        model::create_field(tx, &one.table, &FieldSpec { options: json!({ "aiConfig": { "sourceFieldId": 1 } }), ..field("AI", "ai") })
     });
     assert!(matches!(relational, Err(TableFileError::Invalid(_))));
     let relational =
-        model::transact(&mut replica, &person(), |tx| model::upsert_dashboard(tx, &base, None, "D", json!({ "source_table_id": 1 }), &Map::new()));
+        model::transact(&mut replica, &person(), |tx| model::upsert_dashboard(tx, &base, None, "D", json!({ "sourceTableId": 1 }), &Map::new()));
     assert!(matches!(relational, Err(TableFileError::Invalid(_))));
     let record = nth(&records(&mut replica, &two.table, vec![json!({})]), 0);
     let foreign = model::transact(&mut replica, &person(), |tx| {
@@ -936,7 +936,7 @@ fn imported<R>(replica: &mut Replica, edit: impl FnOnce(&mut Replica) -> R) -> R
 // Changes from another replica, repaired incrementally.
 
 const NAMES: [&str; 4] = ["Status", "Owner", "Due", "Notes"];
-const TYPES: [&str; 8] = ["text", "number", "checkbox", "formula", "link_to_record", "link_to_record", "link_to_record", "link_to_record"];
+const TYPES: [&str; 8] = ["text", "number", "checkbox", "formula", "linkToRecord", "linkToRecord", "linkToRecord", "linkToRecord"];
 const OPS: [&str; 20] = [
     "create_field",
     "delete_field",
@@ -1008,14 +1008,14 @@ fn random_op(replica: &mut Replica, rng: &mut Rng, base: &ObjectId) -> Option<&'
         }
     };
     let field_ids: Vec<ObjectId> = seen.fields.iter().map(|field| field.id.clone()).collect();
-    let links: Vec<ObjectId> = seen.fields.iter().filter(|field| field.field_type == "link_to_record").map(|field| field.id.clone()).collect();
+    let links: Vec<ObjectId> = seen.fields.iter().filter(|field| field.field_type == "linkToRecord").map(|field| field.id.clone()).collect();
     let value = json!(rng.below(100));
     let result = model::transact(replica, &person(), |tx| -> kition_table_file::Result<()> {
         let table = seen.table.clone().unwrap_or_default();
         match kind {
             0 => {
                 let ty = pick(rng, &TYPES).unwrap_or("text");
-                let options = if ty == "link_to_record" && rng.below(2) == 0 { json!({ "allow_multiple": false }) } else { Value::Null };
+                let options = if ty == "linkToRecord" && rng.below(2) == 0 { json!({ "allowMultiple": false }) } else { Value::Null };
                 let spec = FieldSpec { order: Some(rng.below(4) as i64), options, ..field(pick(rng, &NAMES).unwrap_or("Status"), ty) };
                 model::create_field(tx, &table, &spec)?;
             }
@@ -1117,7 +1117,7 @@ fn random_op(replica: &mut Replica, rng: &mut Rng, base: &ObjectId) -> Option<&'
                     return Err(TableFileError::NotFound);
                 }
                 let spec = TableSpec {
-                    fields: vec![FieldSpec { primary: true, ..field("Title", "text") }, field("Rel", "link_to_record")],
+                    fields: vec![FieldSpec { primary: true, ..field("Title", "text") }, field("Rel", "linkToRecord")],
                     ..TableSpec::default()
                 };
                 model::create_table(tx, base, &spec, Some(rng.below(3)))?;
@@ -1136,7 +1136,7 @@ fn random_op(replica: &mut Replica, rng: &mut Rng, base: &ObjectId) -> Option<&'
                         widgets.insert(key.into(), json!({ "id": key, "n": rng.below(9) }));
                     }
                 }
-                let config = json!({ "source_table": table.as_str(), "layout": [] });
+                let config = json!({ "sourceTable": table.as_str(), "layout": [] });
                 model::upsert_dashboard(tx, base, id.as_ref(), "D", config, &widgets)?;
             }
             _ => model::delete_dashboard(tx, base, &some(pick(rng, &seen.dashboards))?)?,
@@ -1172,7 +1172,7 @@ fn outside_write(replica: &mut Replica, rng: &mut Rng, base: &ObjectId) {
 /// one field) changes nothing.
 fn run_incremental_matches_full(seed: u64, steps: usize) {
     let (mut target, base, ids) = shared();
-    write(&mut target, |tx| model::create_field(tx, &ids.table, &field("Rel", "link_to_record")));
+    write(&mut target, |tx| model::create_field(tx, &ids.table, &field("Rel", "linkToRecord")));
     let mut rng = Rng::new(seed.wrapping_add(2000));
     let mut index = repair::RepairIndex::default();
     let mut repaired = 0;
@@ -1235,7 +1235,7 @@ fn incremental_repair_matches_a_full_pass_after_imports_merges_undo_and_outside_
 #[test]
 fn incremental_repair_follows_a_field_turned_single_target() {
     let (mut target, _, ids) = shared();
-    let link = write(&mut target, |tx| model::create_field(tx, &ids.table, &field("Owner", "link_to_record")));
+    let link = write(&mut target, |tx| model::create_field(tx, &ids.table, &field("Owner", "linkToRecord")));
     let rows = records(&mut target, &ids.table, vec![json!({}), json!({}), json!({})]);
     write(&mut target, |tx| model::replace_links(tx, &nth(&rows, 0), &link, &[nth(&rows, 1), nth(&rows, 2)]));
     let mut index = repair::RepairIndex::default();
@@ -1243,7 +1243,7 @@ fn incremental_repair_follows_a_field_turned_single_target() {
     target.take_changed();
     let before = ok(index.before(&target));
     // Another replica makes the field single-target; this one only learns of the field's change.
-    imported(&mut target, |peer| ok(peer.transact(&person(), |tx| tx.set(&link, "options", json!({ "allow_multiple": false })))));
+    imported(&mut target, |peer| ok(peer.transact(&person(), |tx| tx.set(&link, "options", json!({ "allowMultiple": false })))));
     let changed = target.take_changed();
     assert!(changed.contains(&link));
     assert_eq!(target.objects_of_type("Link").len(), 2);
@@ -1260,7 +1260,7 @@ fn incremental_repair_follows_a_field_turned_single_target() {
 #[ignore = "timing; run in release"]
 fn repair_cost_on_ten_thousand_records() {
     let (mut replica, _, ids) = shared();
-    let link = write(&mut replica, |tx| model::create_field(tx, &ids.table, &field("Rel", "link_to_record")));
+    let link = write(&mut replica, |tx| model::create_field(tx, &ids.table, &field("Rel", "linkToRecord")));
     let name = nth(&ids.fields, 0);
     let rows: Vec<Map<String, Value>> = (0..10_000).map(|index| object(json!({ name.as_str(): format!("row {index}") }))).collect();
     let created = write(&mut replica, |tx| model::create_records(tx, &ids.table, None, &rows, 1, ""));
@@ -1288,10 +1288,10 @@ fn making_a_field_primary_cannot_close_a_cycle_through_link_chips() {
     let tasks = simple_table(&mut replica, &base, "Tasks");
     let people = simple_table(&mut replica, &base, "People");
     write(&mut replica, |tx| {
-        model::create_field(tx, &tasks.table, &with_options("Owner", "link_to_record", json!({ "target_table": people.table.as_str() })))
+        model::create_field(tx, &tasks.table, &with_options("Owner", "linkToRecord", json!({ "targetTable": people.table.as_str() })))
     });
     write(&mut replica, |tx| {
-        model::create_field(tx, &people.table, &with_options("Assigned", "link_to_record", json!({ "target_table": tasks.table.as_str() })))
+        model::create_field(tx, &people.table, &with_options("Assigned", "linkToRecord", json!({ "targetTable": tasks.table.as_str() })))
     });
     // Each table gets a formula reading its link chips, which show the other table's primary field.
     let task_label =

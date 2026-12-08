@@ -246,7 +246,7 @@ function chosen(value: DataRecordValue): string[] {
 
 function ChoiceCellEditor({ popup, style }: { popup: CellPopup; style: CSSProperties }) {
   const { t } = useTranslation('table')
-  const multiple = popup.field.type === 'multi_select'
+  const multiple = popup.field.type === 'multiSelect'
   const choices = useMemo(() => normalizeChoiceList(popup.field), [popup.field])
   const [picked, setPicked] = useState(() => chosen(popup.value))
   const [query, setQuery] = useState(popup.text ?? '')

@@ -48,7 +48,7 @@ features:
     status: partial
     paths: [model/schema.json, crates/engine/file/src/kdm/project.rs, bindings/wasm/src/params.rs, bindings/wasm/tests/object_params.rs, apps/kition-table/tests/premise.rs]
     requirements: [AX13]
-    gap: "Reads retain local integer addresses and expose stable tool_id UUIDs."
+    gap: "Reads retain local integer addresses and expose stable toolId UUIDs."
     cases: [table.agent.ids/field-rename-receipt, table.agent.ids/guard-others, table.agent.ids/new-server, regressions/issue-object-params, regressions/issue-outside-id-windows, regressions/issue-stable-read-addresses]
     since: "2026-11-16"
   - id: table.agent.premises

@@ -15,12 +15,12 @@ function call(command, params = {}) {
 }
 const table = call('file.get').tables[0]
 const tableId = table.id
-for (const field of table.fields.filter(f => !f.is_primary)) call('field.delete', { tableId, fieldId: field.id })
+for (const field of table.fields.filter(f => !f.isPrimary)) call('field.delete', { tableId, fieldId: field.id })
 call('tableView.set', { tableId, viewId: table.views[0].id, title: 'Register' })
-for (const [title, type] of [['Files', 'attachment'], ['Done', 'checkbox'], ['Stars', 'rating'], ['Stage', 'single_select']]) {
-  call('field.add', { tableId, title, type, ...(type === 'single_select' ? { options: { choices: ['Ready'] } } : {}) })
+for (const [title, type] of [['Files', 'attachment'], ['Done', 'checkbox'], ['Stars', 'rating'], ['Stage', 'singleSelect']]) {
+  call('field.add', { tableId, title, type, ...(type === 'singleSelect' ? { options: { choices: ['Ready'] } } : {}) })
 }
-call('field.add', { tableId, title: 'Website', type: 'button', options: { label: 'Visit', action: { kind: 'open_url', url: 'https://example.org/' } } })
+call('field.add', { tableId, title: 'Website', type: 'button', options: { label: 'Visit', action: { kind: 'openUrl', url: 'https://example.org/' } } })
 for (const type of ['kanban', 'calendar', 'gallery']) call('tableView.add', { tableId, type, title: type })
 // A picture is an asset the host keeps: the cell names it by the hash of its bytes (this host keeps
 // none, so the preview below shows its name and the controls the permissions allow).
@@ -29,7 +29,7 @@ const hash = createHash('sha256').update(svg).digest('hex')
 const picture = { url: `kition-asset:${hash}`, name: 'proof.svg', mimeType: 'image/svg+xml', sizeBytes: svg.length, sha256: hash }
 call('record.add', { tableId, values: { title: 'First delivery', files: [picture], done: true, stars: 3, stage: 'Ready' } })
 call('record.add', { tableId, values: { title: 'Second delivery' } })
-call('dashboard.set', { dashboardId: 'overview', title: 'Overview', source_table_id: tableId, layout: [], widgets: [] })
+call('dashboard.set', { dashboardId: 'overview', title: 'Overview', sourceTableId: tableId, layout: [], widgets: [] })
 const fixture = Buffer.from(doc.save()).toString('base64')
 doc.free()
 

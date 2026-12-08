@@ -39,7 +39,7 @@ try {
   const read = (command, params = {}) => JSON.parse(remote.call(command, JSON.stringify(params))).result
   const table = read('file.get').tables[0]
   const records = read('record.list', { tableId: table.id }).items
-  const primary = table.fields.find(f => f.is_primary)
+  const primary = table.fields.find(f => f.isPrimary)
   const before = await input.evaluate(el => {
     el.value = 'new composition'
     el.setSelectionRange(1, 4)
@@ -154,7 +154,7 @@ try {
   const dragging = await selected()
   const viewport = () => grid.evaluate(el => [el.scrollLeft, el.scrollTop, window.visualViewport.scale])
   const beforeLayout = await viewport()
-  read('edit.transact', {ops:[{op:'records.create', tableId:table.id, at:{before:records[0].row_key}, records:[{[primary.name]:'Ahead of drag'}]}]})
+  read('edit.transact', {ops:[{op:'records.create', tableId:table.id, at:{before:records[0].rowKey}, records:[{[primary.name]:'Ahead of drag'}]}]})
   await sendRemote(3)
   await kit.locator('.data-inline-footer').filter({hasText:/4 records/}).waitFor()
   assert.deepEqual(await selected(), dragging)
@@ -163,7 +163,7 @@ try {
   await grid.dblclick({position:{x:145,y:88}})
   await page.waitForFunction(() => document.querySelector('#kit').contentDocument.querySelector('textarea[data-ktable-grid-input]').style.pointerEvents === 'auto')
   const erased = (await selected())[0]
-  assert.ok(erased.includes(records[0].row_key))
+  assert.ok(erased.includes(records[0].rowKey))
   await input.fill('Uncommitted draft')
   read('record.delete', {tableId:table.id,recordId:records[0].id})
   await sendRemote(4)
@@ -176,8 +176,8 @@ try {
   const agentRun = steps => page.evaluate(async steps => {
     try { return await window.devHost.connection().ai.run(steps, false) } catch (e) { return { error:String(e?.message ?? e), data:e?.data ?? null } }
   }, steps)
-  assert.ok(held.scope.includes(records[0].row_key))
-  const adaEdits = { ...held, scope:held.scope.replace(records[0].row_key, records[1].row_key) }
+  assert.ok(held.scope.includes(records[0].rowKey))
+  const adaEdits = { ...held, scope:held.scope.replace(records[0].rowKey, records[1].rowKey) }
   await page.evaluate(({peer, adaEdits}) => window.devHost.setPeers([peer],[adaEdits]), {peer, adaEdits})
   const beforeAgent = await version()
   const agentRefused = await agentRun([{command:'record.set', params:{tableId:table.id, recordId:records[1].id, values:{[primary.name]:'agent overwrite'}}}])
@@ -198,7 +198,7 @@ try {
   const viewerCell = await selected()
   assert.deepEqual(viewerCell, shared.selection, 'a viewer shares the selected durable cell')
   await page.evaluate(({peer, object}) => window.devHost.connection().historyAuthors.show([{author:peer,objects:[object]}]),
-    {peer, object:records[0].row_key})
+    {peer, object:records[0].rowKey})
   const outline = kit.locator('[data-mark="history"]').first()
   await outline.waitFor({state:'visible'})
   assert.equal(await outline.evaluate(el => getComputedStyle(el).outlineColor), 'rgb(189, 71, 118)')

@@ -19,8 +19,8 @@ fn tables(doc: &mut TableDocument) -> Vec<i64> {
 fn an_unnamed_dashboard_goes_by_its_id() {
     let mut doc = TableDocument::create("Team.ktable", 640, 420).unwrap();
     let first = tables(&mut doc)[0];
-    doc.execute("dashboard.set", json!({ "dashboardId": "unnamed", "title": "", "source_table_id": first, "layout": [], "widgets": [] })).unwrap();
-    doc.execute("dashboard.set", json!({ "dashboardId": "blank", "title": "   ", "source_table_id": first, "layout": [], "widgets": [] })).unwrap();
+    doc.execute("dashboard.set", json!({ "dashboardId": "unnamed", "title": "", "sourceTableId": first, "layout": [], "widgets": [] })).unwrap();
+    doc.execute("dashboard.set", json!({ "dashboardId": "blank", "title": "   ", "sourceTableId": first, "layout": [], "widgets": [] })).unwrap();
     let dashboards: Vec<Value> = outline(&mut doc).into_iter().filter(|item| item["kind"] == "dashboard").collect();
     assert_eq!(
         dashboards,
@@ -38,7 +38,7 @@ fn every_title_is_one_a_host_can_show() {
     doc.execute("table.add", json!({ "title": "" })).unwrap();
     doc.execute("table.add", json!({ "title": "  " })).unwrap();
     let first = tables(&mut doc)[0];
-    doc.execute("dashboard.set", json!({ "dashboardId": "d", "title": "", "source_table_id": first, "layout": [], "widgets": [] })).unwrap();
+    doc.execute("dashboard.set", json!({ "dashboardId": "d", "title": "", "sourceTableId": first, "layout": [], "widgets": [] })).unwrap();
     let items = outline(&mut doc);
     assert_eq!(items.len(), 4);
     for item in &items {
@@ -61,7 +61,7 @@ fn a_deleted_table_is_not_listed() {
 fn a_file_with_no_tables_lists_its_dashboards_alone() {
     let mut doc = TableDocument::create("Team.ktable", 640, 420).unwrap();
     let first = tables(&mut doc)[0];
-    doc.execute("dashboard.set", json!({ "dashboardId": "overview", "title": "Overview", "source_table_id": first, "layout": [], "widgets": [] }))
+    doc.execute("dashboard.set", json!({ "dashboardId": "overview", "title": "Overview", "sourceTableId": first, "layout": [], "widgets": [] }))
         .unwrap();
     doc.execute("table.delete", json!({ "tableId": first })).unwrap();
     assert_eq!(tables(&mut doc), Vec::<i64>::new());

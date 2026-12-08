@@ -455,25 +455,25 @@ pub(crate) fn graph<H: DeriveHost>(host: &mut H) -> Result<Graph> {
                     continue;
                 }
                 "lookup" => {
-                    let Some(name) = graph.field_names.get(&option("target_field_id")) else {
+                    let Some(name) = graph.field_names.get(&option("targetFieldId")) else {
                         continue;
                     };
-                    (option("link_field_id"), Reads::Name(name.clone()))
+                    (option("linkFieldId"), Reads::Name(name.clone()))
                 }
                 "rollup" => {
                     let aggregation = field.options.get("aggregation").and_then(Value::as_str).unwrap_or_default();
                     if aggregation.is_empty() {
                         continue;
                     }
-                    let reads = match graph.field_names.get(&option("target_field_id")) {
+                    let reads = match graph.field_names.get(&option("targetFieldId")) {
                         Some(name) => Reads::Name(name.clone()),
                         None => Reads::Whole,
                     };
-                    (option("link_field_id"), reads)
+                    (option("linkFieldId"), reads)
                 }
                 _ => {
                     // A chip shows the target table's primary field.
-                    let target = option("target_table_id");
+                    let target = option("targetTableId");
                     let Some(primary) = primaries.get(&target).copied().flatten().and_then(|id| graph.field_names.get(&id).cloned()) else {
                         continue;
                     };
@@ -514,16 +514,16 @@ pub(crate) fn graph<H: DeriveHost>(host: &mut H) -> Result<Graph> {
                         .filter(|i| ids.get(*i).and_then(|id| graph.field_names.get(id)).is_some_and(|name| names.contains(name)))
                         .collect()
                 }
-                "lookup" => at(option("target_field_id")).into_iter().collect(),
-                "rollup" => match at(option("target_field_id")) {
+                "lookup" => at(option("targetFieldId")).into_iter().collect(),
+                "rollup" => match at(option("targetFieldId")) {
                     Some(target) => vec![target],
                     None => graph
                         .fields
-                        .get(&option("link_field_id"))
-                        .map(|link| table_fields(json::int_option(&link.options, "target_table_id")))
+                        .get(&option("linkFieldId"))
+                        .map(|link| table_fields(json::int_option(&link.options, "targetTableId")))
                         .unwrap_or_default(),
                 },
-                "link_to_record" => primaries.get(&option("target_table_id")).copied().flatten().and_then(at).into_iter().collect(),
+                "linkToRecord" => primaries.get(&option("targetTableId")).copied().flatten().and_then(at).into_iter().collect(),
                 _ => Vec::new(),
             }
         })
@@ -578,7 +578,7 @@ pub(crate) fn cycles<H: DeriveHost>(host: &H, graph: &Graph) -> Result<Cycles> {
         let mut links: HashMap<i64, HashMap<i64, Vec<i64>>> = HashMap::new();
         for fields in names.values() {
             for field in fields {
-                let link = if field.field_type == "link_to_record" { field.id } else { json::int_option(&field.options, "link_field_id") };
+                let link = if field.field_type == "linkToRecord" { field.id } else { json::int_option(&field.options, "linkFieldId") };
                 if link == 0 || links.contains_key(&link) {
                     continue;
                 }
@@ -603,8 +603,8 @@ pub(crate) fn cycles<H: DeriveHost>(host: &H, graph: &Graph) -> Result<Cycles> {
                     }
                 }
                 "lookup" | "rollup" => {
-                    let target = graph.field_names.get(&option("target_field_id"));
-                    for to in linked(option("link_field_id")) {
+                    let target = graph.field_names.get(&option("targetFieldId"));
+                    for to in linked(option("linkFieldId")) {
                         match target {
                             Some(name) => targets.extend(member(*to, name)),
                             None if field.field_type == "rollup" => {
@@ -728,7 +728,7 @@ fn circular(component: &[usize], adjacency: &[Vec<usize>]) -> bool {
 }
 
 pub(crate) fn is_derived(field: &Field) -> bool {
-    matches!(field.field_type.as_str(), "formula" | "lookup" | "rollup" | "link_to_record")
+    matches!(field.field_type.as_str(), "formula" | "lookup" | "rollup" | "linkToRecord")
 }
 
 /// Strongly connected components (Tarjan, iterative), each finished after every component it

@@ -57,7 +57,7 @@ pub fn attachment_to_stored(item: &Value) -> Option<Value> {
     let map = item.as_object()?;
     let url = map.get("url")?.as_str()?;
     let hash = blob_hash_of_url(url).or_else(|| asset_hash_of_url(url))?;
-    let mime = ["mimeType", "mime_type"]
+    let mime = ["mimeType", "mimeType"]
         .iter()
         .find_map(|key| map.get(*key).and_then(Value::as_str))
         .map(str::trim)

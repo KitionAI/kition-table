@@ -111,7 +111,7 @@ fn records_update_refuses_a_key_that_names_no_field_and_writes_nothing() {
 fn transact_refuses_a_key_that_names_no_field_in_any_op_and_writes_nothing() {
     let (mut kit, id, _folder) = contacts("transact");
     let created = run(&mut kit, &id, "record.add", json!({ "tableId": 2, "values": { "email": "ada@example.com" } }));
-    let row_key = created["result"]["row_key"].clone();
+    let row_key = created["result"]["rowKey"].clone();
     let ops = json!([
         { "op": "cells.set", "tableId": 2, "records": [{ "rowKey": row_key, "values": { "email": "bob@example.com", "Email": "bob@example.com" } }] },
         { "op": "records.create", "tableId": 2, "records": [{ "primary_channel": "Phone" }, { "Bogus": 1 }] },

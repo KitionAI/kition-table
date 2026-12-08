@@ -51,24 +51,24 @@ impl Address {
         f.colleague("field.add", json!({"tableId":1,"name":"rank","type":"number"}));
         f.colleague("table.add", json!({"title":"Linked"}));
         f.colleague("record.add", json!({"tableId":2,"values":{"title":"Target"}}));
-        f.colleague("field.add", json!({"tableId":1,"name":"friends","type":"link_to_record","options":{"target_table_id":2}}));
+        f.colleague("field.add", json!({"tableId":1,"name":"friends","type":"linkToRecord","options":{"targetTableId":2}}));
         let doc = f.disk();
         let table = doc.file().get_table(1).unwrap();
         let field = |name| table.fields.iter().find(|field| field.name == name).unwrap().id;
         let rank = field("rank");
         let link = field("friends");
         let out = Self {
-            table: doc.inspect().unwrap()["tables"][0]["tool_id"].clone(),
+            table: doc.inspect().unwrap()["tables"][0]["toolId"].clone(),
             record: json!(doc.file().get_record(1, 2).unwrap().row_key),
-            field: doc.inspect().unwrap()["tables"][0]["fields"][2]["tool_id"].clone(),
+            field: doc.inspect().unwrap()["tables"][0]["fields"][2]["toolId"].clone(),
             linked: json!(doc.file().list_records(2).unwrap()[0].row_key),
             rank,
         };
-        f.colleague("recordLink.replace", json!({"tableId":1,"recordId":2,"field_id":link,"target_row_keys":[out.linked]}));
-        f.colleague("tableView.setSorts", json!({"tableId":1,"viewId":1,"items":[{"field_id":rank,"direction":"asc"}]}));
+        f.colleague("recordLink.replace", json!({"tableId":1,"recordId":2,"fieldId":link,"targetRowKeys":[out.linked]}));
+        f.colleague("tableView.setSorts", json!({"tableId":1,"viewId":1,"items":[{"fieldId":rank,"direction":"asc"}]}));
         f.colleague(
             "tableView.setFilterTree",
-            json!({"tableId":1,"viewId":1,"tree":{"conjunction":"and","children":[{"condition":{"field_id":2,"operator":"neq","value":"Done"}}]}}),
+            json!({"tableId":1,"viewId":1,"tree":{"conjunction":"and","children":[{"condition":{"fieldId":2,"operator":"neq","value":"Done"}}]}}),
         );
         out
     }
@@ -86,14 +86,14 @@ impl Address {
             6 => f.colleague("record.set", json!({"tableId":1,"recordId":1,"order":3})),
             7 => {
                 let doc = f.disk();
-                let id = doc.inspect().unwrap()["tables"][0]["fields"][(field - 1) as usize]["tool_id"].clone();
+                let id = doc.inspect().unwrap()["tables"][0]["fields"][(field - 1) as usize]["toolId"].clone();
                 f.colleague_model(json!([{"op":"set","target":id,"field":"name","value":"renamed"}]));
             }
             8 => f.colleague("field.set", json!({"tableId":1,"fieldId":field,"type":"text"})),
             9 => f.colleague("field.delete", json!({"tableId":1,"fieldId":field})),
             10 => f.colleague("tableView.setFilterTree", json!({"tableId":1,"viewId":1,"tree":null})),
             11 => f.colleague("tableView.setSorts", json!({"tableId":1,"viewId":1,"items":[]})),
-            12 => f.colleague("tableView.setGroups", json!({"tableId":1,"viewId":1,"items":[{"field_id":self.rank,"direction":"asc"}]})),
+            12 => f.colleague("tableView.setGroups", json!({"tableId":1,"viewId":1,"items":[{"fieldId":self.rank,"direction":"asc"}]})),
             13..=14 | 20 => f.colleague("field.set", json!({"tableId":1,"fieldId":2,"options":{"choices":match column {13 => json!(["Renamed","In progress","Done"]),14 => json!(["In progress","Done"]),_ => json!(["To do","In progress","Finished"])}}})),
             15 => f.colleague("record.set", json!({"tableId":1,"recordId":2,"values":{"title":"Primary changed"}})),
             16 => f.colleague("record.set", json!({"tableId":2,"recordId":4,"values":{"title":"Target renamed"}})),
@@ -132,10 +132,10 @@ async fn select_labels_hold_membership_without_holding_other_choices_or_order() 
         ] {
             let f = Fixture::new(Guard::Premise);
             if multi {
-                f.colleague("field.set", json!({"tableId":1,"fieldId":2,"type":"multi_select"}));
+                f.colleague("field.set", json!({"tableId":1,"fieldId":2,"type":"multiSelect"}));
             }
             let doc = f.disk();
-            let table = doc.inspect().unwrap()["tables"][0]["tool_id"].clone();
+            let table = doc.inspect().unwrap()["tables"][0]["toolId"].clone();
             let record = doc.file().get_record(1, 1).unwrap().row_key;
             let basis = f.basis().await;
             f.colleague("field.set", json!({"tableId":1,"fieldId":2,"options":{"choices":choices}}));
@@ -315,11 +315,11 @@ async fn a_raw_cell_rests_on_its_fields_type_and_options() {
 #[tokio::test]
 async fn unavailable_write_addresses_are_rejected_without_saving() {
     let f = Fixture::new(Guard::Premise);
-    f.colleague("field.add", json!({"tableId":1,"name":"friends","type":"link_to_record","options":{"target_table_id":1}}));
+    f.colleague("field.add", json!({"tableId":1,"name":"friends","type":"linkToRecord","options":{"targetTableId":1}}));
     for (name, command, params) in [
         ("view row", "record.set", json!({"tableId":1,"viewId":1,"row":2,"values":{"notes":"Mine"}})),
         ("primary value", "record.set", json!({"tableId":1,"recordId":"Two","values":{"notes":"Mine"}})),
-        ("view name", "tableView.setConfig", json!({"tableId":1,"viewId":"All","row_height":"tall"})),
+        ("view name", "tableView.setConfig", json!({"tableId":1,"viewId":"All","rowHeight":"tall"})),
         ("table name", "table.set", json!({"tableId":"table","title":"Mine"})),
         ("view range", "record.bulkDelete", json!({"tableId":1,"viewId":1,"rows":[1,2]})),
         ("linked display", "record.set", json!({"tableId":1,"recordId":1,"values":{"friends":["Two"]}})),

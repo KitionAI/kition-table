@@ -61,17 +61,17 @@ export function fromBase64(text: string) {
 
 /**
  * A field as the editor reads it: an AI field's configuration from its legacy place in `options`
- * moved to `ai_config` and normalized, as Kition's HTTP client does with every field it reads.
+ * moved to `aiConfig` and normalized, as Kition's HTTP client does with every field it reads.
  */
 function normalizeField(field: DataField): DataField {
   if (!field) return field
   const options = (field.options ?? {}) as Record<string, unknown>
-  const legacy = 'ai_config' in options
-  const config = normalizeAIConfig((legacy ? options.ai_config : field.ai_config) as AnyAIConfig | null | undefined)
-  if (!legacy && config === field.ai_config) return field
+  const legacy = 'aiConfig' in options
+  const config = normalizeAIConfig((legacy ? options.aiConfig : field.aiConfig) as AnyAIConfig | null | undefined)
+  if (!legacy && config === field.aiConfig) return field
   const rest = { ...options }
-  delete rest.ai_config
-  return { ...field, options: legacy ? rest : field.options, ai_config: config ?? null }
+  delete rest.aiConfig
+  return { ...field, options: legacy ? rest : field.options, aiConfig: config ?? null }
 }
 
 function normalizeTable<T extends Pick<DataTable, 'fields'>>(table: T): T {

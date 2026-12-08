@@ -28,34 +28,34 @@ export type TableViewSettings = {
  * A view's sorts or groups as the editor lists them: each with an id, which the ones the engine
  * wrote (`tableView.setSorts`, `tableView.setGroups`) do not carry; theirs is made from its place.
  */
-function keyed<T extends { id?: string; field_name: string }>(items: T[] | undefined, kind: string): Array<T & { id: string }> {
-  return Array.isArray(items) ? items.map((item, index) => ({ ...item, id: item.id || `${kind}:${index}:${item.field_name}` })) : []
+function keyed<T extends { id?: string; fieldName: string }>(items: T[] | undefined, kind: string): Array<T & { id: string }> {
+  return Array.isArray(items) ? items.map((item, index) => ({ ...item, id: item.id || `${kind}:${index}:${item.fieldName}` })) : []
 }
 
 /** The settings a view's stored config gives, with the editor's defaults for what it leaves out. */
 export function viewSettingsOf(view: DataView | null | undefined): TableViewSettings {
   const config = readViewConfig(view)
   return {
-    hiddenFieldNames: new Set(config.hidden_field_names || []),
-    filterTree: parseFilterTree(config.filter_tree),
+    hiddenFieldNames: new Set(config.hiddenFieldNames || []),
+    filterTree: parseFilterTree(config.filterTree),
     sortItems: keyed(config.sorts, 'sort'),
     groupItems: keyed(config.groups, 'group'),
-    coverFieldName: config.cover_field_name || '',
-    rowHeightKey: config.row_height || 'medium',
-    frozenColumnCount: typeof config.frozen_column_count === 'number' ? config.frozen_column_count : 1,
+    coverFieldName: config.coverFieldName || '',
+    rowHeightKey: config.rowHeight || 'medium',
+    frozenColumnCount: typeof config.frozenColumnCount === 'number' ? config.frozenColumnCount : 1,
   }
 }
 
 /** The config the editor persists for `settings`. */
 export function viewConfigOf(settings: TableViewSettings): DataInlineViewConfig {
   return {
-    hidden_field_names: Array.from(settings.hiddenFieldNames),
-    filter_tree: settings.filterTree && settings.filterTree.children.length > 0 ? settings.filterTree : undefined,
+    hiddenFieldNames: Array.from(settings.hiddenFieldNames),
+    filterTree: settings.filterTree && settings.filterTree.children.length > 0 ? settings.filterTree : undefined,
     sorts: settings.sortItems.length ? settings.sortItems : undefined,
     groups: settings.groupItems.length ? settings.groupItems : undefined,
-    cover_field_name: settings.coverFieldName || undefined,
-    row_height: settings.rowHeightKey,
-    frozen_column_count: settings.frozenColumnCount,
+    coverFieldName: settings.coverFieldName || undefined,
+    rowHeight: settings.rowHeightKey,
+    frozenColumnCount: settings.frozenColumnCount,
   }
 }
 

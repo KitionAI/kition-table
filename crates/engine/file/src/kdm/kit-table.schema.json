@@ -74,9 +74,9 @@
       "label": "title",
       "derived": {
         "owner": { "description": "Owning table UUID", "premiseOnly": true },
-        "rowHeight": { "description": "effective row_height setting, null when absent" },
-        "frozenColumnCount": { "description": "effective frozen_column_count setting, null when absent" },
-        "filterTree": { "description": "effective filter_tree setting, null when absent" },
+        "rowHeight": { "description": "effective rowHeight setting, null when absent" },
+        "frozenColumnCount": { "description": "effective frozenColumnCount setting, null when absent" },
+        "filterTree": { "description": "effective filterTree setting, null when absent" },
         "sorts": { "description": "effective sorts setting, null when absent" },
         "groups": { "description": "effective groups setting, null when absent" }
       },

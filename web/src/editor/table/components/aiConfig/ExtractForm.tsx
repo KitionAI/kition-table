@@ -25,8 +25,8 @@ export function ExtractForm({
         <SourceFieldPicker
           fields={fields}
           currentFieldId={currentFieldId}
-          value={value.source_field_id}
-          onChange={(id) => onChange({ ...value, source_field_id: id })}
+          value={value.sourceFieldId}
+          onChange={(id) => onChange({ ...value, sourceFieldId: id })}
         />
       </label>
       <label>
@@ -40,8 +40,8 @@ export function ExtractForm({
       </label>
       <Checkbox
         className="data-inline-ai-config-checkbox"
-        checked={value.auto_update}
-        onChange={(checked) => onChange({ ...value, auto_update: checked })}
+        checked={value.autoUpdate}
+        onChange={(checked) => onChange({ ...value, autoUpdate: checked })}
         label={t('aiConfig.autoRegenerateSource')}
       />
     </div>

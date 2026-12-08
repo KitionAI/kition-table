@@ -24,10 +24,10 @@ pub const APPEND_COLUMN: f32 = 100.0;
 pub const DEFAULT_WIDTH: f32 = 200.0;
 /// One row head control's width (drag handle, checkbox, expand); a row head is at least two wide.
 pub const ROW_CONTROL: f32 = 24.0;
-/// Row heights by the view's `row_height`.
-pub const ROW_HEIGHTS: [(&str, f32); 4] = [("short", 32.0), ("medium", 40.0), ("tall", 56.0), ("extra_tall", 88.0)];
+/// Row heights by the view's `rowHeight`.
+pub const ROW_HEIGHTS: [(&str, f32); 4] = [("short", 32.0), ("medium", 40.0), ("tall", 56.0), ("extraTall", 88.0)];
 
-/// The row height a view's `row_height` names (medium by default).
+/// The row height a view's `rowHeight` names (medium by default).
 pub fn row_height(name: Option<&str>) -> f32 {
     ROW_HEIGHTS.iter().find(|(key, _)| Some(*key) == name).map_or(40.0, |(_, height)| *height)
 }
@@ -311,7 +311,7 @@ fn group_header(out: &mut Out<'_>, view: &View<'_>, g: &Geometry, (depth, field,
     let middle = y + 18.0 + (GROUP_HEADER - 18.0) / 2.0;
     let value = record.values.get(&field.name);
     let items = choices(value);
-    if matches!(field.field_type.as_str(), "single_select" | "multi_select") && !items.is_empty() {
+    if matches!(field.field_type.as_str(), "singleSelect" | "multiSelect") && !items.is_empty() {
         let mut x = left;
         for item in &items {
             let width = chip(out, x, middle, item, tone(field, item, &theme), right);

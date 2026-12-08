@@ -31,15 +31,15 @@ import {
 } from '../lib/aiPromptInterpolation'
 
 const NON_CLEARABLE_FIELD_TYPES = new Set<string>([
-  'auto_number',
-  'created_time',
-  'last_modified_time',
-  'created_by',
-  'last_modified_by',
+  'autoNumber',
+  'createdTime',
+  'lastModifiedTime',
+  'createdBy',
+  'lastModifiedBy',
   'lookup',
   'rollup',
   'formula',
-  'link_to_record',
+  'linkToRecord',
   'user',
   'button',
 ])
@@ -137,7 +137,7 @@ export function useTableRecordActions({
     return record
   }
 
-  // runCreateTimeAIFields fires the enabled + auto_update AI columns whose
+  // runCreateTimeAIFields fires the enabled + autoUpdate AI columns whose
   // source data is already present on a freshly created record. Blank rows
   // (addRecord with no values) leave every source empty, so nothing fires.
   async function runCreateTimeAIFields(record: DataRecord) {
@@ -181,8 +181,8 @@ export function useTableRecordActions({
   ) {
     if (!document || !activeTable) return
     const safeCount = Math.max(1, Math.min(50, Math.floor(count) || 1))
-    const at = canReorderRows && anchorRecord.row_key
-      ? (position === 'after' ? { after: anchorRecord.row_key } : { before: anchorRecord.row_key })
+    const at = canReorderRows && anchorRecord.rowKey
+      ? (position === 'after' ? { after: anchorRecord.rowKey } : { before: anchorRecord.rowKey })
       : null
     setBusy(true)
     try {
@@ -291,7 +291,7 @@ export function useTableRecordActions({
 
   async function executeAIField(record: DataRecord, field: DataField) {
     if (!document || !activeTable || !ai) return
-    const config = normalizeAIConfig(field.ai_config)
+    const config = normalizeAIConfig(field.aiConfig)
     if (!config?.enabled) return
     const controller = new AbortController()
     const cellKey = buildCellKey(activeTable.id, record.id, field.id)
@@ -309,7 +309,7 @@ export function useTableRecordActions({
           action: executionConfig.type,
           config: executionConfig,
           force: true,
-          runtime_model: runtimeModel,
+          runtimeModel: runtimeModel,
         },
         { signal: controller.signal },
       )
@@ -340,7 +340,7 @@ export function useTableRecordActions({
     scope: string,
   ) {
     if (!document || !activeTable || !ai) return
-    const config = normalizeAIConfig(field.ai_config)
+    const config = normalizeAIConfig(field.aiConfig)
     if (!config?.enabled) return
     const ids = Array.from(
       new Set(recordIds.filter((recordId) => Number.isFinite(recordId) && recordId > 0)),
@@ -375,7 +375,7 @@ export function useTableRecordActions({
                 action: executionConfig.type,
                 config: executionConfig,
                 force: true,
-                runtime_model: runtimeModel,
+                runtimeModel: runtimeModel,
               },
               { signal: controller.signal },
             )
@@ -421,11 +421,11 @@ export function useTableRecordActions({
           fieldId: field.id,
           action: config.type,
           config,
-          record_ids: ids,
+          recordIds: ids,
           scope,
           force: true,
           limit: 100,
-          runtime_model: runtimeModel,
+          runtimeModel: runtimeModel,
         },
         { signal: controller.signal },
       )
@@ -439,7 +439,7 @@ export function useTableRecordActions({
       }
       for (const id of ids) {
         const key = buildCellKey(activeTable.id, id, field.id)
-        const failure = result.errors?.find((entry) => entry.record_id === id)
+        const failure = result.errors?.find((entry) => entry.recordId === id)
         if (failure) aiCellStore.fail(key, failure.message)
         else aiCellStore.complete(key)
       }
@@ -493,16 +493,16 @@ export function useTableRecordActions({
    * The records `ids` of the active table, as the editor holds them or read now (the grid holds
    * only the records it read: it draws the rest from the engine), in the order asked.
    */
-  async function recordsOf(ids: number[]): Promise<Array<Pick<DataRecord, 'id' | 'row_key' | 'values'>>> {
+  async function recordsOf(ids: number[]): Promise<Array<Pick<DataRecord, 'id' | 'rowKey' | 'values'>>> {
     if (!activeTable) return []
-    const held = new Map<number, Pick<DataRecord, 'id' | 'row_key' | 'values'>>(records.map((record) => [record.id, record]))
+    const held = new Map<number, Pick<DataRecord, 'id' | 'rowKey' | 'values'>>(records.map((record) => [record.id, record]))
     const missing = ids.filter((id) => !held.has(id))
     if (missing.length) for (const record of await dataSource.grid.records({ tableId: activeTable.id, ids: missing })) held.set(record.id, record)
     return ids.flatMap((id) => held.get(id) ?? [])
   }
 
   async function selectedRowKeys(): Promise<string[]> {
-    return (await recordsOf(Array.from(selectedRecordIds))).map((record) => record.row_key).filter(Boolean)
+    return (await recordsOf(Array.from(selectedRecordIds))).map((record) => record.rowKey).filter(Boolean)
   }
 
   async function removeSelectedRecords() {
@@ -517,7 +517,7 @@ export function useTableRecordActions({
         await dataSource.records.bulkDelete({
           documentId: document.id,
           tableId: activeTable.id,
-          row_keys: rowKeys,
+          rowKeys: rowKeys,
         })
       } else {
         await Promise.all(
@@ -551,7 +551,7 @@ export function useTableRecordActions({
       await dataSource.records.bulkCopy({
         documentId: document.id,
         tableId: activeTable.id,
-        row_keys: rowKeys,
+        rowKeys: rowKeys,
       })
       await loadRecords()
       refreshHistoryState?.()
@@ -571,7 +571,7 @@ export function useTableRecordActions({
   ) {
     if (!document || !activeTable || !groupField || !canMoveKanbanCards) return
     const record = records.find((item) => item.id === recordId)
-    if (!record?.row_key) return
+    if (!record?.rowKey) return
     const nextGroupValue = kanbanGroupToValue(groupField, group)
     const nextGroupDisplay = displayValue(nextGroupValue) || 'Empty'
     let nextRecords = records.map((item) =>
@@ -608,18 +608,18 @@ export function useTableRecordActions({
     }
 
     const movedIndex = nextRecords.findIndex((item) => item.id === recordId)
-    const beforeRowKey = nextRecords[movedIndex + 1]?.row_key ?? null
+    const beforeRowKey = nextRecords[movedIndex + 1]?.rowKey ?? null
     try {
       await dataSource.transact({ documentId: document.id, ops: [
         {
           op: 'cells.set',
           tableId: activeTable.id,
-          records: [{ rowKey: record.row_key, values: { [groupField.name]: nextGroupValue } }],
+          records: [{ rowKey: record.rowKey, values: { [groupField.name]: nextGroupValue } }],
         },
         {
           op: 'records.move',
           tableId: activeTable.id,
-          rowKeys: [record.row_key],
+          rowKeys: [record.rowKey],
           before: beforeRowKey,
         },
       ] })

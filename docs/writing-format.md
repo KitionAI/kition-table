@@ -51,12 +51,12 @@ Commands by namespace (the part of the id before the first dot):
   `records.create`), and the call changes nothing. When the key is a field's title, or its name
   in another case or with spaces for underscores, the message names the field:
   `` `values.Primary channel` names no field of table 2; the field titled "Primary channel" is named `primary_channel` ``.
-- **A `link_to_record` value** is a list of the linked records' row keys or record ids
+- **A `linkToRecord` value** is a list of the linked records' row keys or record ids
   (`{"members": [3, 4]}`), in `record.add`, `record.set` and `edit.transact`;
-  records read it back as `{row_key, display}` objects, and `null` or `[]` unlinks. A link field
-  whose `symmetric_field_id` names the target table's link field back shows the links made from
+  records read it back as `{rowKey, display}` objects, and `null` or `[]` unlinks. A link field
+  whose `symmetricFieldId` names the target table's link field back shows the links made from
   either side.
-- **Filters and sorts refer to fields by `field_id`**, not by name.
+- **Filters and sorts refer to fields by `fieldId`**, not by name.
 - `record.list` pages with `offset` (from 0) and `limit`; it answers `total`.
 - Leave `asOrigin` out of every call: it is for host features, not agents.
 
@@ -65,7 +65,7 @@ Commands by namespace (the part of the id before the first dot):
 Besides single commands, the engine takes whole text in one step:
 
 - `file.importCsv` `the params of the data-document route POST /tables/{tableId}/import/csv: its ids (tableId, …), query values, and body fields; asOrigin? (system:<name>) writes as a host feature, outside the undo history`: Adds one record per row of CSV text to an existing table; the header row names fields by title or name, and other columns are left out.
-- `file.runImport` `the data-import execute request (its destination table, write_mode, schema_mode, unique_by?, field_overrides?, import_token?) with fileName, content (base64 of the bytes), and sheet?; asOrigin? (system:<name>) writes as a host feature`: Imports a file given as base64 into a new or existing table, with write mode, schema mode, unique key and field overrides.
+- `file.runImport` `the data-import execute request (its destination table, writeMode, schemaMode, uniqueBy?, fieldOverrides?, importToken?) with fileName, content (base64 of the bytes), and sheet?; asOrigin? (system:<name>) writes as a host feature`: Imports a file given as base64 into a new or existing table, with write mode, schema mode, unique key and field overrides.
 
 ## Defaults
 
@@ -73,8 +73,8 @@ What a new document starts with:
 
 - File name `Untitled table.ktable`, size 640 × 420 (`kit.json` `creates`).
 - One starter table, as a new table in the editor has: table 1 `Table` (name `table`) with fields
-  `title` (text, primary), `status` (single_select: `To do`, `In progress`, `Done`) and `notes`
-  (long_text), one grid view `All`, and no records. A host that builds its own schema deletes it
+  `title` (text, primary), `status` (singleSelect: `To do`, `In progress`, `Done`) and `notes`
+  (longText), one grid view `All`, and no records. A host that builds its own schema deletes it
   with `table.delete {tableId: 1, asOrigin: "system:<name>"}` (see
   [agent/guide.md](../agent/guide.md), New files).
 - A person's new document (the page module's `createBlankDocument`, a host's New table)
@@ -145,8 +145,8 @@ The field is answered with `"id": 4`, the view with `"id": 2`. Show only what is
 ```json
 {"tool": "table_run", "arguments": {"path": "crm.ktable", "steps": [
   {"command": "tableView.setFilterTree", "params": {"tableId": 1, "viewId": 2,
-    "tree": {"conjunction": "and", "children": [{"condition": {"field_id": 2, "operator": "neq", "value": "Done"}}]}}},
-  {"command": "tableView.setSorts", "params": {"tableId": 1, "viewId": 2, "items": [{"field_id": 1, "direction": "asc"}]}}
+    "tree": {"conjunction": "and", "children": [{"condition": {"fieldId": 2, "operator": "neq", "value": "Done"}}]}}},
+  {"command": "tableView.setSorts", "params": {"tableId": 1, "viewId": 2, "items": [{"fieldId": 1, "direction": "asc"}]}}
 ]}}
 {"tool": "table_check", "arguments": {"path": "crm.ktable"}}
 ```

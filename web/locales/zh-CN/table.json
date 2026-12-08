@@ -463,11 +463,11 @@
       "high": "高"
     },
     "useCases": {
-      "inline_illustration": "内嵌插图",
-      "cover_illustration": "封面插图",
-      "icon_brand": "图标 / 品牌",
-      "product_showcase": "产品展示",
-      "infographic_diagram": "信息图 / 图表",
+      "inlineIllustration": "内嵌插图",
+      "coverIllustration": "封面插图",
+      "iconBrand": "图标 / 品牌",
+      "productShowcase": "产品展示",
+      "infographicDiagram": "信息图 / 图表",
       "other": "其他"
     }
   },
@@ -591,12 +591,12 @@
     "completedSummary": "已导入 {{rows}} 条记录，共 {{fields}} 个字段",
     "types": {
       "text": "文本",
-      "long_text": "长文本",
+      "longText": "长文本",
       "number": "数字",
       "date": "日期",
       "datetime": "日期和时间",
-      "single_select": "单选",
-      "multi_select": "多选",
+      "singleSelect": "单选",
+      "multiSelect": "多选",
       "checkbox": "复选框",
       "url": "网址"
     }

@@ -109,7 +109,7 @@ fn table_line(
     let _ = writeln!(
         out,
         "table {id} object={object} name={name:?} title={title:?} description={description:?} position={position} primary={primary:?} meta={meta} \
-         created_at={created} updated_at={updated}"
+         createdAt={created} updatedAt={updated}"
     );
 }
 
@@ -137,7 +137,7 @@ fn field_line(out: &mut String, f: &FieldLine<'_>) {
     let _ = writeln!(
         out,
         "field {} object={} table={} name={:?} title={:?} type={} required={required} unique={unique} readonly={readonly} primary={primary} \
-         position={} options={} formula={:?} ai_prompt={:?} meta={} created_at={created} updated_at={updated}",
+         position={} options={} formula={:?} aiPrompt={:?} meta={} createdAt={created} updatedAt={updated}",
         f.id, f.object, f.table, f.name, f.title, f.field_type, f.position, f.options, f.formula, f.ai_prompt, f.meta
     );
 }
@@ -156,8 +156,8 @@ fn view_line(
 ) {
     let _ = writeln!(
         out,
-        "view {id} object={object} table={table} title={title:?} type={view_type} locked={locked} position={position} created_at={created} \
-         updated_at={updated}"
+        "view {id} object={object} table={table} title={title:?} type={view_type} locked={locked} position={position} createdAt={created} \
+         updatedAt={updated}"
     );
 }
 
@@ -165,7 +165,7 @@ fn view_line(
 fn record_line(out: &mut String, id: i64, table: i64, key: &str, position: i64, [created, updated]: [i64; 2], created_by: &str, values: &str) {
     let _ = writeln!(
         out,
-        "record {id} table={table} key={key} position={position} created_at={created} updated_at={updated} created_by={created_by:?} values={values}"
+        "record {id} table={table} key={key} position={position} createdAt={created} updatedAt={updated} createdBy={created_by:?} values={values}"
     );
 }
 

@@ -1,13 +1,13 @@
 //! A dashboard's widgets in the document.
 //!
-//! Writers give a dashboard as one config (`order`, `source_table`, `layout`: a list of
-//! `{widget_id, x, y, w, h, ...}`) and a map of widgets by widget id. The document keeps the
+//! Writers give a dashboard as one config (`order`, `sourceTable`, `layout`: a list of
+//! `{widgetId, x, y, w, h, ...}`) and a map of widgets by widget id. The document keeps the
 //! widgets as `Widget` objects in `Dashboard.widgets`, each with its key (the widget id), `title`,
 //! `type`, `query`, the rest of its settings (`settings`) and its place on the dashboard
 //! (`layout`, which changes as a unit), so two people adding or changing different widgets at once
-//! both keep their change. What stays in `Dashboard.config` (`order`, `source_table`) changes as a
+//! both keep their change. What stays in `Dashboard.config` (`order`, `sourceTable`) changes as a
 //! unit. A widget's query names its fields by object id ([`query_to_kdm`]); the dashboard's own
-//! table is `source_table`. The config, a widget's query, settings and layout are stored in lower
+//! table is `sourceTable`. The config, a widget's query, settings and layout are stored in lower
 //! camel case (`sourceTable`, `groupByField`, [`super::words`]).
 
 use std::collections::HashMap;
@@ -23,8 +23,8 @@ use crate::Result;
 /// `settings`.
 const OWN: [&str; 3] = ["title", "type", "query"];
 
-/// A widget's query with its fields by object id: `field_name` becomes `field`,
-/// `group_by_field_name` `group_by_field`, each filter's `field_name` its `field`, and `columns`
+/// A widget's query with its fields by object id: `fieldName` becomes `field`,
+/// `groupByFieldName` `groupByField`, each filter's `fieldName` its `field`, and `columns`
 /// (names) the fields' ids. A name that names no field is `null` (a column left out).
 pub fn query_to_kdm(query: &Value, field_of_name: &dyn Fn(&str) -> Option<ObjectId>) -> Value {
     let Value::Object(map) = query else {
@@ -32,7 +32,7 @@ pub fn query_to_kdm(query: &Value, field_of_name: &dyn Fn(&str) -> Option<Object
     };
     let mut out = map.clone();
     let id = |name: &Value| name.as_str().and_then(field_of_name).map_or(Value::Null, |id| json!(id.as_str()));
-    for (named, kdm) in [("field_name", "field"), ("group_by_field_name", "group_by_field")] {
+    for (named, kdm) in [("fieldName", "field"), ("groupByFieldName", "groupByField")] {
         if let Some(name) = out.remove(named) {
             out.insert(kdm.into(), id(&name));
         }
@@ -40,7 +40,7 @@ pub fn query_to_kdm(query: &Value, field_of_name: &dyn Fn(&str) -> Option<Object
     if let Some(Value::Array(filters)) = out.get_mut("filters") {
         for filter in filters {
             if let Value::Object(filter) = filter
-                && let Some(name) = filter.remove("field_name")
+                && let Some(name) = filter.remove("fieldName")
             {
                 filter.insert("field".into(), id(&name));
             }
@@ -60,7 +60,7 @@ pub fn query_from_kdm(query: &Value, name_of: &dyn Fn(&ObjectId) -> Option<Strin
     };
     let mut out = map.clone();
     let name = |id: &Value| id.as_str().and_then(|id| name_of(&ObjectId::from_string(id)));
-    for (named, kdm) in [("field_name", "field"), ("group_by_field_name", "group_by_field")] {
+    for (named, kdm) in [("fieldName", "field"), ("groupByFieldName", "groupByField")] {
         if let Some(id) = out.remove(kdm)
             && let Some(found) = name(&id)
         {
@@ -73,7 +73,7 @@ pub fn query_from_kdm(query: &Value, name_of: &dyn Fn(&ObjectId) -> Option<Strin
                 && let Some(id) = filter.remove("field")
                 && let Some(found) = name(&id)
             {
-                filter.insert("field_name".into(), json!(found));
+                filter.insert("fieldName".into(), json!(found));
             }
         }
     }
@@ -84,7 +84,7 @@ pub fn query_from_kdm(query: &Value, name_of: &dyn Fn(&ObjectId) -> Option<Strin
 }
 
 /// The registers of a widget written as `widget` (its JSON) placed at `layout` (its layout entry
-/// without `widget_id`, `null`: none).
+/// without `widgetId`, `null`: none).
 fn registers(key: &str, widget: &Value, layout: &Value) -> Map<String, Value> {
     let mut values = Map::new();
     values.insert("key".into(), json!(key));
@@ -124,7 +124,7 @@ pub fn split_layout(config: &Value) -> (Value, Vec<(String, Value)>) {
             .into_iter()
             .filter_map(|item| {
                 let mut item = item.as_object()?.clone();
-                let key = item.remove("widget_id")?.as_str()?.to_owned();
+                let key = item.remove("widgetId")?.as_str()?.to_owned();
                 Some((key, Value::Object(item)))
             })
             .collect(),
@@ -233,7 +233,7 @@ pub fn assemble(replica: &Replica, dashboard: &ObjectId) -> Result<(Value, Map<S
         }
         if let Value::Object(place) = from_stored(&replica.get(&id, "layout")?) {
             let mut item = Map::new();
-            item.insert("widget_id".into(), json!(key));
+            item.insert("widgetId".into(), json!(key));
             item.extend(place);
             layout.push(Value::Object(item));
         }

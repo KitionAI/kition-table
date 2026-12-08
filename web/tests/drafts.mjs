@@ -85,7 +85,7 @@ try {
   await kit.getByTestId('ktable-editor').waitFor({ timeout: 30000 })
   await until(async () => (await frame()?.evaluate(() => window.__textDraws.includes('Write the brief'))) === true, 'the grid draws the sample')
   ;[table] = (await engine('file.get')).tables
-  title = table.fields.find((field) => field.is_primary).name
+  title = table.fields.find((field) => field.isPrimary).name
   const sample = await titles()
   assert.deepEqual(sample, ['Write the brief', 'Collect feedback', 'Plan the launch'])
 

@@ -110,7 +110,7 @@ impl TableFile {
     /// Creates a document whose replica is the document `changes` holds (a full export, or a
     /// snapshot, of another replica: [`Replica::export_changes`] from [`Version::empty`]), under a
     /// new actor: the same KDM document, so the two exchange changes from then on. Its index is
-    /// built from it, the document's own `document_id` is its KDM id, and nothing is an undo
+    /// built from it, the document's own `documentId` is its KDM id, and nothing is an undo
     /// step. Refuses bytes that are no KDM export of a table document
     /// ([`TableFileError::Kdm`]).
     pub fn create_from_replica_in_memory(changes: &[u8]) -> Result<Self> {
@@ -150,7 +150,7 @@ impl TableFile {
         Ok(file)
     }
 
-    /// A session of the document `replica` holds: its `document_id` is the replica's KDM id, it
+    /// A session of the document `replica` holds: its `documentId` is the replica's KDM id, it
     /// was made at `now`, and `extra` are the file's other entries, written back by every save.
     fn from_replica(replica: Replica, now: i64, extra: Vec<(String, Vec<u8>)>) -> Result<Self> {
         let document_id = replica.doc_id().to_string();
@@ -159,7 +159,7 @@ impl TableFile {
         Ok(file)
     }
 
-    /// A session of `replica`, whose rows name `document_id`. `index` is the replica's index
+    /// A session of `replica`, whose rows name `documentId`. `index` is the replica's index
     /// when the caller has it (else it is built).
     fn with_replica(replica: Replica, document_id: String, created_at: Millis, updated_at: Millis, index: Option<Index>) -> Result<Self> {
         let index = match index {

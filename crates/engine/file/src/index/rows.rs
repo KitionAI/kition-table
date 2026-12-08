@@ -60,14 +60,14 @@ pub struct ViewRow {
 #[derive(Debug, Clone, PartialEq)]
 pub struct RecordRow {
     pub id: i64,
-    /// The record's object id, its `row_key`.
+    /// The record's object id, its `rowKey`.
     pub key: ObjectId,
     pub table: i64,
     /// 1-based, following the table's list.
     pub position: i64,
     /// Unix milliseconds; 0 when the record has none.
     pub created_at: i64,
-    /// Unix milliseconds; its `created_at` when the record has none.
+    /// Unix milliseconds; its `createdAt` when the record has none.
     pub updated_at: i64,
     pub created_by: String,
     /// Its stored cells by field name, then its derived values: compact JSON text.

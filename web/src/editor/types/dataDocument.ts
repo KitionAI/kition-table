@@ -4,45 +4,45 @@ import type { FilterGroup } from './tableFilter'
 
 export type DataFieldType =
   | 'text'
-  | 'long_text'
+  | 'longText'
   | 'number'
   | 'date'
   | 'datetime'
-  | 'single_select'
-  | 'multi_select'
+  | 'singleSelect'
+  | 'multiSelect'
   | 'checkbox'
   | 'url'
   | 'attachment'
-  | 'document_link'
+  | 'documentLink'
   | 'formula'
   | 'rating'
   | 'user'
-  | 'link_to_record'
+  | 'linkToRecord'
   | 'lookup'
   | 'rollup'
   | 'button'
-  | 'created_time'
-  | 'last_modified_time'
-  | 'created_by'
-  | 'last_modified_by'
-  | 'auto_number'
+  | 'createdTime'
+  | 'lastModifiedTime'
+  | 'createdBy'
+  | 'lastModifiedBy'
+  | 'autoNumber'
 
 export type DataViewType = 'grid' | 'kanban' | 'calendar' | 'gallery'
 
 export type DataDateFormat =
-  | 'year_month_day_slash'
-  | 'year_month_day_time_slash'
-  | 'year_month_day_time_zone_slash'
-  | 'year_month_day_dash'
-  | 'year_month_day_time_dash'
-  | 'year_month_day_time_zone_dash'
-  | 'month_day_dash'
-  | 'month_day_year_slash'
-  | 'day_month_year_slash'
+  | 'yearMonthDaySlash'
+  | 'yearMonthDayTimeSlash'
+  | 'yearMonthDayTimeZoneSlash'
+  | 'yearMonthDayDash'
+  | 'yearMonthDayTimeDash'
+  | 'yearMonthDayTimeZoneDash'
+  | 'monthDayDash'
+  | 'monthDayYearSlash'
+  | 'dayMonthYearSlash'
 
 export type DataFieldOptions = {
   choices?: string[]
-  date_format?: DataDateFormat
+  dateFormat?: DataDateFormat
   [key: string]: unknown
 }
 
@@ -52,17 +52,17 @@ export type RatingOptions = {
 }
 
 export type LinkOptions = {
-  target_table_id: number
-  allow_multiple?: boolean
-  symmetric_field_id?: number | null
+  targetTableId: number
+  allowMultiple?: boolean
+  symmetricFieldId?: number | null
 }
 
 export type LookupAggregation = 'list' | 'concat'
 
 export type LookupOptions = {
-  link_field_id: number
-  target_field_id: number
-  multi_value_mode?: LookupAggregation
+  linkFieldId: number
+  targetFieldId: number
+  multiValueMode?: LookupAggregation
 }
 
 export type RollupAggregation =
@@ -76,14 +76,14 @@ export type RollupAggregation =
   | 'concat'
 
 export type RollupOptions = {
-  link_field_id: number
-  target_field_id: number
+  linkFieldId: number
+  targetFieldId: number
   aggregation: RollupAggregation
 }
 
 export type ButtonAction =
-  | { kind: 'open_url'; url: string }
-  | { kind: 'run_workflow'; workflow_id: number }
+  | { kind: 'openUrl'; url: string }
+  | { kind: 'runWorkflow'; workflowId: number }
 
 export type ButtonOptions = {
   label: string
@@ -93,15 +93,15 @@ export type ButtonOptions = {
 export type AutoNumberOptions = {
   format?: 'plain' | 'prefixed'
   prefix?: string
-  start_at?: number
+  startAt?: number
 }
 
 export type UserOptions = {
-  allow_multiple?: boolean
+  allowMultiple?: boolean
 }
 
 export type LinkRef = {
-  row_key: string
+  rowKey: string
   display: string
 }
 
@@ -117,83 +117,83 @@ export type UserValue = UserRef[]
 
 export type DataField = {
   id: number
-  user_id: number
-  document_id: number
-  table_id: number
+  userId: number
+  documentId: number
+  tableId: number
   name: string
   title: string
   type: DataFieldType
   required: boolean
   unique: boolean
   readonly: boolean
-  is_primary: boolean
+  isPrimary: boolean
   order: number
   options?: DataFieldOptions | null
   link_config?: LinkOptions | null
   lookup_config?: LookupOptions | null
   rollup_config?: RollupOptions | null
   formula?: string
-  ai_config?: AnyAIConfig | null
+  aiConfig?: AnyAIConfig | null
   meta?: Record<string, unknown> | null
-  created_at: ApiTimestamp
-  updated_at: ApiTimestamp
+  createdAt: ApiTimestamp
+  updatedAt: ApiTimestamp
 }
 
 export type DataView = {
   id: number
-  user_id: number
-  document_id: number
-  table_id: number
+  userId: number
+  documentId: number
+  tableId: number
   title: string
   type: DataViewType
   order: number
   locked: boolean
   config?: DataViewConfig | null
-  created_at: ApiTimestamp
-  updated_at: ApiTimestamp
+  createdAt: ApiTimestamp
+  updatedAt: ApiTimestamp
 }
 
 export type DataTable = {
   id: number
-  user_id: number
-  document_id: number
+  userId: number
+  documentId: number
   name: string
   title: string
   description: string
   order: number
-  primary_field_id?: number | null
+  primaryFieldId?: number | null
   meta?: Record<string, unknown> | null
   fields?: DataField[]
   views?: DataView[]
-  created_at: ApiTimestamp
-  updated_at: ApiTimestamp
+  createdAt: ApiTimestamp
+  updatedAt: ApiTimestamp
 }
 
 export type DashboardWidgetType = 'metric' | 'bar' | 'line' | 'pie' | 'table'
 
 export type DashboardQueryFilter = {
-  field_name: string
-  operator: 'equals' | 'not_equals' | 'truthy' | 'falsy'
+  fieldName: string
+  operator: 'equals' | 'notEquals' | 'truthy' | 'falsy'
   value?: DataRecordValue
 }
 
 export type DashboardQuery = {
-  aggregation: 'count' | 'count_true'
-  field_name?: string
-  group_by_field_name?: string
+  aggregation: 'count' | 'countTrue'
+  fieldName?: string
+  groupByFieldName?: string
   filters?: DashboardQueryFilter[]
   columns?: string[]
   limit?: number
 }
 
 export type DashboardLayoutItem = {
-  widget_id: string
+  widgetId: string
   x: number
   y: number
   w: number
   h: number
-  min_w?: number
-  min_h?: number
+  minWidth?: number
+  minHeight?: number
 }
 
 export type DataDashboardWidget = {
@@ -203,9 +203,9 @@ export type DataDashboardWidget = {
   type: DashboardWidgetType
   query: DashboardQuery
   config?: {
-    value_label?: string
+    valueLabel?: string
     color?: string
-    category_order?: string[]
+    categoryOrder?: string[]
   }
 }
 
@@ -213,19 +213,19 @@ export type DataDashboard = {
   id: string
   title: string
   order: number
-  source_table_id: number
+  sourceTableId: number
   layout: DashboardLayoutItem[]
   widgets: DataDashboardWidget[]
 }
 
-export type DataDashboardSeed = Omit<DataDashboard, 'source_table_id'> & {
-  source_table_name: string
+export type DataDashboardSeed = Omit<DataDashboard, 'sourceTableId'> & {
+  sourceTableName: string
 }
 
 export type DataDocument = {
   id: number
-  user_id: number
-  workspace_root: string
+  userId: number
+  workspaceRoot: string
   path: string
   title: string
   description: string
@@ -236,8 +236,8 @@ export type DataDocument = {
   /** Dashboard summaries (id, title, order) — the dashboards themselves live in the file;
    * read and write them with the data source's `dashboards`. */
   dashboards?: { id: string; title: string; order: number }[]
-  created_at: ApiTimestamp
-  updated_at: ApiTimestamp
+  createdAt: ApiTimestamp
+  updatedAt: ApiTimestamp
 }
 
 export type DataAttachment = {
@@ -264,17 +264,17 @@ export type DataRecordValue =
 
 export type DataRecord = {
   id: number
-  user_id: number
-  document_id: number
-  table_id: number
-  row_key: string
+  userId: number
+  documentId: number
+  tableId: number
+  rowKey: string
   order: number
   values: Record<string, DataRecordValue>
-  auto_number?: number | null
-  created_by?: string
+  autoNumber?: number | null
+  createdBy?: string
   updated_by?: string
-  created_at: ApiTimestamp
-  updated_at: ApiTimestamp
+  createdAt: ApiTimestamp
+  updatedAt: ApiTimestamp
 }
 
 export type DataListResponse<T> = {
@@ -314,7 +314,7 @@ export type DataTableSeed = {
 export type CreateDataDocumentPayload = {
   title: string
   description?: string
-  workspace_root?: string
+  workspaceRoot?: string
   path?: string
   icon?: string
   color?: string
@@ -330,7 +330,7 @@ export type CreateDataFieldPayload = {
   type: DataFieldType
   required?: boolean
   readonly?: boolean
-  is_primary?: boolean
+  isPrimary?: boolean
   options?: DataFieldOptions | null
   link_config?: LinkOptions | null
   lookup_config?: LookupOptions | null
@@ -342,15 +342,15 @@ export type CreateDataFieldPayload = {
 
 export type RecordHistoryEntry = {
   id: number
-  document_id: number
-  table_id: number
-  record_id: number
-  field_id?: number | null
+  documentId: number
+  tableId: number
+  recordId: number
+  fieldId?: number | null
   action: 'create' | 'update' | 'delete' | 'duplicate' | 'link' | 'unlink'
   before?: DataRecordValue | Record<string, DataRecordValue> | null
   after?: DataRecordValue | Record<string, DataRecordValue> | null
   actor?: string
-  created_at: ApiTimestamp
+  createdAt: ApiTimestamp
 }
 
 /**
@@ -360,7 +360,7 @@ export type RecordHistoryEntry = {
 export type RecordHistoryResponse = DataListResponse<RecordHistoryEntry> & { kept?: boolean }
 
 export type LinkCandidate = {
-  row_key: string
+  rowKey: string
   display: string
 }
 
@@ -369,8 +369,8 @@ export type LinkCandidatesResponse = {
 }
 
 export type UpsertRecordLinksPayload = {
-  field_id: number
-  target_row_keys: string[]
+  fieldId: number
+  targetRowKeys: string[]
 }
 
 export type CreateDataViewPayload = {
@@ -387,12 +387,12 @@ export type InferDataDocumentSchemaResponse = {
 export type SortDirection = 'asc' | 'desc'
 
 export type SortItem = {
-  field_id: number
+  fieldId: number
   direction: SortDirection
 }
 
 export type GroupItem = {
-  field_id: number
+  fieldId: number
   direction: SortDirection
 }
 
@@ -402,16 +402,16 @@ export type GroupItem = {
  */
 export type ViewOrderingEntry = {
   id?: string
-  field_name?: string
-  field_id?: number
+  fieldName?: string
+  fieldId?: number
   direction: SortDirection
 }
 
-export type RowHeight = 'short' | 'medium' | 'tall' | 'extra_tall'
+export type RowHeight = 'short' | 'medium' | 'tall' | 'extraTall'
 
 export type ViewFieldLayout = {
-  view_id: number
-  field_id: number
+  viewId: number
+  fieldId: number
   visible: boolean
   width: number
   position: number
@@ -419,13 +419,13 @@ export type ViewFieldLayout = {
 }
 
 export type DataViewConfig = {
-  filter_tree?: FilterGroup | null
+  filterTree?: FilterGroup | null
   sorts?: ViewOrderingEntry[]
   groups?: ViewOrderingEntry[]
-  row_height?: RowHeight
-  frozen_column_count?: number
-  hidden_field_names?: string[]
-  cover_field_name?: string
+  rowHeight?: RowHeight
+  frozenColumnCount?: number
+  hiddenFieldNames?: string[]
+  coverFieldName?: string
   [key: string]: unknown
 }
 
@@ -449,27 +449,27 @@ export type ViewFieldPatchPayload = {
 }
 
 export type ViewConfigPatchPayload = {
-  row_height?: RowHeight | null
-  frozen_column_count?: number
+  rowHeight?: RowHeight | null
+  frozenColumnCount?: number
 }
 
 export type BulkDeleteRecordsPayload = {
-  row_keys: string[]
+  rowKeys: string[]
 }
 
 export type BulkCopyRecordsPayload = {
-  row_keys: string[]
-  target_position?: number
+  rowKeys: string[]
+  targetPosition?: number
 }
 
 export type BulkDeleteRecordsResult = {
-  deleted_count: number
-  missing_keys: string[]
+  deletedCount: number
+  missingKeys: string[]
 }
 
 export type BulkCopyRecordsResult = {
-  copied_count: number
-  new_row_keys: string[]
+  copiedCount: number
+  newRowKeys: string[]
 }
 
 /** POST .../records/{recordId}/fields/{fieldId}/ai/run: the record with the generated value. */
@@ -486,6 +486,6 @@ export type RunDataAIFieldBatchResponse = {
   accepted: number
   completed: number
   failed: number
-  errors?: Array<{ record_id: number; message: string }>
+  errors?: Array<{ recordId: number; message: string }>
   limit: number
 }

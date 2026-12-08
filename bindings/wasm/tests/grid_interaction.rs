@@ -32,14 +32,14 @@ fn document() -> (TableDocument, i64, i64, i64) {
     let table = call(&mut doc, "file.get", json!({}))["tables"][0].clone();
     let table_id = table["id"].as_i64().unwrap();
     let grid = table["views"][0]["id"].as_i64().unwrap();
-    let primary = table["fields"].as_array().unwrap().iter().find(|field| field["is_primary"] == true).unwrap()["name"].as_str().unwrap().to_owned();
-    for field in table["fields"].as_array().unwrap().iter().filter(|field| field["is_primary"] != true) {
+    let primary = table["fields"].as_array().unwrap().iter().find(|field| field["isPrimary"] == true).unwrap()["name"].as_str().unwrap().to_owned();
+    for field in table["fields"].as_array().unwrap().iter().filter(|field| field["isPrimary"] != true) {
         call(&mut doc, "field.delete", json!({ "tableId": table_id, "fieldId": field["id"] }));
     }
     let made = call(
         &mut doc,
         "field.add",
-        json!({ "tableId": table_id, "title": "Status", "type": "single_select", "options": { "choices": ["To do", "Done"] } }),
+        json!({ "tableId": table_id, "title": "Status", "type": "singleSelect", "options": { "choices": ["To do", "Done"] } }),
     );
     let status = if made["field"].is_object() { made["field"].clone() } else { made };
     let records: Vec<Value> = (0..9)
@@ -51,7 +51,7 @@ fn document() -> (TableDocument, i64, i64, i64) {
     call(
         &mut doc,
         "tableView.setGroups",
-        json!({ "tableId": table_id, "viewId": grouped, "items": [{ "field_id": status["id"], "direction": "asc" }] }),
+        json!({ "tableId": table_id, "viewId": grouped, "items": [{ "fieldId": status["id"], "direction": "asc" }] }),
     );
     (doc, table_id, grid, grouped)
 }
@@ -140,8 +140,8 @@ fn grid_rows_name_each_linear_row() {
 #[test]
 fn row_head_controls_have_a_slot_each_centred_on_the_row_at_every_height() {
     let (mut doc, table_id, grid, grouped) = document();
-    for (name, height) in [("short", 32.0f32), ("medium", 40.0), ("tall", 56.0), ("extra_tall", 88.0)] {
-        call(&mut doc, "tableView.setConfig", json!({ "tableId": table_id, "viewId": grid, "row_height": name }));
+    for (name, height) in [("short", 32.0f32), ("medium", 40.0), ("tall", 56.0), ("extraTall", 88.0)] {
+        call(&mut doc, "tableView.setConfig", json!({ "tableId": table_id, "viewId": grid, "rowHeight": name }));
         let (_, axes) = open(&mut doc, table_id, grid, json!({}));
         let epoch = axes["epoch"].as_u64().unwrap() as u32;
         let head = band(&mut doc, epoch, Layer::RowHead as u32);
@@ -247,9 +247,9 @@ fn viewer_grid_controls() {
     for (name, kind, options) in [
         ("Done", "checkbox", json!({})),
         ("Score", "rating", json!({})),
-        ("Workflow", "button", json!({"action":{"kind":"run_workflow","workflow_id":7}})),
+        ("Workflow", "button", json!({"action":{"kind":"runWorkflow","workflowId":7}})),
         ("Unset", "button", json!({})),
-        ("Website", "button", json!({"action":{"kind":"open_url","url":"https://example.org/"}})),
+        ("Website", "button", json!({"action":{"kind":"openUrl","url":"https://example.org/"}})),
     ] {
         call(&mut doc, "field.add", json!({ "tableId": table_id, "title": name, "type": kind, "options": options }));
     }

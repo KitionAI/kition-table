@@ -13,12 +13,12 @@ import { ValueSingleSelect } from './ValueSingleSelect'
  */
 function field(type: DataField['type'], options: DataFieldOptions | null): DataField {
   return {
-    id: 7, user_id: 1, document_id: 1, table_id: 1,
+    id: 7, userId: 1, documentId: 1, tableId: 1,
     name: 'status', title: 'Status', type,
-    required: false, unique: false, readonly: false, is_primary: false,
+    required: false, unique: false, readonly: false, isPrimary: false,
     order: 0,
-    options, ai_config: null,
-    created_at: '', updated_at: '',
+    options, aiConfig: null,
+    createdAt: '', updatedAt: '',
   }
 }
 
@@ -44,7 +44,7 @@ afterEach(() => {
 
 describe('readChoices', () => {
   it('reads the choices the engine stores, as strings, with their tones', () => {
-    const choices = readChoices(field('single_select', { choices: ['To do', 'Done'], choice_tones: { Done: 'green' } }))
+    const choices = readChoices(field('singleSelect', { choices: ['To do', 'Done'], choiceTones: { Done: 'green' } }))
     expect(choices.map((choice) => choice.name)).toEqual(['To do', 'Done'])
     expect(choices.map((choice) => choice.id)).toEqual(['To do', 'Done'])
     expect(choices[1].color).toBe('var(--tint-mint)')
@@ -52,20 +52,20 @@ describe('readChoices', () => {
   })
 
   it('reads numbers and { name } objects as their text, each once, and skips empty ones', () => {
-    const choices = readChoices(field('multi_select', { choices: [3, { name: 'Done' }, ' Done ', '', null] as never }))
+    const choices = readChoices(field('multiSelect', { choices: [3, { name: 'Done' }, ' Done ', '', null] as never }))
     expect(choices.map((choice) => choice.name)).toEqual(['3', 'Done'])
   })
 
   it('reads nothing from a field without choices', () => {
-    expect(readChoices(field('single_select', null))).toEqual([])
-    expect(readChoices(field('single_select', { choices: 'To do' } as never))).toEqual([])
+    expect(readChoices(field('singleSelect', null))).toEqual([])
+    expect(readChoices(field('singleSelect', { choices: 'To do' } as never))).toEqual([])
   })
 })
 
 describe('the filter values of select fields', () => {
   it('lists the options of a single-choice field and picks one', () => {
     const onChange = vi.fn()
-    render(createElement(ValueSingleSelect, { field: field('single_select', { choices: ['To do', 'Done'] }), value: null, onChange }))
+    render(createElement(ValueSingleSelect, { field: field('singleSelect', { choices: ['To do', 'Done'] }), value: null, onChange }))
     act(() => container!.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click())
     const rows = Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]'))
     expect(rows.map((row) => row.textContent)).toEqual(['To do', 'Done'])
@@ -76,7 +76,7 @@ describe('the filter values of select fields', () => {
 
   it('lists the options of a multiple-choice field and checks them', () => {
     const onChange = vi.fn()
-    render(createElement(ValueMultiSelect, { field: field('multi_select', { choices: ['Red', 'Blue'] }), value: ['Blue'], onChange }))
+    render(createElement(ValueMultiSelect, { field: field('multiSelect', { choices: ['Red', 'Blue'] }), value: ['Blue'], onChange }))
     act(() => container!.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click())
     // The options are a menu of check rows (Tessera's MenuItem, keepOpen).
     const rows = Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]'))

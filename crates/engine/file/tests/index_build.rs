@@ -85,9 +85,9 @@ fn rich() -> Replica {
                 vec![
                     primary("Name"),
                     field("Age", "number"),
-                    FieldSpec { options: json!({ "choices": ["Red", { "name": "Blue", "color": "blue" }] }), ..field("Team", "single_select") },
-                    field("Bio", "long_text"),
-                    FieldSpec { options: json!({ "choices": ["a", "b", "c"] }), ..field("Tags", "multi_select") },
+                    FieldSpec { options: json!({ "choices": ["Red", { "name": "Blue", "color": "blue" }] }), ..field("Team", "singleSelect") },
+                    field("Bio", "longText"),
+                    FieldSpec { options: json!({ "choices": ["a", "b", "c"] }), ..field("Tags", "multiSelect") },
                     field("Active", "checkbox"),
                 ],
             ),
@@ -107,21 +107,21 @@ fn rich() -> Replica {
         model::create_field(
             tx,
             &tasks.table,
-            &FieldSpec { options: json!({ "target_table": people.table.as_str() }), ..field("Owner", "link_to_record") },
+            &FieldSpec { options: json!({ "targetTable": people.table.as_str() }), ..field("Owner", "linkToRecord") },
         )
     });
     let reviewer = write(&mut replica, |tx| {
         model::create_field(
             tx,
             &tasks.table,
-            &FieldSpec { options: json!({ "target_table": people.table.as_str(), "allow_multiple": false }), ..field("Reviewer", "link_to_record") },
+            &FieldSpec { options: json!({ "targetTable": people.table.as_str(), "allowMultiple": false }), ..field("Reviewer", "linkToRecord") },
         )
     });
     write(&mut replica, |tx| {
         model::create_field(
             tx,
             &tasks.table,
-            &FieldSpec { options: json!({ "link_field": owner.as_str(), "target_field": name.as_str() }), ..field("Owner name", "lookup") },
+            &FieldSpec { options: json!({ "linkField": owner.as_str(), "targetField": name.as_str() }), ..field("Owner name", "lookup") },
         )
     });
     write(&mut replica, |tx| {
@@ -129,7 +129,7 @@ fn rich() -> Replica {
             tx,
             &tasks.table,
             &FieldSpec {
-                options: json!({ "link_field": owner.as_str(), "target_field": team.as_str(), "multi_value_mode": "concat" }),
+                options: json!({ "linkField": owner.as_str(), "targetField": team.as_str(), "multiValueMode": "concat" }),
                 ..field("Owner team", "lookup")
             },
         )
@@ -139,7 +139,7 @@ fn rich() -> Replica {
             tx,
             &tasks.table,
             &FieldSpec {
-                options: json!({ "link_field": owner.as_str(), "target_field": age.as_str(), "aggregation": "sum" }),
+                options: json!({ "linkField": owner.as_str(), "targetField": age.as_str(), "aggregation": "sum" }),
                 ..field("Owner ages", "rollup")
             },
         )
@@ -148,7 +148,7 @@ fn rich() -> Replica {
         model::create_field(
             tx,
             &tasks.table,
-            &FieldSpec { options: json!({ "link_field": owner.as_str(), "aggregation": "count" }), ..field("Owner count", "rollup") },
+            &FieldSpec { options: json!({ "linkField": owner.as_str(), "aggregation": "count" }), ..field("Owner count", "rollup") },
         )
     });
     write(&mut replica, |tx| model::create_field(tx, &tasks.table, &FieldSpec { formula: "{points} * 2".into(), ..field("Score", "formula") }));
@@ -166,25 +166,25 @@ fn rich() -> Replica {
         model::create_field(
             tx,
             &projects.table,
-            &FieldSpec { options: json!({ "target_table": projects.table.as_str() }), ..field("Parent", "link_to_record") },
+            &FieldSpec { options: json!({ "targetTable": projects.table.as_str() }), ..field("Parent", "linkToRecord") },
         )
     });
     write(&mut replica, |tx| {
         model::create_field(
             tx,
             &projects.table,
-            &FieldSpec { options: json!({ "link_field": parent.as_str(), "target_field": project_name.as_str() }), ..field("Parent name", "lookup") },
+            &FieldSpec { options: json!({ "linkField": parent.as_str(), "targetField": project_name.as_str() }), ..field("Parent name", "lookup") },
         )
     });
     let chain = write(&mut replica, |tx| {
         model::create_field(
             tx,
             &projects.table,
-            &FieldSpec { options: json!({ "link_field": parent.as_str(), "target_field": project_name.as_str() }), ..field("Chain", "lookup") },
+            &FieldSpec { options: json!({ "linkField": parent.as_str(), "targetField": project_name.as_str() }), ..field("Chain", "lookup") },
         )
     });
     // A lookup of itself through records linking to each other: a cycle only a merge makes.
-    force_options(&mut replica, &chain, json!({ "link_field": parent.as_str(), "target_field": chain.as_str() }));
+    force_options(&mut replica, &chain, json!({ "linkField": parent.as_str(), "targetField": chain.as_str() }));
     write(&mut replica, |tx| {
         model::create_field(tx, &projects.table, &FieldSpec { formula: "concat({name}, '/', {chain})".into(), ..field("Path", "formula") })
     });
@@ -316,9 +316,9 @@ fn a_document_written_through_the_file_agrees() {
     let mut file = ok(TableFile::create_in_memory(&CreateOptions { title: "T".into(), ..CreateOptions::default() }));
     let people = ok(file.create_table(&table_spec("People", vec![primary("Name"), field("Age", "number")])));
     let tasks = ok(file.create_table(&table_spec("Tasks", vec![primary("Title")])));
-    let owner = ok(file.create_field(tasks.id, &FieldSpec { options: json!({ "target_table_id": people.id }), ..field("Owner", "link_to_record") }));
+    let owner = ok(file.create_field(tasks.id, &FieldSpec { options: json!({ "targetTableId": people.id }), ..field("Owner", "linkToRecord") }));
     let name = ok(file.list_fields(people.id)).first().map(|f| f.id).unwrap_or_default();
-    ok(file.create_field(tasks.id, &FieldSpec { options: json!({ "link_field_id": owner.id, "target_field_id": name }), ..field("Who", "lookup") }));
+    ok(file.create_field(tasks.id, &FieldSpec { options: json!({ "linkFieldId": owner.id, "targetFieldId": name }), ..field("Who", "lookup") }));
     let (folks, _) = ok(file.transact(&[TableOp::RecordsCreate {
         table_id: people.id,
         at: None,
@@ -351,7 +351,7 @@ fn run_random(seed: u64, steps: usize) {
     let b = write(&mut replica, |tx| model::create_table(tx, &base, &table_spec("B", vec![primary("Name"), field("Num", "number")]), None));
     let link = |replica: &mut Replica, table: &ObjectId, title: &str, target: &ObjectId| {
         write(replica, |tx| {
-            model::create_field(tx, table, &FieldSpec { options: json!({ "target_table": target.as_str() }), ..field(title, "link_to_record") })
+            model::create_field(tx, table, &FieldSpec { options: json!({ "targetTable": target.as_str() }), ..field(title, "linkToRecord") })
         })
     };
     let a_to_b = link(&mut replica, &a.table, "To B", &b.table);
@@ -389,15 +389,15 @@ fn run_random(seed: u64, steps: usize) {
                         force_options(
                             &mut replica,
                             &id,
-                            json!({ "link_field": link.as_str(), "target_field": pick(&mut rng, &targets).map(|f| f.to_string()) }),
+                            json!({ "linkField": link.as_str(), "targetField": pick(&mut rng, &targets).map(|f| f.to_string()) }),
                         );
                     }
                     1 => {
                         let id = write(&mut replica, |tx| model::create_field(tx, &table, &field(&title, "rollup")));
                         let aggregation = nth(&["sum", "count", "concat", "max", "avg"], rng.below(5));
                         let options = match pick(&mut rng, &targets).filter(|_| rng.below(4) != 0) {
-                            Some(target) => json!({ "link_field": link.as_str(), "target_field": target.as_str(), "aggregation": aggregation }),
-                            None => json!({ "link_field": link.as_str(), "aggregation": aggregation }),
+                            Some(target) => json!({ "linkField": link.as_str(), "targetField": target.as_str(), "aggregation": aggregation }),
+                            None => json!({ "linkField": link.as_str(), "aggregation": aggregation }),
                         };
                         force_options(&mut replica, &id, options);
                     }
@@ -443,7 +443,7 @@ fn run_random(seed: u64, steps: usize) {
             10 if fields.len() > 4 => {
                 let victim = nth(&fields, 2 + rng.below(fields.len() - 2));
                 // Link fields stay: the sequence reads through them.
-                if victim.field_type != "link_to_record" {
+                if victim.field_type != "linkToRecord" {
                     try_write(&mut replica, |tx| model::delete_field(tx, &table, &victim.id));
                 }
             }

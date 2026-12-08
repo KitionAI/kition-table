@@ -34,7 +34,7 @@
 //!   the model deletes the links. Link fields a lookup or rollup uses are not deleted.
 //! - A link field whose target table is gone makes legacy derivation fail for its whole record;
 //!   tables other tables link to are not deleted.
-//! - Changing `allow_multiple` to false: the model shows one link per record (the single-target
+//! - Changing `allowMultiple` to false: the model shows one link per record (the single-target
 //!   merge rule), legacy keeps showing all. Not generated.
 //! - Options naming a deleted table or field: legacy keeps the integer id; the projection keeps it
 //!   while that row exists, and a rebuild into an empty file has no such row (null). Options
@@ -443,8 +443,8 @@ fn options_snap(options: &Map<String, Value>, names: &Names, labels: &Labels) ->
         let id = value.as_i64();
         let named = |map: &HashMap<i64, String>| id.and_then(|id| map.get(&id)).map_or(Value::Null, |name| Value::String(name.clone()));
         let mapped = match key.as_str() {
-            "target_table_id" | "source_table_id" => named(&names.tables),
-            "link_field_id" | "target_field_id" | "symmetric_field_id" => named(&names.fields),
+            "targetTableId" | "sourceTableId" => named(&names.tables),
+            "linkFieldId" | "targetFieldId" | "symmetricFieldId" => named(&names.fields),
             _ => labels.value(value),
         };
         out.insert(key.clone(), mapped);
@@ -520,7 +520,7 @@ fn snapshot(file: &impl Reads, labels: &Labels, with_history: bool) -> Snapshot 
                 let links = table
                     .fields
                     .iter()
-                    .filter(|field| field.field_type == "link_to_record")
+                    .filter(|field| field.field_type == "linkToRecord")
                     .map(|field| {
                         let refs = ok(file.list_record_links(table.id, record.id, field.id))
                             .into_iter()
@@ -617,7 +617,7 @@ fn index_ids(index: &Index) -> BTreeMap<String, i64> {
 // ---------------------------------------------------------------------------
 // The twin: one legacy file and one projected replica, driven by the same operations.
 
-const STORED: [&str; 5] = ["text", "long_text", "number", "checkbox", "single_select"];
+const STORED: [&str; 5] = ["text", "longText", "number", "checkbox", "singleSelect"];
 const TABLE_TITLES: [&str; 4] = ["Tasks", "People", "Tasks", "Projects"];
 const FIELD_TITLES: [&str; 5] = ["Status", "Score", "Owner", "Due", "Status"];
 const AGGREGATIONS: [&str; 8] = ["count", "sum", "avg", "max", "min", "and", "or", "concat"];
@@ -757,7 +757,7 @@ fn value_for(rng: &mut Rng, field: &Field) -> Value {
     match field.field_type.as_str() {
         "number" => json!(rng.below(6)),
         "checkbox" => json!(rng.below(2) == 1),
-        "single_select" => json!(["a", "b", "c"][rng.below(3)]),
+        "singleSelect" => json!(["a", "b", "c"][rng.below(3)]),
         _ => json!(format!("v{}", rng.below(4))),
     }
 }
@@ -831,29 +831,29 @@ impl Twin {
             Opts::None => Value::Null,
             Opts::Select => json!({ "choices": ["a", "b", "c"] }),
             Opts::Link { target_table, single } => {
-                let mut out = json!({ "target_table_id": self.l_table(target_table).id });
+                let mut out = json!({ "targetTableId": self.l_table(target_table).id });
                 if *single {
-                    out["allow_multiple"] = json!(false);
+                    out["allowMultiple"] = json!(false);
                 }
                 out
             }
             Opts::Lookup { link_field, target_table, target_field, concat } => {
                 let mut out = json!({
-                    "link_field_id": self.l_field(table, link_field).id,
-                    "target_field_id": self.l_field(target_table, target_field).id,
+                    "linkFieldId": self.l_field(table, link_field).id,
+                    "targetFieldId": self.l_field(target_table, target_field).id,
                 });
                 if *concat {
-                    out["multi_value_mode"] = json!("concat");
+                    out["multiValueMode"] = json!("concat");
                 }
                 out
             }
             Opts::Rollup { link_field, target_table, target_field, aggregation } => {
                 let mut out = json!({
-                    "link_field_id": self.l_field(table, link_field).id,
+                    "linkFieldId": self.l_field(table, link_field).id,
                     "aggregation": aggregation,
                 });
                 if let Some(target) = target_field {
-                    out["target_field_id"] = json!(self.l_field(target_table, target).id);
+                    out["targetFieldId"] = json!(self.l_field(target_table, target).id);
                 }
                 out
             }
@@ -896,29 +896,29 @@ impl Twin {
             Opts::None => Value::Null,
             Opts::Select => json!({ "choices": ["a", "b", "c"] }),
             Opts::Link { target_table, single } => {
-                let mut out = json!({ "target_table": self.m_table(target_table).as_str() });
+                let mut out = json!({ "targetTable": self.m_table(target_table).as_str() });
                 if *single {
-                    out["allow_multiple"] = json!(false);
+                    out["allowMultiple"] = json!(false);
                 }
                 out
             }
             Opts::Lookup { link_field, target_table, target_field, concat } => {
                 let mut out = json!({
-                    "link_field": self.m_field(table, link_field).as_str(),
-                    "target_field": self.m_field(target_table, target_field).as_str(),
+                    "linkField": self.m_field(table, link_field).as_str(),
+                    "targetField": self.m_field(target_table, target_field).as_str(),
                 });
                 if *concat {
-                    out["multi_value_mode"] = json!("concat");
+                    out["multiValueMode"] = json!("concat");
                 }
                 out
             }
             Opts::Rollup { link_field, target_table, target_field, aggregation } => {
                 let mut out = json!({
-                    "link_field": self.m_field(table, link_field).as_str(),
+                    "linkField": self.m_field(table, link_field).as_str(),
                     "aggregation": aggregation,
                 });
                 if let Some(target) = target_field {
-                    out["target_field"] = json!(self.m_field(target_table, target).as_str());
+                    out["targetField"] = json!(self.m_field(target_table, target).as_str());
                 }
                 out
             }
@@ -954,7 +954,7 @@ impl Twin {
                         fields: vec![primary("Title"), field("Count", "number"), field("Done", "checkbox")],
                         views: vec![
                             ViewSpec { title: "Grid".into(), view_type: "grid".into(), config: Value::Null },
-                            ViewSpec { title: "Board".into(), view_type: "kanban".into(), config: json!({ "group_by": "done" }) },
+                            ViewSpec { title: "Board".into(), view_type: "kanban".into(), config: json!({ "groupBy": "done" }) },
                         ],
                         ..TableSpec::default()
                     }
@@ -1140,19 +1140,19 @@ impl Twin {
         let state = self.state();
         let names: Vec<&str> = state.iter().map(|s| s.table.name.as_str()).collect();
         let kind = *pick(rng, &KINDS)?;
-        let linking: Vec<&TableState> = state.iter().filter(|s| s.table.fields.iter().any(|field| field.field_type == "link_to_record")).collect();
+        let linking: Vec<&TableState> = state.iter().filter(|s| s.table.fields.iter().any(|field| field.field_type == "linkToRecord")).collect();
         let current = if kind >= 15 { *pick(rng, &linking)? } else { pick(rng, &state)? };
         let table = current.table.name.clone();
         let fields = &current.table.fields;
         let stored: Vec<&Field> = fields.iter().filter(|field| is_stored(field)).collect();
         let field_target = |table: &Table, field: &Field| -> Option<String> {
-            let id = field.options.get("target_table_id")?.as_i64()?;
+            let id = field.options.get("targetTableId")?.as_i64()?;
             let _ = table;
             state.iter().find(|s| s.table.id == id).map(|s| s.table.name.clone())
         };
         let links: Vec<(&Field, String)> = fields
             .iter()
-            .filter(|field| field.field_type == "link_to_record")
+            .filter(|field| field.field_type == "linkToRecord")
             .filter_map(|field| Some((field, field_target(&current.table, field)?)))
             .collect();
         let state_of = |name: &str| state.iter().find(|s| s.table.name == name);
@@ -1207,8 +1207,7 @@ impl Twin {
                 let linked = state.iter().any(|other| {
                     other.table.name != table
                         && other.table.fields.iter().any(|field| {
-                            field.field_type == "link_to_record"
-                                && field.options.get("target_table_id").and_then(Value::as_i64) == Some(current.table.id)
+                            field.field_type == "linkToRecord" && field.options.get("targetTableId").and_then(Value::as_i64) == Some(current.table.id)
                         })
                 });
                 if linked || state.len() < 2 {
@@ -1221,13 +1220,11 @@ impl Twin {
                 let title = pick(rng, &FIELD_TITLES)?.to_string();
                 let (field_type, options, formula) = match rng.below(10) {
                     0 | 1 => (pick(rng, &STORED)?.to_string(), Opts::None, String::new()),
-                    2 => ("single_select".to_owned(), Opts::Select, String::new()),
+                    2 => ("singleSelect".to_owned(), Opts::Select, String::new()),
                     3 => ("formula".to_owned(), Opts::None, formula(rng)),
-                    4..=6 => (
-                        "link_to_record".to_owned(),
-                        Opts::Link { target_table: pick(rng, &names)?.to_string(), single: coin(rng, 30) },
-                        String::new(),
-                    ),
+                    4..=6 => {
+                        ("linkToRecord".to_owned(), Opts::Link { target_table: pick(rng, &names)?.to_string(), single: coin(rng, 30) }, String::new())
+                    }
                     7 | 8 => ("lookup".to_owned(), lookup_opts(rng)?, String::new()),
                     _ => ("rollup".to_owned(), rollup_opts(rng)?, String::new()),
                 };
@@ -1262,7 +1259,7 @@ impl Twin {
                 op
             }
             5 => {
-                let mut used: HashSet<i64> = fields.iter().filter_map(|field| field.options.get("link_field_id").and_then(Value::as_i64)).collect();
+                let mut used: HashSet<i64> = fields.iter().filter_map(|field| field.options.get("linkFieldId").and_then(Value::as_i64)).collect();
                 // A rollup whose target is gone aggregates whole records, which over a self-link
                 // feeds on itself without end.
                 used.extend(
@@ -1270,7 +1267,7 @@ impl Twin {
                         .iter()
                         .flat_map(|s| &s.table.fields)
                         .filter(|field| field.field_type == "rollup")
-                        .filter_map(|field| field.options.get("target_field_id").and_then(Value::as_i64)),
+                        .filter_map(|field| field.options.get("targetFieldId").and_then(Value::as_i64)),
                 );
                 let candidates: Vec<&Field> = fields.iter().filter(|field| !field.is_primary && !used.contains(&field.id)).collect();
                 Op::DeleteField { table, field: pick(rng, &candidates)?.name.clone() }
@@ -1337,7 +1334,7 @@ impl Twin {
                         targets.push(*new);
                     }
                 }
-                let single = link.options.get("allow_multiple") == Some(&Value::Bool(false));
+                let single = link.options.get("allowMultiple") == Some(&Value::Bool(false));
                 if single {
                     targets.truncate(1);
                 }
@@ -1421,7 +1418,7 @@ fn linked() -> Linked {
         model::create_field(
             tx,
             &tasks.table,
-            &FieldSpec { options: json!({ "target_table": people.table.as_str() }), ..field("Owner", "link_to_record") },
+            &FieldSpec { options: json!({ "targetTable": people.table.as_str() }), ..field("Owner", "linkToRecord") },
         )
     });
     let name = nth(&people.fields, 0);
@@ -1429,7 +1426,7 @@ fn linked() -> Linked {
         model::create_field(
             tx,
             &tasks.table,
-            &FieldSpec { options: json!({ "link_field": owner.as_str(), "target_field": name.as_str() }), ..field("Owner name", "lookup") },
+            &FieldSpec { options: json!({ "linkField": owner.as_str(), "targetField": name.as_str() }), ..field("Owner name", "lookup") },
         )
     });
     let rows = [object(json!({ name.as_str(): "Alice" })), object(json!({ name.as_str(): "Bob" }))];
@@ -1458,7 +1455,7 @@ fn a_lookup_refreshes_when_its_target_record_changes() {
     let mut t = linked();
     let values = record_values(&t.file, "tasks", &t.task);
     assert_eq!(values.get("owner_name"), Some(&json!(["Alice"])));
-    assert_eq!(values.get("owner"), Some(&json!([{ "row_key": t.alice.as_str(), "display": "Alice" }])));
+    assert_eq!(values.get("owner"), Some(&json!([{ "rowKey": t.alice.as_str(), "display": "Alice" }])));
 
     let name = nth(&t.people.fields, 0);
     let alice = t.alice.clone();
@@ -1467,7 +1464,7 @@ fn a_lookup_refreshes_when_its_target_record_changes() {
     let change = project_into(&t.file, &mut t.replica, "user:test", 11);
     let values = record_values(&t.file, "tasks", &t.task);
     assert_eq!(values.get("owner_name"), Some(&json!(["Alicia"])));
-    assert_eq!(values.get("owner"), Some(&json!([{ "row_key": t.alice.as_str(), "display": "Alicia" }])));
+    assert_eq!(values.get("owner"), Some(&json!([{ "rowKey": t.alice.as_str(), "display": "Alicia" }])));
     let tasks = table_id(&t.file, "tasks");
     let people_id = table_id(&t.file, "people");
     assert!(change.records_upserted.contains(&(tasks, t.task.to_string())));
@@ -1494,7 +1491,7 @@ fn chips_refresh_when_the_target_tables_primary_field_changes() {
     write(&mut t.replica, |tx| model::update_table(tx, &people, &TablePatch::default(), Some(&nick)));
     project_into(&t.file, &mut t.replica, "user:test", 12);
     let values = record_values(&t.file, "tasks", &t.task);
-    assert_eq!(values.get("owner"), Some(&json!([{ "row_key": t.alice.as_str(), "display": "Al" }])));
+    assert_eq!(values.get("owner"), Some(&json!([{ "rowKey": t.alice.as_str(), "display": "Al" }])));
     let fields = ok(t.file.list_fields(table_id(&t.file, "people")));
     let flags: Vec<(&str, bool)> = fields.iter().map(|field| (field.name.as_str(), field.is_primary)).collect();
     assert_eq!(flags, vec![("name", false), ("nick", true)]);
@@ -1533,7 +1530,7 @@ fn a_lookup_whose_target_field_is_deleted_is_null_even_without_links() {
         model::create_field(
             tx,
             &tasks,
-            &FieldSpec { options: json!({ "link_field": owner.as_str(), "target_field": nick.as_str() }), ..field("Owner nick", "lookup") },
+            &FieldSpec { options: json!({ "linkField": owner.as_str(), "targetField": nick.as_str() }), ..field("Owner nick", "lookup") },
         )
     });
     let title = nth(&t.tasks.fields, 0);
@@ -1660,7 +1657,7 @@ fn dashboards_are_reported_but_not_projected() {
     let base = t.base.clone();
     let tasks = t.tasks.table.clone();
     let dashboard =
-        write(&mut t.replica, |tx| model::upsert_dashboard(tx, &base, None, "Board", json!({ "source_table": tasks.as_str() }), &Map::new()));
+        write(&mut t.replica, |tx| model::upsert_dashboard(tx, &base, None, "Board", json!({ "sourceTable": tasks.as_str() }), &Map::new()));
     let change = project_into(&t.file, &mut t.replica, "", 11);
     assert!(change.dashboards);
     assert!(change.tables.is_empty());
@@ -1801,11 +1798,11 @@ fn force_options(replica: &mut Replica, field: &ObjectId, options: Value) {
 }
 
 fn link_field(replica: &mut Replica, table: &ObjectId, title: &str, target: &ObjectId, single: bool) -> ObjectId {
-    let mut options = json!({ "target_table": target.as_str() });
+    let mut options = json!({ "targetTable": target.as_str() });
     if single {
-        options["allow_multiple"] = json!(false);
+        options["allowMultiple"] = json!(false);
     }
-    write(replica, |tx| model::create_field(tx, table, &FieldSpec { options, ..field(title, "link_to_record") }))
+    write(replica, |tx| model::create_field(tx, table, &FieldSpec { options, ..field(title, "linkToRecord") }))
 }
 
 fn derived_field(replica: &mut Replica, table: &ObjectId, title: &str, field_type: &str, options: Value) -> ObjectId {
@@ -1879,11 +1876,11 @@ fn a_self_lookup_stays_bounded() {
     let mut r = ring();
     let name = nth(&r.table.fields, 0);
     let table = r.table.table.clone();
-    let lookup = derived_field(&mut r.replica, &table, "Echo", "lookup", json!({ "link_field": r.peers.as_str(), "target_field": name.as_str() }));
+    let lookup = derived_field(&mut r.replica, &table, "Echo", "lookup", json!({ "linkField": r.peers.as_str(), "targetField": name.as_str() }));
     project_into(&r.file, &mut r.replica, "", 3);
     assert_eq!(record_values(&r.file, "nodes", &nth(&r.records, 0)).get("echo"), Some(&json!(["b", "c", "d"])));
     // The lookup now reads itself: a cycle, so it reads its own field as empty.
-    force_options(&mut r.replica, &lookup, json!({ "link_field": r.peers.as_str(), "target_field": lookup.as_str() }));
+    force_options(&mut r.replica, &lookup, json!({ "linkField": r.peers.as_str(), "targetField": lookup.as_str() }));
     formula_field(&mut r.replica, &table, "Shown", "concat({name}, {echo})");
     project_bounded(r.dir.path(), &r.file, &mut r.replica, 4, "self lookup");
     let values = record_values(&r.file, "nodes", &nth(&r.records, 0));
@@ -1905,9 +1902,9 @@ fn whole_record_rollups_of_their_own_table_stay_bounded() {
         &table,
         "Everything",
         "rollup",
-        json!({ "link_field": r.peers.as_str(), "aggregation": "concat", "target_field": nth(&r.table.fields, 0).as_str() }),
+        json!({ "linkField": r.peers.as_str(), "aggregation": "concat", "targetField": nth(&r.table.fields, 0).as_str() }),
     );
-    force_options(&mut r.replica, &rollup, json!({ "link_field": r.peers.as_str(), "aggregation": "concat" }));
+    force_options(&mut r.replica, &rollup, json!({ "linkField": r.peers.as_str(), "aggregation": "concat" }));
     project_bounded(r.dir.path(), &r.file, &mut r.replica, 3, "whole-record rollup");
     let values = record_values(&r.file, "nodes", &nth(&r.records, 0));
     let text = values.get("everything").and_then(Value::as_str).unwrap_or_default().to_owned();
@@ -1956,17 +1953,12 @@ fn pair() -> Pair {
 fn mutual_lookups_across_tables_stay_bounded() {
     let mut p = pair();
     let (a, b) = (p.a.table.clone(), p.b.table.clone());
-    let l1 = derived_field(
-        &mut p.replica,
-        &a,
-        "From B",
-        "lookup",
-        json!({ "link_field": p.a_to_b.as_str(), "target_field": nth(&p.b.fields, 0).as_str() }),
-    );
-    let l2 = derived_field(&mut p.replica, &b, "From A", "lookup", json!({ "link_field": p.b_to_a.as_str(), "target_field": l1.as_str() }));
+    let l1 =
+        derived_field(&mut p.replica, &a, "From B", "lookup", json!({ "linkField": p.a_to_b.as_str(), "targetField": nth(&p.b.fields, 0).as_str() }));
+    let l2 = derived_field(&mut p.replica, &b, "From A", "lookup", json!({ "linkField": p.b_to_a.as_str(), "targetField": l1.as_str() }));
     project_into(&p.file, &mut p.replica, "", 3);
     assert_eq!(record_values(&p.file, "b", &nth(&p.b_records, 0)).get("from_a"), Some(&json!([["b1", "b2"], ["b1", "b2"]])));
-    force_options(&mut p.replica, &l1, json!({ "link_field": p.a_to_b.as_str(), "target_field": l2.as_str() }));
+    force_options(&mut p.replica, &l1, json!({ "linkField": p.a_to_b.as_str(), "targetField": l2.as_str() }));
     project_bounded(p.dir.path(), &p.file, &mut p.replica, 4, "mutual lookups");
     let values = record_values(&p.file, "a", &nth(&p.a_records, 0));
     assert_eq!(values.get("from_b"), Some(&json!([])));
@@ -1985,19 +1977,19 @@ fn mutual_rollups_stay_bounded() {
         &a,
         "B sum",
         "rollup",
-        json!({ "link_field": p.a_to_b.as_str(), "target_field": nth(&p.b.fields, 1).as_str(), "aggregation": "sum" }),
+        json!({ "linkField": p.a_to_b.as_str(), "targetField": nth(&p.b.fields, 1).as_str(), "aggregation": "sum" }),
     );
     let r2 = derived_field(
         &mut p.replica,
         &b,
         "A sum",
         "rollup",
-        json!({ "link_field": p.b_to_a.as_str(), "target_field": r1.as_str(), "aggregation": "sum" }),
+        json!({ "linkField": p.b_to_a.as_str(), "targetField": r1.as_str(), "aggregation": "sum" }),
     );
     project_into(&p.file, &mut p.replica, "", 3);
     // b's A sum: two a records each with B sum 1 + 2.
     assert_eq!(record_values(&p.file, "b", &nth(&p.b_records, 0)).get("a_sum"), Some(&json!(6)));
-    force_options(&mut p.replica, &r1, json!({ "link_field": p.a_to_b.as_str(), "target_field": r2.as_str(), "aggregation": "sum" }));
+    force_options(&mut p.replica, &r1, json!({ "linkField": p.a_to_b.as_str(), "targetField": r2.as_str(), "aggregation": "sum" }));
     project_bounded(p.dir.path(), &p.file, &mut p.replica, 4, "mutual rollups");
     let values = record_values(&p.file, "a", &nth(&p.a_records, 0));
     assert_eq!(values.get("b_sum"), Some(&json!(0)));
@@ -2018,7 +2010,7 @@ fn running_total(n: i64, reverse: bool) {
     let prev_cum = derived_field(&mut replica, &table, "Prev cum", "rollup", json!({ "aggregation": "sum" }));
     let cum = formula_field(&mut replica, &table, "Cum", "{num} + {prev_cum}");
     // Circular per field (refused by the model), not per record.
-    force_options(&mut replica, &prev_cum, json!({ "link_field": prev.as_str(), "target_field": cum.as_str(), "aggregation": "sum" }));
+    force_options(&mut replica, &prev_cum, json!({ "linkField": prev.as_str(), "targetField": cum.as_str(), "aggregation": "sum" }));
     let summary = write(&mut replica, |tx| model::create_table(tx, &base, &table_spec("Summary", vec![primary("Name")]), None));
     let all = link_field(&mut replica, &summary.table, "All", &table, false);
     derived_field(
@@ -2026,7 +2018,7 @@ fn running_total(n: i64, reverse: bool) {
         &summary.table,
         "Total",
         "rollup",
-        json!({ "link_field": all.as_str(), "target_field": cum.as_str(), "aggregation": "sum" }),
+        json!({ "linkField": all.as_str(), "targetField": cum.as_str(), "aggregation": "sum" }),
     );
     let mut rows: Vec<Map<String, Value>> = (1..=n).map(|index| object(json!({ name.as_str(): format!("c{index}"), num.as_str(): index }))).collect();
     if reverse {
@@ -2086,7 +2078,7 @@ fn editing_a_field_nobody_reads_recomputes_only_its_record() {
     let link = link_field(&mut replica, &refs.table, "Target", &target.table, false);
     let title = nth(&target.fields, 0);
     let note = nth(&target.fields, 1);
-    derived_field(&mut replica, &refs.table, "Target title", "lookup", json!({ "link_field": link.as_str(), "target_field": title.as_str() }));
+    derived_field(&mut replica, &refs.table, "Target title", "lookup", json!({ "linkField": link.as_str(), "targetField": title.as_str() }));
     let x = nth(&named_records(&mut replica, &target.table, &title, &["x"]), 0);
     let rows: Vec<Map<String, Value>> = (0..10_000).map(|index| object(json!({ nth(&refs.fields, 0).as_str(): format!("r{index}") }))).collect();
     let sources = write(&mut replica, |tx| model::create_records(tx, &refs.table, None, &rows, 1, ""));
@@ -2268,16 +2260,16 @@ fn run_cycles(seed: u64, steps: usize) {
                 };
                 let options = match kind {
                     0 => {
-                        json!({ "link_field": link.as_str(), "target_field": pick_field(&mut rng, &targets).map(|f| f.to_string()) })
+                        json!({ "linkField": link.as_str(), "targetField": pick_field(&mut rng, &targets).map(|f| f.to_string()) })
                     }
                     1 => {
                         let aggregation = ["sum", "count", "concat", "max"][rng.below(4)];
                         match pick_field(&mut rng, &targets).filter(|_| rng.below(4) != 0) {
                             Some(target) => {
-                                json!({ "link_field": link.as_str(), "target_field": target.as_str(), "aggregation": aggregation })
+                                json!({ "linkField": link.as_str(), "targetField": target.as_str(), "aggregation": aggregation })
                             }
                             None => {
-                                json!({ "link_field": link.as_str(), "aggregation": aggregation })
+                                json!({ "linkField": link.as_str(), "aggregation": aggregation })
                             }
                         }
                     }
@@ -2325,7 +2317,7 @@ fn run_cycles(seed: u64, steps: usize) {
                     force_options(
                         &mut p.replica,
                         &field.id,
-                        json!({ "link_field": link.as_str(), "target_field": target.map(|f| f.to_string()), "aggregation": "concat" }),
+                        json!({ "linkField": link.as_str(), "targetField": target.map(|f| f.to_string()), "aggregation": "concat" }),
                     );
                 }
             }
@@ -2400,13 +2392,13 @@ fn projection_timings() {
     let refs = write(&mut replica, |tx| model::create_table(tx, &base, &table_spec("Refs", vec![primary("Name")]), None));
     let target = ids.table.clone();
     let link = write(&mut replica, |tx| {
-        model::create_field(tx, &refs.table, &FieldSpec { options: json!({ "target_table": target.as_str() }), ..field("Big", "link_to_record") })
+        model::create_field(tx, &refs.table, &FieldSpec { options: json!({ "targetTable": target.as_str() }), ..field("Big", "linkToRecord") })
     });
     write(&mut replica, |tx| {
         model::create_field(
             tx,
             &refs.table,
-            &FieldSpec { options: json!({ "link_field": link.as_str(), "target_field": title.as_str() }), ..field("Big title", "lookup") },
+            &FieldSpec { options: json!({ "linkField": link.as_str(), "targetField": title.as_str() }), ..field("Big title", "lookup") },
         )
     });
     let name = nth(&refs.fields, 0);

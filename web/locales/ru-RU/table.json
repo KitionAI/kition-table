@@ -463,11 +463,11 @@
       "high": "Высокое"
     },
     "useCases": {
-      "inline_illustration": "Встроенная иллюстрация",
-      "cover_illustration": "Иллюстрация обложки",
-      "icon_brand": "Иконка / бренд",
-      "product_showcase": "Витрина продукта",
-      "infographic_diagram": "Инфографика / диаграмма",
+      "inlineIllustration": "Встроенная иллюстрация",
+      "coverIllustration": "Иллюстрация обложки",
+      "iconBrand": "Иконка / бренд",
+      "productShowcase": "Витрина продукта",
+      "infographicDiagram": "Инфографика / диаграмма",
       "other": "Другое"
     }
   },
@@ -591,12 +591,12 @@
     "completedSummary": "Импортировано {{rows}} записей и {{fields}} полей",
     "types": {
       "text": "Текст",
-      "long_text": "Длинный текст",
+      "longText": "Длинный текст",
       "number": "Число",
       "date": "Дата",
       "datetime": "Дата и время",
-      "single_select": "Один вариант",
-      "multi_select": "Несколько вариантов",
+      "singleSelect": "Один вариант",
+      "multiSelect": "Несколько вариантов",
       "checkbox": "Флажок",
       "url": "URL"
     }

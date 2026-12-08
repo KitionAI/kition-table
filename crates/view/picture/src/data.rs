@@ -4,7 +4,7 @@
 //!
 //! The view's filter, sorts and groups are the kit's one arrangement (`kition-table-arrange`), the
 //! same the editor and the agent's `read` show; its layout comes from the editor's config keys
-//! (`hidden_field_names`, `row_height`, `frozen_column_count`) and the engine's
+//! (`hiddenFieldNames`, `rowHeight`, `frozenColumnCount`) and the engine's
 //! (`tableView.setField`).
 
 use std::cmp::Ordering;
@@ -119,7 +119,7 @@ pub fn read(file: &TableFile, shown: &Shown) -> Result<Document, String> {
     if let Some(id) = &shown.dashboard {
         let dashboard = dashboards.iter().find(|dashboard| &dashboard.id == id).cloned().ok_or_else(|| format!("not found: dashboard {id}"))?;
         let tabs = tabs(&tables, &dashboards, None, Some(id));
-        let source = dashboard.config.get("source_table_id").and_then(Value::as_i64);
+        let source = dashboard.config.get("sourceTableId").and_then(Value::as_i64);
         let (fields, records) = match source.and_then(|id| tables.iter().find(|table| table.id == id)) {
             Some(table) => (table.fields.clone(), file.list_records(table.id).map_err(failed)?),
             None => (Vec::new(), Vec::new()),
@@ -168,7 +168,7 @@ fn arrange(file: &TableFile, table: &Table, view: Option<View>, rows: Option<(us
         Some(view) => file.list_view_fields(view.id).map_err(failed)?,
         None => Vec::new(),
     };
-    let hidden = strings(config.get("hidden_field_names"));
+    let hidden = strings(config.get("hiddenFieldNames"));
     let columns: Vec<Column> = fields
         .iter()
         .filter(|field| !hidden.contains(&field.name))
@@ -201,13 +201,13 @@ fn arrange(file: &TableFile, table: &Table, view: Option<View>, rows: Option<(us
         .map(|id| file.get_record(table.id, *id).map_err(failed))
         .collect::<Result<Vec<Record>, String>>()?;
 
-    let row_height = f64::from(kition_table_grid::row_height(config.get("row_height").and_then(Value::as_str)));
+    let row_height = f64::from(kition_table_grid::row_height(config.get("rowHeight").and_then(Value::as_str)));
     // The editor freezes the first column unless the view says otherwise.
-    let frozen = config.get("frozen_column_count").and_then(Value::as_u64).map_or(1, |count| count as usize);
+    let frozen = config.get("frozenColumnCount").and_then(Value::as_u64).map_or(1, |count| count as usize);
     let primary = fields.iter().find(|field| field.is_primary).or_else(|| fields.first());
-    let board_field = groups.first().copied().or_else(|| fields.iter().find(|field| field.field_type == "single_select")).or(primary).cloned();
+    let board_field = groups.first().copied().or_else(|| fields.iter().find(|field| field.field_type == "singleSelect")).or(primary).cloned();
     let cover_field = config
-        .get("cover_field_name")
+        .get("coverFieldName")
         .and_then(Value::as_str)
         .and_then(|name| fields.iter().find(|field| field.name == name))
         .or_else(|| fields.iter().find(|field| field.field_type == "attachment"))
@@ -251,12 +251,12 @@ pub fn answer(widget: &Value, fields: &[Field], records: &[Record]) -> Answer {
         .iter()
         .filter(|record| {
             query.get("filters").and_then(Value::as_array).into_iter().flatten().all(|filter| {
-                let name = filter.get("field_name").and_then(Value::as_str).unwrap_or_default();
+                let name = filter.get("fieldName").and_then(Value::as_str).unwrap_or_default();
                 let value = record.values.get(name).unwrap_or(&Value::Null);
                 let wanted = filter.get("value").unwrap_or(&Value::Null);
                 match filter.get("operator").and_then(Value::as_str).unwrap_or_default() {
                     "equals" => value == wanted,
-                    "not_equals" => value != wanted,
+                    "notEquals" => value != wanted,
                     "truthy" => crate::format::truthy(value),
                     "falsy" => !crate::format::truthy(value),
                     _ => true,
@@ -271,12 +271,12 @@ pub fn answer(widget: &Value, fields: &[Field], records: &[Record]) -> Answer {
         let limit = query.get("limit").and_then(Value::as_u64).filter(|limit| *limit > 0).unwrap_or(10) as usize;
         return Answer::Rows { columns, rows: filtered.iter().take(limit).map(|record| record.values.clone()).collect() };
     }
-    let counted = query.get("aggregation").and_then(Value::as_str) == Some("count_true");
-    let field_name = query.get("field_name").and_then(Value::as_str).unwrap_or_default();
+    let counted = query.get("aggregation").and_then(Value::as_str) == Some("countTrue");
+    let field_name = query.get("fieldName").and_then(Value::as_str).unwrap_or_default();
     let weight = |record: &Record| {
         if counted { f64::from(u8::from(crate::format::truthy(record.values.get(field_name).unwrap_or(&Value::Null)))) } else { 1.0 }
     };
-    let Some(group) = query.get("group_by_field_name").and_then(Value::as_str).filter(|name| !name.is_empty()) else {
+    let Some(group) = query.get("groupByFieldName").and_then(Value::as_str).filter(|name| !name.is_empty()) else {
         return Answer::Metric(filtered.iter().map(|record| weight(record)).sum());
     };
     let mut counts: Vec<(String, f64)> = Vec::new();
@@ -296,7 +296,7 @@ pub fn answer(widget: &Value, fields: &[Field], records: &[Record]) -> Answer {
             None => counts.push((label, weight(record))),
         }
     }
-    let order = strings(widget.get("config").and_then(|config| config.get("category_order")));
+    let order = strings(widget.get("config").and_then(|config| config.get("categoryOrder")));
     let line = kind == "line";
     counts.sort_by(|(a, va), (b, vb)| {
         let (ia, ib) = (order.iter().position(|label| label == a), order.iter().position(|label| label == b));

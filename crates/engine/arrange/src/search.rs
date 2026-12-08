@@ -171,7 +171,7 @@ impl<'de> Visitor<'de> for Text {
     }
     /// An object's label: its first non-empty text of these keys, in this order.
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
-        const LABELS: [&str; 6] = ["name", "title", "display", "url", "href", "row_key"];
+        const LABELS: [&str; 6] = ["name", "title", "display", "url", "href", "rowKey"];
         let mut best: Option<(usize, Cow<'de, str>)> = None;
         while let Some(key) = map.next_key::<Cow<'de, str>>()? {
             match LABELS.iter().position(|label| *label == key.as_ref()) {
@@ -288,9 +288,9 @@ mod tests {
         // A person or a link: its label, by the first key in order that has one.
         assert!(both("ada", &json!({ "a": [{ "id": "u1", "name": "Ada" }] })));
         assert!(!both("u1", &json!({ "a": [{ "id": "u1", "name": "Ada" }] })));
-        assert!(both("alpha", &json!({ "a": { "row_key": "r_1", "display": "Alpha" } })));
-        assert!(!both("r_1", &json!({ "a": { "row_key": "r_1", "display": "Alpha" } })));
-        assert!(both("r_9", &json!({ "a": { "row_key": "r_9", "display": "" } })));
+        assert!(both("alpha", &json!({ "a": { "rowKey": "r_1", "display": "Alpha" } })));
+        assert!(!both("r_1", &json!({ "a": { "rowKey": "r_1", "display": "Alpha" } })));
+        assert!(both("r_9", &json!({ "a": { "rowKey": "r_9", "display": "" } })));
         assert!(both("deck", &json!({ "a": { "url": "https://x", "title": 3, "name": "Deck.png" } })));
         assert!(!both("3", &json!({ "a": { "title": 3, "nested": { "name": "3" } } })));
         // Flags, nothing, escapes, and text that lower-cases otherwise.

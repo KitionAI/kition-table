@@ -18,25 +18,25 @@ describe('aiCellStore', () => {
   it('transitions to pending when start is called', () => {
     const key = buildCellKey(1, 2, 3)
     const controller = new AbortController()
-    aiCellStore.start(key, 'image_generation', controller)
+    aiCellStore.start(key, 'imageGeneration', controller)
     const status = aiCellStore.get(key)
     expect(status.status).toBe('pending')
     if (status.status === 'pending') {
-      expect(status.action).toBe('image_generation')
+      expect(status.action).toBe('imageGeneration')
       expect(status.controller).toBe(controller)
     }
   })
 
   it('transitions back to idle when complete is called', () => {
     const key = buildCellKey(1, 2, 3)
-    aiCellStore.start(key, 'image_generation', new AbortController())
+    aiCellStore.start(key, 'imageGeneration', new AbortController())
     aiCellStore.complete(key)
     expect(aiCellStore.get(key).status).toBe('idle')
   })
 
   it('transitions to error when fail is called', () => {
     const key = buildCellKey(1, 2, 3)
-    aiCellStore.start(key, 'image_generation', new AbortController())
+    aiCellStore.start(key, 'imageGeneration', new AbortController())
     aiCellStore.fail(key, 'boom')
     const status = aiCellStore.get(key)
     expect(status.status).toBe('error')
@@ -46,7 +46,7 @@ describe('aiCellStore', () => {
   it('cancel aborts the controller and returns to idle', () => {
     const key = buildCellKey(1, 2, 3)
     const controller = new AbortController()
-    aiCellStore.start(key, 'image_generation', controller)
+    aiCellStore.start(key, 'imageGeneration', controller)
     aiCellStore.cancel(key)
     expect(controller.signal.aborted).toBe(true)
     expect(aiCellStore.get(key).status).toBe('idle')

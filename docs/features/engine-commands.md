@@ -50,7 +50,7 @@ Params: the preview request of `data-import.schema.json` (`source?`, `sheet?`) w
 the params instead of a multipart upload or a workspace read:
 
 ```json
-{ "fileName": "people.csv", "content": "<base64 of the bytes>", "sheet": "", "source": { "kind": "workspace", "workspace_path": "data/people.csv" } }
+{ "fileName": "people.csv", "content": "<base64 of the bytes>", "sheet": "", "source": { "kind": "workspace", "workspacePath": "data/people.csv" } }
 ```
 
 `source` is optional: with `kind: "workspace"` the preview names that workspace path (the host
@@ -61,16 +61,16 @@ Answer: `DataImportPreviewResponse`:
 
 ```json
 {
-  "import_token": "sha256:<hex of the bytes' SHA-256>",
-  "source": { "kind": "upload", "upload_name": "people.csv" },
+  "importToken": "sha256:<hex of the bytes' SHA-256>",
+  "source": { "kind": "upload", "uploadName": "people.csv" },
   "filename": "people.csv", "format": "csv", "encoding": "utf-8", "delimiter": ",",
-  "row_count": 2, "field_count": 2,
-  "fields": [{ "index": 0, "title": "Name", "type": "text", "nullable": false, "sample_values": ["Ada", "Grace"] }],
-  "sample_rows": [["Ada", 10]], "warnings": [], "sheets": []
+  "rowCount": 2, "fieldCount": 2,
+  "fields": [{ "index": 0, "title": "Name", "type": "text", "nullable": false, "sampleValues": ["Ada", "Grace"] }],
+  "sampleRows": [["Ada", 10]], "warnings": [], "sheets": []
 }
 ```
 
-`selected_sheet` and `sheets` describe a workbook. `expires_at` is left out: the kit keeps no
+`selectedSheet` and `sheets` describe a workbook. `expiresAt` is left out: the kit keeps no
 previews.
 
 ## `file.runImport`
@@ -79,28 +79,28 @@ Params: `DataImportExecuteRequest` with the file again:
 
 ```json
 {
-  "fileName": "people.csv", "content": "<base64>", "sheet": "<the preview's selected_sheet>",
-  "target": { "kind": "existing_table", "table_id": 3 },
-  "write_mode": "append", "schema_mode": "auto",
-  "unique_by": ["Name"], "field_overrides": [{ "index": 1, "title": "Points", "type": "number" }],
-  "import_token": "sha256:…"
+  "fileName": "people.csv", "content": "<base64>", "sheet": "<the preview's selectedSheet>",
+  "target": { "kind": "existingTable", "tableId": 3 },
+  "writeMode": "append", "schemaMode": "auto",
+  "uniqueBy": ["Name"], "fieldOverrides": [{ "index": 1, "title": "Points", "type": "number" }],
+  "importToken": "sha256:…"
 }
 ```
 
-- `target.kind`: `existing_table` (`table_id`), `new_table` (`table_title`), or `new_document`
-  (`table_title`; a new table in the open document, its `path` unused: the kit holds one
-  document). `document_id` is not checked.
-- `write_mode`: `append`, `replace` (the table's records are deleted first), or `upsert`
-  (`unique_by` field titles or names; rows without a key are skipped).
-- `schema_mode`: `auto` (a starter table's default fields are replaced), `preserve` (missing
+- `target.kind`: `existingTable` (`tableId`), `newTable` (`tableTitle`), or `newDocument`
+  (`tableTitle`; a new table in the open document, its `path` unused: the kit holds one
+  document). `documentId` is not checked.
+- `writeMode`: `append`, `replace` (the table's records are deleted first), or `upsert`
+  (`uniqueBy` field titles or names; rows without a key are skipped).
+- `schemaMode`: `auto` (a starter table's default fields are replaced), `preserve` (missing
   columns become new fields), or `replace`.
-- `import_token` is optional; when given it must be the bytes' token. `idempotency_key` is
+- `importToken` is optional; when given it must be the bytes' token. `idempotencyKey` is
   accepted and unused.
 
 Answer: `DataImportResult`, synchronously (no job):
 
 ```json
-{ "document_id": 1, "table_id": 3, "path": "Tasks.ktable", "rows_total": 2, "rows_created": 2, "rows_updated": 0, "rows_skipped": 0, "fields_created": 0, "fields_updated": 0, "warnings": [] }
+{ "documentId": 1, "tableId": 3, "path": "Tasks.ktable", "rowsTotal": 2, "rowsCreated": 2, "rowsUpdated": 0, "rowsSkipped": 0, "fieldsCreated": 0, "fieldsUpdated": 0, "warnings": [] }
 ```
 
 One `file.runImport` is one engine request. New records are written 500 per write. An import that
@@ -112,12 +112,12 @@ Params: the `.../ai/run` routes' body with their path ids:
 
 ```json
 { "tableId": 1, "fieldId": 4, "recordId": 7 }
-{ "tableId": 1, "fieldId": 4, "record_ids": [7, 8], "limit": 100, "action": "customize", "config": { "type": "customize", "prompt": "…" } }
+{ "tableId": 1, "fieldId": 4, "recordIds": [7, 8], "limit": 100, "action": "customize", "config": { "type": "customize", "prompt": "…" } }
 ```
 
-`recordId` runs one cell; otherwise `record_ids` (or `recordIds`) are the batch: distinct positive
+`recordId` runs one cell; otherwise `recordIds` (or `recordIds`) are the batch: distinct positive
 ids, at most `limit` and 100. `action` and `config` carry a per-record prompt; they must match the
-field's configured action. `scope`, `force`, and `runtime_model` are accepted and unused, as the
+field's configured action. `scope`, `force`, and `runtimeModel` are accepted and unused, as the
 runtime left them.
 
 Answer:
@@ -126,7 +126,7 @@ Answer:
 {
   "fieldId": 4,
   "output": "text",
-  "model": "<the field's ai_config.runtime_model, when set>",
+  "model": "<the field's aiConfig.runtimeModel, when set>",
   "requests": [{
     "recordId": 7,
     "messages": [{ "role": "user", "parts": [
@@ -134,13 +134,13 @@ Answer:
       { "type": "image", "hash": "<sha256 of a blob held in the file>", "mime": "image/png" },
       { "type": "image", "url": "https://…", "mime": "image/jpeg" }
     ] }],
-    "options": { "count": 3, "size": "1024x1024", "width": 1024, "height": 1024, "quality": "low", "useCase": "inline_illustration" }
+    "options": { "count": 3, "size": "1024x1024", "width": 1024, "height": 1024, "quality": "low", "useCase": "inlineIllustration" }
   }],
   "skipped": [{ "recordId": 8, "reason": "Source field is empty" }]
 }
 ```
 
-`output` is `image` for `image_generation` and `image_customization` fields; `options` comes
+`output` is `image` for `imageGeneration` and `imageCustomization` fields; `options` comes
 with image requests only. The source cell's images (at most four) are blobs held in the file
 (read them with `attachment.get`) or `data:`/`http(s):` URLs. A batch skips the records that
 cannot run; one cell that cannot run is an error.
@@ -163,10 +163,10 @@ Answer, with `recordId` (one cell): `RunDataAIFieldCellResponse`, `{ record, fie
 failed result is an error. Without it: `RunDataAIFieldBatchResponse`:
 
 ```json
-{ "items": [{ "record": { … }, "state": { … } }], "field": { … }, "accepted": 2, "completed": 1, "failed": 1, "errors": [{ "record_id": 9, "message": "…" }], "limit": 100 }
+{ "items": [{ "record": { … }, "state": { … } }], "field": { … }, "accepted": 2, "completed": 1, "failed": 1, "errors": [{ "recordId": 9, "message": "…" }], "limit": 100 }
 ```
 
-`state` is `{ status: "done", source_hash, config_hash, model_id: 0, updated_at, error: "" }`.
+`state` is `{ status: "done", sourceHash, configHash, modelId: 0, updatedAt, error: "" }`.
 
 ## `file.read`
 

@@ -38,7 +38,7 @@ fn a_cell_write_holds_the_named_field_definition_and_only_that_cell() {
 #[test]
 fn a_view_config_patch_holds_only_the_keys_it_replaces() {
     let doc = doc();
-    let under = doc.under("tableView.setConfig", &json!({"tableId":1,"viewId":1,"row_height":"tall"})).unwrap().unwrap();
+    let under = doc.under("tableView.setConfig", &json!({"tableId":1,"viewId":1,"rowHeight":"tall"})).unwrap().unwrap();
     assert!(
         under.premises.contains(&Premise::on(object(&doc, "View")).fields(["~owner", "~rowHeight"]).positions(Vec::<String>::new())),
         "{under:?}"

@@ -64,30 +64,30 @@ fn every_value() -> (TableDocument, Value) {
     let owner = id(&run(
         &mut doc,
         "field.add",
-        json!({ "tableId": tasks, "name": "owner", "title": "Owner", "type": "link_to_record", "options": { "target_table_id": people, "allow_multiple": false } }),
+        json!({ "tableId": tasks, "name": "owner", "title": "Owner", "type": "linkToRecord", "options": { "targetTableId": people, "allowMultiple": false } }),
     ));
     for (field, ty, options) in [
-        ("notes", "long_text", json!({ "showAs": "markdown" })),
+        ("notes", "longText", json!({ "showAs": "markdown" })),
         ("points", "number", json!({})),
-        ("due", "date", json!({ "date_format": "year_month_day_dash" })),
-        ("start", "datetime", json!({ "date_format": "year_month_day_time_zone_slash" })),
-        ("stage", "single_select", json!({ "choices": ["Open", "Done"] })),
-        ("tags", "multi_select", json!({ "choices": ["red", "blue"] })),
+        ("due", "date", json!({ "dateFormat": "yearMonthDayDash" })),
+        ("start", "datetime", json!({ "dateFormat": "yearMonthDayTimeZoneSlash" })),
+        ("stage", "singleSelect", json!({ "choices": ["Open", "Done"] })),
+        ("tags", "multiSelect", json!({ "choices": ["red", "blue"] })),
         ("done", "checkbox", json!({})),
         ("site", "url", json!({})),
         ("files", "attachment", json!({})),
-        ("brief", "document_link", json!({})),
-        ("summary", "ai", json!({ "ai_config": { "type": "summarize", "source_field_id": title, "max_words": 40 } })),
+        ("brief", "documentLink", json!({})),
+        ("summary", "ai", json!({ "aiConfig": { "type": "summarize", "sourceFieldId": title, "maxWords": 40 } })),
         ("stars", "rating", json!({ "max": 5, "icon": "heart" })),
         ("assignee", "user", json!({})),
-        ("owner_name", "lookup", json!({ "link_field_id": owner, "target_field_id": name, "multi_value_mode": "concat" })),
-        ("owner_age", "rollup", json!({ "link_field_id": owner, "target_field_id": age, "aggregation": "sum" })),
-        ("open", "button", json!({ "label": "Open", "action": { "kind": "open_url", "url": "https://kition.ai" } })),
-        ("made", "created_time", json!({})),
-        ("changed", "last_modified_time", json!({})),
-        ("maker", "created_by", json!({})),
-        ("changer", "last_modified_by", json!({})),
-        ("number", "auto_number", json!({})),
+        ("owner_name", "lookup", json!({ "linkFieldId": owner, "targetFieldId": name, "multiValueMode": "concat" })),
+        ("owner_age", "rollup", json!({ "linkFieldId": owner, "targetFieldId": age, "aggregation": "sum" })),
+        ("open", "button", json!({ "label": "Open", "action": { "kind": "openUrl", "url": "https://kition.ai" } })),
+        ("made", "createdTime", json!({})),
+        ("changed", "lastModifiedTime", json!({})),
+        ("maker", "createdBy", json!({})),
+        ("changer", "lastModifiedBy", json!({})),
+        ("number", "autoNumber", json!({})),
     ] {
         run(&mut doc, "field.add", json!({ "tableId": tasks, "name": field, "title": field, "type": ty, "options": options }));
     }
@@ -105,8 +105,8 @@ fn every_value() -> (TableDocument, Value) {
             "assignee": "ada",
         } }),
     ));
-    let keys = [ada["row_key"].as_str().unwrap()];
-    run(&mut doc, "recordLink.replace", json!({ "tableId": tasks, "recordId": task, "field_id": owner, "target_row_keys": keys }));
+    let keys = [ada["rowKey"].as_str().unwrap()];
+    run(&mut doc, "recordLink.replace", json!({ "tableId": tasks, "recordId": task, "fieldId": owner, "targetRowKeys": keys }));
     let points = field_id(&mut doc, tasks, "points");
     let stage = field_id(&mut doc, tasks, "stage");
     let view = id(&run(&mut doc, "tableView.add", json!({ "tableId": tasks, "title": "Board", "type": "kanban" })));
@@ -115,44 +115,44 @@ fn every_value() -> (TableDocument, Value) {
         params.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
         params
     };
-    run(&mut doc, "tableView.setConfig", at(json!({ "row_height": "extra_tall", "frozen_column_count": 1 })));
+    run(&mut doc, "tableView.setConfig", at(json!({ "rowHeight": "extraTall", "frozenColumnCount": 1 })));
     run(
         &mut doc,
         "tableView.setFilterTree",
         at(json!({ "tree": { "conjunction": "or", "children": [
-            { "condition": { "field_id": points, "operator": "greater_than", "value": 2 } },
-            { "condition": { "field_id": title, "operator": "isNotEmpty", "value": null } },
+            { "condition": { "fieldId": points, "operator": "isGreater", "value": 2 } },
+            { "condition": { "fieldId": title, "operator": "isNotEmpty", "value": null } },
         ] } })),
     );
-    run(&mut doc, "tableView.setSorts", at(json!({ "items": [{ "field_id": points, "direction": "desc" }] })));
-    run(&mut doc, "tableView.setGroups", at(json!({ "items": [{ "field_id": stage, "direction": "asc" }] })));
+    run(&mut doc, "tableView.setSorts", at(json!({ "items": [{ "fieldId": points, "direction": "desc" }] })));
+    run(&mut doc, "tableView.setGroups", at(json!({ "items": [{ "fieldId": stage, "direction": "asc" }] })));
     run(&mut doc, "tableView.setField", at(json!({ "fieldId": points, "visible": false, "width": 120 })));
     run(&mut doc, "tableView.setField", at(json!({ "fieldId": title, "position": 0, "frozen": true })));
     run(
         &mut doc,
         "field.add",
-        json!({ "tableId": tasks, "name": "effort", "title": "Effort", "type": "number", "options": { "column_tone": "blue", "description": "Days of work" } }),
+        json!({ "tableId": tasks, "name": "effort", "title": "Effort", "type": "number", "options": { "columnTone": "blue", "description": "Days of work" } }),
     );
     run(
         &mut doc,
         "dashboard.set",
-        json!({ "dashboardId": "d2", "title": "Lists", "order": 2, "source_table_id": tasks,
-            "layout": [{ "widget_id": "w3", "x": 0, "y": 0, "w": 12, "h": 4 }],
+        json!({ "dashboardId": "d2", "title": "Lists", "order": 2, "sourceTableId": tasks,
+            "layout": [{ "widgetId": "w3", "x": 0, "y": 0, "w": 12, "h": 4 }],
             "widgets": [
                 { "id": "w3", "title": "Open tasks", "type": "table", "description": "What is left",
                     "query": { "aggregation": "count", "columns": ["title", "points"], "limit": 5,
-                        "filters": [{ "field_name": "done", "operator": "falsy" }, { "field_name": "stage", "operator": "equals", "value": "Open" }] },
-                    "config": { "value_label": "Open", "color": "purple", "category_order": ["Open"] } },
+                        "filters": [{ "fieldName": "done", "operator": "falsy" }, { "fieldName": "stage", "operator": "equals", "value": "Open" }] },
+                    "config": { "valueLabel": "Open", "color": "purple", "categoryOrder": ["Open"] } },
             ] }),
     );
     run(
         &mut doc,
         "dashboard.set",
-        json!({ "dashboardId": "d1", "title": "Overview", "order": 1, "source_table_id": tasks,
-            "layout": [{ "widget_id": "w1", "x": 0, "y": 0, "w": 4, "h": 2, "min_w": 2, "min_h": 1 }],
+        json!({ "dashboardId": "d1", "title": "Overview", "order": 1, "sourceTableId": tasks,
+            "layout": [{ "widgetId": "w1", "x": 0, "y": 0, "w": 4, "h": 2, "minWidth": 2, "minHeight": 1 }],
             "widgets": [
-                { "id": "w1", "title": "Done", "type": "metric", "query": { "aggregation": "count_true", "field_name": "done" }, "value_label": "Done" },
-                { "id": "w2", "title": "By stage", "type": "bar", "query": { "aggregation": "count", "group_by_field_name": "stage", "category_order": ["Open", "Done"] } },
+                { "id": "w1", "title": "Done", "type": "metric", "query": { "aggregation": "countTrue", "fieldName": "done" }, "valueLabel": "Done" },
+                { "id": "w2", "title": "By stage", "type": "bar", "query": { "aggregation": "count", "groupByFieldName": "stage", "categoryOrder": ["Open", "Done"] } },
             ] }),
     );
     (doc, held)
@@ -264,16 +264,9 @@ fn every_value_reads_back_in_the_words_it_was_written() {
     let tasks = run(&mut doc, "table.list", json!({}));
     let tasks = items(&tasks).iter().find(|table| table["title"] == "Tasks").map(id).unwrap();
     let fields = run(&mut doc, "field.list", json!({ "tableId": tasks })).to_string();
-    for word in [
-        "long_text",
-        "single_select",
-        "link_to_record",
-        "last_modified_by",
-        "\"ai_config\"",
-        "\"type\":\"summarize\"",
-        "year_month_day_dash",
-        "open_url",
-    ] {
+    for word in
+        ["longText", "singleSelect", "linkToRecord", "lastModifiedBy", "\"aiConfig\"", "\"type\":\"summarize\"", "yearMonthDayDash", "openUrl"]
+    {
         assert!(fields.contains(word), "{word} reads back: {fields}");
     }
     let records = run(&mut doc, "record.list", json!({ "tableId": tasks })).to_string();

@@ -46,9 +46,9 @@ export function TableColumnHeaderMenu({
   const { t } = useTranslation('table')
   if (!menu || !field) return null
 
-  const aiEnabled = Boolean(field.ai_config?.enabled)
+  const aiEnabled = Boolean(field.aiConfig?.enabled)
   const isAttachment = field.type === 'attachment'
-  const isPrimary = Boolean(field.is_primary)
+  const isPrimary = Boolean(field.isPrimary)
 
   // A choice closes the menu (MenuItem), then runs; Escape, a press outside, a wheel outside, a
   // resize or the window losing focus close it too. The menu takes Escape on its rows, so it is not

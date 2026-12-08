@@ -11,7 +11,7 @@ fn new_document() -> TableDocument {
 fn first_table(doc: &mut TableDocument) -> (i64, String) {
     let document = doc.call("file.get", &Value::Null).unwrap()["result"].clone();
     let table = &document["tables"][0];
-    let primary = table["primary_field_id"].as_i64().unwrap();
+    let primary = table["primaryFieldId"].as_i64().unwrap();
     let field = table["fields"].as_array().unwrap().iter().find(|field| field["id"].as_i64() == Some(primary)).unwrap();
     (table["id"].as_i64().unwrap(), field["name"].as_str().unwrap().to_owned())
 }
@@ -429,7 +429,7 @@ fn two_copies_sync_a_blob_attachment() {
 fn inspect_lists_the_tables_and_dashboards_a_view_can_name() {
     let mut doc = new_document();
     let (table_id, _) = first_table(&mut doc);
-    doc.execute("dashboard.set", json!({ "dashboardId": "overview", "title": "Overview", "source_table_id": table_id, "layout": [], "widgets": [] }))
+    doc.execute("dashboard.set", json!({ "dashboardId": "overview", "title": "Overview", "sourceTableId": table_id, "layout": [], "widgets": [] }))
         .unwrap();
     let inspected = doc.inspect().unwrap();
     assert_eq!(inspected["tables"][0]["id"], table_id);

@@ -43,8 +43,8 @@ fn shape(doc: &mut TableDocument, table: i64) -> Vec<(String, String, bool)> {
 fn editor_blank_fields() -> Value {
     json!([
         { "title": "Title", "type": "text", "primary": true, "required": false },
-        { "title": "Status", "type": "single_select", "required": false, "options": { "choices": ["Not started", "In progress", "Done"] } },
-        { "title": "Notes", "type": "long_text", "required": false },
+        { "title": "Status", "type": "singleSelect", "required": false, "options": { "choices": ["Not started", "In progress", "Done"] } },
+        { "title": "Notes", "type": "longText", "required": false },
     ])
 }
 
@@ -59,11 +59,11 @@ fn a_persons_new_document_starts_with_ten_empty_records() {
     // Real records: each its own id and row key, in the order they were created.
     let ids: Vec<i64> = rows.iter().map(|row| row["id"].as_i64().unwrap()).collect();
     assert!(ids.windows(2).all(|pair| pair[0] < pair[1]), "{ids:?}");
-    let keys: std::collections::BTreeSet<&str> = rows.iter().map(|row| row["row_key"].as_str().unwrap()).collect();
+    let keys: std::collections::BTreeSet<&str> = rows.iter().map(|row| row["rowKey"].as_str().unwrap()).collect();
     assert_eq!(keys.len(), BLANK_TABLE_RECORDS);
     // The starter table's fields, none required, so its empty records check clean (also after a
     // save); the document is saved and the person's Undo has nothing to take back.
-    let expected: Vec<(String, String, bool)> = [("Title", "text"), ("Status", "single_select"), ("Notes", "long_text")]
+    let expected: Vec<(String, String, bool)> = [("Title", "text"), ("Status", "singleSelect"), ("Notes", "longText")]
         .iter()
         .map(|(title, kind)| ((*title).to_owned(), (*kind).to_owned(), false))
         .collect();
@@ -110,18 +110,18 @@ fn a_blank_table_from_the_editor_starts_with_ten_empty_records_in_one_step() {
     assert_eq!(tables(&mut doc), before);
 }
 
-/// Imports two rows into `table`, a blank table in the default shape (`schema_mode: auto`).
+/// Imports two rows into `table`, a blank table in the default shape (`schemaMode: auto`).
 fn import_replaces_the_empty_records(doc: &mut TableDocument, table: i64) {
     assert_eq!(records(doc, table).len(), BLANK_TABLE_RECORDS);
     let content = base64::engine::general_purpose::STANDARD.encode("Name,Points\nAda,10\nGrace,12\n");
     let answer = call(
         doc,
         "file.runImport",
-        json!({ "fileName": "people.csv", "content": content, "write_mode": "append", "schema_mode": "auto", "target": { "kind": "existing_table", "table_id": table } }),
+        json!({ "fileName": "people.csv", "content": content, "writeMode": "append", "schemaMode": "auto", "target": { "kind": "existingTable", "tableId": table } }),
     );
-    assert_eq!(answer["rows_created"], json!(2), "{answer}");
+    assert_eq!(answer["rowsCreated"], json!(2), "{answer}");
     // The default shape was recognised: its fields were retitled to the file's columns.
-    assert_eq!(answer["fields_updated"], json!(2), "{answer}");
+    assert_eq!(answer["fieldsUpdated"], json!(2), "{answer}");
     let rows = records(doc, table);
     assert_eq!(rows.len(), 2, "{rows:?}");
     assert!(rows.iter().all(|row| !empty(row)), "{rows:?}");

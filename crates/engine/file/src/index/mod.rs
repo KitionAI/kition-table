@@ -48,7 +48,7 @@ pub use self::rows::{FieldRow, LinkRow, RecordRow, TableRow, ViewRow};
 /// See the module documentation.
 #[derive(Debug, Default, Clone)]
 pub struct Index {
-    /// The document id rows name (`document_id` of tables, fields, views and records): the
+    /// The document id rows name (`documentId` of tables, fields, views and records): the
     /// replica's, unless the session set its own ([`Index::set_document_id`]).
     document_id: String,
     base: Option<ObjectId>,
@@ -111,7 +111,7 @@ impl Index {
         &self.document_id
     }
 
-    /// Names the rows' document `document_id` (a session's own id, which may not be its KDM id).
+    /// Names the rows' document `documentId` (a session's own id, which may not be its KDM id).
     pub fn set_document_id(&mut self, document_id: String) {
         self.document_id = document_id;
     }

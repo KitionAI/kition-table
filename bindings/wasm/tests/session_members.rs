@@ -108,7 +108,7 @@ fn engine_view(doc: &mut TableDocument) -> Value {
         .as_array()
         .unwrap()
         .iter()
-        .map(|record| json!({ "id": record["id"], "row_key": record["row_key"], "values": record["values"] }))
+        .map(|record| json!({ "id": record["id"], "rowKey": record["rowKey"], "values": record["values"] }))
         .collect();
     json!({ "fields": fields, "records": records })
 }
@@ -238,13 +238,13 @@ fn a_draft_s_preview_runs_the_repair_that_merging_it_runs() {
 fn a_restored_state_keeps_the_ids_and_undoes_as_one_step() {
     let mut doc = document();
     let checkpoint = doc.snapshot().unwrap();
-    let kept = run(&mut doc, "record.list", json!({ "tableId": 1 }))["items"][0]["row_key"].clone();
+    let kept = run(&mut doc, "record.list", json!({ "tableId": 1 }))["items"][0]["rowKey"].clone();
     add(&mut doc, "After the checkpoint");
     let origin = Origin::person("ann");
     let damage = doc.restore_state(&checkpoint, &origin).unwrap();
     assert_eq!(damage["kind"], "full");
     assert_eq!(titles(&mut doc), ["Kept"], "the table follows the restore");
-    assert_eq!(run(&mut doc, "record.list", json!({ "tableId": 1 }))["items"][0]["row_key"], kept, "under its id");
+    assert_eq!(run(&mut doc, "record.list", json!({ "tableId": 1 }))["items"][0]["rowKey"], kept, "under its id");
     assert!(doc.dirty());
     let at = doc.version();
     assert_eq!(doc.restore_state(&checkpoint, &origin).unwrap()["kind"], "none", "the same state again changes nothing");
@@ -260,7 +260,7 @@ fn a_restored_state_keeps_the_ids_and_undoes_as_one_step() {
 fn record_titled(doc: &mut TableDocument, title: &str) -> (Value, String) {
     let page = run(doc, "record.list", json!({ "tableId": 1 }));
     let record = page["items"].as_array().unwrap().iter().find(|record| record["values"]["title"] == title).unwrap().clone();
-    (record["id"].clone(), record["row_key"].as_str().unwrap().to_owned())
+    (record["id"].clone(), record["rowKey"].as_str().unwrap().to_owned())
 }
 
 #[test]
@@ -269,7 +269,7 @@ fn a_draft_the_repair_cancels_records_nothing_and_undo_takes_back_the_person_s_s
     run(
         &mut doc,
         "field.add",
-        json!({ "tableId": 1, "name": "related", "title": "Related", "type": "link_to_record", "options": { "target_table_id": 1, "allow_multiple": true } }),
+        json!({ "tableId": 1, "name": "related", "title": "Related", "type": "linkToRecord", "options": { "targetTableId": 1, "allowMultiple": true } }),
     );
     add(&mut doc, "Target");
     let (kept, _) = record_titled(&mut doc, "Kept");
@@ -306,7 +306,7 @@ fn a_draft_the_repair_cancels_records_nothing_and_undo_takes_back_the_person_s_s
     assert!(doc.dirty());
 }
 
-/// [`engine_view`] without the projection's write times (`created_at`, `updated_at`): the undo
+/// [`engine_view`] without the projection's write times (`createdAt`, `updatedAt`): the undo
 /// projects the renamed field's row again, at the time of the undo; the document's state, which
 /// the state hash covers, holds no such time.
 fn timeless_view(doc: &mut TableDocument) -> Value {
@@ -314,8 +314,8 @@ fn timeless_view(doc: &mut TableDocument) -> Value {
     if let Some(fields) = view["fields"]["items"].as_array_mut() {
         for field in fields {
             if let Some(field) = field.as_object_mut() {
-                field.remove("created_at");
-                field.remove("updated_at");
+                field.remove("createdAt");
+                field.remove("updatedAt");
             }
         }
     }

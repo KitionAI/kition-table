@@ -64,6 +64,7 @@ where
 /// workspace file: `fileName`, `content` (standard base64 of the file's bytes), and the request's
 /// own `source` and `sheet`.
 #[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct SourceParams {
     #[serde(default, rename = "fileName", deserialize_with = "nullable")]
     pub file_name: String,
@@ -75,9 +76,10 @@ pub struct SourceParams {
     pub sheet: String,
 }
 
-/// A preview request's `source`: `{ kind: "workspace", workspace_path }` names the workspace file
+/// A preview request's `source`: `{ kind: "workspace", workspacePath }` names the workspace file
 /// the host read the bytes from; anything else is an upload named by `fileName`.
 #[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct WorkspaceSource {
     #[serde(default, deserialize_with = "nullable")]
     pub kind: String,
@@ -146,7 +148,7 @@ pub fn read_source(params: &SourceParams) -> ApiResult<SourceFile> {
     Ok(SourceFile { filename, source, sheet: params.sheet.trim().to_owned(), bytes })
 }
 
-/// The preview's `import_token`: the SHA-256 of the file's bytes (`sha256:<hex>`). The kit keeps
+/// The preview's `importToken`: the SHA-256 of the file's bytes (`sha256:<hex>`). The kit keeps
 /// no previews; `file.runImport` carries the file again and, when it names a token, checks it.
 pub fn import_token(bytes: &[u8]) -> String {
     let digest = Sha256::digest(bytes);
@@ -174,10 +176,10 @@ pub fn preview(params: &Value) -> ApiResult<Value> {
     Ok(serde_json::to_value(preview)?)
 }
 
-/// `file.runImport`: the execute request's params (`target`, `write_mode`, `schema_mode`,
-/// `unique_by`, `field_overrides`, and optionally `import_token`) with `fileName`, `content`,
-/// and `sheet` (the preview's `selected_sheet`); writes the rows into `file` and answers
-/// `DataImportResult`. `document_id` and `path` are what the result names the document by.
+/// `file.runImport`: the execute request's params (`target`, `writeMode`, `schemaMode`,
+/// `uniqueBy`, `fieldOverrides`, and optionally `importToken`) with `fileName`, `content`,
+/// and `sheet` (the preview's `selectedSheet`); writes the rows into `file` and answers
+/// `DataImportResult`. `documentId` and `path` are what the result names the document by.
 ///
 /// Writes act as the file's current origin: run it as [`import_origin`], as Kition's import ran.
 /// Writes made before a failure stay: a caller that needs the import all or nothing restores the

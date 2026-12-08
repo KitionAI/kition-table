@@ -39,19 +39,19 @@ const attachmentField = {
   required: false,
   readonly: false,
   options: {},
-  ai_config: {
-    type: 'image_generation',
+  aiConfig: {
+    type: 'imageGeneration',
     enabled: true,
-    auto_update: false,
-    source_field_id: 1,
+    autoUpdate: false,
+    sourceFieldId: 1,
     n: 1,
     quality: 'medium',
-    aspect_ratio: '1:1',
+    aspectRatio: '1:1',
     resolution: '1K',
   },
 } as unknown as DataField
 
-describe('DataCellDisplay attachment+ai_config', () => {
+describe('DataCellDisplay attachment+aiConfig', () => {
   beforeEach(async () => {
     await unmount()
     aiCellStore._resetForTests()
@@ -72,7 +72,7 @@ describe('DataCellDisplay attachment+ai_config', () => {
 
   it('shows spinner when store says pending and value is empty', async () => {
     const key = buildCellKey(1, 2, 9)
-    aiCellStore.start(key, 'image_generation', new AbortController())
+    aiCellStore.start(key, 'imageGeneration', new AbortController())
     await mount(
       createElement(DataCellDisplay, {
         field: attachmentField,
@@ -116,7 +116,7 @@ describe('DataCellDisplay attachment+ai_config', () => {
 
   it('overlays spinner on top of thumbnails when pending and value present', async () => {
     const key = buildCellKey(1, 2, 9)
-    aiCellStore.start(key, 'image_generation', new AbortController())
+    aiCellStore.start(key, 'imageGeneration', new AbortController())
     await mount(
       createElement(DataCellDisplay, {
         field: attachmentField,
@@ -138,7 +138,7 @@ describe('DataCellDisplay document links', () => {
   it('opens a workspace Markdown path instead of an external URL', async () => {
     const onOpenDocument = vi.fn()
     await mount(createElement(DataCellDisplay, {
-      field: { ...attachmentField, type: 'document_link', name: 'document', ai_config: null },
+      field: { ...attachmentField, type: 'documentLink', name: 'document', aiConfig: null },
       value: 'Mail/Messages/project-update.md',
       onOpenDocument,
     } as any))
@@ -183,7 +183,7 @@ describe('DataInlineCell with an AI field', () => {
   it('keeps the value editable without a model in the app', async () => {
     await mount(
       createElement(DataInlineCell, {
-        field: { ...attachmentField, type: 'text', ai_config: { type: 'text_generation', enabled: true, auto_update: false, prompt: 'Write.' } } as any,
+        field: { ...attachmentField, type: 'text', aiConfig: { type: 'textGeneration', enabled: true, autoUpdate: false, prompt: 'Write.' } } as any,
         value: 'A summary',
         documentId: 1,
         tableId: 1,

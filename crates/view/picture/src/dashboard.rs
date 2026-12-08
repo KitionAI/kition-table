@@ -50,7 +50,7 @@ pub fn draw(scene: &mut Scene, shown: &DashboardShown, top: f64) -> f64 {
     let column = (WIDTH - 2.0 * PAD - (COLUMNS - 1.0) * MARGIN) / COLUMNS;
     let mut placed: Vec<(String, Rect)> = Vec::new();
     for item in &layout {
-        let Some(id) = item.get("widget_id").and_then(Value::as_str) else { continue };
+        let Some(id) = item.get("widgetId").and_then(Value::as_str) else { continue };
         let number = |key: &str, default: f64| item.get(key).and_then(Value::as_f64).unwrap_or(default).max(0.0);
         let (x, y, w, h) = (number("x", 0.0), number("y", 0.0), number("w", 4.0).max(1.0), number("h", 2.0).max(1.0));
         let left = PAD + x * (column + MARGIN);
@@ -93,7 +93,7 @@ fn widget_card(scene: &mut Scene, widget: &Value, fields: &[Field], answer: &Ans
     let kind = widget.get("type").and_then(Value::as_str).unwrap_or_default();
     match answer {
         Answer::Metric(value) => {
-            let label = widget.get("config").and_then(|config| config.get("value_label")).and_then(Value::as_str).unwrap_or("items");
+            let label = widget.get("config").and_then(|config| config.get("valueLabel")).and_then(Value::as_str).unwrap_or("items");
             let middle = (content.y0 + content.y1) / 2.0;
             scene.text_mid(shape(&grouped(*value), 36.0, SEMIBOLD, content.width()), content.x0, middle - 10.0, color_of(widget, FOREGROUND));
             scene.text_mid(shape(label, LARGE, REGULAR, content.width()), content.x0, middle + 24.0, MUTED);

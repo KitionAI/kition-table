@@ -31,6 +31,7 @@ pub struct TableSeed {
 pub const BLANK_TABLE_RECORDS: usize = 10;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct FieldSeed {
     #[serde(default, deserialize_with = "nullable")]
     pub title: String,
@@ -53,6 +54,7 @@ pub struct FieldSeed {
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct ViewSeed {
     #[serde(default, deserialize_with = "nullable")]
     pub title: String,
@@ -76,8 +78,8 @@ pub fn default_table_seed(title: &str) -> TableSeed {
         title: title.into(),
         fields: vec![
             field("Title", "text", true, Value::Null),
-            field("Status", "single_select", false, json!({"choices": ["To do", "In progress", "Done"]})),
-            field("Notes", "long_text", false, Value::Null),
+            field("Status", "singleSelect", false, json!({"choices": ["To do", "In progress", "Done"]})),
+            field("Notes", "longText", false, Value::Null),
         ],
         views: vec![ViewSeed { title: "All".into(), view_type: "grid".into(), config: Value::Null }],
         ..TableSeed::default()
@@ -130,6 +132,7 @@ pub fn seed_to_spec(seed: &TableSeed) -> TableSpec {
 }
 
 #[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct CreateFieldRequest {
     #[serde(default)]
     pub title: Option<String>,
@@ -191,7 +194,7 @@ pub fn update_table(file: &mut TableFile, doc: &DocRef, table_id: i64, request: 
         title: request.get("title").map(|v| as_str(v).to_owned()),
         description: request.get("description").map(|v| as_str(v).to_owned()),
         meta: request.get("meta").cloned(),
-        primary_field_id: request.get("primary_field_id").map(as_i64).filter(|id| *id > 0),
+        primary_field_id: request.get("primaryFieldId").map(as_i64).filter(|id| *id > 0),
     };
     let table = file.update_table(table_id, &patch).map_err(|_| ApiError::internal("Failed to update table"))?;
     Ok(respond::table(doc, &table, true))
@@ -238,10 +241,10 @@ pub fn update_field(file: &mut TableFile, doc: &DocRef, table_id: i64, field_id:
         field_type: text("type"),
         required: flag("required"),
         readonly: flag("readonly"),
-        is_primary: flag("is_primary"),
+        is_primary: flag("isPrimary"),
         options: request.get("options").cloned(),
         formula: text("formula"),
-        ai_prompt: text("ai_prompt"),
+        ai_prompt: text("aiPrompt"),
         meta: request.get("meta").cloned(),
     };
     let field = file.update_field(table_id, field_id, &patch).map_err(bad)?;

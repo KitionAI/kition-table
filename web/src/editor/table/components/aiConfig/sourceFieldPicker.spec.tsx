@@ -32,7 +32,7 @@ const baseField = (overrides: Partial<DataField>): DataField => ({
   name: 'col',
   title: 'Col',
   type: 'text',
-  is_primary: false,
+  isPrimary: false,
   readonly: false,
   options: {},
   ...overrides,
@@ -46,7 +46,7 @@ describe('SourceFieldPicker', () => {
   it('lists fields excluding the current field', async () => {
     const fields: DataField[] = [
       baseField({ id: 1, name: 'self', title: 'Self', type: 'text' }),
-      baseField({ id: 2, name: 'desc', title: 'Description', type: 'long_text' }),
+      baseField({ id: 2, name: 'desc', title: 'Description', type: 'longText' }),
       baseField({ id: 3, name: 'img', title: 'Image', type: 'attachment' }),
     ]
     await mount(
@@ -67,7 +67,7 @@ describe('SourceFieldPicker', () => {
     const onChange = vi.fn()
     const fields: DataField[] = [
       baseField({ id: 1, name: 'self', title: 'Self', type: 'text' }),
-      baseField({ id: 2, name: 'desc', title: 'Description', type: 'long_text' }),
+      baseField({ id: 2, name: 'desc', title: 'Description', type: 'longText' }),
     ]
     await mount(
       createElement(SourceFieldPicker, {

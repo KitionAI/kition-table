@@ -17,7 +17,7 @@ use serde_json::{Map, Value, json};
 const FORMULA_ERROR: &str = "#ERROR:";
 
 /// Field types whose values the engine derives; their values are never the author's.
-const DERIVED: [&str; 8] = ["formula", "lookup", "rollup", "link_to_record", "created_time", "last_modified_time", "created_by", "last_modified_by"];
+const DERIVED: [&str; 8] = ["formula", "lookup", "rollup", "linkToRecord", "createdTime", "lastModifiedTime", "createdBy", "lastModifiedBy"];
 
 fn field_target(table: &Table, field: &Field) -> Target {
     Target { sheet: Some(table.title.clone()), path: Some(format!("tables/{}/fields/{}", table.id, field.id)), ..Target::default() }
@@ -71,8 +71,8 @@ fn mismatch(field_type: &str, value: &Value) -> Option<Value> {
         "number" | "rating" => value.is_number(),
         "checkbox" => value.is_boolean(),
         "date" | "datetime" => value.as_str().is_some_and(is_date),
-        "multi_select" => value.as_array().is_some_and(|items| items.iter().all(Value::is_string)),
-        "single_select" | "text" | "long_text" | "url" => value.is_string(),
+        "multiSelect" => value.as_array().is_some_and(|items| items.iter().all(Value::is_string)),
+        "singleSelect" | "text" | "longText" | "url" => value.is_string(),
         _ => true,
     };
     if fits {
@@ -81,7 +81,7 @@ fn mismatch(field_type: &str, value: &Value) -> Option<Value> {
     let number = || value.as_str().and_then(|text| text.trim().parse::<f64>().ok()).and_then(serde_json::Number::from_f64).map(Value::Number);
     Some(match field_type {
         "number" | "rating" => number().unwrap_or(Value::Null),
-        "text" | "long_text" | "url" | "single_select" if value.is_number() || value.is_boolean() => Value::String(value.to_string()),
+        "text" | "longText" | "url" | "singleSelect" if value.is_number() || value.is_boolean() => Value::String(value.to_string()),
         _ => Value::Null,
     })
 }
@@ -112,27 +112,27 @@ impl Checker<'_> {
 
     /// Whether a link field reaches a live table.
     fn link_resolves(&self, field: &Field) -> bool {
-        option_id(&field.options, "target_table_id").is_some_and(|table| self.table_exists(table))
+        option_id(&field.options, "targetTableId").is_some_and(|table| self.table_exists(table))
     }
 
     fn fields(&mut self, table: &Table, fields: &[Field]) {
         let names: BTreeSet<&str> = fields.iter().map(|field| field.name.as_str()).collect();
         for field in fields {
             match field.field_type.as_str() {
-                "link_to_record" if !self.link_resolves(field) => {
+                "linkToRecord" if !self.link_resolves(field) => {
                     let fallback = self.tables.first().map_or(table.id, |first| first.id);
                     self.found.push(
                         Diagnostic::new(
                             "table.broken-link",
                             Severity::Error,
                             format!(
-                                "The link field \"{}\" of \"{}\" points at a table that does not exist; set options.target_table_id to a table.",
+                                "The link field \"{}\" of \"{}\" points at a table that does not exist; set options.targetTableId to a table.",
                                 label(field),
                                 table.title
                             ),
                         )
                         .on(field_target(table, field))
-                        .fix("field.set", Some(json!({ "tableId": table.id, "fieldId": field.id, "options": { "target_table_id": fallback } }))),
+                        .fix("field.set", Some(json!({ "tableId": table.id, "fieldId": field.id, "options": { "targetTableId": fallback } }))),
                     );
                 }
                 "lookup" | "rollup" => self.lookup(table, field),
@@ -161,17 +161,15 @@ impl Checker<'_> {
     }
 
     fn lookup(&mut self, table: &Table, field: &Field) {
-        let link = option_id(&field.options, "link_field_id").and_then(|id| self.field_by_id(id));
+        let link = option_id(&field.options, "linkFieldId").and_then(|id| self.field_by_id(id));
         let problem = match link {
             None => Some("its link field does not exist"),
-            Some(link) if link.field_type != "link_to_record" || link.table_id != table.id => {
-                Some("its link field is not a link field of this table")
-            }
+            Some(link) if link.field_type != "linkToRecord" || link.table_id != table.id => Some("its link field is not a link field of this table"),
             // A broken link is reported once, on the link field (table.broken-link).
             Some(link) if !self.link_resolves(link) => None,
             Some(link) => {
-                let target_table = option_id(&link.options, "target_table_id");
-                let target = option_id(&field.options, "target_field_id");
+                let target_table = option_id(&link.options, "targetTableId");
+                let target = option_id(&field.options, "targetFieldId");
                 // A count rollup counts the linked records: it reads no field.
                 let counts = field.field_type == "rollup" && field.options.get("aggregation").and_then(Value::as_str) == Some("count");
                 match target.and_then(|id| self.field_by_id(id)) {
@@ -187,7 +185,7 @@ impl Checker<'_> {
                     "table.broken-lookup",
                     Severity::Error,
                     format!(
-                        "The {} field \"{}\" of \"{}\" shows nothing: {problem}; set options.link_field_id and options.target_field_id, or delete the field.",
+                        "The {} field \"{}\" of \"{}\" shows nothing: {problem}; set options.linkFieldId and options.targetFieldId, or delete the field.",
                         field.field_type,
                         label(field),
                         table.title
@@ -247,7 +245,7 @@ impl Checker<'_> {
                     );
                     continue;
                 }
-                if field.field_type == "single_select" || field.field_type == "multi_select" {
+                if field.field_type == "singleSelect" || field.field_type == "multiSelect" {
                     let known = choices(field);
                     let values: Vec<&str> = match value {
                         Some(Value::String(text)) if !text.is_empty() => vec![text.as_str()],
@@ -339,13 +337,13 @@ pub fn check(file: &TableFile) -> Vec<Diagnostic> {
     }
     for dashboard in file.list_dashboards().unwrap_or_default() {
         let Some(config) = dashboard.config.as_object() else { continue };
-        if !config.contains_key("source_table_id") || option_id(config, "source_table_id").is_some_and(|table| checker.table_exists(table)) {
+        if !config.contains_key("sourceTableId") || option_id(config, "sourceTableId").is_some_and(|table| checker.table_exists(table)) {
             continue;
         }
         let mut found = Diagnostic::new(
             "table.dashboard-missing-table",
             Severity::Error,
-            format!("The dashboard \"{}\" reads a table that does not exist; set its source_table_id to a table.", dashboard.name),
+            format!("The dashboard \"{}\" reads a table that does not exist; set its sourceTableId to a table.", dashboard.name),
         )
         .on(Target { path: Some(format!("dashboards/{}", dashboard.id)), ..Target::default() });
         if let Some(first) = tables.first() {
@@ -353,7 +351,7 @@ pub fn check(file: &TableFile) -> Vec<Diagnostic> {
             if let Some(body) = body.as_object_mut() {
                 body.remove("id");
                 body.insert("dashboardId".into(), json!(dashboard.id));
-                body.insert("source_table_id".into(), json!(first.id));
+                body.insert("sourceTableId".into(), json!(first.id));
             }
             found = found.fix("dashboard.set", Some(body));
         }

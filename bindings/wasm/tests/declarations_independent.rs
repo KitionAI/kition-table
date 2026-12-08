@@ -45,7 +45,7 @@ fn int(value: &Value) -> i64 {
 }
 
 fn tool(value: &Value) -> String {
-    value["tool_id"].as_str().or_else(|| value["row_key"].as_str()).unwrap_or_else(|| panic!("no tool id in {value}")).to_owned()
+    value["toolId"].as_str().or_else(|| value["rowKey"].as_str()).unwrap_or_else(|| panic!("no tool id in {value}")).to_owned()
 }
 
 /// One object of the fixture: its role, tool id, local integer id, and name (tables, fields).
@@ -79,25 +79,22 @@ fn fixture() -> (TableDocument, Vec<Role>) {
     let mut doc = TableDocument::create("Read.ktable", 0, 0).unwrap();
     let p = run(&mut doc, "table.add", json!({"title":"People","fields":[{"title":"Name","type":"text","primary":true}]}));
     let pid = int(&p);
-    let owner = run(&mut doc, "field.add", json!({"tableId":1,"title":"Owner","type":"link_to_record","options":{"target_table_id":pid}}));
+    let owner = run(&mut doc, "field.add", json!({"tableId":1,"title":"Owner","type":"linkToRecord","options":{"targetTableId":pid}}));
     let ptasks = run(
         &mut doc,
         "field.add",
-        json!({"tableId":pid,"title":"Tasks","type":"link_to_record","options":{"target_table_id":1,"symmetric_field_id":int(&owner)}}),
+        json!({"tableId":pid,"title":"Tasks","type":"linkToRecord","options":{"targetTableId":1,"symmetricFieldId":int(&owner)}}),
     );
     let est = run(&mut doc, "field.add", json!({"tableId":1,"title":"Est","type":"number"}));
-    let tags = run(&mut doc, "field.add", json!({"tableId":1,"title":"Tags","type":"multi_select","options":{"choices":["a","b"]}}));
+    let tags = run(&mut doc, "field.add", json!({"tableId":1,"title":"Tags","type":"multiSelect","options":{"choices":["a","b"]}}));
     let look = run(
         &mut doc,
         "field.add",
-        json!({"tableId":1,"title":"Look","type":"lookup","options":{"link_field_id":int(&owner),"target_field_id":p["fields"][0]["id"]}}),
+        json!({"tableId":1,"title":"Look","type":"lookup","options":{"linkFieldId":int(&owner),"targetFieldId":p["fields"][0]["id"]}}),
     );
     let calc = run(&mut doc, "field.add", json!({"tableId":1,"title":"Calc","type":"formula","formula":"{est} * 2"}));
-    let summary = run(
-        &mut doc,
-        "field.add",
-        json!({"tableId":1,"title":"Summary","type":"ai","options":{"ai_config":{"type":"summarize","source_field_id":3}}}),
-    );
+    let summary =
+        run(&mut doc, "field.add", json!({"tableId":1,"title":"Summary","type":"ai","options":{"aiConfig":{"type":"summarize","sourceFieldId":3}}}));
     let p1 = run(&mut doc, "record.add", json!({"tableId":pid,"values":{"name":"Ada"}}));
     let p2 = run(&mut doc, "record.add", json!({"tableId":pid,"values":{"name":"Grace"}}));
     let r1 = run(
@@ -108,17 +105,17 @@ fn fixture() -> (TableDocument, Vec<Role>) {
     let r2 = run(&mut doc, "record.add", json!({"tableId":1,"values":{"title":"Two","status":"Done","notes":"N2","est":2,"owner":[tool(&p2)]}}));
     let r3 = run(&mut doc, "record.add", json!({"tableId":1,"values":{"title":"Three"}}));
     let k = run(&mut doc, "tableView.add", json!({"tableId":1,"title":"Board","type":"kanban"}));
-    run(&mut doc, "tableView.setGroups", json!({"tableId":1,"viewId":int(&k),"items":[{"field_id":2,"direction":"asc"}]}));
-    run(&mut doc, "tableView.setSorts", json!({"tableId":1,"viewId":1,"items":[{"field_id":int(&est),"direction":"desc"}]}));
+    run(&mut doc, "tableView.setGroups", json!({"tableId":1,"viewId":int(&k),"items":[{"fieldId":2,"direction":"asc"}]}));
+    run(&mut doc, "tableView.setSorts", json!({"tableId":1,"viewId":1,"items":[{"fieldId":int(&est),"direction":"desc"}]}));
     run(
         &mut doc,
         "tableView.setFilterTree",
-        json!({"tableId":1,"viewId":1,"tree":{"conjunction":"and","children":[{"condition":{"field_id":2,"operator":"is","value":"To do"}}]}}),
+        json!({"tableId":1,"viewId":1,"tree":{"conjunction":"and","children":[{"condition":{"fieldId":2,"operator":"is","value":"To do"}}]}}),
     );
     run(
         &mut doc,
         "dashboard.set",
-        json!({"dashboardId":"d1","title":"Overview","order":1,"source_table_id":1,"layout":[],"widgets":[{"id":"w1","type":"metric"}]}),
+        json!({"dashboardId":"d1","title":"Overview","order":1,"sourceTableId":1,"layout":[],"widgets":[{"id":"w1","type":"metric"}]}),
     );
     let bytes = doc.saved_bytes().unwrap();
     let doc = TableDocument::open("Read.ktable", &bytes).unwrap();
@@ -384,7 +381,7 @@ const ROWS: &[Row] = &[
     // pinned (spelling and the integer rule): as above; `@P` is a local address, its window.
     rw(
         "table.add",
-        r#"{"title":"Plan","fields":[{"title":"Who","type":"link_to_record","options":{"target_table_id":"@P"}}]}"#,
+        r#"{"title":"Plan","fields":[{"title":"Who","type":"linkToRecord","options":{"targetTableId":"@P"}}]}"#,
         &[("$Base", "~tableNames:plan", "-"), ("$P", "-", "-")],
         &["$Base.tables[1..2]"],
     ),
@@ -393,7 +390,7 @@ const ROWS: &[Row] = &[
     r("table.set", r#"{"tableId":"$T","title":"Tasks"}"#, &[("$T", "title", "-")]),
     r("table.set", r#"{"tableId":"$T","description":"D"}"#, &[("$T", "description", "-")]),
     r("table.set", r#"{"tableId":"$T","meta":{"k":1}}"#, &[("$T", "meta", "-")]),
-    r("table.set", r#"{"tableId":"$T","primary_field_id":"$Notes"}"#, &[("$T", "primaryField", "-"), ("$Notes", "~owner", "-")]),
+    r("table.set", r#"{"tableId":"$T","primaryFieldId":"$Notes"}"#, &[("$T", "primaryField", "-"), ("$Notes", "~owner", "-")]),
     // table.delete: the table and everything it holds go, wherever they are.
     // pinned: what it holds (each field, view and record, every field) and the links into its
     // records and of its fields (`~linkCells`), which go with it.
@@ -418,21 +415,21 @@ const ROWS: &[Row] = &[
     rw("field.add", r#"{"tableId":"$T","title":"Score","type":"number","order":2}"#, &[("$T", "~names:score", "-")], &["$T.fields[1..1]"]),
     r(
         "field.add",
-        r#"{"tableId":"$T","title":"Who","type":"link_to_record","options":{"target_table_id":"$P"}}"#,
+        r#"{"tableId":"$T","title":"Who","type":"linkToRecord","options":{"targetTableId":"$P"}}"#,
         &[("$T", "~names:who", "-"), ("$P", "-", "-")],
     ),
     // pinned: `~owner` of a field an option names by id (where it is: which table), as for
     // every field, view and record a parameter names.
     r(
         "field.add",
-        r#"{"tableId":"$T","title":"Who","type":"lookup","options":{"link_field_id":"$Owner","target_field_id":"$Name"}}"#,
+        r#"{"tableId":"$T","title":"Who","type":"lookup","options":{"linkFieldId":"$Owner","targetFieldId":"$Name"}}"#,
         &[("$T", "~names:who", "-"), ("$Owner", "~owner", "-"), ("$Name", "~owner", "-")],
     ),
     // field.set: each supplied property is replaced (readonly is re-derived from the values at
     // write time). A type change writes `type` and stores the cells again in the new type's shape
     // from what they hold when it runs, so a cell written meanwhile is not lost. New options name
     // the choices: each choice is kept, renamed or left out by its name. A formula names fields
-    // by name. `is_primary` replaces the table's primaryField. pinned: `~owner` of the addressed
+    // by name. `isPrimary` replaces the table's primaryField. pinned: `~owner` of the addressed
     // field.
     r("field.set", r#"{"tableId":"$T","fieldId":"$Notes","title":"Remarks"}"#, &[("$T", "-", "-"), ("$Notes", "title,~owner", "-")]),
     r("field.set", r#"{"tableId":"$T","fieldId":"$Est","type":"text"}"#, &[("$T", "-", "-"), ("$Est", "type,~owner", "-")]),
@@ -441,14 +438,10 @@ const ROWS: &[Row] = &[
         r#"{"tableId":"$T","fieldId":"$Status","options":{"choices":["To do","Done","Later"]}}"#,
         &[("$T", "-", "-"), ("$Status", "choices,options,~owner", "-"), ("$ToDo", "name", "-"), ("$InProgress", "name", "-"), ("$Done", "name", "-")],
     ),
-    r(
-        "field.set",
-        r#"{"tableId":"$T","fieldId":"$Owner","options":{"target_table_id":"$T"}}"#,
-        &[("$T", "-", "-"), ("$Owner", "options,~owner", "-")],
-    ),
+    r("field.set", r#"{"tableId":"$T","fieldId":"$Owner","options":{"targetTableId":"$T"}}"#, &[("$T", "-", "-"), ("$Owner", "options,~owner", "-")]),
     r("field.set", r#"{"tableId":"$T","fieldId":"$Notes","required":true}"#, &[("$T", "-", "-"), ("$Notes", "required,~owner", "-")]),
     r("field.set", r#"{"tableId":"$T","fieldId":"$Notes","readonly":true}"#, &[("$T", "-", "-"), ("$Notes", "readonly,~owner", "-")]),
-    r("field.set", r#"{"tableId":"$T","fieldId":"$Notes","is_primary":true}"#, &[("$T", "primaryField", "-"), ("$Notes", "~owner", "-")]),
+    r("field.set", r#"{"tableId":"$T","fieldId":"$Notes","isPrimary":true}"#, &[("$T", "primaryField", "-"), ("$Notes", "~owner", "-")]),
     // pinned (spelling): `~names:est` for `$Est`'s `name`, and the existence of the field the
     // name names now (which the name's membership already holds).
     r(
@@ -456,7 +449,7 @@ const ROWS: &[Row] = &[
         r#"{"tableId":"$T","fieldId":"$Calc","formula":"{est} + 1"}"#,
         &[("$T", "~names:est", "-"), ("$Calc", "formula,~owner", "-"), ("$Est", "-", "-")],
     ),
-    r("field.set", r#"{"tableId":"$T","fieldId":"$Summary","ai_prompt":"Shorter"}"#, &[("$T", "-", "-"), ("$Summary", "aiPrompt,~owner", "-")]),
+    r("field.set", r#"{"tableId":"$T","fieldId":"$Summary","aiPrompt":"Shorter"}"#, &[("$T", "-", "-"), ("$Summary", "aiPrompt,~owner", "-")]),
     r("field.set", r#"{"tableId":"$T","fieldId":"$Notes","meta":{"k":1}}"#, &[("$T", "-", "-"), ("$Notes", "meta,~owner", "-")]),
     // field.delete: the field goes with its column, wherever it is: every record's cell of it,
     // and its links. pinned: rows added since (`~rowIds`) and the field's links (`~linkCells`),
@@ -487,14 +480,14 @@ const ROWS: &[Row] = &[
     r("tableView.add", r#"{"tableId":"$T","title":"Mine","type":"grid"}"#, &[("$T", "-", "-")]),
     r(
         "tableView.add",
-        r#"{"tableId":"$T","title":"Mine","type":"grid","config":{"sorts":[{"field_id":"$Est","direction":"asc"}]}}"#,
+        r#"{"tableId":"$T","title":"Mine","type":"grid","config":{"sorts":[{"fieldId":"$Est","direction":"asc"}]}}"#,
         &[("$T", "-", "-"), ("$Est", "~owner", "-")],
     ),
     // tableView.set: title and type replaced; a config replaces the whole config (sorts and groups
     // are carried from the value at write time). pinned: `~owner`.
     r("tableView.set", r#"{"tableId":"$T","viewId":"$V","title":"Mine"}"#, &[("$T", "-", "-"), ("$V", "title,~owner", "-")]),
     r("tableView.set", r#"{"tableId":"$T","viewId":"$V","type":"gallery"}"#, &[("$T", "-", "-"), ("$V", "type,~owner", "-")]),
-    r("tableView.set", r#"{"tableId":"$T","viewId":"$V","config":{"row_height":"tall"}}"#, &[("$T", "-", "-"), ("$V", "config,~owner", "-")]),
+    r("tableView.set", r#"{"tableId":"$T","viewId":"$V","config":{"rowHeight":"tall"}}"#, &[("$T", "-", "-"), ("$V", "config,~owner", "-")]),
     // tableView.delete: the view goes, wherever it is.
     r("tableView.delete", r#"{"tableId":"$T","viewId":"$K"}"#, &[("$T", "-", "-"), ("$K", "*", "-")]),
     // setFilterTree / setSorts / setGroups: the view by id alone; the one setting replaced; each
@@ -502,25 +495,25 @@ const ROWS: &[Row] = &[
     // pinned: the table's existence (the view goes with it: equivalent) and `~owner`.
     r(
         "tableView.setFilterTree",
-        r#"{"tableId":"$T","viewId":"$V","tree":{"conjunction":"and","children":[{"condition":{"field_id":"$Status","operator":"is","value":"Done"}}]}}"#,
+        r#"{"tableId":"$T","viewId":"$V","tree":{"conjunction":"and","children":[{"condition":{"fieldId":"$Status","operator":"is","value":"Done"}}]}}"#,
         &[("$T", "-", "-"), ("$V", "~filterTree,~owner", "-"), ("$Status", "name,~owner", "-")],
     ),
     r("tableView.setFilterTree", r#"{"tableId":"$T","viewId":"$V","tree":null}"#, &[("$T", "-", "-"), ("$V", "~filterTree,~owner", "-")]),
     r(
         "tableView.setSorts",
-        r#"{"tableId":"$T","viewId":"$V","items":[{"field_id":"$Est","direction":"asc"}]}"#,
+        r#"{"tableId":"$T","viewId":"$V","items":[{"fieldId":"$Est","direction":"asc"}]}"#,
         &[("$T", "-", "-"), ("$V", "~sorts,~owner", "-"), ("$Est", "name,~owner", "-")],
     ),
     r(
         "tableView.setGroups",
-        r#"{"tableId":"$T","viewId":"$K","items":[{"field_id":"$Status","direction":"desc"}]}"#,
+        r#"{"tableId":"$T","viewId":"$K","items":[{"fieldId":"$Status","direction":"desc"}]}"#,
         &[("$T", "-", "-"), ("$K", "~groups,~owner", "-"), ("$Status", "name,~owner", "-")],
     ),
     // setConfig: the view of the table; each of the three settings given. pinned: `~owner`.
-    r("tableView.setConfig", r#"{"tableId":"$T","viewId":"$V","row_height":"tall"}"#, &[("$T", "-", "-"), ("$V", "~rowHeight,~owner", "-")]),
+    r("tableView.setConfig", r#"{"tableId":"$T","viewId":"$V","rowHeight":"tall"}"#, &[("$T", "-", "-"), ("$V", "~rowHeight,~owner", "-")]),
     r(
         "tableView.setConfig",
-        r#"{"tableId":"$T","viewId":"$V","frozen_column_count":2}"#,
+        r#"{"tableId":"$T","viewId":"$V","frozenColumnCount":2}"#,
         &[("$T", "-", "-"), ("$V", "~frozenColumnCount,~owner", "-")],
     ),
     // setField: the view by id, the field by id; the one entry written. pinned: `~owner`, the
@@ -596,20 +589,20 @@ const ROWS: &[Row] = &[
     ),
     r(
         "record.bulkDelete",
-        r#"{"tableId":"$T","row_keys":["$R2","$R3"]}"#,
+        r#"{"tableId":"$T","rowKeys":["$R2","$R3"]}"#,
         &[("$T", "-", "-"), ("$R2", "*", "-"), ("$N2", "text", "-"), ("$R3", "*", "-"), ("$Base", "~linkCells:$R2,~linkCells:$R3", "-")],
     ),
     // bulkCopy: the sources' stored cells (which fields are stored: their types) and their long
     // texts;
-    // `target_position` is a place among the records. pinned: `~owner`.
+    // `targetPosition` is a place among the records. pinned: `~owner`.
     r(
         "record.bulkCopy",
-        r#"{"tableId":"$T","row_keys":["$R1"]}"#,
+        r#"{"tableId":"$T","rowKeys":["$R1"]}"#,
         &[("$T", "-", "-"), ("$R1", "cells,~owner", "-"), ("$N1", "text", "-"), ("fields($T)", "type", "-")],
     ),
     rw(
         "record.bulkCopy",
-        r#"{"tableId":"$T","row_keys":["$R1"],"target_position":1}"#,
+        r#"{"tableId":"$T","rowKeys":["$R1"],"targetPosition":1}"#,
         &[("$T", "-", "-"), ("$R1", "cells,~owner", "-"), ("$N1", "text", "-"), ("fields($T)", "type", "-")],
         &["$T.records[0..0]"],
     ),
@@ -618,7 +611,7 @@ const ROWS: &[Row] = &[
     // the targets' links in it). pinned (spelling) `~linkCells`, `~mirrors`, `~owner`.
     r(
         "recordLink.replace",
-        r#"{"tableId":"$T","recordId":"$R1","field_id":"$Owner","target_row_keys":["$P2"]}"#,
+        r#"{"tableId":"$T","recordId":"$R1","fieldId":"$Owner","targetRowKeys":["$P2"]}"#,
         &[
             ("$T", "-", "-"),
             ("$R1", "~owner", "-"),
@@ -630,7 +623,7 @@ const ROWS: &[Row] = &[
     ),
     r(
         "recordLink.delete",
-        r#"{"tableId":"$T","recordId":"$R1","field_id":"$Owner","target_row_keys":["$P1"]}"#,
+        r#"{"tableId":"$T","recordId":"$R1","fieldId":"$Owner","targetRowKeys":["$P1"]}"#,
         &[
             ("$T", "-", "-"),
             ("$R1", "~owner", "-"),
@@ -694,7 +687,7 @@ const ROWS: &[Row] = &[
     // among the table names. pinned as for file.importCsv, and the upsert's exact cells.
     r(
         "file.runImport",
-        r#"{"fileName":"a.csv","content":"dGl0bGUsbm90ZXMKQSxCCg==","write_mode":"append","schema_mode":"auto","target":{"kind":"existing_table","table_id":"$T"}}"#,
+        r#"{"fileName":"a.csv","content":"dGl0bGUsbm90ZXMKQSxCCg==","writeMode":"append","schemaMode":"auto","target":{"kind":"existingTable","tableId":"$T"}}"#,
         &[
             ("$T", "~names:calc,~names:est,~names:look,~names:notes,~names:owner,~names:status,~names:summary,~names:tags,~names:title", "-"),
             ("fields($T)", "name,title,type", "-"),
@@ -704,7 +697,7 @@ const ROWS: &[Row] = &[
     ),
     r(
         "file.runImport",
-        r#"{"fileName":"a.csv","content":"dGl0bGUsbm90ZXMKQSxCCg==","write_mode":"replace","schema_mode":"auto","target":{"kind":"existing_table","table_id":"$T"}}"#,
+        r#"{"fileName":"a.csv","content":"dGl0bGUsbm90ZXMKQSxCCg==","writeMode":"replace","schemaMode":"auto","target":{"kind":"existingTable","tableId":"$T"}}"#,
         &[
             ("$T", "~names:calc,~names:est,~names:look,~names:notes,~names:owner,~names:status,~names:summary,~names:tags,~names:title", "-"),
             ("fields($T)", "name,title,type", "-"),
@@ -717,7 +710,7 @@ const ROWS: &[Row] = &[
     ),
     r(
         "file.runImport",
-        r#"{"fileName":"a.csv","content":"dGl0bGUsbm90ZXMKT25lLEIK","write_mode":"upsert","unique_by":["title"],"schema_mode":"auto","target":{"kind":"existing_table","table_id":"$T"}}"#,
+        r#"{"fileName":"a.csv","content":"dGl0bGUsbm90ZXMKT25lLEIK","writeMode":"upsert","uniqueBy":["title"],"schemaMode":"auto","target":{"kind":"existingTable","tableId":"$T"}}"#,
         &[
             ("$T", "~names:calc,~names:est,~names:look,~names:notes,~names:owner,~names:status,~names:summary,~names:tags,~names:title", "-"),
             ("fields($T)", "name,title,type", "-"),
@@ -731,7 +724,7 @@ const ROWS: &[Row] = &[
     ),
     r(
         "file.runImport",
-        r#"{"fileName":"a.csv","content":"dGl0bGUsbm90ZXMKQSxCCg==","write_mode":"append","schema_mode":"auto","target":{"kind":"new_table","table_title":"Imported"}}"#,
+        r#"{"fileName":"a.csv","content":"dGl0bGUsbm90ZXMKQSxCCg==","writeMode":"append","schemaMode":"auto","target":{"kind":"newTable","tableTitle":"Imported"}}"#,
         &[("$Base", "~tableNames:imported", "-")],
     ),
     // file.import: a lent CSV file as a new table, through file.runImport (its new-table row above);
@@ -763,22 +756,22 @@ const ROWS: &[Row] = &[
     // table exists. dashboard.delete: the dashboard goes.
     r(
         "dashboard.set",
-        r#"{"dashboardId":"$D","title":"O2","order":1,"source_table_id":"$T","layout":[],"widgets":[]}"#,
+        r#"{"dashboardId":"$D","title":"O2","order":1,"sourceTableId":"$T","layout":[],"widgets":[]}"#,
         &[("$D", "*", "-"), ("$T", "-", "-")],
     ),
-    r("dashboard.set", r#"{"dashboardId":"d2","title":"New","order":2,"source_table_id":"$T","layout":[],"widgets":[]}"#, &[("$T", "-", "-")]),
+    r("dashboard.set", r#"{"dashboardId":"d2","title":"New","order":2,"sourceTableId":"$T","layout":[],"widgets":[]}"#, &[("$T", "-", "-")]),
     r("dashboard.delete", r#"{"dashboardId":"$D"}"#, &[("$D", "*", "-")]),
     // Further code paths, written after the first comparison (when the full suite showed widget
     // references), before their own: a widget is stored as given, so a field it names by id need
     // only be there, and one it names by name is the table's name.
     r(
         "dashboard.set",
-        r#"{"dashboardId":"$D","title":"O2","order":1,"source_table_id":"$T","layout":[],"widgets":[{"id":"w","type":"metric","query":{"field_id":"$Est"}}]}"#,
+        r#"{"dashboardId":"$D","title":"O2","order":1,"sourceTableId":"$T","layout":[],"widgets":[{"id":"w","type":"metric","query":{"fieldId":"$Est"}}]}"#,
         &[("$D", "*", "-"), ("$T", "-", "-"), ("$Est", "~owner", "-")],
     ),
     r(
         "dashboard.set",
-        r#"{"dashboardId":"$D","title":"O2","order":1,"source_table_id":"$T","layout":[],"widgets":[{"id":"w","type":"metric","query":{"field_name":"est"}}]}"#,
+        r#"{"dashboardId":"$D","title":"O2","order":1,"sourceTableId":"$T","layout":[],"widgets":[{"id":"w","type":"metric","query":{"fieldName":"est"}}]}"#,
         &[("$D", "*", "-"), ("$T", "~names:est", "-"), ("$Est", "-", "-")],
     ),
 ];
@@ -971,8 +964,8 @@ fn a_view_setting_lands_only_on_a_view_of_the_table_it_names() {
     let other = with_roles(&json!("@PV"), &roles);
     let est = with_roles(&json!("@Est"), &roles);
     for (command, params) in [
-        ("tableView.setSorts", json!({"tableId":1,"viewId":other,"items":[{"field_id":est,"direction":"asc"}]})),
-        ("tableView.setGroups", json!({"tableId":1,"viewId":other,"items":[{"field_id":est,"direction":"asc"}]})),
+        ("tableView.setSorts", json!({"tableId":1,"viewId":other,"items":[{"fieldId":est,"direction":"asc"}]})),
+        ("tableView.setGroups", json!({"tableId":1,"viewId":other,"items":[{"fieldId":est,"direction":"asc"}]})),
         ("tableView.setFilterTree", json!({"tableId":1,"viewId":other,"tree":null})),
         ("tableView.setField", json!({"tableId":1,"viewId":other,"fieldId":est,"width":300})),
         ("tableView.setField", json!({"tableId":1,"viewId":1,"fieldId":with_roles(&json!("@Name"), &roles),"width":300})),

@@ -18,29 +18,29 @@ use crate::{Result, TableFile, TableFileError};
 
 pub const FIELD_TYPES: [&str; 24] = [
     "text",
-    "long_text",
+    "longText",
     "number",
     "date",
     "datetime",
-    "single_select",
-    "multi_select",
+    "singleSelect",
+    "multiSelect",
     "checkbox",
     "url",
     "attachment",
-    "document_link",
+    "documentLink",
     "formula",
     "ai",
     "rating",
     "user",
-    "link_to_record",
+    "linkToRecord",
     "lookup",
     "rollup",
     "button",
-    "created_time",
-    "last_modified_time",
-    "created_by",
-    "last_modified_by",
-    "auto_number",
+    "createdTime",
+    "lastModifiedTime",
+    "createdBy",
+    "lastModifiedBy",
+    "autoNumber",
 ];
 
 pub const VIEW_TYPES: [&str; 4] = ["grid", "kanban", "calendar", "gallery"];
@@ -108,6 +108,7 @@ pub struct ViewPatch {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Table {
     pub id: i64,
     pub document_id: String,
@@ -126,6 +127,7 @@ pub struct Table {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Field {
     pub id: i64,
     pub document_id: String,
@@ -148,6 +150,7 @@ pub struct Field {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct View {
     pub id: i64,
     pub document_id: String,
@@ -163,6 +166,7 @@ pub struct View {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Record {
     pub id: i64,
     pub document_id: String,
@@ -335,7 +339,7 @@ impl TableFile {
     }
 
     /// A view config of the table as the API writes it, with every field it names only by
-    /// integer id (`field_id`) named by name too, so the model stores the field's object id
+    /// integer id (`fieldId`) named by name too, so the model stores the field's object id
     /// ([`crate::kdm::view_refs`]). A JSON string is decoded first.
     fn config_in(&self, table_id: i64, config: &Value) -> Result<Value> {
         let config = match config {
@@ -411,7 +415,7 @@ impl TableFile {
         Ok(read)
     }
 
-    /// The live records of a table among `row_keys`, whole, in order; a key of no live record of
+    /// The live records of a table among `rowKeys`, whole, in order; a key of no live record of
     /// the table (deleted, or never there) is left out.
     pub fn records_by_row_keys(&self, table_id: i64, row_keys: &[String]) -> Result<Vec<Record>> {
         let mut records = self.index.read_records_by_row_keys(table_id, row_keys);
@@ -566,7 +570,7 @@ pub(crate) fn options_in(index: &Index, options: &Value) -> Result<Value> {
 }
 
 /// The kinds of object that have a local integer address next to their tool id (the replica's
-/// object id; a record's `row_key`).
+/// object id; a record's `rowKey`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ObjectKind {
     Table,
@@ -610,13 +614,13 @@ impl TableFile {
         }
     }
 
-    /// The local id of the object whose tool id is `tool_id`, live or deleted (an object keeps its
+    /// The local id of the object whose tool id is `toolId`, live or deleted (an object keeps its
     /// id when it is deleted, and gets it back when it returns).
     pub fn local_id(&self, kind: ObjectKind, tool_id: &str) -> Option<i64> {
         self.ids(kind).id(&ObjectId::from_string(tool_id.to_owned()))
     }
 
-    /// The local id of the live object whose tool id is `tool_id`.
+    /// The local id of the live object whose tool id is `toolId`.
     pub fn live_local_id(&self, kind: ObjectKind, tool_id: &str) -> Option<i64> {
         self.local_id(kind, tool_id).filter(|id| self.is_live(kind, *id))
     }
@@ -636,7 +640,7 @@ impl TableFile {
         }
     }
 
-    /// The tool id of the live table the live field, view or record with tool id `tool_id`
+    /// The tool id of the live table the live field, view or record with tool id `toolId`
     /// belongs to.
     pub fn owner_table_tool_id(&self, kind: ObjectKind, tool_id: &str) -> Option<String> {
         let table = self.owner_table(kind, self.live_local_id(kind, tool_id)?)?;

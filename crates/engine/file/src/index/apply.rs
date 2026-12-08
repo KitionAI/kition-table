@@ -226,7 +226,7 @@ impl Index {
         let listed: HashSet<&str> = fields.iter().map(ObjectId::as_str).collect();
         let mut keys: BTreeSet<String> = data.widths.keys().cloned().collect();
         keys.extend(data.hidden.keys().cloned());
-        let field_layout = data.config.get("field_layout").and_then(Value::as_object);
+        let field_layout = data.config.get("fieldLayout").and_then(Value::as_object);
         keys.extend(field_layout.into_iter().flat_map(|layout| layout.keys()).cloned());
         // A removed map key (an undo too) resets its column.
         keys.extend(previous.layout.keys().filter_map(|field| self.field_ids.object(*field)).map(ObjectId::to_string));
@@ -977,7 +977,7 @@ impl<'a> Apply<'a> {
                     || is_computed(&row.field_type) != is_computed(&wanted.field_type)
                     || (select && row.options_json != options_json)
                     || (derived && (row.field_type != wanted.field_type || row.options_json != options_json || row.formula != wanted.formula)));
-            let link_field = !fresh.contains(&id) && (wanted.field_type == "link_to_record" || row.field_type == "link_to_record");
+            let link_field = !fresh.contains(&id) && (wanted.field_type == "linkToRecord" || row.field_type == "linkToRecord");
             if let Some(target) = self.index.fields.get_mut(&id) {
                 let f = &mut target.field;
                 f.table_id = *table_id;
@@ -1044,7 +1044,7 @@ impl<'a> Apply<'a> {
                 continue;
             }
             let names = |key: &str| self.fields_changed.contains(&json::int_option(&row.field.options, key));
-            if names("link_field_id") || names("target_field_id") {
+            if names("linkFieldId") || names("targetFieldId") {
                 self.recompute_tables.insert(row.field.table_id);
             }
         }
@@ -1492,7 +1492,7 @@ impl<'a> Apply<'a> {
         candidates.sort_by(|a, b| a.id.cmp(&b.id));
         candidates.dedup_by(|a, b| a.id == b.id);
         let single =
-            self.replica.get(field, "options").ok().and_then(|options| crate::kdm::words::from_stored(&options).get("allow_multiple").cloned())
+            self.replica.get(field, "options").ok().and_then(|options| crate::kdm::words::from_stored(&options).get("allowMultiple").cloned())
                 == Some(Value::Bool(false));
         let mut seen = HashSet::new();
         let mut out = Vec::new();

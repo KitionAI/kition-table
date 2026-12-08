@@ -102,7 +102,7 @@ export function GridView(props: GridViewProps) {
   // Why the grid cannot be shown (its layout or its drawing failed): shown in its place, never a blank grid.
   const [failure, setFailure] = useState<string | null>(null)
   const configKey = JSON.stringify(props.config)
-  const fieldsKey = useMemo(() => JSON.stringify(props.fields.map((field) => [field.id, field.name, field.type, field.order, field.readonly, field.options ?? null, field.ai_config ?? null])), [props.fields])
+  const fieldsKey = useMemo(() => JSON.stringify(props.fields.map((field) => [field.id, field.name, field.type, field.order, field.readonly, field.options ?? null, field.aiConfig ?? null])), [props.fields])
   const { documentId, tableId, viewId, readOnly } = props
 
   // The grid of this view: made once per table and view, destroyed with them.

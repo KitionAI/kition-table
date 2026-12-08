@@ -197,7 +197,7 @@ impl Index {
             .collect()
     }
 
-    /// The live records of a table among `row_keys`, whole, in order (by position, then id); a key
+    /// The live records of a table among `rowKeys`, whole, in order (by position, then id); a key
     /// of no live record of the table is left out, and a key given twice answers twice.
     pub fn read_records_by_row_keys(&self, table_id: i64, row_keys: &[String]) -> Vec<Record> {
         let mut records: Vec<Record> = row_keys
@@ -222,9 +222,9 @@ impl Index {
     /// [`TableFileError::Invalid`].
     pub fn link_target_of(&self, field_id: i64) -> Result<(i64, Option<Field>)> {
         let row = self.field(field_id).ok_or_else(|| TableFileError::invalid(format!("link field not found: {}", TableFileError::NotFound)))?;
-        let target = json::int_option(&row.field.options, "target_table_id");
+        let target = json::int_option(&row.field.options, "targetTableId");
         if target == 0 {
-            return Err(TableFileError::invalid("link field is missing target_table_id"));
+            return Err(TableFileError::invalid("link field is missing targetTableId"));
         }
         let table =
             self.table(target).ok_or_else(|| TableFileError::invalid(format!("link target table not found: {}", TableFileError::NotFound)))?;
@@ -232,7 +232,7 @@ impl Index {
         Ok((target, primary))
     }
 
-    /// `(id, row_key, values)` of the live records one record links to through `field_id` in the
+    /// `(id, row_key, values)` of the live records one record links to through `fieldId` in the
     /// `target` table, in link order.
     pub(crate) fn linked_rows(&self, from_table: i64, from_record: i64, field_id: i64, target: i64) -> Vec<&RecordRow> {
         self.links_from(from_record, field_id)

@@ -86,9 +86,9 @@ pub fn draw(scene: &mut Scene, field: &Field, value: Option<&Value>, area: Rect)
             let size = 18.0;
             checkbox(scene, Point::new(inner.x0, middle - size / 2.0), size, value.is_some_and(format::truthy));
         }
-        "single_select" | "multi_select" => {
+        "singleSelect" | "multiSelect" => {
             let mut items = choices(value);
-            if field.field_type == "single_select" {
+            if field.field_type == "singleSelect" {
                 items.truncate(1);
             }
             let mut x = inner.x0;
@@ -111,7 +111,7 @@ pub fn draw(scene: &mut Scene, field: &Field, value: Option<&Value>, area: Rect)
                 scene.fill(star(Point::new(x + index as f64 * (size + gap), middle - size / 2.0), size), color);
             }
         }
-        "user" | "created_by" | "last_modified_by" => {
+        "user" | "createdBy" | "lastModifiedBy" => {
             // Each person: a pill with an avatar (the name's initial) and the name.
             let people: Vec<(String, crate::scene::Line)> =
                 names(value).into_iter().map(|name| (name.clone(), shape(&name, SMALL, REGULAR, (inner.width() - 36.0).max(0.0)))).collect();
@@ -163,7 +163,7 @@ pub fn draw(scene: &mut Scene, field: &Field, value: Option<&Value>, area: Rect)
                 return;
             }
             let color = match kind {
-                "link_to_record" | "document_link" => LINK,
+                "linkToRecord" | "documentLink" => LINK,
                 "url" => URL,
                 _ => CELL_TEXT,
             };

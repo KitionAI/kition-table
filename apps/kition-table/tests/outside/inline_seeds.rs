@@ -10,13 +10,13 @@ async fn inline_link_seed_holds_target_schema_and_local_address_window() {
             let f = Fixture::new(Guard::Premise);
             f.colleague("table.add", json!({"title":"Second"}));
             let doc = f.disk();
-            let table = doc.inspect().unwrap()["tables"][0]["tool_id"].clone();
+            let table = doc.inspect().unwrap()["tables"][0]["toolId"].clone();
             let base = doc.file().replica().objects_of_type("Base")[0].to_string();
             let target = if numeric { json!(1) } else { table };
             let basis = f.basis().await;
             match change {
-                "primary_type" => f.colleague("field.set", json!({"tableId":1,"fieldId":1,"type":"long_text"})),
-                "primary_switch" => f.colleague("table.set", json!({"tableId":1,"primary_field_id":3})),
+                "primary_type" => f.colleague("field.set", json!({"tableId":1,"fieldId":1,"type":"longText"})),
+                "primary_switch" => f.colleague("table.set", json!({"tableId":1,"primaryFieldId":3})),
                 "table_reorder" => f.colleague_model(json!([{"op":"list.move","target":base,"field":"tables","from":0,"to":2}])),
                 _ => f.colleague("record.set", json!({"tableId":1,"recordId":1,"values":{"notes":"Unrelated"}})),
             }
@@ -31,7 +31,7 @@ async fn inline_link_seed_holds_target_schema_and_local_address_window() {
                 .write(
                     basis,
                     "table.add",
-                    json!({"title":"Linked","fields":[{"name":"friends","type":"link_to_record","options":{"target_table_id":target}}]}),
+                    json!({"title":"Linked","fields":[{"name":"friends","type":"linkToRecord","options":{"targetTableId":target}}]}),
                 )
                 .await;
             let got = super::write_addresses::outcome(&answer);
@@ -52,7 +52,7 @@ async fn inline_link_seed_holds_target_schema_and_local_address_window() {
                 let disk = f.disk();
                 let tables = disk.file().list_tables().unwrap();
                 let created = tables.iter().find(|table| table.name == "linked").unwrap();
-                assert_eq!(created.fields[0].options["target_table_id"], 1);
+                assert_eq!(created.fields[0].options["targetTableId"], 1);
             }
             f.kits.shutdown().await;
         }

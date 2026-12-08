@@ -34,7 +34,7 @@ fn deals(first_title: &str) -> (TableDocument, i64, Vec<Value>) {
     call(&mut doc, "table.delete", json!({ "tableId": 1 }));
     let mut fields = vec![
         json!({ "name": "deal", "title": first_title, "type": "text", "primary": true }),
-        json!({ "name": "stage", "title": "Stage", "type": "single_select", "options": { "choices": STAGES } }),
+        json!({ "name": "stage", "title": "Stage", "type": "singleSelect", "options": { "choices": STAGES } }),
         json!({ "name": "value", "title": "Value", "type": "number" }),
         json!({ "name": "close", "title": "Close", "type": "date" }),
         json!({ "name": "done", "title": "Done", "type": "checkbox" }),
@@ -105,7 +105,7 @@ fn a_view_shows_its_records_as_it_filters_sorts_and_lays_them_out() {
     call(
         &mut doc,
         "tableView.setFilterTree",
-        json!({ "tableId": table, "viewId": open, "tree": { "conjunction": "and", "children": [{ "condition": { "field_id": stage, "operator": "neq", "value": "Won" } }] } }),
+        json!({ "tableId": table, "viewId": open, "tree": { "conjunction": "and", "children": [{ "condition": { "fieldId": stage, "operator": "neq", "value": "Won" } }] } }),
     );
     let shown = call(&mut doc, "preview.show", json!({ "viewId": open }));
     assert_eq!((shown["tableId"].clone(), shown["view"].clone(), shown["records"].clone()), (json!(table), json!("Open"), json!(19)));
@@ -127,9 +127,9 @@ fn a_dashboard_is_drawn_with_its_widgets_data() {
     call(
         &mut doc,
         "dashboard.set",
-        json!({ "dashboardId": "pipeline", "title": "Pipeline", "order": 0, "source_table_id": table,
-                "layout": [{ "widget_id": "won", "x": 0, "y": 0, "w": 4, "h": 2 }],
-                "widgets": [{ "id": "won", "title": "Won", "type": "metric", "query": { "aggregation": "count", "filters": [{ "field_name": "stage", "operator": "equals", "value": "Won" }] } }] }),
+        json!({ "dashboardId": "pipeline", "title": "Pipeline", "order": 0, "sourceTableId": table,
+                "layout": [{ "widgetId": "won", "x": 0, "y": 0, "w": 4, "h": 2 }],
+                "widgets": [{ "id": "won", "title": "Won", "type": "metric", "query": { "aggregation": "count", "filters": [{ "fieldName": "stage", "operator": "equals", "value": "Won" }] } }] }),
     );
     let shown = call(&mut doc, "preview.show", json!({ "dashboardId": "pipeline" }));
     assert_eq!(shown["dashboardId"], json!("pipeline"));
@@ -153,9 +153,9 @@ fn the_picture_leaves_out_a_filter_condition_the_editor_does_not_apply() {
     let view = call(&mut doc, "tableView.add", json!({ "tableId": table, "title": "Half written", "type": "grid" }))["id"].clone();
     let (deal, value) = (fields[0]["id"].clone(), fields[2]["id"].clone());
     let tree = json!({ "conjunction": "and", "children": [
-        { "condition": { "field_id": deal, "operator": "is", "value": null } },
-        { "condition": { "field_id": value, "operator": "hasAnyOf", "value": ["1000"] } },
-        { "condition": { "field_id": deal, "operator": "isNot", "value": "  " } },
+        { "condition": { "fieldId": deal, "operator": "is", "value": null } },
+        { "condition": { "fieldId": value, "operator": "hasAnyOf", "value": ["1000"] } },
+        { "condition": { "fieldId": deal, "operator": "isNot", "value": "  " } },
     ] });
     call(&mut doc, "tableView.setFilterTree", json!({ "tableId": table, "viewId": view, "tree": tree }));
     let shown = call(&mut doc, "preview.show", json!({ "viewId": view }));

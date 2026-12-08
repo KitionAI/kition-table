@@ -18,7 +18,7 @@ pub fn display(value: Option<&Value>) -> String {
         Some(Value::Number(number)) => number.as_f64().map_or_else(|| number.to_string(), self::number),
         Some(Value::Bool(flag)) => flag.to_string(),
         Some(Value::Array(items)) => items.iter().map(|item| display(Some(item))).filter(|text| !text.is_empty()).collect::<Vec<_>>().join(", "),
-        Some(Value::Object(map)) => ["name", "title", "display", "url", "href", "row_key"]
+        Some(Value::Object(map)) => ["name", "title", "display", "url", "href", "rowKey"]
             .iter()
             .find_map(|key| map.get(*key).and_then(Value::as_str).filter(|text| !text.is_empty()))
             .unwrap_or_default()
@@ -128,13 +128,13 @@ fn zone_label(minutes: i32) -> String {
     if rest == 0 { format!("GMT{sign}{hours}") } else { format!("GMT{sign}{hours}:{rest:02}") }
 }
 
-/// A date field's value in its `date_format` (the editor's formats), in UTC. Text that is no date
+/// A date field's value in its `dateFormat` (the editor's formats), in UTC. Text that is no date
 /// is shown as it is.
 pub fn date(field: &Field, value: Option<&Value>) -> String {
     date_in(field, value, &Zone::default())
 }
 
-/// A date field's value in its `date_format`, read in `zone`: an instant (a number, or text with
+/// A date field's value in its `dateFormat`, read in `zone`: an instant (a number, or text with
 /// its offset) shows its wall time there; a calendar day and a date-time without an offset show as
 /// they are written.
 pub fn date_in(field: &Field, value: Option<&Value>, zone: &Zone) -> String {
@@ -150,17 +150,17 @@ pub fn date_in(field: &Field, value: Option<&Value>, zone: &Zone) -> String {
     let Some(time) = millis.and_then(|millis| DateTime::<Utc>::from_timestamp_millis(millis + i64::from(offset) * 60_000)) else {
         return display(value);
     };
-    let default = if field.field_type == "date" { "year_month_day_slash" } else { "year_month_day_time_slash" };
-    let format = field.options.get("date_format").and_then(Value::as_str).unwrap_or(default);
+    let default = if field.field_type == "date" { "yearMonthDaySlash" } else { "yearMonthDayTimeSlash" };
+    let format = field.options.get("dateFormat").and_then(Value::as_str).unwrap_or(default);
     let pattern = match format {
-        "year_month_day_time_slash" => "%Y/%m/%d %H:%M",
-        "year_month_day_time_zone_slash" => "%Y/%m/%d %H:%M (ZONE)",
-        "year_month_day_dash" => "%Y-%m-%d",
-        "year_month_day_time_dash" => "%Y-%m-%d %H:%M",
-        "year_month_day_time_zone_dash" => "%Y-%m-%d %H:%M (ZONE)",
-        "month_day_dash" => "%m-%d",
-        "month_day_year_slash" => "%m/%d/%Y",
-        "day_month_year_slash" => "%d/%m/%Y",
+        "yearMonthDayTimeSlash" => "%Y/%m/%d %H:%M",
+        "yearMonthDayTimeZoneSlash" => "%Y/%m/%d %H:%M (ZONE)",
+        "yearMonthDayDash" => "%Y-%m-%d",
+        "yearMonthDayTimeDash" => "%Y-%m-%d %H:%M",
+        "yearMonthDayTimeZoneDash" => "%Y-%m-%d %H:%M (ZONE)",
+        "monthDayDash" => "%m-%d",
+        "monthDayYearSlash" => "%m/%d/%Y",
+        "dayMonthYearSlash" => "%d/%m/%Y",
         _ => "%Y/%m/%d",
     };
     time.format(pattern).to_string().replace("ZONE", &zone_label(offset))
@@ -181,7 +181,7 @@ const TONES: [(&str, Tone, Tone); 6] = [
 ];
 
 /// The colours of choice `value` of a select field in `theme`: a value the field's choices do not
-/// list (every value of a field that lists none) is neutral, the theme's chip; a listed one takes its `choice_tones` entry, else the
+/// list (every value of a field that lists none) is neutral, the theme's chip; a listed one takes its `choiceTones` entry, else the
 /// editor's hash of the text (each character's first UTF-16 unit added in, modulo the palette),
 /// in the palette of the theme's mode.
 pub fn tone(field: &Field, value: &str, theme: &Theme) -> Tone {
@@ -193,7 +193,7 @@ pub fn tone(field: &Field, value: &str, theme: &Theme) -> Tone {
         return (theme.chip, theme.text);
     }
     let pick = |entry: &(&str, Tone, Tone)| if theme.mode == Mode::Dark { entry.2 } else { entry.1 };
-    let named = field.options.get("choice_tones").and_then(|tones| tones.get(value)).and_then(Value::as_str);
+    let named = field.options.get("choiceTones").and_then(|tones| tones.get(value)).and_then(Value::as_str);
     if let Some(entry) = named.and_then(|name| TONES.iter().find(|(tone, _, _)| *tone == name)) {
         return pick(entry);
     }
@@ -230,7 +230,7 @@ pub fn cell_text(field: &Field, value: Option<&Value>) -> String {
 /// The text a cell of `field` shows, for cells drawn as text, its dates read in `zone`.
 pub fn cell_text_in(field: &Field, value: Option<&Value>, zone: &Zone) -> String {
     match field.field_type.as_str() {
-        "date" | "datetime" | "created_time" | "last_modified_time" => date_in(field, value, zone),
+        "date" | "datetime" | "createdTime" | "lastModifiedTime" => date_in(field, value, zone),
         _ => display(value),
     }
 }
@@ -253,7 +253,7 @@ mod tests {
         let field = Field { field_type: "date".into(), ..Field::default() };
         assert_eq!(date(&field, Some(&Value::from("2026-11-28"))), "2026/11/28");
         let mut dashed = field.clone();
-        dashed.options.insert("date_format".into(), Value::from("year_month_day_dash"));
+        dashed.options.insert("dateFormat".into(), Value::from("yearMonthDayDash"));
         assert_eq!(date(&dashed, Some(&Value::from("2026-11-28"))), "2026-11-28");
         assert_eq!(date(&field, Some(&Value::from("soon"))), "soon");
     }
@@ -265,7 +265,7 @@ mod tests {
         // "A" is 65: 65 % 6 = 5, gray.
         assert_eq!(tone(&field, "A", &Theme::LIGHT), TONES[5].1);
         let mut toned = field.clone();
-        toned.options.insert("choice_tones".into(), serde_json::json!({ "A": "green" }));
+        toned.options.insert("choiceTones".into(), serde_json::json!({ "A": "green" }));
         assert_eq!(tone(&toned, "A", &Theme::LIGHT), TONES[0].1);
     }
 
@@ -284,7 +284,7 @@ mod tests {
         let new_york = Zone { changes: vec![(i64::MIN, -300), (1_772_953_200_000, -240), (1_793_512_800_000, -300)] };
         assert_eq!(date_in(&field, Some(&Value::String("2026-01-15T12:00:00Z".into())), &new_york), "2026/01/15 07:00");
         assert_eq!(date_in(&field, Some(&Value::String("2026-07-15T12:00:00Z".into())), &new_york), "2026/07/15 08:00");
-        field.options.insert("date_format".into(), Value::String("year_month_day_time_zone_dash".into()));
+        field.options.insert("dateFormat".into(), Value::String("yearMonthDayTimeZoneDash".into()));
         assert_eq!(date_in(&field, Some(&instant), &Zone { changes: vec![(i64::MIN, 330)] }), "2026-07-23 09:44 (GMT+5:30)");
         assert_eq!(date(&field, Some(&instant)), "2026-07-23 04:14 (GMT+0)");
         let day = Field { field_type: "date".into(), ..Field::default() };
@@ -292,18 +292,18 @@ mod tests {
     }
 
     /// A select field that lists no choices draws every value neutral, in both themes, whatever
-    /// `choice_tones` says: no choice lists the value, so it takes the theme's chip (case
+    /// `choiceTones` says: no choice lists the value, so it takes the theme's chip (case
     /// regressions/issue-select-without-choices).
     #[test]
     fn a_select_without_choices_draws_its_values_neutral() {
-        let mut field = Field { field_type: "single_select".into(), ..Field::default() };
+        let mut field = Field { field_type: "singleSelect".into(), ..Field::default() };
         for theme in [Theme::LIGHT, Theme::DARK] {
             assert_eq!(tone(&field, "Lead", &theme), (theme.chip, theme.text));
             assert_eq!(tone(&field, "A", &theme), (theme.chip, theme.text));
         }
         field.options.insert("choices".into(), serde_json::json!([]));
         assert_eq!(tone(&field, "Lead", &Theme::LIGHT), (Theme::LIGHT.chip, Theme::LIGHT.text), "an empty list lists nothing");
-        field.options.insert("choice_tones".into(), serde_json::json!({ "Lead": "green" }));
+        field.options.insert("choiceTones".into(), serde_json::json!({ "Lead": "green" }));
         assert_eq!(tone(&field, "Lead", &Theme::LIGHT), (Theme::LIGHT.chip, Theme::LIGHT.text), "a tone for a value no choice lists");
     }
 
@@ -313,7 +313,7 @@ mod tests {
     fn choices_are_toned_for_the_theme_and_unlisted_values_are_neutral() {
         let mut field = Field::default();
         field.options.insert("choices".into(), serde_json::json!(["Ready", "Done"]));
-        field.options.insert("choice_tones".into(), serde_json::json!({ "Ready": "red" }));
+        field.options.insert("choiceTones".into(), serde_json::json!({ "Ready": "red" }));
         assert_eq!(tone(&field, "Ready", &Theme::LIGHT), (hex(0xFFE4E6), hex(0x9F1239)));
         assert_eq!(tone(&field, "Ready", &Theme::DARK), (hex(0x881337), hex(0xFECDD3)));
         assert_eq!(tone(&field, "Later", &Theme::LIGHT), (Theme::LIGHT.chip, Theme::LIGHT.text));

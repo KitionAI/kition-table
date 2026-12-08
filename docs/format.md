@@ -46,8 +46,8 @@ workbook (XLSX, XLSM, XLS, ODS) files are imported into a new table (`file.impor
 
 The values that are not shared types, with an example of each. Every member is lower camel case and
 every word value lower camel case (`KitModel` M28); a member that is not set is left out, and no
-value is `null`. The commands, the API and the editor keep their own words (`long_text`,
-`target_table_id`, `row_height`); the engine changes them only where it writes the document or
+value is `null`. The commands, the API and the editor keep their own words (`longText`,
+`targetTableId`, `rowHeight`); the engine changes them only where it writes the document or
 reads it.
 
 A document is one `Base` object, the root, with an ordered list of `Table`s and of `Dashboard`s. A

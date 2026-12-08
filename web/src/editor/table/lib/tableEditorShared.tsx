@@ -21,28 +21,28 @@ export type DataInlineFilterNode = FilterNode
 
 export const fieldTypes: Array<{ value: DataFieldType; label: string; labelKey: string }> = [
   { value: 'text', label: 'Text', labelKey: 'fieldTypes.text' },
-  { value: 'long_text', label: 'Long text', labelKey: 'fieldTypes.longText' },
+  { value: 'longText', label: 'Long text', labelKey: 'fieldTypes.longText' },
   { value: 'number', label: 'Number', labelKey: 'fieldTypes.number' },
   { value: 'date', label: 'Date', labelKey: 'fieldTypes.date' },
   { value: 'datetime', label: 'Datetime', labelKey: 'fieldTypes.datetime' },
-  { value: 'single_select', label: 'Select', labelKey: 'fieldTypes.singleSelect' },
-  { value: 'multi_select', label: 'Multi select', labelKey: 'fieldTypes.multiSelect' },
+  { value: 'singleSelect', label: 'Select', labelKey: 'fieldTypes.singleSelect' },
+  { value: 'multiSelect', label: 'Multi select', labelKey: 'fieldTypes.multiSelect' },
   { value: 'checkbox', label: 'Checkbox', labelKey: 'fieldTypes.checkbox' },
   { value: 'rating', label: 'Rating', labelKey: 'fieldTypes.rating' },
   { value: 'url', label: 'URL', labelKey: 'fieldTypes.url' },
   { value: 'attachment', label: 'Attachment', labelKey: 'fieldTypes.attachment' },
-  { value: 'document_link', label: 'Document', labelKey: 'fieldTypes.documentLink' },
+  { value: 'documentLink', label: 'Document', labelKey: 'fieldTypes.documentLink' },
   { value: 'user', label: 'User', labelKey: 'fieldTypes.user' },
-  { value: 'link_to_record', label: 'Link to record', labelKey: 'fieldTypes.linkToRecord' },
+  { value: 'linkToRecord', label: 'Link to record', labelKey: 'fieldTypes.linkToRecord' },
   { value: 'lookup', label: 'Lookup', labelKey: 'fieldTypes.lookup' },
   { value: 'rollup', label: 'Rollup', labelKey: 'fieldTypes.rollup' },
   { value: 'formula', label: 'Formula', labelKey: 'fieldTypes.formula' },
   { value: 'button', label: 'Button', labelKey: 'fieldTypes.button' },
-  { value: 'auto_number', label: 'Auto number', labelKey: 'fieldTypes.autoNumber' },
-  { value: 'created_time', label: 'Created time', labelKey: 'fieldTypes.createdTime' },
-  { value: 'last_modified_time', label: 'Last modified time', labelKey: 'fieldTypes.lastModifiedTime' },
-  { value: 'created_by', label: 'Created by', labelKey: 'fieldTypes.createdBy' },
-  { value: 'last_modified_by', label: 'Last modified by', labelKey: 'fieldTypes.lastModifiedBy' },
+  { value: 'autoNumber', label: 'Auto number', labelKey: 'fieldTypes.autoNumber' },
+  { value: 'createdTime', label: 'Created time', labelKey: 'fieldTypes.createdTime' },
+  { value: 'lastModifiedTime', label: 'Last modified time', labelKey: 'fieldTypes.lastModifiedTime' },
+  { value: 'createdBy', label: 'Created by', labelKey: 'fieldTypes.createdBy' },
+  { value: 'lastModifiedBy', label: 'Last modified by', labelKey: 'fieldTypes.lastModifiedBy' },
 ]
 
 export type DataInlineViewMode = DataViewType
@@ -52,32 +52,32 @@ export type ImagePreviewState = { items: DataAttachment[]; index: number } | nul
 export type RowDropPosition = 'before' | 'after'
 export type RecordContextMenuState = { recordId: number; x: number; y: number } | null
 export type ColumnHeaderMenuState = { fieldId: number; x: number; y: number } | null
-/** One of a view's sorts (`sorts`, the view's `Sort` objects); `field_id` as the engine answers it. */
+/** One of a view's sorts (`sorts`, the view's `Sort` objects); `fieldId` as the engine answers it. */
 export type DataInlineSortItem = {
   id: string
-  field_name: string
-  field_id?: number
+  fieldName: string
+  fieldId?: number
   direction: SortDirection
 }
 /** One of a view's groups (`groups`, the view's `Group` objects). */
 export type DataInlineGroupItem = {
   id: string
-  field_name: string
-  field_id?: number
+  fieldName: string
+  fieldId?: number
   direction: SortDirection
 }
 export type DataInlineViewConfig = {
-  hidden_field_names?: string[]
-  filter_tree?: DataInlineFilterGroup
+  hiddenFieldNames?: string[]
+  filterTree?: DataInlineFilterGroup
   sorts?: DataInlineSortItem[]
   groups?: DataInlineGroupItem[]
-  cover_field_name?: string
-  row_height?: GridRowHeightKey
-  frozen_column_count?: number
+  coverFieldName?: string
+  rowHeight?: GridRowHeightKey
+  frozenColumnCount?: number
 }
 export type GridCellSelection = { recordId: number | null; fieldName: string } | null
 
-export type GridRowHeightKey = 'short' | 'medium' | 'tall' | 'extra_tall'
+export type GridRowHeightKey = 'short' | 'medium' | 'tall' | 'extraTall'
 
 
 export const selectPalette = ['green', 'blue', 'yellow', 'red', 'purple', 'gray'] as const
@@ -103,15 +103,15 @@ export const fieldColorTones = [
 
 const fieldToneByType: Partial<Record<DataFieldType, string>> = {
   text: 'slate',
-  long_text: 'slate',
+  longText: 'slate',
   number: 'amber',
   date: 'sky',
   datetime: 'sky',
-  single_select: 'violet',
-  multi_select: 'violet',
+  singleSelect: 'violet',
+  multiSelect: 'violet',
   checkbox: 'emerald',
   url: 'cyan',
-  document_link: 'blue',
+  documentLink: 'blue',
 }
 
 export const viewTypeOptions: Array<{ type: DataInlineViewMode; label: string; labelKey: string }> = [
@@ -178,7 +178,7 @@ export function displayValue(value: DataRecordValue | unknown) {
   if (Array.isArray(value)) return value.map((item) => displayValue(item)).filter(Boolean).join(', ')
   if (value && typeof value === 'object') {
     const record = value as Record<string, unknown>
-    return String(record.name || record.title || record.display || record.url || record.href || record.row_key || '')
+    return String(record.name || record.title || record.display || record.url || record.href || record.rowKey || '')
   }
   if (value === null || value === undefined) return ''
   return String(value)
@@ -270,7 +270,7 @@ export function normalizeAttachmentValue(value: unknown): DataAttachment[] {
           ? record.size
           : undefined
     return [{
-      name: String(record.name || record.filename || record.file_name || attachmentNameFromURL(url)),
+      name: String(record.name || record.filename || record.fileName || attachmentNameFromURL(url)),
       url,
       mimeType,
       sizeBytes,
@@ -302,26 +302,26 @@ export function coerceValue(field: DataField, raw: DataRecordValue): DataRecordV
     const value = Number(raw)
     return Number.isFinite(value) ? value : null
   }
-  if (field.type === 'multi_select') {
+  if (field.type === 'multiSelect') {
     return typeof raw === 'string' ? raw.split(',').map((item) => item.trim()).filter(Boolean) : []
   }
   return typeof raw === 'boolean' ? String(raw) : raw
 }
 
 export function emptyRecordValues(fields: DataField[]) {
-  const primaryField = fields.find((field) => field.is_primary) || fields[0]
+  const primaryField = fields.find((field) => field.isPrimary) || fields[0]
   return primaryField ? { [primaryField.name]: 'New page' } : {}
 }
 
 /** A field type's icon, for a component that draws it (a menu row); text types draw "Aa". */
 export function fieldIconComponent(field: DataField): IconComponent {
-  if (field.type === 'number' || field.type === 'auto_number') return Hash
-  if (field.type === 'date' || field.type === 'datetime' || field.type === 'created_time' || field.type === 'last_modified_time') return CalendarDays
-  if (field.type === 'url' || field.type === 'document_link' || field.type === 'link_to_record') return Link2
+  if (field.type === 'number' || field.type === 'autoNumber') return Hash
+  if (field.type === 'date' || field.type === 'datetime' || field.type === 'createdTime' || field.type === 'lastModifiedTime') return CalendarDays
+  if (field.type === 'url' || field.type === 'documentLink' || field.type === 'linkToRecord') return Link2
   if (field.type === 'checkbox') return Check
-  if (field.type === 'long_text') return FileText
+  if (field.type === 'longText') return FileText
   if (field.type === 'rating') return Star
-  if (field.type === 'user' || field.type === 'created_by' || field.type === 'last_modified_by') return User
+  if (field.type === 'user' || field.type === 'createdBy' || field.type === 'lastModifiedBy') return User
   if (field.type === 'button') return CircleDot
   if (field.type === 'lookup' || field.type === 'rollup') return Workflow
   return CaseSensitive
@@ -338,18 +338,18 @@ export function getSortDirectionLabels(
 ): { asc: string; desc: string } {
   switch (fieldType) {
     case 'text':
-    case 'long_text':
+    case 'longText':
     case 'url':
-    case 'single_select':
+    case 'singleSelect':
       return { asc: 'A → Z', desc: 'Z → A' }
     case 'number':
     case 'rating':
-    case 'auto_number':
+    case 'autoNumber':
       return { asc: '1 → 9', desc: '9 → 1' }
     case 'date':
     case 'datetime':
-    case 'created_time':
-    case 'last_modified_time':
+    case 'createdTime':
+    case 'lastModifiedTime':
       return { asc: 'Earliest → Latest', desc: 'Latest → Earliest' }
     case 'checkbox':
       return { asc: 'Unchecked → Checked', desc: 'Checked → Unchecked' }
@@ -363,18 +363,18 @@ export function getSortDirectionLabelKeys(
 ): { asc: string; desc: string } {
   switch (fieldType) {
     case 'text':
-    case 'long_text':
+    case 'longText':
     case 'url':
-    case 'single_select':
+    case 'singleSelect':
       return { asc: 'sortDirection.textAsc', desc: 'sortDirection.textDesc' }
     case 'number':
     case 'rating':
-    case 'auto_number':
+    case 'autoNumber':
       return { asc: 'sortDirection.numberAsc', desc: 'sortDirection.numberDesc' }
     case 'date':
     case 'datetime':
-    case 'created_time':
-    case 'last_modified_time':
+    case 'createdTime':
+    case 'lastModifiedTime':
       return { asc: 'sortDirection.dateAsc', desc: 'sortDirection.dateDesc' }
     case 'checkbox':
       return { asc: 'sortDirection.checkboxAsc', desc: 'sortDirection.checkboxDesc' }
@@ -414,7 +414,7 @@ export function normalizeChoiceList(field: DataField): string[] {
 }
 
 export function getChoiceToneMap(field: DataField) {
-  const raw = field.options?.choice_tones
+  const raw = field.options?.choiceTones
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
   return raw as Record<string, string>
 }
@@ -428,7 +428,7 @@ export function getSelectChoiceTone(field: DataField, value: string) {
 }
 
 export function getFieldTone(field: DataField) {
-  const optionTone = typeof field.options?.column_tone === 'string' ? field.options.column_tone : ''
+  const optionTone = typeof field.options?.columnTone === 'string' ? field.options.columnTone : ''
   if (fieldColorTones.some((item) => item.value === optionTone)) return optionTone
   return fieldToneByType[field.type] || 'slate'
 }

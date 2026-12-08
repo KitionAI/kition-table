@@ -269,7 +269,7 @@ fn columns(
         Some(view) => file.list_view_fields(view.id).map_err(|error| error.to_string())?,
         None => Vec::new(),
     };
-    let hidden: Vec<&str> = setting("hidden_field_names", config, view)
+    let hidden: Vec<&str> = setting("hiddenFieldNames", config, view)
         .and_then(Value::as_array)
         .map(|names| names.iter().filter_map(Value::as_str).collect())
         .unwrap_or_default();
@@ -470,9 +470,9 @@ impl Bands {
             _ => Arrangement::of(file, &table.fields, view)?,
         };
         let columns = columns(file, &table.fields, view, config)?;
-        let record_height = row_height(setting("row_height", config, view).and_then(Value::as_str));
+        let record_height = row_height(setting("rowHeight", config, view).and_then(Value::as_str));
         // The editor freezes the first column unless the view says otherwise.
-        let frozen = setting("frozen_column_count", config, view).and_then(Value::as_u64).map_or(1, |count| count as usize).min(columns.len());
+        let frozen = setting("frozenColumnCount", config, view).and_then(Value::as_u64).map_or(1, |count| count as usize).min(columns.len());
         let read_only = params["readOnly"] == true;
         let reorderable = !read_only && arrangement.sorts.is_empty() && arrangement.groups.is_empty();
         let row_head = if reorderable { 3.0 } else { 2.0 } * ROW_CONTROL;
@@ -818,7 +818,7 @@ fn rows(out: &mut Out<'_>, layout: &Layout, records: &HashMap<i64, Record>, key:
                     if layout.read_only && column.field.field_type == "button" {
                         let options = &column.field.options;
                         let action = options.get("action").unwrap_or(&Value::Null);
-                        if action["kind"] == "run_workflow" || action["url"].as_str().is_none_or(str::is_empty) {
+                        if action["kind"] == "runWorkflow" || action["url"].as_str().is_none_or(str::is_empty) {
                             let label = options.get("label").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or(&column.field.title);
                             out.text(label, cell_area.x + cell_area.w / 2.0, middle, Align::Center, BODY, REGULAR, theme.text, cell_area.w - 16.0);
                             continue;
@@ -862,7 +862,7 @@ fn group_title(out: &mut Out<'_>, layout: &Layout, header: &GroupHeader, y: f32)
     out.text(title, left, y + 6.0 + BODY / 2.0, Align::Left, BODY, REGULAR, theme.muted, right - left);
     let middle = y + 18.0 + (GROUP_HEADER - 18.0) / 2.0;
     let items = kition_table_grid::format::choices(Some(&header.value));
-    if matches!(field.field_type.as_str(), "single_select" | "multi_select") && !items.is_empty() {
+    if matches!(field.field_type.as_str(), "singleSelect" | "multiSelect") && !items.is_empty() {
         let mut x = left;
         for item in &items {
             let width = chip(out, x, middle, item, kition_table_grid::format::tone(field, item, &theme), right);

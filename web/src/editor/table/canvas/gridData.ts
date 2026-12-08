@@ -17,7 +17,7 @@ import type { DataAttachment, DataField, DataRecordValue } from '../../types/dat
 import type { TableOp } from '../ports/TableDataSource'
 
 /** A record as the grid reads it to edit: its id, its row key (what writes name) and values by field name. */
-export type GridRecord = { id: number; row_key: string; values: Record<string, DataRecordValue> }
+export type GridRecord = { id: number; rowKey: string; values: Record<string, DataRecordValue> }
 
 export type { TableOp }
 
@@ -48,12 +48,12 @@ export type GridData = {
 
 type Answer<T> = { result?: T; error?: unknown }
 
-/** A field as the editor reads it: an AI field's configuration moved from `options` to `ai_config` (as the editor's data source does). */
+/** A field as the editor reads it: an AI field's configuration moved from `options` to `aiConfig` (as the editor's data source does). */
 export function editorField(field: DataField): DataField {
   const options = (field.options ?? {}) as Record<string, unknown>
-  if (!('ai_config' in options)) return field
-  const { ai_config: config, ...rest } = options
-  return { ...field, options: rest as DataField['options'], ai_config: normalizeAIConfig(config as AnyAIConfig | null | undefined) ?? null }
+  if (!('aiConfig' in options)) return field
+  const { aiConfig: config, ...rest } = options
+  return { ...field, options: rest as DataField['options'], aiConfig: normalizeAIConfig(config as AnyAIConfig | null | undefined) ?? null }
 }
 
 function toBase64(bytes: Uint8Array): string {
@@ -112,7 +112,7 @@ export async function engineData(
       if (viewId != null) await call('tableView.setField', { tableId, viewId, fieldId, width })
     },
     async setFrozen(count) {
-      if (viewId != null) await call('tableView.setConfig', { tableId, viewId, frozen_column_count: count })
+      if (viewId != null) await call('tableView.setConfig', { tableId, viewId, frozenColumnCount: count })
     },
     async blob(hash) {
       try {

@@ -23,14 +23,14 @@ describe('executeDashboardWidgetQuery', () => {
       type: 'metric',
       query: {
         aggregation: 'count',
-        filters: [{ field_name: 'progress', operator: 'equals', value: 'Completed' }],
+        filters: [{ fieldName: 'progress', operator: 'equals', value: 'Completed' }],
       },
     }
     const important: DataDashboardWidget = {
       id: 'important',
       title: 'Important',
       type: 'metric',
-      query: { aggregation: 'count_true', field_name: 'important' },
+      query: { aggregation: 'countTrue', fieldName: 'important' },
     }
 
     expect(executeDashboardWidgetQuery(completed, records, fields)).toEqual({
@@ -48,8 +48,8 @@ describe('executeDashboardWidgetQuery', () => {
       id: 'progress',
       title: 'Progress',
       type: 'pie',
-      query: { aggregation: 'count', group_by_field_name: 'progress' },
-      config: { category_order: ['Completed', 'In Progress', 'Not Started'] },
+      query: { aggregation: 'count', groupByFieldName: 'progress' },
+      config: { categoryOrder: ['Completed', 'In Progress', 'Not Started'] },
     }
 
     expect(executeDashboardWidgetQuery(widget, records, fields)).toEqual({
@@ -68,7 +68,7 @@ describe('executeDashboardWidgetQuery', () => {
       type: 'table',
       query: {
         aggregation: 'count',
-        filters: [{ field_name: 'important', operator: 'truthy' }],
+        filters: [{ fieldName: 'important', operator: 'truthy' }],
         columns: ['task', 'progress'],
       },
     }

@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Checkbox, Textarea } from '@kition/sdk/editor'
 import type { TextAIConfig } from '../../../types/aiConfig'
 
-type TextGenConfig = Extract<TextAIConfig, { type: 'text_generation' }>
+type TextGenConfig = Extract<TextAIConfig, { type: 'textGeneration' }>
 
 export function TextGenerationForm({
   value,
@@ -25,8 +25,8 @@ export function TextGenerationForm({
       </label>
       <Checkbox
         className="data-inline-ai-config-checkbox"
-        checked={value.auto_update}
-        onChange={(checked) => onChange({ ...value, auto_update: checked })}
+        checked={value.autoUpdate}
+        onChange={(checked) => onChange({ ...value, autoUpdate: checked })}
         label={t('aiConfig.autoRegenerateColumns')}
       />
     </div>

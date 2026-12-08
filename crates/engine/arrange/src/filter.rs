@@ -54,11 +54,11 @@ pub fn editor_operators(kind: &str) -> &'static [&'static str] {
     const CHECKBOX: &[&str] = &["is"];
     const ATTACHMENT: &[&str] = &["isEmpty", "isNotEmpty"];
     match kind {
-        "text" | "long_text" | "url" => TEXT,
-        "number" | "rating" | "auto_number" => NUMBER,
-        "date" | "datetime" | "created_time" | "last_modified_time" => DATE,
-        "single_select" | "user" | "created_by" | "last_modified_by" => SINGLE_SELECT,
-        "multi_select" => MULTI_SELECT,
+        "text" | "longText" | "url" => TEXT,
+        "number" | "rating" | "autoNumber" => NUMBER,
+        "date" | "datetime" | "createdTime" | "lastModifiedTime" => DATE,
+        "singleSelect" | "user" | "createdBy" | "lastModifiedBy" => SINGLE_SELECT,
+        "multiSelect" => MULTI_SELECT,
         "checkbox" => CHECKBOX,
         "attachment" => ATTACHMENT,
         _ => &[],
@@ -66,18 +66,18 @@ pub fn editor_operators(kind: &str) -> &'static [&'static str] {
 }
 
 /// A filter tree in the editor's form (`{kind: "group", conjunction, children}` and
-/// `{kind: "condition", field_name, operator, value}`) as the engine's, its fields by id
-/// (`field_name` first, else `field_id`; 0 for neither). `None` when it holds no group.
+/// `{kind: "condition", fieldName, operator, value}`) as the engine's, its fields by id
+/// (`fieldName` first, else `fieldId`; 0 for neither). `None` when it holds no group.
 pub fn tree_of_config(value: &Value, fields: &[Field]) -> Option<FilterTree> {
     if value.get("kind").and_then(Value::as_str) != Some("group") {
         return None;
     }
     let field_id = |item: &Value| {
-        item.get("field_name")
+        item.get("fieldName")
             .and_then(Value::as_str)
             .and_then(|name| fields.iter().find(|field| field.name == name))
             .map(|field| field.id)
-            .or_else(|| item.get("field_id").and_then(Value::as_i64))
+            .or_else(|| item.get("fieldId").and_then(Value::as_i64))
             .unwrap_or(0)
     };
     let children = value
@@ -216,8 +216,8 @@ enum Cell {
     List(Vec<String>),
 }
 
-const DATE_TYPES: [&str; 4] = ["date", "datetime", "created_time", "last_modified_time"];
-const NUMBER_TYPES: [&str; 3] = ["number", "rating", "auto_number"];
+const DATE_TYPES: [&str; 4] = ["date", "datetime", "createdTime", "lastModifiedTime"];
+const NUMBER_TYPES: [&str; 3] = ["number", "rating", "autoNumber"];
 
 fn day_of(value: &Value) -> Option<i64> {
     let millis = match value {
@@ -244,7 +244,7 @@ fn cell_of(kind: &str, value: Option<&Value>) -> Cell {
     }
     match kind {
         "checkbox" => Cell::Flag(truthy(value)),
-        "multi_select" | "user" | "created_by" | "last_modified_by" | "link_to_record" => {
+        "multiSelect" | "user" | "createdBy" | "lastModifiedBy" | "linkToRecord" => {
             let items: Vec<String> = match value {
                 Value::Array(items) => items.iter().map(|item| display(Some(item))).filter(|text| !text.is_empty()).collect(),
                 other => vec![display(Some(other))],
@@ -317,17 +317,17 @@ fn condition(kind: &str, operator: &str, value: &Value, raw: Option<&Value>) -> 
     let all_of = || wanted_list.iter().all(|want| have.iter().any(|item| want.eq_ignore_ascii_case(item)));
     Some(match operator {
         "is" | "eq" | "equals" | "isWithIn" => same(&cell, &wanted),
-        "isNot" | "neq" | "ne" | "not_equals" => !same(&cell, &wanted),
+        "isNot" | "neq" | "ne" | "notEquals" => !same(&cell, &wanted),
         "contains" => contains(),
-        "doesNotContain" | "not_contains" | "notContains" => !contains(),
-        "isEmpty" | "is_empty" | "empty" | "falsy" => empty || cell == Cell::Flag(false),
-        "isNotEmpty" | "is_not_empty" | "not_empty" | "truthy" => !(empty || cell == Cell::Flag(false)),
-        "isGreater" | "gt" | "greater_than" | "isAfter" => compare() == Some(Ordering::Greater),
+        "doesNotContain" | "notContains" => !contains(),
+        "isEmpty" | "empty" | "falsy" => empty || cell == Cell::Flag(false),
+        "isNotEmpty" | "truthy" => !(empty || cell == Cell::Flag(false)),
+        "isGreater" | "gt" | "isAfter" => compare() == Some(Ordering::Greater),
         "isGreaterEqual" | "gte" | "isOnOrAfter" => matches!(compare(), Some(Ordering::Greater | Ordering::Equal)),
-        "isLess" | "lt" | "less_than" | "isBefore" => compare() == Some(Ordering::Less),
+        "isLess" | "lt" | "isBefore" => compare() == Some(Ordering::Less),
         "isLessEqual" | "lte" | "isOnOrBefore" => matches!(compare(), Some(Ordering::Less | Ordering::Equal)),
         "isAnyOf" | "hasAnyOf" | "in" => any_of(),
-        "isNoneOf" | "hasNoneOf" | "not_in" => !any_of(),
+        "isNoneOf" | "hasNoneOf" => !any_of(),
         "hasAllOf" => all_of(),
         "isExactly" => all_of() && have.len() == wanted_list.len(),
         "isNotExactly" => !(all_of() && have.len() == wanted_list.len()),
@@ -353,14 +353,14 @@ mod tests {
             field(1, "label", "text"),
             field(2, "qty", "number"),
             field(3, "due", "date"),
-            field(4, "stage", "single_select"),
-            field(5, "tags", "multi_select"),
+            field(4, "stage", "singleSelect"),
+            field(5, "tags", "multiSelect"),
             field(6, "flag", "checkbox"),
         ]
     }
 
     fn cond(field_name: &str, operator: &str, value: Value) -> Value {
-        json!({ "id": "c1", "kind": "condition", "field_name": field_name, "operator": operator, "value": value })
+        json!({ "id": "c1", "kind": "condition", "fieldName": field_name, "operator": operator, "value": value })
     }
 
     fn group(children: Vec<Value>, conjunction: &str) -> Value {
@@ -481,7 +481,7 @@ mod tests {
         // no value: nothing, blank text, an empty list
         assert!(!active("text", "contains", &Value::Null));
         assert!(!active("text", "contains", &json!("")));
-        assert!(!active("multi_select", "hasAnyOf", &json!([])));
+        assert!(!active("multiSelect", "hasAnyOf", &json!([])));
         assert!(active("text", "contains", &json!("x")));
         // the editor filters no formula; the engine's operators filter any field
         assert!(!active("formula", "is", &json!("x")));
@@ -517,9 +517,9 @@ mod tests {
         let fields = fields();
         let tree = tree_of_config(
             &json!({ "kind": "group", "conjunction": "or", "children": [
-                { "kind": "condition", "field_name": "qty", "operator": "is", "value": 1 },
-                { "kind": "condition", "field_id": 4, "operator": "is", "value": "x" },
-                { "kind": "group", "conjunction": "and", "children": [{ "kind": "condition", "field_name": "gone", "operator": "is", "value": 1 }] },
+                { "kind": "condition", "fieldName": "qty", "operator": "is", "value": 1 },
+                { "kind": "condition", "fieldId": 4, "operator": "is", "value": "x" },
+                { "kind": "group", "conjunction": "and", "children": [{ "kind": "condition", "fieldName": "gone", "operator": "is", "value": 1 }] },
             ] }),
             &fields,
         )

@@ -99,7 +99,7 @@ export const AI_BUTTON = 18
 export const AI_BUTTON_INSET = 4
 
 /** The fields a text editor edits (a document link opens on a click instead). */
-const TEXT_TYPES = new Set(['text', 'long_text', 'number', 'url'])
+const TEXT_TYPES = new Set(['text', 'longText', 'number', 'url'])
 /** Rows taller than this (two 20 px lines and their padding) edit long text in the cell. */
 const TALL_ROW = 48
 
@@ -266,7 +266,7 @@ export class GridEditing {
       // Text that reached the hidden textarea without a key the grid saw (a dead key, dictation).
       if (!this.session && !this.composing && input.value) this.startTyping(input.value, false)
       // Long text in a tall row keeps its lines centred as they grow.
-      else if (this.session?.kind === 'text' && this.session.field.type === 'long_text') this.place()
+      else if (this.session?.kind === 'text' && this.session.field.type === 'longText') this.place()
     })
     on(input, 'copy', (event) => this.onCopy(event, false))
     on(input, 'cut', (event) => this.onCopy(event, true))
@@ -364,7 +364,7 @@ export class GridEditing {
     const style = this.input.style
     if (session?.kind === 'text') {
       const brand = grid.style?.border ?? 'currentColor'
-      const long = session.field.type === 'long_text'
+      const long = session.field.type === 'longText'
       if (!area) {
         style.visibility = 'hidden'
         return
@@ -471,7 +471,7 @@ export class GridEditing {
     if (hit.region !== 'cell' || hit.part || !active || active.row !== hit.row || active.col !== hit.col) return
     if (selection.kind !== 'cells' || !sameCell(selection.anchor, selection.focus)) return
     const at = this.cellOf(active)
-    if (at?.field.type === 'document_link') this.handlers.onOpenLink?.({ recordId: at.recordId, fieldId: at.field.id, index: 0 })
+    if (at?.field.type === 'documentLink') this.handlers.onOpenLink?.({ recordId: at.recordId, fieldId: at.field.id, index: 0 })
     else if (at && (at.field.type === 'date' || at.field.type === 'datetime')) this.edit(active, null)
   }
 
@@ -481,7 +481,7 @@ export class GridEditing {
     const at = this.cellOf(cell)
     if (!at || !writable(at.field)) return
     const { recordId, field } = at
-    if (this.handlers.holdCell && field.type !== 'long_text' && (TEXT_TYPES.has(field.type) || ['date', 'datetime', 'single_select', 'multi_select'].includes(field.type))) {
+    if (this.handlers.holdCell && field.type !== 'longText' && (TEXT_TYPES.has(field.type) || ['date', 'datetime', 'singleSelect', 'multiSelect'].includes(field.type))) {
       if (this.pending?.record === recordId && this.pending.field === field.id) {
         if (text != null) this.pending.text = (this.pending.text ?? '') + text
         return
@@ -515,8 +515,8 @@ export class GridEditing {
         return
       case 'date':
       case 'datetime':
-      case 'single_select':
-      case 'multi_select':
+      case 'singleSelect':
+      case 'multiSelect':
         void this.openPopup(cell, recordId, field, text)
         return
       case 'attachment':
@@ -665,7 +665,7 @@ export class GridEditing {
     const values = { [field.name]: value }
     // A long text's edit names the text it started from (merged with co-editors' edits); other
     // cells are written as they are, with no base.
-    const update = field.type === 'long_text' ? () => this.data.update(recordId, values, { [field.name]: original }) : () => this.data.update(recordId, values)
+    const update = field.type === 'longText' ? () => this.data.update(recordId, values, { [field.name]: original }) : () => this.data.update(recordId, values)
     await this.write(update, cells([recordId]))
   }
 
@@ -713,7 +713,7 @@ export class GridEditing {
       return
     }
     if (session.kind !== 'text') return
-    const long = session.field.type === 'long_text'
+    const long = session.field.type === 'longText'
     switch (event.key) {
       case 'Enter':
         if (long && (event.shiftKey || event.altKey)) return
@@ -974,7 +974,7 @@ export class GridEditing {
         void this.transact(async () => {
           const ids = next == null ? [sourceId] : [sourceId, next]
           const records = await this.data.records(ids, [])
-          const key = (id: number | undefined) => records.find((record) => record.id === id)?.row_key ?? null
+          const key = (id: number | undefined) => records.find((record) => record.id === id)?.rowKey ?? null
           const moving = key(sourceId)
           return moving ? moveRecordOps(this.data.tableId, moving, next == null ? null : key(next)) : []
         }, cells([sourceId]))
@@ -1168,7 +1168,7 @@ export class GridEditing {
 
   private isAI(fieldId: number | null | undefined): boolean {
     const field = fieldId != null ? this.data.field(fieldId) : undefined
-    return field?.ai_config?.enabled === true
+    return field?.aiConfig?.enabled === true
   }
 
   /** The AI cell whose regenerate button is under `hit`, or null. */

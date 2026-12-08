@@ -19,11 +19,11 @@ export function getAIFieldDependencyIds(
   field: DataField,
   fields: DataField[],
 ) {
-  const config = field.ai_config
+  const config = field.aiConfig
   if (!config?.enabled) return []
   const dependencyIds = new Set<number>()
-  if ('source_field_id' in config && config.source_field_id) {
-    dependencyIds.add(config.source_field_id)
+  if ('sourceFieldId' in config && config.sourceFieldId) {
+    dependencyIds.add(config.sourceFieldId)
   }
   if ('prompt' in config) {
     const fieldByName = new Map(fields.map((item) => [item.name, item]))
@@ -96,7 +96,7 @@ export function getCreateTimeAIFieldPlan(fields: DataField[]) {
     fields,
     new Set(
       fields
-        .filter((field) => field.ai_config?.enabled && field.ai_config.auto_update)
+        .filter((field) => field.aiConfig?.enabled && field.aiConfig.autoUpdate)
         .map((field) => field.id),
     ),
   )
@@ -108,7 +108,7 @@ export function getAutoUpdateAIFieldPlan(
 ) {
   const changedIds = new Set(changedFieldIds)
   const autoFields = fields.filter(
-    (field) => field.ai_config?.enabled && field.ai_config.auto_update,
+    (field) => field.aiConfig?.enabled && field.aiConfig.autoUpdate,
   )
   const reachableIds = new Set<number>()
   let changed = true
@@ -136,12 +136,12 @@ export function canRunAutoAIField(
     .filter((item): item is DataField => Boolean(item))
   if (!dependencyFields.length) return false
 
-  const sourceFieldId = field.ai_config && 'source_field_id' in field.ai_config
-    ? field.ai_config.source_field_id
+  const sourceFieldId = field.aiConfig && 'sourceFieldId' in field.aiConfig
+    ? field.aiConfig.sourceFieldId
     : undefined
   const mandatoryDependencies = dependencyFields.filter((dependency) =>
     dependency.required
-    || Boolean(dependency.ai_config?.enabled)
+    || Boolean(dependency.aiConfig?.enabled)
     || sourceFieldId === dependency.id,
   )
   if (mandatoryDependencies.length) {

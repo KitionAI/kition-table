@@ -1,6 +1,6 @@
 //! What a view does to its table's records: its filter, its groups and its sorts.
 //!
-//! A view's settings are its config's `filter_tree`, `sorts` and `groups` (the view's `Filter`,
+//! A view's settings are its config's `filterTree`, `sorts` and `groups` (the view's `Filter`,
 //! `Sort` and `Group` objects), which the editor and the engine (`tableView.setFilterTree`,
 //! `tableView.setSorts`, `tableView.setGroups`) write alike.
 
@@ -27,7 +27,7 @@ impl From<&ViewSort> for Item {
     }
 }
 
-/// The sorts or groups as a config holds them (`[{field_name | field_id, direction}]`).
+/// The sorts or groups as a config holds them (`[{fieldName | fieldId, direction}]`).
 fn engine_items(config: &Map<String, Value>, key: &str) -> Option<Vec<Item>> {
     Some(
         config
@@ -35,8 +35,8 @@ fn engine_items(config: &Map<String, Value>, key: &str) -> Option<Vec<Item>> {
             .as_array()?
             .iter()
             .map(|item| Item {
-                name: item.get("field_name").and_then(Value::as_str).map(str::to_owned),
-                id: item.get("field_id").and_then(Value::as_i64).unwrap_or(0),
+                name: item.get("fieldName").and_then(Value::as_str).map(str::to_owned),
+                id: item.get("fieldId").and_then(Value::as_i64).unwrap_or(0),
                 descending: item.get("direction").and_then(Value::as_str) == Some("desc"),
             })
             .collect(),
@@ -69,10 +69,10 @@ impl Arrangement {
     /// them keeps them (`tableView.set`).
     pub fn of_config(file: &TableFile, fields: &[Field], view: &View, config: &Map<String, Value>) -> Result<Self, String> {
         let stored = &view.config;
-        let filter = match config.get("filter_tree") {
+        let filter = match config.get("filterTree") {
             Some(tree) => tree_of_config(tree, fields),
-            // A view stores its filter under `filter_tree`; only a file written before it has rows.
-            None if !stored.contains_key("filter_tree") => file.load_filter_tree(view.id).map_err(failed)?,
+            // A view stores its filter under `filterTree`; only a file written before it has rows.
+            None if !stored.contains_key("filterTree") => file.load_filter_tree(view.id).map_err(failed)?,
             None => None,
         };
         let engine = |key: &str, rows: &dyn Fn() -> Result<Vec<ViewSort>, String>| -> Result<Vec<(&Field, bool)>, String> {
@@ -125,7 +125,7 @@ impl Arrangement {
     }
 }
 
-/// The records of table `table_id` as its view `view_id` shows them (filtered and in its order),
+/// The records of table `tableId` as its view `viewId` shows them (filtered and in its order),
 /// or every record in order without a view; all of them. A view that is not the table's is an
 /// error.
 pub fn view_records(file: &TableFile, table_id: i64, view_id: Option<i64>) -> Result<Vec<Record>, String> {

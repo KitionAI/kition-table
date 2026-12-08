@@ -211,11 +211,11 @@ fn files_from_before_the_schema_freeze_are_refused_untouched() {
             std::fs::write(&path, sqlite_database(&format!(
                 "CREATE TABLE kition_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
                  INSERT INTO kition_meta VALUES ('format','kition-table'),('format_version','1'),('schema_version','{version}'),
-                   ('document_id','doc_legacy'),('created_at','2026-10-09T03:57:06.334767Z'),('updated_at','2026-10-09T03:57:06Z');
+                   ('documentId','doc_legacy'),('createdAt','2026-10-09T03:57:06.334767Z'),('updatedAt','2026-10-09T03:57:06Z');
                  CREATE TABLE kition_documents (id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
                    icon TEXT NOT NULL DEFAULT '', color TEXT NOT NULL DEFAULT '', meta_json TEXT NOT NULL DEFAULT '{{}}',
-                   created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT);
-                 INSERT INTO kition_documents (id, title, created_at, updated_at) VALUES ('doc_legacy','Old','2026-10-09T03:57:06Z','2026-10-09T03:57:06Z');"
+                   createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL, deleted_at TEXT);
+                 INSERT INTO kition_documents (id, title, createdAt, updatedAt) VALUES ('doc_legacy','Old','2026-10-09T03:57:06Z','2026-10-09T03:57:06Z');"
             )))
             .unwrap_or_else(|err| panic!("{err}"));
         }
@@ -281,7 +281,7 @@ fn record_crud_validation_and_history() {
     let mut file = create();
     let table = ok(file.create_table(&TableSpec {
         title: "Tasks".into(),
-        fields: vec![primary("title"), field("status", "single_select")],
+        fields: vec![primary("title"), field("status", "singleSelect")],
         ..Default::default()
     }));
     assert!(matches!(file.create_record(table.id, &values(json!({"status": "x"}))), Err(TableFileError::Invalid(_))));
@@ -334,7 +334,7 @@ fn keyset_pagination_on_position() {
 #[test]
 fn update_and_delete_schema() {
     let mut file = create();
-    let table = ok(file.create_table(&TableSpec { fields: vec![primary("name"), field("notes", "long_text")], ..Default::default() }));
+    let table = ok(file.create_table(&TableSpec { fields: vec![primary("name"), field("notes", "longText")], ..Default::default() }));
     let notes = table.fields[1].clone();
 
     let renamed = ok(file.update_table(
@@ -408,8 +408,8 @@ fn update_view_with_the_config_it_reads_writes_nothing() {
     }
 
     // A real change still writes.
-    let changed = ok(file.update_view(table.id, view.id, &ViewPatch { config: Some(json!({ "row_height": "tall" })), ..Default::default() }));
-    assert_eq!(changed.config, values(json!({ "row_height": "tall" })));
+    let changed = ok(file.update_view(table.id, view.id, &ViewPatch { config: Some(json!({ "rowHeight": "tall" })), ..Default::default() }));
+    assert_eq!(changed.config, values(json!({ "rowHeight": "tall" })));
     assert_ne!(file.replica_version(), version);
 }
 
@@ -447,19 +447,19 @@ fn linked() -> Linked {
     let tasks = ok(file.create_table(&TableSpec { title: "Tasks".into(), fields: vec![primary("title")], ..Default::default() }));
     let link = ok(file.create_field(
         tasks.id,
-        &FieldSpec { options: json!({"target_table_id": projects.id, "allow_multiple": true}), ..field("project", "link_to_record") },
+        &FieldSpec { options: json!({"targetTableId": projects.id, "allowMultiple": true}), ..field("project", "linkToRecord") },
     ));
     ok(file.create_field(
         tasks.id,
         &FieldSpec {
-            options: json!({"link_field_id": link.id, "target_field_id": projects.fields[0].id, "multi_value_mode": "concat"}),
+            options: json!({"linkFieldId": link.id, "targetFieldId": projects.fields[0].id, "multiValueMode": "concat"}),
             ..field("project_name", "lookup")
         },
     ));
     ok(file.create_field(
         tasks.id,
         &FieldSpec {
-            options: json!({"link_field_id": link.id, "target_field_id": projects.fields[1].id, "aggregation": "sum"}),
+            options: json!({"linkFieldId": link.id, "targetFieldId": projects.fields[1].id, "aggregation": "sum"}),
             ..field("budget_sum", "rollup")
         },
     ));
@@ -510,7 +510,7 @@ fn single_link_fields_reject_multiple_targets() {
     let Linked { mut file, tasks, projects, .. } = linked();
     let single = ok(file.create_field(
         tasks,
-        &FieldSpec { options: json!({"target_table_id": projects[0].table_id, "allow_multiple": false}), ..field("owner", "link_to_record") },
+        &FieldSpec { options: json!({"targetTableId": projects[0].table_id, "allowMultiple": false}), ..field("owner", "linkToRecord") },
     ));
     let task = ok(file.create_record(tasks, &values(json!({"title": "T"}))));
     let keys = vec![projects[0].row_key.clone(), projects[1].row_key.clone()];
@@ -620,17 +620,17 @@ fn dashboards_round_trip_through_the_relational_api() {
     assert_eq!(ok(file.list_dashboards()), Vec::new());
 
     let widgets = values(json!({ "w1": { "kind": "chart", "title": "Sales" } }));
-    let created = ok(file.upsert_dashboard(None, "Overview", json!({ "source_table_id": table.id, "layout": [] }), &widgets));
+    let created = ok(file.upsert_dashboard(None, "Overview", json!({ "sourceTableId": table.id, "layout": [] }), &widgets));
     assert_eq!(created.name, "Overview");
-    assert_eq!(created.config["source_table_id"], json!(table.id));
-    assert!(created.config.get("source_table").is_none());
+    assert_eq!(created.config["sourceTableId"], json!(table.id));
+    assert!(created.config.get("sourceTable").is_none());
     assert_eq!(created.widgets, widgets);
 
     let listed = ok(file.list_dashboards());
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0].id, created.id);
 
-    let renamed = ok(file.upsert_dashboard(Some(&created.id), "Overview 2", json!({ "source_table_id": table.id }), &Map::new()));
+    let renamed = ok(file.upsert_dashboard(Some(&created.id), "Overview 2", json!({ "sourceTableId": table.id }), &Map::new()));
     assert_eq!(renamed.id, created.id);
     assert_eq!(renamed.name, "Overview 2");
     assert_eq!(renamed.widgets, Map::new(), "an empty widgets map clears it");
@@ -649,10 +649,10 @@ fn import_dashboards_moves_legacy_dashboards_in_as_one_transaction() {
         (
             "legacy-a".into(),
             "Legacy A".into(),
-            json!({ "source_table_id": table.id, "order": 0 }),
+            json!({ "sourceTableId": table.id, "order": 0 }),
             values(json!({ "w1": { "id": "w1", "type": "metric" } })),
         ),
-        ("legacy-b".into(), "Legacy B".into(), json!({ "source_table_id": table.id, "order": 1 }), Map::new()),
+        ("legacy-b".into(), "Legacy B".into(), json!({ "sourceTableId": table.id, "order": 1 }), Map::new()),
     ]));
 
     let mut listed = ok(file.list_dashboards());
@@ -660,7 +660,7 @@ fn import_dashboards_moves_legacy_dashboards_in_as_one_transaction() {
     assert_eq!(listed.len(), 2);
     assert_eq!(listed[0].id, "legacy-a");
     assert_eq!(listed[0].name, "Legacy A");
-    assert_eq!(listed[0].config["source_table_id"], json!(table.id));
+    assert_eq!(listed[0].config["sourceTableId"], json!(table.id));
     assert_eq!(listed[1].id, "legacy-b");
     assert!(!file.can_undo(), "import_dashboards keeps the file's own origin");
 }

@@ -84,9 +84,9 @@ fn view_lines(index: &Index) -> BTreeMap<i64, Vec<String>> {
 /// The change of a write from `before` to `after` names every table whose row differs, every
 /// table whose fields differ (`schema`), every view whose row, configuration or columns differ
 /// (but the views of a table deleted or brought back, which its table's report covers),
-/// every record whose row differs but for its position (`records_upserted`), every record that
-/// went (`records_deleted`), and every table where the records live on both sides changed their
-/// order or positions (`records_reordered`).
+/// every record whose row differs but for its position (`recordsUpserted`), every record that
+/// went (`recordsDeleted`), and every table where the records live on both sides changed their
+/// order or positions (`recordsReordered`).
 pub fn change_names_what_changed(before: &Index, after: &Index, change: &TableChange, context: &str) {
     let tables: BTreeSet<i64> = before.tables().chain(after.tables()).map(|row| row.id).collect();
     for table in tables {

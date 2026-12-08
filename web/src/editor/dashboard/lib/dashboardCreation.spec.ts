@@ -13,39 +13,39 @@ function field(
 ): DataField {
   return {
     id,
-    user_id: 1,
-    document_id: 7,
-    table_id: 11,
+    userId: 1,
+    documentId: 7,
+    tableId: 11,
     name,
     title,
     type,
     required: false,
     unique: false,
     readonly: false,
-    is_primary: order === 0,
+    isPrimary: order === 0,
     order,
     options,
-    created_at: '',
-    updated_at: '',
+    createdAt: '',
+    updatedAt: '',
   }
 }
 
 const table: DataTable = {
   id: 11,
-  user_id: 1,
-  document_id: 7,
+  userId: 1,
+  documentId: 7,
   name: 'prospects',
   title: 'Prospects',
   description: '',
   order: 0,
   fields: [
     field(1, 'name', 'Name', 'text', 0),
-    field(2, 'status', 'Status', 'single_select', 1, { choices: ['Open', 'Won'] }),
+    field(2, 'status', 'Status', 'singleSelect', 1, { choices: ['Open', 'Won'] }),
     field(3, 'important', 'Important', 'checkbox', 2),
     field(4, 'created', 'Created', 'date', 3),
   ],
-  created_at: '',
-  updated_at: '',
+  createdAt: '',
+  updatedAt: '',
 }
 
 describe('dashboard creation', () => {
@@ -56,18 +56,18 @@ describe('dashboard creation', () => {
       id: 'prospects-dashboard',
       title: 'Prospects Dashboard',
       order: 0,
-      source_table_id: 11,
+      sourceTableId: 11,
     })
     expect(dashboard.widgets).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: 'total-records', type: 'metric' }),
       expect.objectContaining({
         id: 'checked-important',
-        query: { aggregation: 'count_true', field_name: 'important' },
+        query: { aggregation: 'countTrue', fieldName: 'important' },
       }),
       expect.objectContaining({
         id: 'status-distribution',
         type: 'pie',
-        config: { category_order: ['Open', 'Won'] },
+        config: { categoryOrder: ['Open', 'Won'] },
       }),
       expect.objectContaining({ id: 'created-timeline', type: 'line' }),
       expect.objectContaining({
@@ -88,7 +88,7 @@ describe('dashboard creation', () => {
       id: 'prospects-dashboard',
       title: 'Prospects Dashboard',
       order: 4,
-      source_table_id: 11,
+      sourceTableId: 11,
       layout: [],
       widgets: [],
     }] satisfies DataDashboard[]
@@ -107,6 +107,6 @@ describe('dashboard creation', () => {
     }, [])
 
     expect(dashboard.widgets.map((widget) => widget.id)).toEqual(['total-records', 'records'])
-    expect(dashboard.layout.find((item) => item.widget_id === 'records')?.y).toBe(2)
+    expect(dashboard.layout.find((item) => item.widgetId === 'records')?.y).toBe(2)
   })
 })

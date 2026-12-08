@@ -32,21 +32,21 @@ async function unmount() {
 function makeField(overrides: Partial<DataField> = {}): DataField {
   return {
     id: 1,
-    user_id: 1,
-    document_id: 1,
-    table_id: 1,
+    userId: 1,
+    documentId: 1,
+    tableId: 1,
     name: 'title',
     title: 'Title',
     type: 'text',
     required: false,
     unique: false,
     readonly: false,
-    is_primary: false,
+    isPrimary: false,
     order: 1,
     options: {},
-    ai_config: null,
-    created_at: '2026-06-11T00:00:00Z',
-    updated_at: '2026-06-11T00:00:00Z',
+    aiConfig: null,
+    createdAt: '2026-06-11T00:00:00Z',
+    updatedAt: '2026-06-11T00:00:00Z',
     ...overrides,
   }
 }
@@ -93,7 +93,7 @@ describe('TableColumnHeaderMenu', () => {
     expect(container.querySelector('[data-testid="ktable-column-header-menu"]')).toBeNull()
   })
 
-  it('hides AI items when ai_config is disabled and field is not attachment', async () => {
+  it('hides AI items when aiConfig is disabled and field is not attachment', async () => {
     const handlers = noopHandlers()
     await mount(
       createElement(TableColumnHeaderMenu, {
@@ -127,18 +127,18 @@ describe('TableColumnHeaderMenu', () => {
     expect(labels()).toContain('Download all files')
   })
 
-  it('shows Generate and Add to chat when ai_config.enabled is true', async () => {
+  it('shows Generate and Add to chat when aiConfig.enabled is true', async () => {
     const handlers = noopHandlers()
     await mount(
       createElement(TableColumnHeaderMenu, {
         menu: { x: 100, y: 80 },
         field: makeField({
-          ai_config: {
+          aiConfig: {
             type: 'customize',
             enabled: true,
-            auto_update: false,
+            autoUpdate: false,
             prompt: 'do something',
-          } as DataField['ai_config'],
+          } as DataField['aiConfig'],
         }),
         busy: false,
         ...handlers,
@@ -154,7 +154,7 @@ describe('TableColumnHeaderMenu', () => {
     await mount(
       createElement(TableColumnHeaderMenu, {
         menu: { x: 100, y: 80 },
-        field: makeField({ is_primary: true }),
+        field: makeField({ isPrimary: true }),
         busy: false,
         ...handlers,
       }),

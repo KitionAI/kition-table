@@ -22,7 +22,7 @@ export function FieldDateFormatSection({
     format,
     label: formatTableFieldValue({
       type: 'datetime',
-      options: { date_format: format },
+      options: { dateFormat: format },
     }, SAMPLE_DATE),
   })), [])
 

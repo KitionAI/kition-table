@@ -26,7 +26,7 @@ function fixture(name, count) {
   const table = call('file.get').tables[0]
   call('table.set', { tableId: table.id, title: 'Tasks' })
   call('tableView.set', { tableId: table.id, viewId: table.views[0].id, title: 'All tasks' })
-  for (const field of table.fields.filter((field) => !field.is_primary)) call('field.delete', { tableId: table.id, fieldId: field.id })
+  for (const field of table.fields.filter((field) => !field.isPrimary)) call('field.delete', { tableId: table.id, fieldId: field.id })
   call('field.add', { tableId: table.id, title: 'Score', type: 'rating', options: { max: 5, icon: 'star' } })
   call('field.add', { tableId: table.id, title: 'Received At', type: 'datetime' })
   call('record.add', { tableId: table.id, values: { title: 'Phase 2 wrap', score: 4, received_at: '2026-07-23T04:14:47Z' } })
@@ -50,7 +50,7 @@ function viewsFixture() {
   call('table.set', { tableId: first.id, title: 'Tasks' })
   call('record.add', { tableId: first.id, values: { title: 'Phase 2 wrap' } })
   const second = call('table.add', { title: 'People' })
-  call('dashboard.set', { dashboardId: 'overview', title: 'Overview', source_table_id: first.id, layout: [], widgets: [] })
+  call('dashboard.set', { dashboardId: 'overview', title: 'Overview', sourceTableId: first.id, layout: [], widgets: [] })
   doc.markSaved()
   const bytes = Buffer.from(doc.save()).toString('base64')
   doc.free()
@@ -562,7 +562,7 @@ try {
     await until(async () => (await writes(from)).length > 0)
     await page.waitForTimeout(300)
     const made = await writes(from)
-    const expected = JSON.stringify([{ op: 'records.move', tableId: table.id, rowKeys: [two.row_key], before: one.row_key }])
+    const expected = JSON.stringify([{ op: 'records.move', tableId: table.id, rowKeys: [two.rowKey], before: one.rowKey }])
     step('drags a row as one engine transact with records.move', made.length === 1 && made[0].command === 'edit.transact' && JSON.stringify(made[0].params.ops) === expected && made[0].ok, JSON.stringify(made.map((call) => [call.command, call.params])))
     const order = (await records(table.id)).map((record) => record.values.title)
     step('the row moved', order.join() === 'Phase 3 deferred,Phase 2 wrap', order.join())
@@ -592,7 +592,7 @@ try {
   await test('resizes a column and saves the width', async () => {
     await open('Tasks.ktable', SMALL)
     const [table] = await tables()
-    const title = table.fields.find((field) => field.is_primary)
+    const title = table.fields.find((field) => field.isPrimary)
     const box = await stage().boundingBox()
     const cursor = () => stage().evaluate(async (node) => {
       await new Promise((resolve) => requestAnimationFrame(() => resolve()))
@@ -909,7 +909,7 @@ try {
     await until(async () => (await kit.getByTestId('table-from-files-dialog').count()) === 0, 100)
     const added = (await tables()).find((table) => !before.some((old) => old.id === table.id))
     const rows = added ? await records(added.id) : []
-    const names = rows.map((record) => record.values.file_name)
+    const names = rows.map((record) => record.values.fileName)
     const attached = rows.map((record) => (record.values.attachment ?? []).map((item) => item.name).join())
     // The files are assets the host keeps: the cells name them by hash.
     const kept = rows.every((record) => (record.values.attachment ?? []).every((item) => /^kition-asset:[0-9a-f]{64}$/.test(item.url)))
@@ -1197,7 +1197,7 @@ try {
     await until(async () => (await kit.getByTestId('ktable-toolbar-filter-menu').count()) === 0)
     step('View ▸ Filter… opens the filter panel', filter)
     await menuRow('View', 'control:row-height-tall', 'Row height')
-    const tall = await until(async () => (await tables())[0].views[0].config?.row_height === 'tall', 100)
+    const tall = await until(async () => (await tables())[0].views[0].config?.rowHeight === 'tall', 100)
     await kit.getByTestId('table-menu-View').click()
     await kit.locator('[data-kit-ui-id="menu:View/Row height"]').first().hover()
     const checked = await kit.locator('.kui-popover [data-kit-ui-id="control:row-height-tall"]').first().getAttribute('aria-checked')
@@ -1209,7 +1209,7 @@ try {
     const made = await until(async () => (await engine('dashboard.list')).items.length === 1, 100)
     const [dashboard] = (await engine('dashboard.list')).items
     const shown = await until(async () => (await kit.getByTestId(`dashboard-tab-${dashboard?.id}`).getAttribute('aria-current')) === 'page' && (await kit.getByTestId('dashboard-editor-pane').isVisible()))
-    step('Insert ▸ New dashboard makes a dashboard and shows it', made && shown && dashboard?.source_table_id === table.id, JSON.stringify({ made, shown, dashboard: dashboard && { id: dashboard.id, title: dashboard.title, source: dashboard.source_table_id } }))
+    step('Insert ▸ New dashboard makes a dashboard and shows it', made && shown && dashboard?.sourceTableId === table.id, JSON.stringify({ made, shown, dashboard: dashboard && { id: dashboard.id, title: dashboard.title, source: dashboard.sourceTableId } }))
   })
 
   // The frame's status bar holds the editor's footer (the record count) as its status text, and
@@ -1262,7 +1262,7 @@ try {
     await open('Tasks.ktable', SMALL)
     const [table] = await tables()
     const first = (await records(table.id))[0]
-    const title = table.fields.find((field) => field.is_primary)
+    const title = table.fields.find((field) => field.isPrimary)
     /** Types `text` over the first record's title, as a person does. */
     const retitle = async (from, text) => {
       await stage().click({ position: { x: 145, y: 48 } })
@@ -1305,7 +1305,7 @@ try {
       }, 'Tasks.ktable')
     const history = async () => (await engine('record.history', { tableId: table.id, recordId: first.id, checkpoints: await checkpoints() })).items
     const edits = (items) =>
-      items.filter((entry) => entry.action === 'update' && entry.field_id === title.id).map((entry) => [entry.before, entry.after, entry.actor])
+      items.filter((entry) => entry.action === 'update' && entry.fieldId === title.id).map((entry) => [entry.before, entry.after, entry.actor])
     // The host's checkpoint of the file as it opened.
     const opened = await saveAndReload(first.values.title, 'user:opened')
     await retitle(first.values.title, 'Reviewed')

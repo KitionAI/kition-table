@@ -26,9 +26,9 @@ expected:
     value:
       total: 2
       objects.1.fields.title: Open work
-      objects.1.fields.config.filter_tree.children:
-        any: { field_name: status }
-      objects.1.fields.config.sorts.0.field_name: title
+      objects.1.fields.config.filterTree.children:
+        any: { fieldName: status }
+      objects.1.fields.config.sorts.0.fieldName: title
       objects.1.fields.config.sorts.0.direction: asc
   - actual: out:views
     compare: values
@@ -49,7 +49,7 @@ solution:
       path: tasks.ktable
       steps:
         - command: tableView.setFilterTree
-          params: { tableId: 1, viewId: 2, tree: { conjunction: and, children: [{ condition: { field_id: 2, operator: neq, value: Done } }] } }
-        - { command: tableView.setSorts, params: { tableId: 1, viewId: 2, items: [{ field_id: 1, direction: asc }] } }
+          params: { tableId: 1, viewId: 2, tree: { conjunction: and, children: [{ condition: { fieldId: 2, operator: neq, value: Done } }] } }
+        - { command: tableView.setSorts, params: { tableId: 1, viewId: 2, items: [{ fieldId: 1, direction: asc }] } }
 since: "2026-11-16"
 timeout_s: 600

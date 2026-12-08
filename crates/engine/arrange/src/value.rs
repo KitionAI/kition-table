@@ -80,9 +80,9 @@ mod tests {
     // link and person refs read as their labels, so filter, sort, search and group see them as text.
     #[test]
     fn a_link_or_a_person_reads_as_its_label() {
-        assert_eq!(display(Some(&json!({ "row_key": "r_1", "display": "Project Alpha" }))), "Project Alpha");
-        assert_eq!(display(Some(&json!([{ "row_key": "r_1", "display": "Alpha" }, { "row_key": "r_2", "display": "Beta" }]))), "Alpha, Beta");
-        assert_eq!(display(Some(&json!({ "row_key": "r_999" }))), "r_999");
+        assert_eq!(display(Some(&json!({ "rowKey": "r_1", "display": "Project Alpha" }))), "Project Alpha");
+        assert_eq!(display(Some(&json!([{ "rowKey": "r_1", "display": "Alpha" }, { "rowKey": "r_2", "display": "Beta" }]))), "Alpha, Beta");
+        assert_eq!(display(Some(&json!({ "rowKey": "r_999" }))), "r_999");
         assert_eq!(display(Some(&json!([{ "id": "u1", "name": "Alice" }, { "id": "u2", "name": "Bob" }]))), "Alice, Bob");
         assert_eq!(display(Some(&json!([]))), "");
     }

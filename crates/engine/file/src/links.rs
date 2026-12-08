@@ -1,4 +1,4 @@
-//! `link_to_record` fields: links between records and link candidates.
+//! `linkToRecord` fields: links between records and link candidates.
 
 use kition_kdm::ObjectId;
 use serde::Serialize;
@@ -11,6 +11,7 @@ use crate::source::Field;
 use crate::{Result, TableFile, TableFileError};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct LinkRef {
     pub row_key: String,
     pub display: String,
@@ -44,7 +45,7 @@ impl TableFile {
         self.index.read_record_links(from_table_id, from_record_id, field_id)
     }
 
-    /// Replaces the field's links from one record with `target_row_keys`. Links already there
+    /// Replaces the field's links from one record with `targetRowKeys`. Links already there
     /// keep their place; new ones follow, in the given order. Answers the links in link order.
     pub fn replace_record_links(
         &mut self,
@@ -55,12 +56,12 @@ impl TableFile {
     ) -> Result<Vec<LinkRef>> {
         self.writable()?;
         let field = self.get_field(from_table_id, field_id).map_err(|err| TableFileError::invalid(format!("field not found: {err}")))?;
-        if field.field_type != "link_to_record" {
-            return Err(TableFileError::invalid(format!("field {} is not link_to_record", field.name)));
+        if field.field_type != "linkToRecord" {
+            return Err(TableFileError::invalid(format!("field {} is not linkToRecord", field.name)));
         }
         let (target_table_id, primary) = self.resolve_link_target(field_id)?;
         let cleaned = dedupe(target_row_keys);
-        let allow_multiple = field.options.get("allow_multiple").and_then(Value::as_bool).unwrap_or(true);
+        let allow_multiple = field.options.get("allowMultiple").and_then(Value::as_bool).unwrap_or(true);
         if !allow_multiple && cleaned.len() > 1 {
             return Err(TableFileError::invalid("field does not allow multiple link targets"));
         }

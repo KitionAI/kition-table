@@ -26,30 +26,30 @@ export function FilterValueEditor({
   if (field.type === 'attachment') return null
   switch (field.type) {
     case 'text':
-    case 'long_text':
+    case 'longText':
     case 'url':
       return <ValueText operator={operator} value={value} onChange={onChange} />
     case 'number':
     case 'rating':
-    case 'auto_number':
+    case 'autoNumber':
       return <ValueNumber value={value} onChange={onChange} />
     case 'date':
     case 'datetime':
-    case 'created_time':
-    case 'last_modified_time':
+    case 'createdTime':
+    case 'lastModifiedTime':
       return <ValueDate value={value} onChange={onChange} />
     case 'checkbox':
       return <ValueCheckbox value={value} onChange={onChange} />
-    case 'single_select':
+    case 'singleSelect':
       if (operator === 'isAnyOf' || operator === 'isNoneOf') {
         return <ValueMultiSelect field={field} value={value} onChange={onChange} />
       }
       return <ValueSingleSelect field={field} value={value} onChange={onChange} />
-    case 'multi_select':
+    case 'multiSelect':
       return <ValueMultiSelect field={field} value={value} onChange={onChange} />
     case 'user':
-    case 'created_by':
-    case 'last_modified_by':
+    case 'createdBy':
+    case 'lastModifiedBy':
       return <ValueUser multi={operator === 'isAnyOf' || operator === 'isNoneOf'} value={value} onChange={onChange} />
     default:
       return null

@@ -6,7 +6,7 @@ import type { AttachmentAIConfig, DataFieldAIImageUseCase } from '../../../types
 import { MAX_AI_IMAGE_VARIANTS, useCaseSchema } from '../../../types/aiConfigSchemas'
 import { SourceFieldPicker } from './sourceFieldPicker'
 
-type ImageGenerationConfig = Extract<AttachmentAIConfig, { type: 'image_generation' }>
+type ImageGenerationConfig = Extract<AttachmentAIConfig, { type: 'imageGeneration' }>
 
 const ASPECTS = ['1:1', '16:9', '9:16', '4:3', '3:4', '21:9', '2:3', '3:2'] as const
 const RESOLUTIONS = ['1K', '2K', '4K'] as const
@@ -36,8 +36,8 @@ export function ImageGenerationForm({
         <span>{t('aiConfig.useCase')}</span>
         <Select
           aria-label={t('aiConfig.useCase')}
-          value={value.image_use_case ?? 'inline_illustration'}
-          onChange={(event) => patch({ image_use_case: event.target.value as DataFieldAIImageUseCase })}
+          value={value.imageUseCase ?? 'inlineIllustration'}
+          onChange={(event) => patch({ imageUseCase: event.target.value as DataFieldAIImageUseCase })}
         >
           {USE_CASES.map((option) => (
             <option key={option} value={option}>{t(`aiConfig.useCases.${option}`)}</option>
@@ -49,16 +49,16 @@ export function ImageGenerationForm({
         <SourceFieldPicker
           fields={fields}
           currentFieldId={currentFieldId}
-          value={value.source_field_id}
-          onChange={(id) => patch({ source_field_id: id })}
+          value={value.sourceFieldId}
+          onChange={(id) => patch({ sourceFieldId: id })}
         />
       </label>
       <label>
         <span>{t('aiConfig.aspectRatio')}</span>
         <Select
           aria-label={t('aiConfig.aspectRatio')}
-          value={value.aspect_ratio}
-          onChange={(event) => patch({ aspect_ratio: event.target.value as (typeof ASPECTS)[number] })}
+          value={value.aspectRatio}
+          onChange={(event) => patch({ aspectRatio: event.target.value as (typeof ASPECTS)[number] })}
         >
           {ASPECTS.map((option) => <option key={option} value={option}>{option}</option>)}
         </Select>
@@ -95,8 +95,8 @@ export function ImageGenerationForm({
       </label>
       <Checkbox
         className="data-inline-ai-config-checkbox"
-        checked={value.auto_update}
-        onChange={(checked) => patch({ auto_update: checked })}
+        checked={value.autoUpdate}
+        onChange={(checked) => patch({ autoUpdate: checked })}
         label={t('aiConfig.autoRegenerateSourceField')}
       />
     </div>

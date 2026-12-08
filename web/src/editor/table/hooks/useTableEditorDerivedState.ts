@@ -33,27 +33,27 @@ export function useTableEditorDerivedState({
   viewMode,
 }: UseTableEditorDerivedStateArgs) {
   const visibleFields = useMemo(() => fields.filter((field) => !hiddenFieldNames.has(field.name)), [fields, hiddenFieldNames])
-  const primaryField = useMemo(() => fields.find((field) => field.is_primary) || fields[0] || null, [fields])
+  const primaryField = useMemo(() => fields.find((field) => field.isPrimary) || fields[0] || null, [fields])
   const dateField = useMemo(() => fields.find((field) => field.type === 'date' || field.type === 'datetime') || null, [fields])
   const groupableFields = useMemo(() => {
-    return fields.filter((field) => field.type === 'single_select' || field.type === 'checkbox' || field.type === 'text')
+    return fields.filter((field) => field.type === 'singleSelect' || field.type === 'checkbox' || field.type === 'text')
   }, [fields])
   const coverFields = useMemo(() => {
     return fields.filter((field) => field.type === 'attachment' || field.type === 'url' || field.type === 'text')
   }, [fields])
   const effectiveSortItems = useMemo<DataInlineSortItem[]>(
-    () => (sortItems ?? []).filter((item) => fields.some((field) => field.name === item.field_name)),
+    () => (sortItems ?? []).filter((item) => fields.some((field) => field.name === item.fieldName)),
     [fields, sortItems],
   )
   const effectiveGroupItems = useMemo<DataInlineGroupItem[]>(
-    () => (groupItems ?? []).filter((item) => fields.some((field) => field.name === item.field_name)),
+    () => (groupItems ?? []).filter((item) => fields.some((field) => field.name === item.fieldName)),
     [fields, groupItems],
   )
-  const primaryGroupFieldName = effectiveGroupItems[0]?.field_name || ''
+  const primaryGroupFieldName = effectiveGroupItems[0]?.fieldName || ''
   const groupField = useMemo(() => {
     return (
       fields.find((field) => field.name === primaryGroupFieldName) ||
-      fields.find((field) => field.type === 'single_select') ||
+      fields.find((field) => field.type === 'singleSelect') ||
       primaryField
     )
   }, [fields, primaryGroupFieldName, primaryField])
@@ -77,7 +77,7 @@ export function useTableEditorDerivedState({
   const shownCount = axis?.ids.length ?? 0
   const groupedRecords = useMemo(() => {
     const groups = new Map<string, DataRecord[]>()
-    if (groupField?.type === 'single_select') {
+    if (groupField?.type === 'singleSelect') {
       normalizeChoiceList(groupField).forEach((choice) => groups.set(choice, []))
     }
     if (groupField?.type === 'checkbox') {
@@ -96,7 +96,7 @@ export function useTableEditorDerivedState({
   const canReorderRows = viewMode === 'grid' && effectiveSortItems.length === 0 && effectiveGroupItems.length === 0
   const canMoveKanbanCards = Boolean(groupField && !groupField.readonly && groupableFields.some((field) => field.name === groupField.name))
   const groupFieldNames = useMemo(
-    () => effectiveGroupItems.map((item) => item.field_name),
+    () => effectiveGroupItems.map((item) => item.fieldName),
     [effectiveGroupItems],
   )
 

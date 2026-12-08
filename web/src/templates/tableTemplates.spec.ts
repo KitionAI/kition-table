@@ -62,19 +62,19 @@ describe('getBuiltinTableTemplates', () => {
     expect(table?.fields.find((field) => field.title === 'Category')?.aiConfig).toMatchObject({
       type: 'classify',
       categories: ['Food', 'Fuel', 'Software', 'Travel', 'Office supplies', 'Healthcare', 'Others'],
-      auto_update: true,
+      autoUpdate: true,
     })
     expect(table?.fields.find((field) => field.title === 'Structured Data')?.aiConfig).toMatchObject({
       type: 'extract',
-      auto_update: true,
+      autoUpdate: true,
     })
     expect(table?.fields.find((field) => field.title === 'Plain Text')?.aiConfig).toMatchObject({
       type: 'extract',
-      auto_update: true,
+      autoUpdate: true,
     })
     expect(table?.views[0]).toMatchObject({
       title: 'Overall',
-      config: { row_height: 'tall', frozen_column_count: 1 },
+      config: { rowHeight: 'tall', frozenColumnCount: 1 },
     })
     expect(table?.records).toHaveLength(10)
     expect(table?.records.every((record) => {
@@ -164,7 +164,7 @@ describe('getBuiltinTableTemplates', () => {
     expect(template?.dashboards?.[0]).toMatchObject({
       id: 'task-dashboard',
       title: 'Task Dashboard',
-      source_table_name: 'Task Management',
+      sourceTableName: 'Task Management',
     })
     expect(template?.dashboards?.[0]?.widgets).toHaveLength(8)
   })
@@ -205,20 +205,20 @@ describe('getBuiltinTableTemplates', () => {
     expect(table?.fields.find((field) => field.title === 'Core Emotion')?.options?.choices).toHaveLength(11)
     expect(landscapeTitle?.aiConfig).toMatchObject({
       type: 'customize',
-      auto_update: true,
+      autoUpdate: true,
     })
     expect(landscapeTitle?.aiConfig && 'prompt' in landscapeTitle.aiConfig
       ? landscapeTitle.aiConfig.prompt
       : '').toContain('{{Key Message}}')
     expect(landscape?.aiConfig).toMatchObject({
-      type: 'image_customization',
+      type: 'imageCustomization',
       sourceFieldTitle: 'Face Photo',
-      aspect_ratio: '16:9',
+      aspectRatio: '16:9',
       resolution: '1K',
       quality: 'high',
       n: 2,
       enabled: true,
-      auto_update: true,
+      autoUpdate: true,
     })
     expect(landscape?.aiConfig).not.toHaveProperty('size')
     expect(landscape?.aiConfig && 'prompt' in landscape.aiConfig
@@ -227,10 +227,10 @@ describe('getBuiltinTableTemplates', () => {
     expect(landscape?.aiConfig && 'prompt' in landscape.aiConfig
       ? landscape.aiConfig.prompt
       : '').toContain('Identity is mandatory')
-    expect(vertical?.aiConfig).toMatchObject({ aspect_ratio: '9:16', resolution: '1K', n: 2 })
+    expect(vertical?.aiConfig).toMatchObject({ aspectRatio: '9:16', resolution: '1K', n: 2 })
     expect(table?.views.map((view) => view.title)).toEqual(['Quick Start', 'Advanced'])
     expect(table?.views[0]).toMatchObject({
-      config: { row_height: 'extra_tall', frozen_column_count: 1 },
+      config: { rowHeight: 'extraTall', frozenColumnCount: 1 },
       hiddenFieldTitles: [
         'Thumbnail Title (16:9)',
         'Thumbnail Title (9:16)',
@@ -289,28 +289,28 @@ describe('getBuiltinTableTemplates', () => {
       'Twitter copy',
     ])
     expect(designs?.aiConfig).toMatchObject({
-      type: 'image_generation',
+      type: 'imageGeneration',
       sourceFieldTitle: 'Concept description',
-      aspect_ratio: '4:3',
+      aspectRatio: '4:3',
       resolution: '1K',
       n: 2,
       enabled: true,
-      auto_update: true,
+      autoUpdate: true,
     })
     expect(orthographicViews?.aiConfig).toMatchObject({
-      type: 'image_customization',
+      type: 'imageCustomization',
       sourceFieldTitle: 'Designs',
-      aspect_ratio: '16:9',
-      image_use_case: 'product_showcase',
+      aspectRatio: '16:9',
+      imageUseCase: 'productShowcase',
     })
     expect(linkedInCopy?.aiConfig).toMatchObject({
       type: 'customize',
-      auto_update: true,
+      autoUpdate: true,
     })
     expect(table?.views).toEqual([
       expect.objectContaining({
         title: 'Grid View',
-        config: { row_height: 'extra_tall', frozen_column_count: 1 },
+        config: { rowHeight: 'extraTall', frozenColumnCount: 1 },
       }),
     ])
     expect(table?.views[0]?.fieldLayouts?.find((layout) => layout.fieldTitle === 'Designs'))

@@ -1,4 +1,4 @@
-//! Derived values: `link_to_record` chips, lookups, rollups, and formulas.
+//! Derived values: `linkToRecord` chips, lookups, rollups, and formulas.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -29,10 +29,10 @@ pub(crate) trait DeriveSource {
     fn link_target(&self, field_id: i64) -> Result<LinkTarget>;
 
     /// `(id, row_key, values)` of the live records `from_record` (of `from_table`) links to
-    /// through `field_id` in the `target` table, in link order.
+    /// through `fieldId` in the `target` table, in link order.
     fn link_rows(&self, from_table: i64, from_record: i64, field_id: i64, target: i64) -> Result<Vec<(i64, String, String)>>;
 
-    /// `(id, values)` of the live records `record` links to through `link_field`, in link order
+    /// `(id, values)` of the live records `record` links to through `linkField`, in link order
     /// when `ordered` (else in the order the source keeps them).
     fn linked_values(&self, record: i64, link_field: i64, ordered: bool) -> Result<Vec<(i64, String)>>;
 }
@@ -70,7 +70,7 @@ impl Deriver {
             let computed = match field.field_type.as_str() {
                 "lookup" => self.lookup(source, record_id, field, cycle, hidden),
                 "rollup" => self.rollup(source, record_id, field, cycle, hidden),
-                "link_to_record" => self.link_refs(source, record_id, field, cycle, hidden),
+                "linkToRecord" => self.link_refs(source, record_id, field, cycle, hidden),
                 "formula" => {
                     let result = match cycle {
                         None => compute_formula(&field.formula, &next),
@@ -142,13 +142,13 @@ impl Deriver {
                         _ => true,
                     };
                     let display = if shown { links::display(&values, primary.as_ref()) } else { String::new() };
-                    json!({ "row_key": row_key, "display": display })
+                    json!({ "rowKey": row_key, "display": display })
                 })
                 .collect(),
         ))
     }
 
-    /// The values of the live records `record_id` links to through `link_field_id`, without the
+    /// The values of the live records `recordId` links to through `linkFieldId`, without the
     /// fields of `cycle`.
     fn linked_values<S: DeriveSource + ?Sized>(
         &self,
@@ -173,8 +173,8 @@ impl Deriver {
     }
 
     fn lookup<S: DeriveSource + ?Sized>(&self, source: &S, record_id: i64, field: &Field, cycle: Option<usize>, hidden: Hidden<'_>) -> Result<Value> {
-        let link_field_id = json::int_option(&field.options, "link_field_id");
-        let target_field_id = json::int_option(&field.options, "target_field_id");
+        let link_field_id = json::int_option(&field.options, "linkFieldId");
+        let target_field_id = json::int_option(&field.options, "targetFieldId");
         if link_field_id == 0 || target_field_id == 0 {
             return Ok(Value::Null);
         }
@@ -186,15 +186,15 @@ impl Deriver {
             .into_iter()
             .filter_map(|mut values| values.remove(&target.name).filter(|v| !v.is_null()))
             .collect();
-        if field.options.get("multi_value_mode").and_then(Value::as_str) == Some("concat") {
+        if field.options.get("multiValueMode").and_then(Value::as_str) == Some("concat") {
             return Ok(Value::String(collected.iter().map(to_text).collect::<Vec<_>>().join(", ")));
         }
         Ok(Value::Array(collected))
     }
 
     fn rollup<S: DeriveSource + ?Sized>(&self, source: &S, record_id: i64, field: &Field, cycle: Option<usize>, hidden: Hidden<'_>) -> Result<Value> {
-        let link_field_id = json::int_option(&field.options, "link_field_id");
-        let target_field_id = json::int_option(&field.options, "target_field_id");
+        let link_field_id = json::int_option(&field.options, "linkFieldId");
+        let target_field_id = json::int_option(&field.options, "targetFieldId");
         let aggregation = field.options.get("aggregation").and_then(Value::as_str).unwrap_or_default();
         if link_field_id == 0 || aggregation.is_empty() {
             return Ok(Value::Null);

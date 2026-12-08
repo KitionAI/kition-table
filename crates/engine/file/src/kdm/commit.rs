@@ -577,7 +577,7 @@ pub(crate) fn by_field_id(
     values.iter().filter_map(|(name, value)| names.get(name).map(|id| (id.to_string(), value.clone()))).collect()
 }
 
-/// A record's link cells: each `link_to_record` field written, with the records it names.
+/// A record's link cells: each `linkToRecord` field written, with the records it names.
 pub(crate) type LinkCells = Vec<(ObjectId, Vec<ObjectId>)>;
 
 /// Takes the link cells out of `values` (keyed by field name); see [`LinkFields::split`].
@@ -589,7 +589,7 @@ pub(crate) fn split_links(
     LinkFields::read(index, table_id).split(index, values)
 }
 
-/// A table's `link_to_record` fields (name → field object id), read once for a write of many
+/// A table's `linkToRecord` fields (name → field object id), read once for a write of many
 /// records.
 pub(crate) struct LinkFields(std::collections::HashMap<String, String>);
 
@@ -598,14 +598,14 @@ impl LinkFields {
         Self(
             index
                 .fields(table_id)
-                .filter(|row| row.field.field_type == "link_to_record")
+                .filter(|row| row.field.field_type == "linkToRecord")
                 .map(|row| (row.field.name.clone(), row.object.to_string()))
                 .collect(),
         )
     }
 
     /// Takes the link cells out of `values` (keyed by field name). A link field's value lists
-    /// the records it links to as row keys, record ids or the `{row_key, display}` objects
+    /// the records it links to as row keys, record ids or the `{rowKey, display}` objects
     /// records are read with (one alone is a list of one); `null` names none. An id that names no
     /// live record, or another kind of value, is [`TableFileError::Invalid`].
     pub(crate) fn split(
@@ -625,7 +625,7 @@ impl LinkFields {
             let target = |item: &Value| -> Result<ObjectId> {
                 let key = match item {
                     Value::String(key) => Some(key.clone()),
-                    Value::Object(map) => map.get("row_key").and_then(Value::as_str).map(str::to_owned),
+                    Value::Object(map) => map.get("rowKey").and_then(Value::as_str).map(str::to_owned),
                     Value::Number(number) => match number.as_i64() {
                         Some(id) => Some(
                             index

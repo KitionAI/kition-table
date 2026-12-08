@@ -118,7 +118,7 @@ export function TableEditorFieldConfigControl({
   }
 
   function handleToggleVisibility(field: DataField, nextVisible: boolean) {
-    if (field.is_primary) return
+    if (field.isPrimary) return
     onToggleFieldVisibility(field.name, nextVisible)
   }
 
@@ -160,7 +160,7 @@ export function TableEditorFieldConfigControl({
           <div className="data-inline-field-config-empty">{t('toolbar.noFields')}</div>
         ) : (
           filteredFields.map((field) => {
-            const isPrimary = Boolean(field.is_primary)
+            const isPrimary = Boolean(field.isPrimary)
             const visible = !hiddenFieldNames.has(field.name)
             return (
               <div
@@ -304,7 +304,7 @@ const rowHeightOptions: { value: GridRowHeightKey; labelKey: string }[] = [
   { value: 'short', labelKey: 'toolbar.rowHeight.short' },
   { value: 'medium', labelKey: 'toolbar.rowHeight.medium' },
   { value: 'tall', labelKey: 'toolbar.rowHeight.tall' },
-  { value: 'extra_tall', labelKey: 'toolbar.rowHeight.extraTall' },
+  { value: 'extraTall', labelKey: 'toolbar.rowHeight.extraTall' },
 ]
 
 export function TableEditorRowHeightControl({
@@ -435,12 +435,12 @@ export function TableEditorMultiSortControl({
   const summary = sortItems.length === 0 ? t('toolbar.sort') : t('toolbar.sortCount', { count: sortItems.length })
 
   function addRule() {
-    const usedNames = new Set(sortItems.map((item) => item.field_name))
+    const usedNames = new Set(sortItems.map((item) => item.fieldName))
     const next = fields.find((field) => !usedNames.has(field.name)) || fields[0]
     if (!next) return
     onSortItemsChange([
       ...sortItems,
-      { id: generateSortItemId(), field_name: next.name, direction: 'asc' },
+      { id: generateSortItemId(), fieldName: next.name, direction: 'asc' },
     ])
   }
   function removeRule(index: number) {
@@ -475,7 +475,7 @@ export function TableEditorMultiSortControl({
       </div>
       <div className="data-inline-sort-list">
         {sortItems.map((item, index) => {
-          const currentField = fieldByName.get(item.field_name)
+          const currentField = fieldByName.get(item.fieldName)
           const directionLabelKeys = getSortDirectionLabelKeys(currentField?.type ?? 'text')
           return (
             <div
@@ -498,9 +498,9 @@ export function TableEditorMultiSortControl({
               <MenuSelect
                 className="data-inline-sort-field"
                 width="100%"
-                value={item.field_name}
+                value={item.fieldName}
                 options={fields.map((field) => ({ value: field.name, label: field.title, icon: fieldIconComponent(field) }))}
-                onChange={(fieldName) => updateRule(index, { field_name: fieldName })}
+                onChange={(fieldName) => updateRule(index, { fieldName: fieldName })}
                 label={t('toolbar.sortField')}
                 testId={`ktable-sort-field-${index}`}
               />
@@ -561,12 +561,12 @@ export function TableEditorMultiGroupControl({
       : t('toolbar.groupByCount', { count: groupItems.length })
 
   function addRule() {
-    const usedNames = new Set(groupItems.map((item) => item.field_name))
+    const usedNames = new Set(groupItems.map((item) => item.fieldName))
     const next = groupableFields.find((field) => !usedNames.has(field.name)) || groupableFields[0]
     if (!next) return
     onGroupItemsChange([
       ...groupItems,
-      { id: generateGroupItemId(), field_name: next.name, direction: 'asc' },
+      { id: generateGroupItemId(), fieldName: next.name, direction: 'asc' },
     ])
   }
   function removeRule(index: number) {
@@ -601,7 +601,7 @@ export function TableEditorMultiGroupControl({
       </div>
       <div className="data-inline-sort-list">
         {groupItems.map((item, index) => {
-          const currentField = fieldByName.get(item.field_name)
+          const currentField = fieldByName.get(item.fieldName)
           const directionLabelKeys = getSortDirectionLabelKeys(currentField?.type ?? 'text')
           return (
             <div
@@ -624,9 +624,9 @@ export function TableEditorMultiGroupControl({
               <MenuSelect
                 className="data-inline-sort-field"
                 width="100%"
-                value={item.field_name}
+                value={item.fieldName}
                 options={groupableFields.map((field) => ({ value: field.name, label: field.title, icon: fieldIconComponent(field) }))}
-                onChange={(fieldName) => updateRule(index, { field_name: fieldName })}
+                onChange={(fieldName) => updateRule(index, { fieldName: fieldName })}
                 label={t('toolbar.groupField')}
                 testId={`ktable-group-field-${index}`}
               />

@@ -20,7 +20,7 @@ function describeActive(
     for (const c of node.children) {
       if (c.kind === 'group') walk(c)
       else {
-        const f = fields.find((x) => x.name === c.field_name)
+        const f = fields.find((x) => x.name === c.fieldName)
         if (f) titles.add(f.title)
       }
     }

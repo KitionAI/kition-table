@@ -9,7 +9,7 @@ import type {
 
 /** File import into a table (contracts/runtime/data-import.schema.json). */
 export type { DataImportJob, DataImportResult }
-export type DataImportWriteMode = DataImportExecuteRequest['write_mode']
+export type DataImportWriteMode = DataImportExecuteRequest['writeMode']
 export type DataImportPreview = DataImportPreviewResponse
 export type ExecuteDataImportPayload = DataImportExecuteRequest
 

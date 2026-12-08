@@ -13,6 +13,7 @@ use serde_json::{Map, Value};
 pub const SAMPLE_LIMIT: usize = 20;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ImportSource {
     pub kind: String,
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -37,6 +38,7 @@ pub(crate) fn is_zero(value: &i64) -> bool {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ImportField {
     pub index: usize,
     pub title: String,
@@ -49,6 +51,7 @@ pub struct ImportField {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ImportSheet {
     pub name: String,
     pub index: usize,
@@ -58,6 +61,7 @@ pub struct ImportSheet {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ImportPreview {
     pub import_token: String,
     /// Unix milliseconds; `0` (left out) when the preview does not expire, as in the kit, which
@@ -432,14 +436,14 @@ fn infer_field(values: &[&str]) -> (String, Option<Map<String, Value>>) {
     let mut total_length = 0;
     for value in &populated {
         if value.contains('\n') {
-            return ("long_text".into(), None);
+            return ("longText".into(), None);
         }
         let length = value.chars().count();
         max_length = max_length.max(length);
         total_length += length;
     }
     if max_length > 120 || total_length / populated.len() > 80 {
-        return ("long_text".into(), None);
+        return ("longText".into(), None);
     }
     let unique: HashSet<&str> = populated.iter().copied().collect();
     if populated.len() >= 8 && unique.len() <= 50 && unique.len() as f64 / populated.len() as f64 <= 0.2 && max_length <= 80 {
@@ -447,7 +451,7 @@ fn infer_field(values: &[&str]) -> (String, Option<Map<String, Value>>) {
         let choices: Vec<Value> = populated.iter().filter(|v| seen.insert(**v)).map(|v| Value::String((*v).to_owned())).collect();
         let mut options = Map::new();
         options.insert("choices".into(), Value::Array(choices));
-        return ("single_select".into(), Some(options));
+        return ("singleSelect".into(), Some(options));
     }
     ("text".into(), None)
 }
@@ -472,7 +476,7 @@ pub fn coerce_value(value: &str, field_type: &str) -> Value {
             None => Value::String(value.to_owned()),
         },
         "checkbox" => Value::Bool(value.eq_ignore_ascii_case("true") || value.eq_ignore_ascii_case("yes")),
-        "multi_select" => {
+        "multiSelect" => {
             Value::Array(value.split(',').map(str::trim).filter(|item| !item.is_empty()).map(|item| Value::String(item.to_owned())).collect())
         }
         _ => Value::String(value.to_owned()),
@@ -504,10 +508,10 @@ mod tests {
         assert_eq!(infer(&["2024-01-02 10:00", "2024-01-02T10:00:00Z"]), "datetime");
         assert_eq!(infer(&["https://a.com", "http://b.org/x"]), "url");
         assert_eq!(infer(&["", ""]), "text");
-        assert_eq!(infer(&["a\nb"]), "long_text");
+        assert_eq!(infer(&["a\nb"]), "longText");
         let statuses = ["Open", "Done", "Open", "Done", "Open", "Done", "Open", "Done", "Open", "Done"];
         let (kind, options) = infer_field(&statuses);
-        assert_eq!(kind, "single_select");
+        assert_eq!(kind, "singleSelect");
         assert_eq!(options.map(Value::Object), Some(json!({"choices": ["Open", "Done"]})));
     }
 

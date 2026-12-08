@@ -7,7 +7,7 @@ export type AnyAIConfig = AttachmentAIConfig | TextAIConfig
 export function normalizeAIConfig<T extends AnyAIConfig | null | undefined>(config: T): T {
   if (
     !config
-    || (config.type !== 'image_generation' && config.type !== 'image_customization')
+    || (config.type !== 'imageGeneration' && config.type !== 'imageCustomization')
     || !('size' in config)
   ) return config
   const normalized = { ...config } as T & { size?: unknown }
@@ -16,13 +16,13 @@ export function normalizeAIConfig<T extends AnyAIConfig | null | undefined>(conf
 }
 
 export function isAttachmentAIConfig(config: AnyAIConfig | undefined): config is AttachmentAIConfig {
-  return !!config && (config.type === 'image_generation' || config.type === 'image_customization')
+  return !!config && (config.type === 'imageGeneration' || config.type === 'imageCustomization')
 }
 
 export function isTextAIConfig(config: AnyAIConfig | undefined): config is TextAIConfig {
   if (!config) return false
   switch (config.type) {
-    case 'text_generation':
+    case 'textGeneration':
     case 'summarize':
     case 'extract':
     case 'translate':

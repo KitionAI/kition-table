@@ -14,7 +14,7 @@
 //!   records no listed table lists (a table deleted while another replica added to it).
 //! - A `Link` whose `from`, `field`, or `to` is gone is deleted; links with the same
 //!   `(from, field, to)` keep the lowest id, and so do links of one `(from, field)` of a
-//!   single-target field (`allow_multiple: false`).
+//!   single-target field (`allowMultiple: false`).
 //!
 //! Every rule depends only on the document's state, so replicas that repair the same state write
 //! the same values and stay converged. A full pass ([`repair`], [`run`]) reads the whole document,

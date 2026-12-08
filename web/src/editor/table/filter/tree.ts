@@ -21,12 +21,12 @@ const EMPTY_OPERATORS: FilterOperator[] = ['isEmpty', 'isNotEmpty']
 export function filterTreeHasActiveCondition(node: FilterNode | null): boolean {
   if (!node) return false
   if (node.kind === 'condition') {
-    if (EMPTY_OPERATORS.includes(node.operator)) return Boolean(node.field_name)
+    if (EMPTY_OPERATORS.includes(node.operator)) return Boolean(node.fieldName)
     const v = node.value
     if (v === null || v === undefined) return false
     if (typeof v === 'string' && v.trim() === '') return false
     if (Array.isArray(v) && v.length === 0) return false
-    return Boolean(node.field_name)
+    return Boolean(node.fieldName)
   }
   return node.children.some((c) => filterTreeHasActiveCondition(c))
 }
@@ -47,7 +47,7 @@ function parseNode(raw: unknown): FilterNode | null {
   const obj = raw as Record<string, unknown>
   if (obj.kind === 'condition') {
     if (typeof obj.id !== 'string') return null
-    if (typeof obj.field_name !== 'string') return null
+    if (typeof obj.fieldName !== 'string') return null
     if (typeof obj.operator !== 'string' || !KNOWN_OPERATORS.has(obj.operator as FilterOperator)) return null
     const value = obj.value
     const isValueOk =
@@ -60,7 +60,7 @@ function parseNode(raw: unknown): FilterNode | null {
     return {
       id: obj.id,
       kind: 'condition',
-      field_name: obj.field_name,
+      fieldName: obj.fieldName,
       operator: obj.operator as FilterOperator,
       value: value as FilterValue,
     }

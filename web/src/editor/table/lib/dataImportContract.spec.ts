@@ -14,10 +14,10 @@ describe('data import public contract', () => {
     expect(schema.$defs.preview_request.required).toEqual(['source'])
     expect(schema.$defs.preview_response.required).toContain('fields')
     expect(schema.$defs.execute_request.required).toEqual([
-      'import_token',
+      'importToken',
       'target',
-      'write_mode',
-      'schema_mode',
+      'writeMode',
+      'schemaMode',
     ])
     expect(schema.$defs.job.properties.status.enum).toEqual([
       'queued',
@@ -26,14 +26,14 @@ describe('data import public contract', () => {
       'failed',
       'canceled',
     ])
-    expect(schema.$defs.result.required).toContain('rows_created')
+    expect(schema.$defs.result.required).toContain('rowsCreated')
   })
 
   it('requires portable workspace-relative source paths', () => {
     const schema = JSON.parse(readFileSync(SCHEMA, 'utf8'))
     const workspaceSource = schema.$defs.source.oneOf.find((item: any) => item.properties.kind.const === 'workspace')
 
-    expect(workspaceSource.properties.workspace_path.pattern).toContain('(?!/)')
-    expect(workspaceSource.properties.workspace_path.pattern).toContain('\\.\\.')
+    expect(workspaceSource.properties.workspacePath.pattern).toContain('(?!/)')
+    expect(workspaceSource.properties.workspacePath.pattern).toContain('\\.\\.')
   })
 })

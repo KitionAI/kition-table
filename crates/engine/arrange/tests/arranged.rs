@@ -140,7 +140,7 @@ fn collapsed_groups_are_marked_and_keep_their_records() {
 #[test]
 fn search_keeps_records_with_any_field_holding_it_case_ignored() {
     let rows = [json!({ "name": "Project Apollo", "tags": ["urgent"] }), json!({ "name": "X" })];
-    let (file, id, fields) = table(&[("name", "text"), ("tags", "multi_select")], &rows);
+    let (file, id, fields) = table(&[("name", "text"), ("tags", "multiSelect")], &rows);
     let shown = |query: &str| axis(&file, id, &fields, &Arrangement::default(), query, &[]).ids.len();
     // An empty or blank search shows every record.
     assert_eq!(shown(""), 2);
@@ -217,7 +217,7 @@ impl Random {
 /// for views with filters, sorts, groups and searches.
 #[test]
 fn relocating_edited_records_matches_arranging_again() {
-    let kinds = [("name", "text"), ("n", "number"), ("stage", "single_select"), ("tags", "multi_select"), ("flag", "checkbox")];
+    let kinds = [("name", "text"), ("n", "number"), ("stage", "singleSelect"), ("tags", "multiSelect"), ("flag", "checkbox")];
     let mut random = Random(0x9e37_79b9_7f4a_7c15);
     for case in 0..12 {
         let rows: Vec<Value> = (0..40).map(|_| Value::Object(random.values())).collect();
@@ -225,11 +225,11 @@ fn relocating_edited_records_matches_arranging_again() {
         let filter = match case % 3 {
             0 => None,
             1 => Some(
-                json!({ "kind": "group", "conjunction": "and", "children": [{ "kind": "condition", "field_name": "n", "operator": "isGreaterEqual", "value": 0 }] }),
+                json!({ "kind": "group", "conjunction": "and", "children": [{ "kind": "condition", "fieldName": "n", "operator": "isGreaterEqual", "value": 0 }] }),
             ),
             _ => Some(json!({ "kind": "group", "conjunction": "or", "children": [
-                { "kind": "condition", "field_name": "stage", "operator": "isAnyOf", "value": ["Done", "Doing"] },
-                { "kind": "condition", "field_name": "flag", "operator": "is", "value": true },
+                { "kind": "condition", "fieldName": "stage", "operator": "isAnyOf", "value": ["Done", "Doing"] },
+                { "kind": "condition", "fieldName": "flag", "operator": "is", "value": true },
             ] })),
         };
         let arrangement = Arrangement {

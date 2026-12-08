@@ -16,7 +16,7 @@ pub fn display(value: Option<&Value>) -> String {
         Some(Value::Number(number)) => number.as_f64().map_or_else(|| number.to_string(), self::number),
         Some(Value::Bool(flag)) => flag.to_string(),
         Some(Value::Array(items)) => items.iter().map(|item| display(Some(item))).filter(|text| !text.is_empty()).collect::<Vec<_>>().join(", "),
-        Some(Value::Object(map)) => ["name", "title", "display", "url", "href", "row_key"]
+        Some(Value::Object(map)) => ["name", "title", "display", "url", "href", "rowKey"]
             .iter()
             .find_map(|key| map.get(*key).and_then(Value::as_str).filter(|text| !text.is_empty()))
             .unwrap_or_default()

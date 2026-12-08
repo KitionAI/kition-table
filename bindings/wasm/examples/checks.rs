@@ -174,7 +174,7 @@ pub fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
             "check-broken-link.ktable",
             table("Links.ktable", |doc| {
                 let target = projects(doc)?;
-                field(doc, TASKS, json!({ "title": "Project", "type": "link_to_record", "options": { "target_table_id": target } }))?;
+                field(doc, TASKS, json!({ "title": "Project", "type": "linkToRecord", "options": { "targetTableId": target } }))?;
                 task(doc, json!({ "title": "Write the plan" }))?;
                 call(doc, "table.delete", json!({ "tableId": target })).map(|_| ())
             })?,
@@ -183,7 +183,7 @@ pub fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
             "check-broken-lookup.ktable",
             table("Lookups.ktable", |doc| {
                 let target = projects(doc)?;
-                let link = field(doc, TASKS, json!({ "title": "Project", "type": "link_to_record", "options": { "target_table_id": target } }))?;
+                let link = field(doc, TASKS, json!({ "title": "Project", "type": "linkToRecord", "options": { "targetTableId": target } }))?;
                 let target_title = call(doc, "field.list", json!({ "tableId": target }))?;
                 let read = target_title
                     .as_array()
@@ -191,11 +191,7 @@ pub fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
                     .and_then(|fields| fields.first())
                     .map(id)
                     .ok_or("no field in Projects")??;
-                field(
-                    doc,
-                    TASKS,
-                    json!({ "title": "Project name", "type": "lookup", "options": { "link_field_id": link, "target_field_id": read } }),
-                )?;
+                field(doc, TASKS, json!({ "title": "Project name", "type": "lookup", "options": { "linkFieldId": link, "targetFieldId": read } }))?;
                 task(doc, json!({ "title": "Write the plan" }))?;
                 call(doc, "field.delete", json!({ "tableId": TASKS, "fieldId": link })).map(|_| ())
             })?,
@@ -207,7 +203,7 @@ pub fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
                 call(
                     doc,
                     "dashboard.set",
-                    json!({ "dashboardId": "projects", "title": "Projects", "source_table_id": target, "layout": [], "widgets": [] }),
+                    json!({ "dashboardId": "projects", "title": "Projects", "sourceTableId": target, "layout": [], "widgets": [] }),
                 )?;
                 call(doc, "table.delete", json!({ "tableId": target })).map(|_| ())
             })?,

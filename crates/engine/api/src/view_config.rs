@@ -33,7 +33,7 @@ fn tree_response(tree: Option<&FilterTree>) -> Value {
         .iter()
         .filter_map(|child| match (&child.group, &child.condition) {
             (Some(group), _) => Some(json!({ "group": tree_response(Some(group)) })),
-            (None, Some(c)) => Some(json!({ "condition": { "field_id": c.field_id, "operator": c.operator, "value": c.value } })),
+            (None, Some(c)) => Some(json!({ "condition": { "fieldId": c.field_id, "operator": c.operator, "value": c.value } })),
             _ => None,
         })
         .collect();
@@ -57,6 +57,7 @@ pub struct ChildPayload {
 }
 
 #[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct ConditionPayload {
     #[serde(default, deserialize_with = "nullable")]
     pub field_id: i64,
@@ -97,6 +98,7 @@ pub struct ItemsRequest {
 }
 
 #[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct ItemPayload {
     #[serde(default, deserialize_with = "nullable")]
     pub field_id: i64,
@@ -105,6 +107,7 @@ pub struct ItemPayload {
 }
 
 #[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct ConfigPatch {
     #[serde(default)]
     pub row_height: Option<String>,
@@ -125,6 +128,7 @@ pub struct ViewFieldRequest {
 }
 
 #[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct BulkRequest {
     #[serde(default, deserialize_with = "nullable")]
     pub row_keys: Vec<String>,
@@ -150,7 +154,7 @@ pub fn put_filter_tree(file: &mut TableFile, view_id: i64, request: TreeRequest)
 }
 
 fn items_response(items: &[ViewSort]) -> Value {
-    json!({ "items": items.iter().map(|i| json!({ "field_id": i.field_id, "direction": i.direction })).collect::<Vec<_>>() })
+    json!({ "items": items.iter().map(|i| json!({ "fieldId": i.field_id, "direction": i.direction })).collect::<Vec<_>>() })
 }
 
 fn sort_items(request: ItemsRequest) -> Vec<ViewSort> {
@@ -197,12 +201,12 @@ pub fn patch_config(file: &mut TableFile, table_id: i64, view_id: i64, request: 
             }
         }
     };
-    set_text("row_height", request.row_height);
+    set_text("rowHeight", request.row_height);
     if let Some(count) = request.frozen_column_count {
         if count < 0 {
-            return Err(ApiError::bad_request("frozen_column_count must be >= 0"));
+            return Err(ApiError::bad_request("frozenColumnCount must be >= 0"));
         }
-        config.insert("frozen_column_count".to_owned(), Value::from(count));
+        config.insert("frozenColumnCount".to_owned(), Value::from(count));
     }
     let updated = file
         .update_view(table_id, view_id, &ViewPatch { config: Some(Value::Object(config)), ..ViewPatch::default() })
@@ -226,12 +230,12 @@ pub fn patch_view_field(file: &mut TableFile, view_id: i64, field_id: i64, reque
 /// `POST /records/bulk-delete`.
 pub fn bulk_delete(file: &mut TableFile, table_id: i64, request: BulkRequest) -> ApiResult<Value> {
     let result = file.bulk_delete_records(table_id, &request.row_keys).map_err(|err| ApiError::bad_request(err.to_string()))?;
-    Ok(json!({ "deleted_count": result.deleted_count, "missing_keys": result.missing_keys }))
+    Ok(json!({ "deletedCount": result.deleted_count, "missingKeys": result.missing_keys }))
 }
 
 /// `POST /records/bulk-copy`.
 pub fn bulk_copy(file: &mut TableFile, table_id: i64, request: BulkRequest) -> ApiResult<Value> {
     let result =
         file.bulk_copy_records(table_id, &request.row_keys, request.target_position).map_err(|err| ApiError::bad_request(err.to_string()))?;
-    Ok(json!({ "copied_count": result.copied_count, "new_row_keys": result.new_row_keys }))
+    Ok(json!({ "copiedCount": result.copied_count, "newRowKeys": result.new_row_keys }))
 }

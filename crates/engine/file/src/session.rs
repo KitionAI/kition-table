@@ -24,7 +24,7 @@ use crate::{Result, TableFileError};
 
 /// One change a write made to a record, as the index applied it: `before` and `after` are the
 /// record's values (a creation's stored cells, a deletion's values, derived ones included) or
-/// one stored cell's (`field_id`).
+/// one stored cell's (`fieldId`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct RecordEvent {
     pub table_id: i64,
@@ -68,7 +68,7 @@ struct HistoryRow {
 }
 
 impl Session {
-    /// A session of the document `document_id` (the session's `document_id`, which history
+    /// A session of the document `documentId` (the session's `documentId`, which history
     /// entries name).
     pub fn new(document_id: String) -> Self {
         Self { document_id, ..Self::default() }
@@ -95,7 +95,7 @@ impl Session {
     /// `limit` entries after skipping `offset`. Also answers how many there are.
     pub fn record_history(&self, table_id: i64, record_id: i64, limit: i64, offset: i64) -> Result<(Vec<HistoryEntry>, i64)> {
         if table_id <= 0 || record_id <= 0 {
-            return Err(TableFileError::invalid("table_id and record_id are required"));
+            return Err(TableFileError::invalid("tableId and recordId are required"));
         }
         let at: &[usize] = self.by_record.get(&(table_id, record_id)).map_or(&[], Vec::as_slice);
         let total = i64::try_from(at.len()).unwrap_or(i64::MAX);

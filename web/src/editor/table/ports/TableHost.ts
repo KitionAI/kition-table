@@ -26,8 +26,8 @@ export type TableNotifier = {
 
 /** Where an imported file goes: rows into an open table, or a new table in the open document. */
 export type TableFileImportTarget =
-  | { kind: 'existing_table'; documentId: number; table: DataTable }
-  | { kind: 'new_table'; documentId: number; tableTitle: string }
+  | { kind: 'existingTable'; documentId: number; table: DataTable }
+  | { kind: 'newTable'; documentId: number; tableTitle: string }
 
 /** A file read and previewed, ready to import. */
 export type PreparedTableFileImport = {
@@ -50,7 +50,7 @@ type AIRunParams = {
   action: string
   config: AnyAIConfig
   force?: boolean
-  runtime_model?: RuntimeWritingModel
+  runtimeModel?: RuntimeWritingModel
 }
 
 /** AI fields: the model to run with, and the runs. */
@@ -62,7 +62,7 @@ type TableAIHost = {
     options?: { signal?: AbortSignal },
   ): Promise<RunDataAIFieldCellResponse>
   runBatch(
-    params: { documentId: number; tableId: number; fieldId: number; record_ids: number[]; scope?: string; limit?: number } & AIRunParams,
+    params: { documentId: number; tableId: number; fieldId: number; recordIds: number[]; scope?: string; limit?: number } & AIRunParams,
     options?: { signal?: AbortSignal },
   ): Promise<RunDataAIFieldBatchResponse>
   /** Models a field may override its runtime model with. */

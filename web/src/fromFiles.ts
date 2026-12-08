@@ -51,7 +51,7 @@ export const MAX_CHOICES = 50
 const ORIGIN = 'system:fromfiles'
 
 /** The engine's names of the two fields the kit adds, the same in every locale. */
-const FILE_NAME_KEY = 'file_name'
+const FILE_NAME_KEY = 'fileName'
 const ATTACHMENT_KEY = 'attachment'
 
 /** The titles and instructions a run gives what it makes itself: the person's locale's (`kit.fromFiles.defaults`). */
@@ -76,30 +76,30 @@ export class FromFilesError extends Error {
   }
 }
 
-const FIELD_TYPES = ['text', 'long_text', 'number', 'date', 'single_select', 'multi_select', 'checkbox', 'url', 'attachment', 'ai']
+const FIELD_TYPES = ['text', 'longText', 'number', 'date', 'singleSelect', 'multiSelect', 'checkbox', 'url', 'attachment', 'ai']
 const VIEW_TYPES = ['grid', 'kanban', 'calendar', 'gallery']
 const DATE_FORMATS = [
-  'year_month_day_slash',
-  'year_month_day_time_slash',
-  'year_month_day_time_zone_slash',
-  'year_month_day_dash',
-  'year_month_day_time_dash',
-  'year_month_day_time_zone_dash',
-  'month_day_dash',
-  'month_day_year_slash',
-  'day_month_year_slash',
+  'yearMonthDaySlash',
+  'yearMonthDayTimeSlash',
+  'yearMonthDayTimeZoneSlash',
+  'yearMonthDayDash',
+  'yearMonthDayTimeDash',
+  'yearMonthDayTimeZoneDash',
+  'monthDayDash',
+  'monthDayYearSlash',
+  'dayMonthYearSlash',
 ]
 
 /**
  * The option keys a design may set, by field type, each with its check (answers the value to keep,
- * or `undefined` to drop it). `ai_config` is never taken from a design: the kit builds it from a
+ * or `undefined` to drop it). `aiConfig` is never taken from a design: the kit builds it from a
  * checked `isAIField`, `aiPrompt` and `aiSource` (`fieldSeeds`).
  */
 const OPTION_KEYS: Record<string, Record<string, (value: unknown) => unknown>> = {
-  single_select: { choices: choices },
-  multi_select: { choices: choices },
-  date: { date_format: (value) => (typeof value === 'string' && DATE_FORMATS.includes(value) ? value : undefined) },
-  long_text: { showAs: (value) => (value === 'text' || value === 'markdown' ? value : undefined) },
+  singleSelect: { choices: choices },
+  multiSelect: { choices: choices },
+  date: { dateFormat: (value) => (typeof value === 'string' && DATE_FORMATS.includes(value) ? value : undefined) },
+  longText: { showAs: (value) => (value === 'text' || value === 'markdown' ? value : undefined) },
 }
 
 /**
@@ -112,11 +112,11 @@ const OPTION_KEYS: Record<string, Record<string, (value: unknown) => unknown>> =
  * dropped; dropping every key outside `OPTION_KEYS` needs that assertion changed.
  */
 const ENGINE_OPTION_KEYS = new Set([
-  'ai_config',
+  'aiConfig',
   'choices',
-  'choice_tones',
-  'column_tone',
-  'date_format',
+  'choiceTones',
+  'columnTone',
+  'dateFormat',
   'showAs',
   'description',
   'precision',
@@ -124,29 +124,29 @@ const ENGINE_OPTION_KEYS = new Set([
   'icon',
   'label',
   'action',
-  'target_table_id',
-  'allow_multiple',
-  'symmetric_field_id',
-  'link_field_id',
-  'target_field_id',
+  'targetTableId',
+  'allowMultiple',
+  'symmetricFieldId',
+  'linkFieldId',
+  'targetFieldId',
   'aggregation',
   'formula',
 ])
 /** The view config keys the engine or the editor reads: a design names fields by title, so only `viewSeeds` sets them. */
 const ENGINE_VIEW_KEYS = new Set([
-  'filter_tree',
+  'filterTree',
   'sorts',
   'groups',
-  'row_height',
-  'frozen_column_count',
-  'search_query',
-  'hidden_field_names',
-  'cover_field_name',
+  'rowHeight',
+  'frozenColumnCount',
+  'searchQuery',
+  'hiddenFieldNames',
+  'coverFieldName',
   // Keys a view config no longer has: the engine refuses them.
   'sort',
   'filter',
-  'group_field_name',
-  'group_field',
+  'groupFieldName',
+  'groupField',
 ])
 /** At most this many inert option or config keys a design sets on one field or view. */
 const MAX_INERT_KEYS = 8
@@ -192,7 +192,7 @@ type FieldPlan = {
   aiSource: string
   aiPrompt: string
   isPrimary: boolean
-  /** The engine's name for a field the kit adds (`file_name`, `attachment`), the same in every locale. */
+  /** The engine's name for a field the kit adds (`fileName`, `attachment`), the same in every locale. */
   key?: string
 }
 type ViewPlan = { name: string; kind: string; config?: Record<string, unknown> }
@@ -228,7 +228,7 @@ Every name is at most ${MAX_NAME_LENGTH} characters, and no two fields share a n
 Each field object has:
   name      (string, required)
   type      (string, required, one of: ${FIELD_TYPES.join(', ')})
-  options   (object, optional: {"choices": [string, ...]} for single_select and multi_select)
+  options   (object, optional: {"choices": [string, ...]} for singleSelect and multiSelect)
   isAIField (boolean, optional, true if the value must be extracted by an AI vision model from an
             attachment column; an attachment field is never an AI field)
   aiSource  (string, optional, when isAIField is true: the name of the attachment column the
@@ -240,7 +240,7 @@ Each field object has:
 Each view object has:
   name   (string, required)
   kind   (string, required, one of: grid, calendar, kanban, gallery)
-  config (object, optional: {"groupField": "<a single_select or checkbox field's name>"} for a
+  config (object, optional: {"groupField": "<a singleSelect or checkbox field's name>"} for a
           kanban view, {"coverField": "<an attachment field's name>"} for a gallery view)
 
 Reply with the JSON object and nothing else.`
@@ -401,35 +401,35 @@ function engineNames(plan: TablePlan) {
 
 /**
  * The fields of `table.add`: an AI field is long text that reads its source field (`extract`).
- * Its `ai_config` is the kit's own, built from the checked plan; a design's options never carry one.
+ * Its `aiConfig` is the kit's own, built from the checked plan; a design's options never carry one.
  */
 export function fieldSeeds(plan: TablePlan) {
   const names = engineNames(plan)
   const nameOf = (title: string) => names[plan.fields.findIndex((field) => field.name === title)] ?? ''
   return plan.fields.map((field, index) => {
     const options: Record<string, unknown> = { ...(field.options ?? {}) }
-    delete options.ai_config
+    delete options.aiConfig
     if (field.isAIField) {
-      options.ai_config = { enabled: true, type: 'extract', source_field_name: nameOf(field.aiSource), extract_instruction: field.aiPrompt, output_format: 'text' }
+      options.aiConfig = { enabled: true, type: 'extract', sourceFieldName: nameOf(field.aiSource), extractInstruction: field.aiPrompt, outputFormat: 'text' }
     }
     return {
       name: names[index],
       title: field.name,
-      type: field.isAIField ? 'long_text' : field.type,
+      type: field.isAIField ? 'longText' : field.type,
       primary: field.isPrimary,
       required: field.isPrimary,
       readonly: field.isAIField,
       options,
-      ai_prompt: field.aiPrompt,
+      aiPrompt: field.aiPrompt,
     }
   })
 }
 
 /**
  * The views of `table.add`: a calendar only when the table has a date field; a kind the engine
- * has no view for is a grid. A view's config takes `groupField` (kanban: a single_select or checkbox
+ * has no view for is a grid. A view's config takes `groupField` (kanban: a singleSelect or checkbox
  * field) and `coverField` (gallery: an attachment or url field) by the field's title, as the
- * engine's first `groups` entry and `cover_field_name`; a title that names no such field is left out.
+ * engine's first `groups` entry and `coverFieldName`; a title that names no such field is left out.
  * Config keys the engine reads are never taken from a design as given; other keys only as short
  * inert scalars.
  */
@@ -456,10 +456,10 @@ export function viewSeeds(plan: TablePlan) {
           kept[key] = scalar
           inert += 1
         }
-        const group = type === 'kanban' ? fieldNamed(view.config.groupField, ['single_select', 'checkbox']) : undefined
-        if (group) kept.groups = [{ field_name: group, direction: 'asc' }]
+        const group = type === 'kanban' ? fieldNamed(view.config.groupField, ['singleSelect', 'checkbox']) : undefined
+        if (group) kept.groups = [{ fieldName: group, direction: 'asc' }]
         const cover = type === 'gallery' ? fieldNamed(view.config.coverField, ['attachment', 'url']) : undefined
-        if (cover) kept.cover_field_name = cover
+        if (cover) kept.coverFieldName = cover
         config = Object.keys(kept).length ? kept : null
       }
       return { title: view.name, type, config }
@@ -473,11 +473,11 @@ export type FromFilesProgress =
   | { stage: 'records'; done: number; total: number }
   | { stage: 'ai'; field: string; done: number; total: number }
 
-type CreatedField = { id: number; name: string; title?: string; type: string; is_primary?: boolean; options?: { ai_config?: unknown } | null; ai_config?: unknown }
-type CreatedTable = { id: number; title: string; primary_field_id?: number | null; fields: CreatedField[] }
+type CreatedField = { id: number; name: string; title?: string; type: string; isPrimary?: boolean; options?: { aiConfig?: unknown } | null; aiConfig?: unknown }
+type CreatedTable = { id: number; title: string; primaryFieldId?: number | null; fields: CreatedField[] }
 
 /** Runs an AI field on records (`engineAIRun` of `aiFields.ts`). */
-export type AIFieldRun = (params: { tableId: number; fieldId: number; record_ids: number[] }, signal?: AbortSignal) => Promise<unknown>
+export type AIFieldRun = (params: { tableId: number; fieldId: number; recordIds: number[] }, signal?: AbortSignal) => Promise<unknown>
 
 export type FromFilesOptions = {
   source: EngineTableDataSource
@@ -630,7 +630,7 @@ export async function tableFromFiles(options: FromFilesOptions): Promise<FromFil
   }
   try {
     onProgress?.({ stage: 'table', tableId: table.id, title: table.title })
-    const primary = table.fields.find((field) => field.is_primary || field.id === table.primary_field_id)?.name
+    const primary = table.fields.find((field) => field.isPrimary || field.id === table.primaryFieldId)?.name
     const attachmentField = table.fields.find((field) => field.type === 'attachment')?.name
     const recordIds: number[] = []
     for (const [index, file] of files.entries()) {
@@ -644,7 +644,7 @@ export async function tableFromFiles(options: FromFilesOptions): Promise<FromFil
       recordIds.push(record.id)
       onProgress?.({ stage: 'records', done: index + 1, total: files.length })
     }
-    const aiFields = table.fields.filter((field) => field.options?.ai_config != null || field.ai_config != null)
+    const aiFields = table.fields.filter((field) => field.options?.aiConfig != null || field.aiConfig != null)
     const unfilled: UnfilledField[] = []
     if (runField && options.services.generates && fallback !== 'unavailable') {
       for (const [index, field] of aiFields.entries()) {
@@ -652,7 +652,7 @@ export async function tableFromFiles(options: FromFilesOptions): Promise<FromFil
         const title = field.title || field.name
         onProgress?.({ stage: 'ai', field: title, done: index, total: aiFields.length })
         try {
-          const answer = (await runField({ tableId: table.id, fieldId: field.id, record_ids: recordIds }, signal)) as { completed?: unknown } | null
+          const answer = (await runField({ tableId: table.id, fieldId: field.id, recordIds: recordIds }, signal)) as { completed?: unknown } | null
           const completed = typeof answer?.completed === 'number' ? answer.completed : 0
           if (completed < recordIds.length) unfilled.push({ field: title, records: recordIds.length - completed })
         } catch (error) {

@@ -51,7 +51,7 @@ function draftFromField(field: DataField): Draft {
     choices: normalizeChoiceList(field),
     choiceTones: getChoiceToneMap(field),
     formula: field.formula || '',
-    aiConfig: normalizeAIConfig(field.ai_config) ?? undefined,
+    aiConfig: normalizeAIConfig(field.aiConfig) ?? undefined,
     columnTone: getFieldTone(field),
     longTextShowAs,
     dateFormat: getTableDateFormat(field),
@@ -97,10 +97,10 @@ export function FieldConfigPanel({
     setDraft((current) => ({ ...current, ...partial }))
   }
 
-  const supportsAI = draft.type === 'attachment' || draft.type === 'text' || draft.type === 'long_text'
-  const isSelectType = draft.type === 'single_select' || draft.type === 'multi_select'
+  const supportsAI = draft.type === 'attachment' || draft.type === 'text' || draft.type === 'longText'
+  const isSelectType = draft.type === 'singleSelect' || draft.type === 'multiSelect'
   const isFormulaType = draft.type === 'formula'
-  const isLongText = draft.type === 'long_text'
+  const isLongText = draft.type === 'longText'
   const isDateType = draft.type === 'date' || draft.type === 'datetime'
 
   function handleTypeChange(next: DataFieldType) {
@@ -125,12 +125,12 @@ export function FieldConfigPanel({
       readonly: draft.readonly || isFormulaType,
       options: {
         ...(field.options || {}),
-        column_tone: draft.columnTone,
+        columnTone: draft.columnTone,
         description: draft.description.trim() || undefined,
-        ...(isSelectType ? { choices: selectChoices, choice_tones: nextChoiceTones } : {}),
-        ai_config: supportsAI ? (draft.aiConfig ?? null) : null,
+        ...(isSelectType ? { choices: selectChoices, choiceTones: nextChoiceTones } : {}),
+        aiConfig: supportsAI ? (draft.aiConfig ?? null) : null,
         showAs: isLongText ? draft.longTextShowAs : undefined,
-        date_format: isDateType ? draft.dateFormat : undefined,
+        dateFormat: isDateType ? draft.dateFormat : undefined,
       },
       formula: isFormulaType ? draft.formula.trim() : field.formula,
     }

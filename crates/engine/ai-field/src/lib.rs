@@ -1,7 +1,7 @@
 //! # kition-table-ai
 //!
 //! AI fields of a table document: a cell (or a batch of cells) filled by a model from the field's
-//! `options.ai_config` and an optional source field, as Kition's runtime ran them, without the
+//! `options.aiConfig` and an optional source field, as Kition's runtime ran them, without the
 //! model call. The engine stays offline: [`prepare`] reads the configuration and the records and
 //! answers the prompts (text, and the images of the source cell: assets the host keeps, by hash,
 //! or remote URLs); the host runs them with its own model settings (the Kit UI protocol's
@@ -42,7 +42,7 @@ pub fn apply_origin() -> Origin {
     Origin::system(APPLY_LABEL)
 }
 
-/// A parsed `ai_config`.
+/// A parsed `aiConfig`.
 #[derive(Debug, Clone, Default)]
 pub struct Config {
     pub raw: Value,
@@ -62,21 +62,21 @@ pub struct Config {
     pub categories: Vec<String>,
     pub max_words: i64,
     pub extract_schema: String,
-    /// The field's model preference (`runtime_model`), empty when it has none.
+    /// The field's model preference (`runtimeModel`), empty when it has none.
     pub model: String,
 }
 
 impl Config {
     pub fn is_image(&self) -> bool {
-        matches!(self.action.as_str(), "image_generation" | "image_customization")
+        matches!(self.action.as_str(), "imageGeneration" | "imageCustomization")
     }
 
     fn requires_source(&self) -> bool {
-        !matches!(self.action.as_str(), "text_generation" | "customize" | "image_customization")
+        !matches!(self.action.as_str(), "textGeneration" | "customize" | "imageCustomization")
     }
 
     fn resolves_source(&self) -> bool {
-        self.requires_source() || (self.action == "image_customization" && (self.source_field_id > 0 || !self.source_field_name.is_empty()))
+        self.requires_source() || (self.action == "imageCustomization" && (self.source_field_id > 0 || !self.source_field_name.is_empty()))
     }
 }
 
@@ -121,40 +121,40 @@ fn aspect_to_size(aspect: &str) -> &'static str {
     }
 }
 
-/// Whether the field is an AI field: of type `ai`, or with an `ai_config` that is not disabled.
+/// Whether the field is an AI field: of type `ai`, or with an `aiConfig` that is not disabled.
 pub fn has_ai_config(field: &Field) -> bool {
     if field.field_type == "ai" {
         return true;
     }
-    match field.options.get("ai_config") {
+    match field.options.get("aiConfig") {
         Some(Value::Object(config)) => !is_false(config.get("enabled")) || config.get("enabled").is_none(),
         _ => false,
     }
 }
 
-/// Parses and checks a field's `options.ai_config` (a legacy `ai_prompt` is a `customize`
+/// Parses and checks a field's `options.aiConfig` (a legacy `aiPrompt` is a `customize`
 /// action).
 pub fn parse_config(options: &Map<String, Value>, ai_prompt: &str) -> Result<Config, String> {
-    let raw = options.get("ai_config").and_then(Value::as_object).cloned().unwrap_or_default();
-    let aspect = text(&raw, &["aspect_ratio"]);
+    let raw = options.get("aiConfig").and_then(Value::as_object).cloned().unwrap_or_default();
+    let aspect = text(&raw, &["aspectRatio"]);
     let mut image_size = if aspect.is_empty() { String::new() } else { aspect_to_size(&aspect).to_owned() };
     if image_size.is_empty() {
-        image_size = text(&raw, &["size", "image_size"]);
+        image_size = text(&raw, &["size", "imageSize"]);
     }
     let mut config = Config {
-        action: text(&raw, &["type", "action_type"]),
-        source_field_id: int(&raw, &["source_field_id"]),
-        source_field_name: text(&raw, &["source_field_name"]),
-        target_language: text(&raw, &["target_language"]),
-        extract_instruction: text(&raw, &["extract_instruction"]),
-        improve_instruction: text(&raw, &["improve_instruction"]),
-        summary_instruction: text(&raw, &["summary_instruction"]),
-        custom_prompt: text(&raw, &["prompt", "custom_prompt"]),
+        action: text(&raw, &["type", "actionType"]),
+        source_field_id: int(&raw, &["sourceFieldId"]),
+        source_field_name: text(&raw, &["sourceFieldName"]),
+        target_language: text(&raw, &["targetLanguage"]),
+        extract_instruction: text(&raw, &["extractInstruction"]),
+        improve_instruction: text(&raw, &["improveInstruction"]),
+        summary_instruction: text(&raw, &["summaryInstruction"]),
+        custom_prompt: text(&raw, &["prompt", "customPrompt"]),
         requirements: text(&raw, &["requirements"]),
         image_size,
-        image_count: int(&raw, &["n", "image_count"]),
-        image_quality: text(&raw, &["quality", "image_quality"]),
-        image_use_case: text(&raw, &["image_use_case"]),
+        image_count: int(&raw, &["n", "imageCount"]),
+        image_quality: text(&raw, &["quality", "imageQuality"]),
+        image_use_case: text(&raw, &["imageUseCase"]),
         categories: raw
             .get("categories")
             .and_then(Value::as_array)
@@ -164,9 +164,9 @@ pub fn parse_config(options: &Map<String, Value>, ai_prompt: &str) -> Result<Con
             .map(|c| c.trim().to_owned())
             .filter(|c| !c.is_empty())
             .collect(),
-        max_words: int(&raw, &["max_words"]),
+        max_words: int(&raw, &["maxWords"]),
         extract_schema: text(&raw, &["schema"]),
-        model: text(&raw, &["runtime_model"]),
+        model: text(&raw, &["runtimeModel"]),
         raw: Value::Object(raw.clone()),
     };
     if config.action.is_empty() && !ai_prompt.trim().is_empty() {
@@ -183,14 +183,7 @@ pub fn parse_config(options: &Map<String, Value>, ai_prompt: &str) -> Result<Con
         return Err("AI field has no source field configured".into());
     }
     match config.action.as_str() {
-        "summarize"
-        | "translate"
-        | "extract"
-        | "improve"
-        | "customize"
-        | "image_generation"
-        | "image_customization"
-        | "text_generation"
+        "summarize" | "translate" | "extract" | "improve" | "customize" | "imageGeneration" | "imageCustomization" | "textGeneration"
         | "classify" => {}
         _ => return Err("Unsupported AI action type".into()),
     }
@@ -200,7 +193,7 @@ pub fn parse_config(options: &Map<String, Value>, ai_prompt: &str) -> Result<Con
     if config.action == "extract" && config.extract_instruction.is_empty() && config.extract_schema.is_empty() {
         return Err("Extraction action requires extraction instructions".into());
     }
-    if matches!(config.action.as_str(), "customize" | "text_generation" | "image_customization") && config.custom_prompt.is_empty() {
+    if matches!(config.action.as_str(), "customize" | "textGeneration" | "imageCustomization") && config.custom_prompt.is_empty() {
         return Err("Action requires a prompt".into());
     }
     if config.action == "classify" && config.categories.len() < 2 {
@@ -235,7 +228,7 @@ pub fn apply_execution(stored: Config, action: &str, raw: &Map<String, Value>) -
         return Ok(stored);
     }
     let mut options = Map::new();
-    options.insert("ai_config".into(), Value::Object(raw.clone()));
+    options.insert("aiConfig".into(), Value::Object(raw.clone()));
     let execution = parse_config(&options, "")?;
     if !action.trim().is_empty() && action.trim() != stored.action {
         return Err("AI execution action does not match the field configuration".into());
@@ -271,7 +264,7 @@ pub fn resolve_field(fields: &[Field], field_id: i64) -> Result<(Field, Option<F
     if source.id == field.id {
         return Err("An AI field cannot reference itself".into());
     }
-    let attachment_into_image = config.action == "image_customization" && source.field_type.trim().eq_ignore_ascii_case("attachment");
+    let attachment_into_image = config.action == "imageCustomization" && source.field_type.trim().eq_ignore_ascii_case("attachment");
     if has_ai_config(&source) && !attachment_into_image {
         return Err("Source field cannot be an AI field".into());
     }
@@ -324,7 +317,7 @@ pub fn build_prompt(config: &Config, field_title: &str, source_title: &str, sour
             }
         }
         "customize" => out.push_str(&format!("Task: Follow this custom instruction.\n{}\n", config.custom_prompt)),
-        "text_generation" => out.push_str(&format!("Task: Generate text following this instruction.\n{}\n", config.custom_prompt)),
+        "textGeneration" => out.push_str(&format!("Task: Generate text following this instruction.\n{}\n", config.custom_prompt)),
         "classify" => out.push_str(&format!(
             "Task: Classify the source content into exactly one of the categories below.\nCategories: {}\nReturn only the chosen category label, exactly as written above.\n",
             config.categories.join(", ")
@@ -343,7 +336,7 @@ pub fn build_prompt(config: &Config, field_title: &str, source_title: &str, sour
 
 /// The image prompt for one cell; empty when there is nothing to draw.
 pub fn image_prompt_for(config: &Config, source: &Value) -> String {
-    let mut prompt = if config.action == "image_customization" { config.custom_prompt.clone() } else { stringify_cell(source).trim().to_owned() };
+    let mut prompt = if config.action == "imageCustomization" { config.custom_prompt.clone() } else { stringify_cell(source).trim().to_owned() };
     if !config.requirements.is_empty() {
         prompt = if prompt.is_empty() { config.requirements.clone() } else { format!("{prompt}\n{}", config.requirements) };
     }
@@ -389,7 +382,7 @@ fn item_text<'a>(item: &'a Value, keys: &[&str]) -> &'a str {
 pub fn cell_images(_file: &TableFile, value: &Value) -> Result<Vec<SourceImage>, String> {
     let mut out = Vec::new();
     for entry in value.as_array().into_iter().flatten() {
-        let mime = item_text(entry, &["mimeType", "mime_type"]).to_owned();
+        let mime = item_text(entry, &["mimeType", "mimeType"]).to_owned();
         let url = item_text(entry, &["url"]);
         if let Some(hash) = asset_hash_of_url(url) {
             if !mime.to_lowercase().starts_with("image/") {
@@ -437,7 +430,7 @@ pub fn load_target(file: &TableFile, table_id: i64, field_id: i64, action: &str,
 pub struct Prepared {
     pub messages: Vec<Value>,
     pub options: Option<Value>,
-    /// The text whose SHA-256 is the cell state's `source_hash`.
+    /// The text whose SHA-256 is the cell state's `sourceHash`.
     pub hash_input: String,
 }
 
@@ -453,7 +446,7 @@ pub fn prepare_record(file: &TableFile, target: &Target, record: &Record) -> Res
         vec![json!({ "role": "user", "parts": parts })]
     };
     if config.is_image() {
-        if config.action == "image_customization" && config.resolves_source() && images.is_empty() {
+        if config.action == "imageCustomization" && config.resolves_source() && images.is_empty() {
             return Err("Source field contains no usable images".into());
         }
         let prompt = image_prompt_for(config, &source);
@@ -490,9 +483,10 @@ pub fn prepare_record(file: &TableFile, target: &Target, record: &Record) -> Res
 }
 
 /// The params of `ai.prepare` and `ai.apply`: the `.../ai/run` routes' body (`action`, `config`,
-/// `record_ids`, `limit`) with the routes' path ids (`tableId`, `fieldId`, and `recordId` for one
+/// `recordIds`, `limit`) with the routes' path ids (`tableId`, `fieldId`, and `recordId` for one
 /// cell).
 #[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[serde(default)]
 pub struct RunParams {
     #[serde(rename = "tableId")]
@@ -510,9 +504,10 @@ pub struct RunParams {
 
 /// One record's generation, as the host answers it.
 #[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[serde(default)]
 pub struct GeneratedResult {
-    #[serde(rename = "recordId", alias = "record_id")]
+    #[serde(rename = "recordId", alias = "recordId")]
     pub record_id: i64,
     pub text: Option<String>,
     pub image: Option<GeneratedImage>,
@@ -565,7 +560,7 @@ fn selected_records(params: &RunParams) -> ApiResult<Option<Vec<i64>>> {
     Ok(Some(ids))
 }
 
-/// `ai.prepare`: the model requests of one cell (`recordId`) or of a batch (`record_ids`):
+/// `ai.prepare`: the model requests of one cell (`recordId`) or of a batch (`recordIds`):
 /// `{ fieldId, output: "text" | "image", model?, requests: [{ recordId, messages, options? }],
 /// skipped: [{ recordId, reason }] }`. One cell that cannot run is an error, as the cell route's
 /// was; records of a batch that cannot run are skipped with the reason the batch route gave.
@@ -657,10 +652,10 @@ fn fill(file: &mut TableFile, target: &Target, result: &GeneratedResult) -> Resu
     let updated = file.update_record(target.table_id, record.id, &values, None).map_err(|err| err.to_string())?;
     let state = json!({
         "status": "done",
-        "source_hash": format!("sha256:{}", sha256(&prepared.hash_input)),
-        "config_hash": format!("sha256:{}", sha256(&target.config.raw.to_string())),
-        "model_id": 0,
-        "updated_at": kition_time::now_millis(),
+        "sourceHash": format!("sha256:{}", sha256(&prepared.hash_input)),
+        "configHash": format!("sha256:{}", sha256(&target.config.raw.to_string())),
+        "modelId": 0,
+        "updatedAt": kition_time::now_millis(),
         "error": "",
     });
     Ok((updated, state))
@@ -702,7 +697,7 @@ fn apply_results(file: &mut TableFile, doc: &DocRef, target: &Target, cell: Opti
         accepted += 1;
         match fill(file, target, result) {
             Ok((record, state)) => items.push(json!({ "record": respond::record(doc, &record), "state": state })),
-            Err(message) => errors.push(json!({ "record_id": result.record_id, "message": message })),
+            Err(message) => errors.push(json!({ "recordId": result.record_id, "message": message })),
         }
     }
     Ok(json!({

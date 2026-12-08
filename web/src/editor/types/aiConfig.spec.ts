@@ -11,44 +11,44 @@ import {
 } from './aiConfigSchemas'
 
 describe('attachmentAIConfigSchema', () => {
-  it('accepts a valid image_generation config', () => {
+  it('accepts a valid imageGeneration config', () => {
     const result = attachmentAIConfigSchema.safeParse({
-      type: 'image_generation',
+      type: 'imageGeneration',
       enabled: true,
-      auto_update: false,
-      source_field_id: 12,
+      autoUpdate: false,
+      sourceFieldId: 12,
       n: 2,
       quality: 'medium',
-      aspect_ratio: '1:1',
+      aspectRatio: '1:1',
       resolution: '1K',
     })
     expect(result.success).toBe(true)
   })
 
-  it('rejects image_generation missing source_field_id', () => {
+  it('rejects imageGeneration missing sourceFieldId', () => {
     const result = attachmentAIConfigSchema.safeParse({
-      type: 'image_generation',
+      type: 'imageGeneration',
       enabled: true,
-      auto_update: false,
+      autoUpdate: false,
     })
     expect(result.success).toBe(false)
   })
 
-  it('rejects image_generation with negative source_field_id', () => {
+  it('rejects imageGeneration with negative sourceFieldId', () => {
     const result = attachmentAIConfigSchema.safeParse({
-      type: 'image_generation',
+      type: 'imageGeneration',
       enabled: true,
-      auto_update: false,
-      source_field_id: -1,
+      autoUpdate: false,
+      sourceFieldId: -1,
     })
     expect(result.success).toBe(false)
   })
 
-  it('accepts a valid image_customization config', () => {
+  it('accepts a valid imageCustomization config', () => {
     const result = attachmentAIConfigSchema.safeParse({
-      type: 'image_customization',
+      type: 'imageCustomization',
       enabled: true,
-      auto_update: false,
+      autoUpdate: false,
       prompt: 'Make it look like a watercolor',
     })
     expect(result.success).toBe(true)
@@ -56,16 +56,16 @@ describe('attachmentAIConfigSchema', () => {
 
   it('limits image variants to five', () => {
     const valid = attachmentAIConfigSchema.safeParse({
-      type: 'image_customization',
+      type: 'imageCustomization',
       enabled: true,
-      auto_update: false,
+      autoUpdate: false,
       prompt: 'Create five variants',
       n: 5,
     })
     const invalid = attachmentAIConfigSchema.safeParse({
-      type: 'image_customization',
+      type: 'imageCustomization',
       enabled: true,
-      auto_update: false,
+      autoUpdate: false,
       prompt: 'Create six variants',
       n: 6,
     })
@@ -73,11 +73,11 @@ describe('attachmentAIConfigSchema', () => {
     expect(invalid.success).toBe(false)
   })
 
-  it('rejects image_customization with empty prompt', () => {
+  it('rejects imageCustomization with empty prompt', () => {
     const result = attachmentAIConfigSchema.safeParse({
-      type: 'image_customization',
+      type: 'imageCustomization',
       enabled: true,
-      auto_update: false,
+      autoUpdate: false,
       prompt: '',
     })
     expect(result.success).toBe(false)
@@ -87,9 +87,9 @@ describe('attachmentAIConfigSchema', () => {
 describe('normalizeAIConfig', () => {
   it('strips a legacy size from image customization configs', () => {
     const config = {
-      type: 'image_customization',
+      type: 'imageCustomization',
       enabled: true,
-      auto_update: false,
+      autoUpdate: false,
       prompt: 'Create a thumbnail',
       size: '1792x1024',
     } as unknown as AnyAIConfig
@@ -98,21 +98,21 @@ describe('normalizeAIConfig', () => {
 
   it('strips a legacy size from image generation configs so aspect ratio wins', () => {
     const config = {
-      type: 'image_generation',
+      type: 'imageGeneration',
       enabled: true,
-      auto_update: false,
-      source_field_id: 1,
+      autoUpdate: false,
+      sourceFieldId: 1,
       size: '1024x1024',
       n: 1,
       quality: 'medium',
-      aspect_ratio: '1:1',
+      aspectRatio: '1:1',
       resolution: '1K',
-      image_use_case: 'inline_illustration',
+      imageUseCase: 'inlineIllustration',
     } as const
 
     expect(normalizeAIConfig(config)).not.toBe(config)
     expect(normalizeAIConfig(config)).not.toHaveProperty('size')
-    expect(normalizeAIConfig(config)).toMatchObject({ aspect_ratio: '1:1', resolution: '1K' })
+    expect(normalizeAIConfig(config)).toMatchObject({ aspectRatio: '1:1', resolution: '1K' })
   })
 
   it('accepts null and undefined configs', () => {
@@ -121,87 +121,87 @@ describe('normalizeAIConfig', () => {
   })
 })
 
-describe('useCaseSchema / image_use_case', () => {
+describe('useCaseSchema / imageUseCase', () => {
   const baseGeneration = {
-    type: 'image_generation' as const,
+    type: 'imageGeneration' as const,
     enabled: true,
-    auto_update: false,
-    source_field_id: 1,
+    autoUpdate: false,
+    sourceFieldId: 1,
   }
 
   const baseCustomization = {
-    type: 'image_customization' as const,
+    type: 'imageCustomization' as const,
     enabled: true,
-    auto_update: false,
+    autoUpdate: false,
     prompt: 'Make it pop',
   }
 
-  it('defaults image_use_case to inline_illustration when omitted (image_generation)', () => {
+  it('defaults imageUseCase to inlineIllustration when omitted (imageGeneration)', () => {
     const result = attachmentAIConfigSchema.safeParse(baseGeneration)
     expect(result.success).toBe(true)
     if (result.success) {
-      expect(result.data.image_use_case).toBe('inline_illustration')
+      expect(result.data.imageUseCase).toBe('inlineIllustration')
     }
   })
 
-  it('defaults image_use_case to inline_illustration when omitted (image_customization)', () => {
+  it('defaults imageUseCase to inlineIllustration when omitted (imageCustomization)', () => {
     const result = attachmentAIConfigSchema.safeParse(baseCustomization)
     expect(result.success).toBe(true)
     if (result.success) {
-      expect(result.data.image_use_case).toBe('inline_illustration')
+      expect(result.data.imageUseCase).toBe('inlineIllustration')
     }
   })
 
   it.each([
-    'cover_illustration',
-    'inline_illustration',
-    'infographic_diagram',
-    'product_showcase',
-    'icon_brand',
+    'coverIllustration',
+    'inlineIllustration',
+    'infographicDiagram',
+    'productShowcase',
+    'iconBrand',
     'other',
-  ] as const)('accepts image_use_case value "%s"', (useCase) => {
-    // useCaseSchema is shared by both image_generation and image_customization;
-    // testing against image_generation is sufficient.
-    const result = attachmentAIConfigSchema.safeParse({ ...baseGeneration, image_use_case: useCase })
+  ] as const)('accepts imageUseCase value "%s"', (useCase) => {
+    // useCaseSchema is shared by both imageGeneration and imageCustomization;
+    // testing against imageGeneration is sufficient.
+    const result = attachmentAIConfigSchema.safeParse({ ...baseGeneration, imageUseCase: useCase })
     expect(result.success).toBe(true)
     if (result.success) {
-      expect(result.data.image_use_case).toBe(useCase)
+      expect(result.data.imageUseCase).toBe(useCase)
     }
   })
 
-  it('rejects an invalid image_use_case value', () => {
-    const result = attachmentAIConfigSchema.safeParse({ ...baseGeneration, image_use_case: 'banner' })
+  it('rejects an invalid imageUseCase value', () => {
+    const result = attachmentAIConfigSchema.safeParse({ ...baseGeneration, imageUseCase: 'banner' })
     expect(result.success).toBe(false)
   })
 })
 
 describe('textAIConfigSchema', () => {
-  it('accepts text_generation with prompt', () => {
+  it('accepts textGeneration with prompt', () => {
     const result = textAIConfigSchema.safeParse({
-      type: 'text_generation',
+      type: 'textGeneration',
       enabled: true,
-      auto_update: false,
+      autoUpdate: false,
       prompt: 'Write a summary of {{description}}',
     })
     expect(result.success).toBe(true)
   })
 
-  it('accepts summarize with source_field_id', () => {
+  it('accepts summarize with sourceFieldId', () => {
     expect(textAIConfigSchema.safeParse({
       type: 'summarize',
       enabled: true,
-      auto_update: false,
-      source_field_id: 7,
+      autoUpdate: false,
+      sourceFieldId: 7,
     }).success).toBe(true)
   })
 
-  it('accepts translate with target_language', () => {
+  it('accepts translate with targetLanguage', () => {
     expect(textAIConfigSchema.safeParse({
       type: 'translate',
       enabled: true,
-      auto_update: false,
-      source_field_id: 7,
-      target_language: 'zh',
+      autoUpdate: false,
+      sourceFieldId: 7,
+      targetLanguage: 'zh',
     }).success).toBe(true)
   })
 
@@ -209,18 +209,18 @@ describe('textAIConfigSchema', () => {
     expect(textAIConfigSchema.safeParse({
       type: 'classify',
       enabled: true,
-      auto_update: false,
-      source_field_id: 7,
+      autoUpdate: false,
+      sourceFieldId: 7,
       categories: ['only one'],
     }).success).toBe(false)
   })
 
-  it('accepts extract with source_field_id', () => {
+  it('accepts extract with sourceFieldId', () => {
     expect(textAIConfigSchema.safeParse({
       type: 'extract',
       enabled: true,
-      auto_update: false,
-      source_field_id: 7,
+      autoUpdate: false,
+      sourceFieldId: 7,
     }).success).toBe(true)
   })
 
@@ -228,58 +228,58 @@ describe('textAIConfigSchema', () => {
     expect(textAIConfigSchema.safeParse({
       type: 'customize',
       enabled: true,
-      auto_update: false,
+      autoUpdate: false,
       prompt: 'Add an emoji to {{title}}',
     }).success).toBe(true)
   })
 })
 
 describe('type guards', () => {
-  it('isAttachmentAIConfig returns true for image_generation and image_customization', () => {
+  it('isAttachmentAIConfig returns true for imageGeneration and imageCustomization', () => {
     expect(isAttachmentAIConfig({
-      type: 'image_generation',
+      type: 'imageGeneration',
       enabled: true,
-      auto_update: false,
-      source_field_id: 1,
+      autoUpdate: false,
+      sourceFieldId: 1,
       n: 1,
       quality: 'medium',
-      aspect_ratio: '1:1',
+      aspectRatio: '1:1',
       resolution: '1K',
-      image_use_case: 'inline_illustration',
+      imageUseCase: 'inlineIllustration',
     })).toBe(true)
     expect(isAttachmentAIConfig({
-      type: 'image_customization',
+      type: 'imageCustomization',
       enabled: true,
-      auto_update: false,
+      autoUpdate: false,
       prompt: 'x',
       n: 1,
       quality: 'medium',
-      aspect_ratio: '1:1',
+      aspectRatio: '1:1',
       resolution: '1K',
-      image_use_case: 'inline_illustration',
+      imageUseCase: 'inlineIllustration',
     })).toBe(true)
   })
 
   it('isAttachmentAIConfig returns false for text configs and undefined', () => {
     expect(isAttachmentAIConfig(undefined)).toBe(false)
     expect(isAttachmentAIConfig({
-      type: 'text_generation',
+      type: 'textGeneration',
       enabled: true,
-      auto_update: false,
+      autoUpdate: false,
       prompt: 'x',
     })).toBe(false)
   })
 
   it('isTextAIConfig returns true for each text action type', () => {
-    const actions = ['text_generation', 'summarize', 'extract', 'translate', 'classify', 'customize'] as const
+    const actions = ['textGeneration', 'summarize', 'extract', 'translate', 'classify', 'customize'] as const
     for (const type of actions) {
       const config = {
         type,
         enabled: true,
-        auto_update: false,
+        autoUpdate: false,
         prompt: 'x',
-        source_field_id: 1,
-        target_language: 'en',
+        sourceFieldId: 1,
+        targetLanguage: 'en',
         categories: ['a', 'b'],
       } as any
       expect(isTextAIConfig(config)).toBe(true)
@@ -289,15 +289,15 @@ describe('type guards', () => {
   it('isTextAIConfig returns false for attachment configs and undefined', () => {
     expect(isTextAIConfig(undefined)).toBe(false)
     expect(isTextAIConfig({
-      type: 'image_generation',
+      type: 'imageGeneration',
       enabled: true,
-      auto_update: false,
-      source_field_id: 1,
+      autoUpdate: false,
+      sourceFieldId: 1,
       n: 1,
       quality: 'medium',
-      aspect_ratio: '1:1',
+      aspectRatio: '1:1',
       resolution: '1K',
-      image_use_case: 'inline_illustration',
+      imageUseCase: 'inlineIllustration',
     })).toBe(false)
   })
 })

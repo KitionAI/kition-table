@@ -1,8 +1,8 @@
 //! Object references inside option JSON.
 //!
 //! The relational API names tables and fields in field options and dashboard configs by their
-//! integer ids (`target_table_id: 3`). The KDM document stores object ids instead, under keys
-//! without the `_id` suffix (`target_table: "<object id>"`), because integer ids are local to one
+//! integer ids (`targetTableId: 3`). The KDM document stores object ids instead, under keys
+//! without the `_id` suffix (`targetTable: "<object id>"`), because integer ids are local to one
 //! open document's index. [`ID_KEYS`] is the one list of such keys; [`options_to_kdm`] and
 //! [`options_from_kdm`] convert between the two forms.
 
@@ -33,19 +33,19 @@ const fn key(parent: Option<&'static str>, relational: &'static str, kdm: &'stat
     IdKey { parent, relational, kdm, kind }
 }
 
-/// Every id-valued key of field options (`link_to_record`, `lookup`, `rollup`, AI fields) and of
+/// Every id-valued key of field options (`linkToRecord`, `lookup`, `rollup`, AI fields) and of
 /// dashboard configs.
 pub const ID_KEYS: [IdKey; 6] = [
-    // link_to_record
-    key(None, "target_table_id", "target_table", IdKind::Table),
-    key(None, "symmetric_field_id", "symmetric_field", IdKind::Field),
+    // linkToRecord
+    key(None, "targetTableId", "targetTable", IdKind::Table),
+    key(None, "symmetricFieldId", "symmetricField", IdKind::Field),
     // lookup and rollup
-    key(None, "link_field_id", "link_field", IdKind::Field),
-    key(None, "target_field_id", "target_field", IdKind::Field),
+    key(None, "linkFieldId", "linkField", IdKind::Field),
+    key(None, "targetFieldId", "targetField", IdKind::Field),
     // AI fields
-    key(Some("ai_config"), "source_field_id", "source_field", IdKind::Field),
+    key(Some("aiConfig"), "sourceFieldId", "sourceField", IdKind::Field),
     // dashboards
-    key(None, "source_table_id", "source_table", IdKind::Table),
+    key(None, "sourceTableId", "sourceTable", IdKind::Table),
 ];
 
 /// The KDM form of relational options: every key of [`ID_KEYS`] present is replaced by its KDM

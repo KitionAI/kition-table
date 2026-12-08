@@ -4,18 +4,18 @@
 //! value to readers and writers, but the document keeps each collection in it as a container, so
 //! two people changing it at once both keep their change:
 //!
-//! - `filter_tree` is `View.filters`: a list of `Filter` objects, groups and conditions, each
+//! - `filterTree` is `View.filters`: a list of `Filter` objects, groups and conditions, each
 //!   naming its group (`parent`; none: the root group) and, a condition, its field by object id.
 //!   Two filters added at once are both kept.
 //! - `sorts` and `groups` (the editor's and the API's alike) are `View.sorts` and `View.groups`:
 //!   lists of `Sort` and `Group` objects (`{key, field, direction}`), so sorts added and
 //!   reordered at once merge.
-//! - `hidden_fields` is the map `View.hiddenFields` (field id to its place in the list), the one
+//! - `hiddenFields` is the map `View.hiddenFields` (field id to its place in the list), the one
 //!   place a hidden column is kept (`tableView.setField`'s `visible` writes it too), and
-//!   `field_layout` the map `View.layout` (field id to `{position, frozen}`): one entry per field.
+//!   `fieldLayout` the map `View.layout` (field id to `{position, frozen}`): one entry per field.
 //!
-//! What stays in the `config` register changes as a unit: `row_height`, `frozen_column_count`,
-//! `cover_field`, and keys the kit does not know, stored in lower camel case (`rowHeight`,
+//! What stays in the `config` register changes as a unit: `rowHeight`, `frozenColumnCount`,
+//! `coverField`, and keys the kit does not know, stored in lower camel case (`rowHeight`,
 //! [`super::words`]).
 //!
 //! [`store`] writes a config (a write replaces the whole config: a collection it leaves out is
@@ -31,12 +31,12 @@ use crate::Result;
 
 /// `(config key, View list field, item type)`.
 const LISTS: [(&str, &str, &str); 2] = [("sorts", "sorts", "Sort"), ("groups", "groups", "Group")];
-const FILTER_TREE: &str = "filter_tree";
-const HIDDEN: (&str, &str) = ("hidden_fields", "hiddenFields");
+const FILTER_TREE: &str = "filterTree";
+const HIDDEN: (&str, &str) = ("hiddenFields", "hiddenFields");
 
 /// The view map that holds the hidden columns: field id to its place among them.
 pub const HIDDEN_FIELDS: &str = HIDDEN.1;
-const LAYOUT: (&str, &str) = ("field_layout", "layout");
+const LAYOUT: (&str, &str) = ("fieldLayout", "layout");
 
 /// The config keys that are containers of the view, not part of its `config` register.
 pub fn is_container_key(key: &str) -> bool {
@@ -205,7 +205,7 @@ fn flatten(node: &Value, parent: Option<usize>, out: &mut Vec<WantedFilter>) {
         parent,
         conjunction: if kind == "group" { text(node, "conjunction") } else { Value::Null },
         field: if kind == "condition" { text(node, "field") } else { Value::Null },
-        operator: if kind == "condition" { super::words::stored_operator(&text(node, "operator")) } else { Value::Null },
+        operator: if kind == "condition" { text(node, "operator") } else { Value::Null },
         value: if kind == "condition" { node.get("value").cloned().unwrap_or(Value::Null) } else { Value::Null },
     });
     if kind == "group" {

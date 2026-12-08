@@ -465,11 +465,11 @@
       "high": "Alta"
     },
     "useCases": {
-      "inline_illustration": "Ilustración en línea",
-      "cover_illustration": "Ilustración de portada",
-      "icon_brand": "Icono / marca",
-      "product_showcase": "Escaparate de producto",
-      "infographic_diagram": "Infografía / diagrama",
+      "inlineIllustration": "Ilustración en línea",
+      "coverIllustration": "Ilustración de portada",
+      "iconBrand": "Icono / marca",
+      "productShowcase": "Escaparate de producto",
+      "infographicDiagram": "Infografía / diagrama",
       "other": "Otro"
     }
   },
@@ -594,12 +594,12 @@
     "completedSummary": "Se importaron {{rows}} registros en {{fields}} campos",
     "types": {
       "text": "Texto",
-      "long_text": "Texto largo",
+      "longText": "Texto largo",
       "number": "Número",
       "date": "Fecha",
       "datetime": "Fecha y hora",
-      "single_select": "Selección única",
-      "multi_select": "Selección múltiple",
+      "singleSelect": "Selección única",
+      "multiSelect": "Selección múltiple",
       "checkbox": "Casilla",
       "url": "URL"
     }

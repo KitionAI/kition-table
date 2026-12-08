@@ -4,12 +4,12 @@ import { getOperatorLabel, getOperatorsForField, isFieldFilterable } from './ope
 
 function field(type: DataField['type']): DataField {
   return {
-    id: 1, user_id: 1, document_id: 1, table_id: 1,
+    id: 1, userId: 1, documentId: 1, tableId: 1,
     name: 'f', title: 'F', type,
-    required: false, unique: false, readonly: false, is_primary: false,
+    required: false, unique: false, readonly: false, isPrimary: false,
     order: 0,
-    options: null, ai_config: null,
-    created_at: '', updated_at: '',
+    options: null, aiConfig: null,
+    createdAt: '', updatedAt: '',
   }
 }
 
@@ -20,34 +20,34 @@ describe('getOperatorsForField', () => {
     ])
   })
 
-  it('long_text and url share text operators', () => {
-    expect(getOperatorsForField(field('long_text'))).toEqual(getOperatorsForField(field('text')))
+  it('longText and url share text operators', () => {
+    expect(getOperatorsForField(field('longText'))).toEqual(getOperatorsForField(field('text')))
     expect(getOperatorsForField(field('url'))).toEqual(getOperatorsForField(field('text')))
   })
 
-  it('number / rating / auto_number share number operators', () => {
+  it('number / rating / autoNumber share number operators', () => {
     const expected = ['is', 'isNot', 'isGreater', 'isGreaterEqual', 'isLess', 'isLessEqual', 'isEmpty', 'isNotEmpty']
     expect(getOperatorsForField(field('number'))).toEqual(expected)
     expect(getOperatorsForField(field('rating'))).toEqual(expected)
-    expect(getOperatorsForField(field('auto_number'))).toEqual(expected)
+    expect(getOperatorsForField(field('autoNumber'))).toEqual(expected)
   })
 
-  it('date / datetime / created_time / last_modified_time share date operators', () => {
+  it('date / datetime / createdTime / lastModifiedTime share date operators', () => {
     const expected = ['is', 'isNot', 'isWithIn', 'isBefore', 'isAfter', 'isOnOrBefore', 'isOnOrAfter', 'isEmpty', 'isNotEmpty']
     expect(getOperatorsForField(field('date'))).toEqual(expected)
     expect(getOperatorsForField(field('datetime'))).toEqual(expected)
-    expect(getOperatorsForField(field('created_time'))).toEqual(expected)
-    expect(getOperatorsForField(field('last_modified_time'))).toEqual(expected)
+    expect(getOperatorsForField(field('createdTime'))).toEqual(expected)
+    expect(getOperatorsForField(field('lastModifiedTime'))).toEqual(expected)
   })
 
-  it('single_select offers is/isNot/isAnyOf/isNoneOf/isEmpty/isNotEmpty', () => {
-    expect(getOperatorsForField(field('single_select'))).toEqual([
+  it('singleSelect offers is/isNot/isAnyOf/isNoneOf/isEmpty/isNotEmpty', () => {
+    expect(getOperatorsForField(field('singleSelect'))).toEqual([
       'is', 'isNot', 'isAnyOf', 'isNoneOf', 'isEmpty', 'isNotEmpty',
     ])
   })
 
-  it('multi_select offers hasAnyOf/hasAllOf/isExactly/isNotExactly/hasNoneOf/isEmpty/isNotEmpty', () => {
-    expect(getOperatorsForField(field('multi_select'))).toEqual([
+  it('multiSelect offers hasAnyOf/hasAllOf/isExactly/isNotExactly/hasNoneOf/isEmpty/isNotEmpty', () => {
+    expect(getOperatorsForField(field('multiSelect'))).toEqual([
       'hasAnyOf', 'hasAllOf', 'isExactly', 'isNotExactly', 'hasNoneOf', 'isEmpty', 'isNotEmpty',
     ])
   })
@@ -56,11 +56,11 @@ describe('getOperatorsForField', () => {
     expect(getOperatorsForField(field('checkbox'))).toEqual(['is'])
   })
 
-  it('user / created_by / last_modified_by share user operators', () => {
+  it('user / createdBy / lastModifiedBy share user operators', () => {
     const expected = ['is', 'isNot', 'isAnyOf', 'isNoneOf', 'isEmpty', 'isNotEmpty']
     expect(getOperatorsForField(field('user'))).toEqual(expected)
-    expect(getOperatorsForField(field('created_by'))).toEqual(expected)
-    expect(getOperatorsForField(field('last_modified_by'))).toEqual(expected)
+    expect(getOperatorsForField(field('createdBy'))).toEqual(expected)
+    expect(getOperatorsForField(field('lastModifiedBy'))).toEqual(expected)
   })
 
   it('attachment offers only isEmpty/isNotEmpty', () => {
@@ -68,7 +68,7 @@ describe('getOperatorsForField', () => {
   })
 
   it('hidden field types return empty operator list', () => {
-    for (const t of ['document_link', 'link_to_record', 'lookup', 'rollup', 'formula', 'button'] as const) {
+    for (const t of ['documentLink', 'linkToRecord', 'lookup', 'rollup', 'formula', 'button'] as const) {
       expect(getOperatorsForField(field(t))).toEqual([])
     }
   })
@@ -77,11 +77,11 @@ describe('getOperatorsForField', () => {
 describe('isFieldFilterable', () => {
   it('is true for filterable types', () => {
     expect(isFieldFilterable(field('text'))).toBe(true)
-    expect(isFieldFilterable(field('multi_select'))).toBe(true)
+    expect(isFieldFilterable(field('multiSelect'))).toBe(true)
   })
 
   it('is false for hidden types', () => {
-    expect(isFieldFilterable(field('document_link'))).toBe(false)
+    expect(isFieldFilterable(field('documentLink'))).toBe(false)
     expect(isFieldFilterable(field('formula'))).toBe(false)
   })
 })

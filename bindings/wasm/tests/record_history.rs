@@ -33,13 +33,13 @@ fn history(doc: &mut TableDocument, record: i64, checkpoints: Option<Value>) -> 
 fn title_updates(items: &[Value]) -> Vec<(Value, Value, String, i64)> {
     items
         .iter()
-        .filter(|entry| entry["action"] == "update" && entry["field_id"] == TITLE.with(|title| title.get()))
+        .filter(|entry| entry["action"] == "update" && entry["fieldId"] == TITLE.with(|title| title.get()))
         .map(|entry| {
             (
                 entry["before"].clone(),
                 entry["after"].clone(),
                 entry["actor"].as_str().unwrap_or_default().to_owned(),
-                entry["created_at"].as_i64().unwrap_or(-1),
+                entry["createdAt"].as_i64().unwrap_or(-1),
             )
         })
         .collect()
@@ -50,7 +50,7 @@ fn title_updates(items: &[Value]) -> Vec<(Value, Value, String, i64)> {
 fn saved_file() -> (Vec<u8>, i64, Value) {
     let mut doc = TableDocument::create(FILE, 0, 0).unwrap();
     let record = run(&mut doc, "record.add", json!({ "tableId": 1, "values": { "title": "Draft" } }))["id"].as_i64().unwrap();
-    let title = run(&mut doc, "file.get", json!({}))["tables"][0]["primary_field_id"].as_i64().unwrap();
+    let title = run(&mut doc, "file.get", json!({}))["tables"][0]["primaryFieldId"].as_i64().unwrap();
     TITLE.with(|cell| cell.set(title));
     (doc.saved_bytes().unwrap(), record, checkpoint(&doc, 100, None))
 }
@@ -166,7 +166,7 @@ fn entries(items: &[Value]) -> Vec<(String, Value, Value, String, i64)> {
                 title(&entry["before"]),
                 title(&entry["after"]),
                 entry["actor"].as_str().unwrap_or_default().to_owned(),
-                entry["created_at"].as_i64().unwrap_or(-1),
+                entry["createdAt"].as_i64().unwrap_or(-1),
             )
         })
         .collect()

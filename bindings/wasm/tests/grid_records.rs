@@ -17,7 +17,7 @@ fn grid_records_answers_the_records_asked_for_in_order_with_their_row_keys() {
     let mut doc = TableDocument::create("Records.ktable", 0, 0).unwrap();
     let table = call(&mut doc, "file.get", json!({}))["tables"][0].clone();
     let table_id = table["id"].as_i64().unwrap();
-    let title = table["fields"].as_array().unwrap().iter().find(|field| field["is_primary"] == true).unwrap()["name"].as_str().unwrap().to_owned();
+    let title = table["fields"].as_array().unwrap().iter().find(|field| field["isPrimary"] == true).unwrap()["name"].as_str().unwrap().to_owned();
     let made = call(&mut doc, "field.add", json!({ "tableId": table_id, "title": "Amount", "type": "number" }));
     let amount = if made["field"].is_object() { made["field"]["name"].clone() } else { made["name"].clone() };
     let amount = amount.as_str().unwrap().to_owned();
@@ -33,8 +33,8 @@ fn grid_records_answers_the_records_asked_for_in_order_with_their_row_keys() {
     assert_eq!(answer.len(), 2);
     assert_eq!(answer[0]["id"], json!(ids[2]));
     assert_eq!(answer[1]["id"], json!(ids[0]));
-    assert_eq!(answer[0]["row_key"], items[2]["row_key"]);
-    assert!(answer[0]["row_key"].as_str().is_some_and(|key| !key.is_empty()));
+    assert_eq!(answer[0]["rowKey"], items[2]["rowKey"]);
+    assert!(answer[0]["rowKey"].as_str().is_some_and(|key| !key.is_empty()));
     assert_eq!(answer[0]["values"][&title], json!("Record 3"));
     assert_eq!(answer[0]["values"][&amount], json!(30));
 
@@ -43,7 +43,7 @@ fn grid_records_answers_the_records_asked_for_in_order_with_their_row_keys() {
     assert_eq!(only[0]["values"], json!({ amount.clone(): 20 }));
     let keys = doc.grid_records(&json!({ "tableId": table_id, "ids": [ids[1]], "fields": [] })).unwrap();
     assert_eq!(keys[0]["values"], json!({}));
-    assert_eq!(keys[0]["row_key"], items[1]["row_key"]);
+    assert_eq!(keys[0]["rowKey"], items[1]["rowKey"]);
 
     // Records of another table are not this table's.
     let other = call(&mut doc, "table.add", json!({ "title": "Other" }));
@@ -64,7 +64,7 @@ fn grid_records_of_many_ids_answers_what_a_few_at_a_time_answer() {
     let mut doc = TableDocument::create("Many.ktable", 0, 0).unwrap();
     let table = call(&mut doc, "file.get", json!({}))["tables"][0].clone();
     let table_id = table["id"].as_i64().unwrap();
-    let title = table["fields"].as_array().unwrap().iter().find(|field| field["is_primary"] == true).unwrap()["name"].as_str().unwrap().to_owned();
+    let title = table["fields"].as_array().unwrap().iter().find(|field| field["isPrimary"] == true).unwrap()["name"].as_str().unwrap().to_owned();
     let made = call(&mut doc, "field.add", json!({ "tableId": table_id, "title": "Amount", "type": "number" }));
     let amount = if made["field"].is_object() { made["field"]["name"].clone() } else { made["name"].clone() };
     let amount = amount.as_str().unwrap().to_owned();

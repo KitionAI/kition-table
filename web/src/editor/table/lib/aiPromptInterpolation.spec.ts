@@ -8,9 +8,9 @@ import {
 } from './aiPromptInterpolation'
 
 const fields = [
-  { id: 1, name: 'key_message', title: 'Key Message', type: 'long_text' },
+  { id: 1, name: 'key_message', title: 'Key Message', type: 'longText' },
   { id: 2, name: 'face_photo', title: 'Face Photo', type: 'attachment' },
-  { id: 3, name: 'thumbnail_title', title: 'Thumbnail Title', type: 'long_text' },
+  { id: 3, name: 'thumbnail_title', title: 'Thumbnail Title', type: 'longText' },
   { id: 4, name: 'featured', title: 'Featured', type: 'checkbox' },
 ] as DataField[]
 
@@ -25,15 +25,15 @@ const record = {
 
 function config(prompt: string): AnyAIConfig {
   return {
-    type: 'image_customization',
+    type: 'imageCustomization',
     enabled: true,
-    auto_update: false,
+    autoUpdate: false,
     prompt,
     n: 1,
     quality: 'high',
-    aspect_ratio: '16:9',
+    aspectRatio: '16:9',
     resolution: '1K',
-    image_use_case: 'cover_illustration',
+    imageUseCase: 'coverIllustration',
   }
 }
 

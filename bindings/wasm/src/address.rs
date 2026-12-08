@@ -45,7 +45,7 @@ pub fn normalize(file: &TableFile, command: &KitCommand, params: &Value) -> Resu
         }
         let Some(ty) = types.first().filter(|ty| ObjectKind::from_type(ty).is_some()) else { continue };
         let key = path.rsplit('.').next().unwrap_or(path);
-        let record_key = matches!(key, "rowKey" | "rowKeys" | "row_keys" | "target_row_keys" | "before" | "after");
+        let record_key = matches!(key, "rowKey" | "rowKeys" | "rowKeys" | "targetRowKeys" | "before" | "after");
         visit(&mut out, &path.split('.').collect::<Vec<_>>(), &mut |value| {
             if record_key {
                 if value.as_i64().is_some() || value.as_str().is_some_and(|s| s.parse::<i64>().is_ok()) {
@@ -79,7 +79,7 @@ pub fn normalize(file: &TableFile, command: &KitCommand, params: &Value) -> Resu
         }
         Ok(())
     }
-    for key in ["config", "tree", "items", "widgets", "options", "field_overrides"] {
+    for key in ["config", "tree", "items", "widgets", "options", "fieldOverrides"] {
         if let Some(value) = out.get_mut(key) {
             nested(file, value)?;
         }
@@ -120,7 +120,7 @@ pub fn windows(file: &TableFile, command: &KitCommand, params: &Value) -> Vec<Wi
         }
     }
     // Capture positional spelling before normalizing UUIDs to projection integers.
-    for key in ["config", "tree", "items", "widgets", "options", "field_overrides"] {
+    for key in ["config", "tree", "items", "widgets", "options", "fieldOverrides"] {
         if let Some(value) = params.get(key) {
             nested(file, value, &mut windows);
         }
@@ -195,7 +195,7 @@ pub fn tool(file: &TableFile, ty: &str, value: &Value) -> Value {
 
 pub fn label(file: &TableFile, ty: &str, value: &mut Value) {
     if value.get("id").is_some() {
-        value["tool_id"] = if ty == "Base" { file.base_object().map_or(Value::Null, |id| json!(id.as_str())) } else { tool(file, ty, &value["id"]) };
+        value["toolId"] = if ty == "Base" { file.base_object().map_or(Value::Null, |id| json!(id.as_str())) } else { tool(file, ty, &value["id"]) };
     }
 }
 

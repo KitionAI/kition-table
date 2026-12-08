@@ -32,6 +32,7 @@ const MAX_DEPTH: usize = 3;
 /// The keys `table.set` reads (`kition_table_api::tables::update_table`).
 #[allow(dead_code)]
 #[derive(Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
 struct TableUpdate {
     /// The table's new title.
     title: Option<String>,
@@ -46,9 +47,10 @@ struct TableUpdate {
 /// The keys `field.set` reads (`kition_table_api::tables::update_field`).
 #[allow(dead_code)]
 #[derive(Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
 struct FieldUpdate {
     title: Option<String>,
-    /// The field type, such as `text`, `long_text`, `number`, `single_select`, `date`.
+    /// The field type, such as `text`, `longText`, `number`, `singleSelect`, `date`.
     #[serde(rename = "type")]
     field_type: Option<String>,
     required: Option<bool>,
@@ -64,6 +66,7 @@ struct FieldUpdate {
 /// The keys `tableView.set` reads (`kition_table_api::tables::update_view`).
 #[allow(dead_code)]
 #[derive(Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
 struct ViewUpdate {
     title: Option<String>,
     /// The view type: `grid`, `kanban`, `gallery`, or `calendar`.
@@ -76,6 +79,7 @@ struct ViewUpdate {
 /// The keys `dashboard.set` reads (`kition_table_api::dashboards::dashboard_from_request`).
 #[allow(dead_code)]
 #[derive(Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
 struct DashboardBody {
     title: Option<String>,
     order: Option<f64>,
@@ -131,7 +135,7 @@ fn query_params(method: &str) -> Vec<(&'static str, Value)> {
         "field.linkCandidates" => {
             vec![("q", json!({ "type": "string", "description": "Text to match in the candidates' display values." })), ("limit", limit())]
         }
-        "recordLink.list" => vec![("field_id", json!({ "type": "integer", "required": true, "description": "The link field's id." }))],
+        "recordLink.list" => vec![("fieldId", json!({ "type": "integer", "required": true, "description": "The link field's id." }))],
         _ => Vec::new(),
     }
 }
@@ -171,14 +175,14 @@ fn loose_params(method: &str) -> Option<Value> {
             "tableId": id("table"),
             "fieldId": id("AI field"),
             "recordId": { "type": "integer", "description": "One record to run on." },
-            "action": { "type": "string", "description": "The AI action (summarize, translate, extract, improve, customize, classify, text_generation, image_generation, image_customization); when given, it must be the field's own." },
+            "action": { "type": "string", "description": "The AI action (summarize, translate, extract, improve, customize, classify, textGeneration, imageGeneration, imageCustomization); when given, it must be the field's own." },
             "config": { "type": "object", "additionalProperties": true, "description": "Overrides of the field's AI configuration for this run." },
         })
     };
     Some(match method {
         "ai.prepare" => {
             let mut params = ai();
-            params["record_ids"] =
+            params["recordIds"] =
                 json!({ "type": "array", "items": { "type": "integer" }, "description": "The records to run on, instead of recordId." });
             params["limit"] = json!({ "type": "integer", "description": "How many records to prepare at most." });
             params
@@ -307,29 +311,29 @@ fn raw_input_schema(command: &str) -> Option<Value> {
 /// changed field.
 const FIELD_TYPE_NOTES: &[(&str, &str)] = &[
     ("text", "One line of text (a string)."),
-    ("long_text", "Text of several lines (a string); options.showAs shows it as text or rendered markdown."),
+    ("longText", "Text of several lines (a string); options.showAs shows it as text or rendered markdown."),
     ("number", "A number."),
-    ("date", "A calendar date written as YYYY-MM-DD; options.date_format is how the editor shows it."),
-    ("datetime", "A date and time as an ISO 8601 string; options.date_format is how the editor shows it."),
-    ("single_select", "One of options.choices (a string)."),
-    ("multi_select", "Some of options.choices (a list of strings)."),
+    ("date", "A calendar date written as YYYY-MM-DD; options.dateFormat is how the editor shows it."),
+    ("datetime", "A date and time as an ISO 8601 string; options.dateFormat is how the editor shows it."),
+    ("singleSelect", "One of options.choices (a string)."),
+    ("multiSelect", "Some of options.choices (a list of strings)."),
     ("checkbox", "true or false."),
     ("url", "A web address (a string)."),
     ("attachment", "Files kept in the document: a list of the values attachment.add answers."),
-    ("document_link", "A reference to another document (a string)."),
+    ("documentLink", "A reference to another document (a string)."),
     ("formula", "Computed from the field's `formula` expression, which names fields in braces ({price} * 2); read-only."),
-    ("ai", "Written by the host's model as options.ai_config says (ai.prepare, then ai.apply); read-only."),
+    ("ai", "Written by the host's model as options.aiConfig says (ai.prepare, then ai.apply); read-only."),
     ("rating", "A whole number from 0 to options.max (default 5)."),
     ("user", "A person, {id, name, avatar?}, or a list of them."),
-    ("link_to_record", "Links to records of the table options.target_table_id names; set with recordLink.replace, read as [{row_key, display}]."),
-    ("lookup", "Computed: the values of options.target_field_id in the records linked through options.link_field_id."),
-    ("rollup", "Computed: options.aggregation over the records linked through options.link_field_id (their options.target_field_id values)."),
+    ("linkToRecord", "Links to records of the table options.targetTableId names; set with recordLink.replace, read as [{rowKey, display}]."),
+    ("lookup", "Computed: the values of options.targetFieldId in the records linked through options.linkFieldId."),
+    ("rollup", "Computed: options.aggregation over the records linked through options.linkFieldId (their options.targetFieldId values)."),
     ("button", "A button labelled options.label that runs options.action; it holds no value."),
-    ("created_time", "Reserved for when the record was created; this engine leaves it empty."),
-    ("last_modified_time", "Reserved for when the record last changed; this engine leaves it empty."),
-    ("created_by", "Reserved for who created the record; this engine leaves it empty."),
-    ("last_modified_by", "Reserved for who last changed the record; this engine leaves it empty."),
-    ("auto_number", "Reserved for a running number; this engine leaves it empty."),
+    ("createdTime", "Reserved for when the record was created; this engine leaves it empty."),
+    ("lastModifiedTime", "Reserved for when the record last changed; this engine leaves it empty."),
+    ("createdBy", "Reserved for who created the record; this engine leaves it empty."),
+    ("lastModifiedBy", "Reserved for who last changed the record; this engine leaves it empty."),
+    ("autoNumber", "Reserved for a running number; this engine leaves it empty."),
 ];
 
 /// What each view type ([`VIEW_TYPES`]) shows, one line each.
@@ -337,10 +341,10 @@ const VIEW_TYPE_NOTES: &[(&str, &str)] = &[
     ("grid", "Rows and columns."),
     (
         "kanban",
-        "Cards in columns, one per choice of a single_select field (the field of the config's first groups entry, else the first single_select) or per checkbox value.",
+        "Cards in columns, one per choice of a singleSelect field (the field of the config's first groups entry, else the first singleSelect) or per checkbox value.",
     ),
     ("calendar", "Records placed on the table's first date or datetime field."),
-    ("gallery", "Cards with a cover picture (config cover_field_name, else the first attachment or url field)."),
+    ("gallery", "Cards with a cover picture (config coverFieldName, else the first attachment or url field)."),
 ];
 
 /// A `type` parameter: an enum of `ids`, described one line per id from `notes`.
@@ -363,7 +367,7 @@ fn view_type_spec() -> Value {
 }
 
 /// The options the field types read: each says which types read it. Other keys
-/// (the editor's `column_tone`, `description`, `choice_tones`) are kept as they are.
+/// (the editor's `columnTone`, `description`, `choiceTones`) are kept as they are.
 fn field_options_spec() -> Value {
     let id = |text: &str| json!({ "type": "integer", "description": text });
     json!({
@@ -374,14 +378,14 @@ fn field_options_spec() -> Value {
             "choices": {
                 "type": "array",
                 "items": { "type": "string" },
-                "description": "single_select, multi_select: the values to choose from, in order, for example [\"Lead\", \"Customer\"].",
+                "description": "singleSelect, multiSelect: the values to choose from, in order, for example [\"Lead\", \"Customer\"].",
             },
-            "target_table_id": id("link_to_record: the id of the table whose records it links to."),
-            "allow_multiple": { "type": "boolean", "description": "link_to_record: false allows one linked record per cell; default true." },
-            "symmetric_field_id": id("link_to_record: the link field of the target table that links back, if any."),
-            "link_field_id": id("lookup, rollup: the link_to_record field of this table to follow."),
-            "target_field_id": id("lookup, rollup: the field of the linked records to read; a rollup without it aggregates the linked records themselves (count)."),
-            "multi_value_mode": {
+            "targetTableId": id("linkToRecord: the id of the table whose records it links to."),
+            "allowMultiple": { "type": "boolean", "description": "linkToRecord: false allows one linked record per cell; default true." },
+            "symmetricFieldId": id("linkToRecord: the link field of the target table that links back, if any."),
+            "linkFieldId": id("lookup, rollup: the linkToRecord field of this table to follow."),
+            "targetFieldId": id("lookup, rollup: the field of the linked records to read; a rollup without it aggregates the linked records themselves (count)."),
+            "multiValueMode": {
                 "type": "string",
                 "enum": ["list", "concat"],
                 "description": "lookup: list answers the values as a list (default), concat as one string.",
@@ -393,33 +397,33 @@ fn field_options_spec() -> Value {
             },
             "max": id("rating: the highest rating, 1 to 10; default 5."),
             "icon": { "type": "string", "enum": ["star", "heart", "thumbs"], "description": "rating: the symbol shown; default star." },
-            "date_format": {
+            "dateFormat": {
                 "type": "string",
                 "enum": [
-                    "year_month_day_slash", "year_month_day_time_slash", "year_month_day_time_zone_slash", "year_month_day_dash",
-                    "year_month_day_time_dash", "year_month_day_time_zone_dash", "month_day_dash", "month_day_year_slash", "day_month_year_slash",
+                    "yearMonthDaySlash", "yearMonthDayTimeSlash", "yearMonthDayTimeZoneSlash", "yearMonthDayDash",
+                    "yearMonthDayTimeDash", "yearMonthDayTimeZoneDash", "monthDayDash", "monthDayYearSlash", "dayMonthYearSlash",
                 ],
                 "description": "date, datetime: how the editor shows the value; the stored value does not change.",
             },
-            "showAs": { "type": "string", "enum": ["text", "markdown"], "description": "long_text: show the value as plain text or as rendered markdown." },
+            "showAs": { "type": "string", "enum": ["text", "markdown"], "description": "longText: show the value as plain text or as rendered markdown." },
             "label": { "type": "string", "description": "button: the button's text; default the field's title." },
             "action": {
                 "type": "json",
-                "description": "button: what it does, {\"kind\": \"open_url\", \"url\"} or {\"kind\": \"run_workflow\", \"workflow_id\"}.",
+                "description": "button: what it does, {\"kind\": \"openUrl\", \"url\"} or {\"kind\": \"runWorkflow\", \"workflowId\"}.",
             },
-            "ai_config": {
+            "aiConfig": {
                 "type": "object",
                 "additionalProperties": true,
-                "description": "ai (and text, long_text or attachment fields the host's model fills): what the model does, checked when the field runs. Also summary_instruction, extract_instruction or schema, improve_instruction, max_words, enabled, and image settings.",
+                "description": "ai (and text, longText or attachment fields the host's model fills): what the model does, checked when the field runs. Also summaryInstruction, extractInstruction or schema, improveInstruction, maxWords, enabled, and image settings.",
                 "properties": {
                     "type": {
                         "type": "string",
-                        "enum": ["summarize", "translate", "extract", "improve", "customize", "classify", "text_generation", "image_generation", "image_customization"],
+                        "enum": ["summarize", "translate", "extract", "improve", "customize", "classify", "textGeneration", "imageGeneration", "imageCustomization"],
                         "description": "The action.",
                     },
-                    "source_field_id": { "type": "integer", "description": "The field it reads; not needed by customize, text_generation and image_customization." },
-                    "prompt": { "type": "string", "description": "The instruction of customize, text_generation and image_customization." },
-                    "target_language": { "type": "string", "description": "translate: the language to write." },
+                    "sourceFieldId": { "type": "integer", "description": "The field it reads; not needed by customize, textGeneration and imageCustomization." },
+                    "prompt": { "type": "string", "description": "The instruction of customize, textGeneration and imageCustomization." },
+                    "targetLanguage": { "type": "string", "description": "translate: the language to write." },
                     "categories": { "type": "array", "items": { "type": "string" }, "description": "classify: two or more categories." },
                 },
             },
@@ -654,13 +658,13 @@ fn or_null(node: Value) -> Value {
     value
 }
 
-/// `user_id`, `document_id`, `created_at` and `updated_at`, which every table, field, view and
+/// `userId`, `documentId`, `createdAt` and `updatedAt`, which every table, field, view and
 /// record answers.
 fn stamped(mut properties: Value) -> Value {
-    properties["user_id"] = int("Always 0: the document's own user.");
-    properties["document_id"] = int("Always 1: the document's id.");
-    properties["created_at"] = int("When it was created, in Unix milliseconds.");
-    properties["updated_at"] = int("When it last changed, in Unix milliseconds.");
+    properties["userId"] = int("Always 0: the document's own user.");
+    properties["documentId"] = int("Always 1: the document's id.");
+    properties["createdAt"] = int("When it was created, in Unix milliseconds.");
+    properties["updatedAt"] = int("When it last changed, in Unix milliseconds.");
     properties
 }
 
@@ -669,12 +673,12 @@ fn table_shape() -> Value {
         "A table with its fields and views.",
         stamped(json!({
             "id": int("The table's local projection address (tableId)."),
-            "tool_id": text("The stable UUID accepted by tableId and used by receipts and conflicts."),
+            "toolId": text("The stable UUID accepted by tableId and used by receipts and conflicts."),
             "name": text("The table's internal name."),
             "title": text("The table's title."),
             "description": text("The table's description."),
             "order": int("Its position among the tables, from 1."),
-            "primary_field_id": or_null(int("The id of the field that names a record.")),
+            "primaryFieldId": or_null(int("The id of the field that names a record.")),
             "meta": map("Metadata the host keeps with the table."),
             "fields": list(field_shape()),
             "views": list(view_shape()),
@@ -688,19 +692,19 @@ fn field_shape() -> Value {
         "A field (column).",
         stamped(json!({
             "id": int("The field's local projection address (fieldId)."),
-            "tool_id": text("The stable UUID accepted by fieldId and used by receipts and conflicts."),
-            "table_id": int("The table's id."),
+            "toolId": text("The stable UUID accepted by fieldId and used by receipts and conflicts."),
+            "tableId": int("The table's id."),
             "name": text("The key of its values in a record's `values`."),
             "title": text("The title people see."),
             "type": { "type": "string", "enum": type_ids, "description": "The field type." },
             "required": flag("A record needs a value."),
             "unique": flag("Values must differ between records."),
             "readonly": flag("Values are not written by hand (formula and AI fields)."),
-            "is_primary": flag("It names the record."),
+            "isPrimary": flag("It names the record."),
             "order": int("Its position among the table's fields, from 1."),
-            "options": map("The settings its type reads (choices, target_table_id, …)."),
+            "options": map("The settings its type reads (choices, targetTableId, …)."),
             "formula": text("A formula field's expression."),
-            "ai_prompt": text("A legacy AI prompt."),
+            "aiPrompt": text("A legacy AI prompt."),
             "meta": map("Metadata the host keeps with the field."),
         })),
     )
@@ -712,8 +716,8 @@ fn view_shape() -> Value {
         "A view of a table.",
         stamped(json!({
             "id": int("The view's local projection address (viewId)."),
-            "tool_id": text("The stable UUID accepted by viewId and used by receipts and conflicts."),
-            "table_id": int("The table's id."),
+            "toolId": text("The stable UUID accepted by viewId and used by receipts and conflicts."),
+            "tableId": int("The table's id."),
             "title": text("The view's title."),
             "type": { "type": "string", "enum": type_ids, "description": "The view type." },
             "order": int("Its position among the table's views, from 1."),
@@ -728,9 +732,9 @@ fn record_shape() -> Value {
         "A record (row).",
         stamped(json!({
             "id": int("The record's local projection address (recordId)."),
-            "tool_id": text("The stable UUID accepted by recordId and used by receipts and conflicts."),
-            "table_id": int("The table's id."),
-            "row_key": text("The record's stable key, used by links, bulk commands and transact."),
+            "toolId": text("The stable UUID accepted by recordId and used by receipts and conflicts."),
+            "tableId": int("The table's id."),
+            "rowKey": text("The record's stable key, used by links, bulk commands and transact."),
             "order": int("Its position in the table, from 1."),
             "values": map("Its values, keyed by field name; a missing key is an empty value."),
         })),
@@ -744,7 +748,7 @@ fn dashboard_shape() -> Value {
             "id": text("The dashboard's id."),
             "title": text("The dashboard's title."),
             "order": json!({ "type": "number", "description": "Its position among the dashboards." }),
-            "source_table_id": any("The table its widgets read by default, or null."),
+            "sourceTableId": any("The table its widgets read by default, or null."),
             "layout": list(any("A widget's position.")),
             "widgets": list(map("A widget (chart, number, list), with its own id.")),
         }),
@@ -762,7 +766,7 @@ fn message() -> Value {
 fn link_items() -> Value {
     shape(
         "Records, as links show them.",
-        json!({ "items": list(shape("A linked record.", json!({ "row_key": text("The record's row key."), "display": text("Its primary value as text.") }))) }),
+        json!({ "items": list(shape("A linked record.", json!({ "rowKey": text("The record's row key."), "display": text("Its primary value as text.") }))) }),
     )
 }
 
@@ -771,7 +775,7 @@ fn sort_items() -> Value {
         "The fields, first to last.",
         json!({
             "items": list(shape("One field.", json!({
-                "field_id": int("The field's id."),
+                "fieldId": int("The field's id."),
                 "direction": { "type": "string", "enum": ["asc", "desc"], "description": "Ascending or descending." },
             }))),
         }),
@@ -787,8 +791,8 @@ fn filter_group(depth: usize) -> Value {
             "conjunction": { "type": "string", "enum": ["and", "or"], "description": "Whether all children or any child must hold." },
             "children": list(shape("A condition or a nested group.", json!({
                 "condition": shape("A field condition.", json!({
-                    "field_id": int("The field's id."),
-                    "operator": text("The comparison, such as eq, neq, contains, is_empty or is_not_empty."),
+                    "fieldId": int("The field's id."),
+                    "operator": text("The comparison, such as is, isNot, contains, isEmpty or isNotEmpty."),
                     "value": any("The value to compare with."),
                 })),
                 "group": group,
@@ -801,8 +805,8 @@ fn view_field_shape() -> Value {
     shape(
         "One field's settings in one view.",
         json!({
-            "view_id": int("The view's id."),
-            "field_id": int("The field's id."),
+            "viewId": int("The view's id."),
+            "fieldId": int("The field's id."),
             "visible": flag("Shown in the view."),
             "width": int("Its column width in pixels, 40 to 1200."),
             "position": int("Its position in the view."),
@@ -840,31 +844,31 @@ fn import_preview() -> Value {
     shape(
         "What the file holds and how it would be imported.",
         json!({
-            "import_token": text("The preview's token (sha256 of the file)."),
-            "expires_at": int("When the preview expires; left out, since the kit keeps none."),
+            "importToken": text("The preview's token (sha256 of the file)."),
+            "expiresAt": int("When the preview expires; left out, since the kit keeps none."),
             "source": shape("Where the file came from.", json!({
-                "kind": text("upload."), "workspace_path": text("Unused by the kit."), "upload_name": text("The file's name."),
+                "kind": text("upload."), "workspacePath": text("Unused by the kit."), "uploadName": text("The file's name."),
             })),
             "filename": text("The file's name."),
             "format": text("csv, tsv, xlsx, xls or ods."),
             "encoding": text("The text encoding of a CSV or TSV file."),
             "delimiter": text("The delimiter of a CSV or TSV file."),
-            "selected_sheet": text("The spreadsheet's sheet read."),
-            "row_count": int("How many data rows."),
-            "field_count": int("How many columns."),
+            "selectedSheet": text("The spreadsheet's sheet read."),
+            "rowCount": int("How many data rows."),
+            "fieldCount": int("How many columns."),
             "fields": list(shape("A column and the field it would become.", json!({
                 "index": int("The column, from 0."),
                 "title": text("Its header."),
                 "type": text("The field type detected."),
                 "nullable": flag("Some rows leave it empty."),
                 "options": map("The detected options (a select's choices)."),
-                "sample_values": list(any("A value of the first rows.")),
+                "sampleValues": list(any("A value of the first rows.")),
             }))),
-            "sample_rows": list(list(any("A cell."))),
+            "sampleRows": list(list(any("A cell."))),
             "warnings": list(import_warning()),
             "sheets": list(shape("A sheet of a spreadsheet.", json!({
                 "name": text("Its name."), "index": int("Its position, from 0."), "hidden": flag("Hidden in the spreadsheet."),
-                "row_count": int("How many data rows."), "field_count": int("How many columns."),
+                "rowCount": int("How many data rows."), "fieldCount": int("How many columns."),
             }))),
         }),
     )
@@ -874,15 +878,15 @@ fn import_result() -> Value {
     shape(
         "What the import did.",
         json!({
-            "document_id": int("The document's id."),
-            "table_id": int("The table written."),
+            "documentId": int("The document's id."),
+            "tableId": int("The table written."),
             "path": text("The document's path."),
-            "rows_total": int("Rows read."),
-            "rows_created": int("Records created."),
-            "rows_updated": int("Records updated (upsert)."),
-            "rows_skipped": int("Rows left out."),
-            "fields_created": int("Fields created."),
-            "fields_updated": int("Fields changed."),
+            "rowsTotal": int("Rows read."),
+            "rowsCreated": int("Records created."),
+            "rowsUpdated": int("Records updated (upsert)."),
+            "rowsSkipped": int("Rows left out."),
+            "fieldsCreated": int("Fields created."),
+            "fieldsUpdated": int("Fields changed."),
             "warnings": list(import_warning()),
         }),
     )
@@ -893,10 +897,10 @@ fn ai_state() -> Value {
         "The AI cell's run state.",
         json!({
             "status": text("done."),
-            "source_hash": text("A hash of what the model read."),
-            "config_hash": text("A hash of the field's AI configuration."),
-            "model_id": int("Always 0."),
-            "updated_at": int("When it was written, in Unix milliseconds."),
+            "sourceHash": text("A hash of what the model read."),
+            "configHash": text("A hash of the field's AI configuration."),
+            "modelId": int("Always 0."),
+            "updatedAt": int("When it was written, in Unix milliseconds."),
             "error": text("Empty, or why it failed."),
         }),
     )
@@ -939,17 +943,17 @@ fn result_spec(method: &str) -> Value {
             "The document with its tables and dashboards.",
             json!({
                 "id": int("Always 1."),
-                "tool_id": text("The document's stable Base UUID, used by queries, batches and receipts."),
-                "user_id": int("Always 0."),
-                "workspace_root": text("Always empty."),
+                "toolId": text("The document's stable Base UUID, used by queries, batches and receipts."),
+                "userId": int("Always 0."),
+                "workspaceRoot": text("Always empty."),
                 "path": text("The document's name as the host opened it."),
                 "title": text("The document's title, else its name without .ktable."),
                 "description": text("Always empty."),
                 "icon": text("Always empty."),
                 "color": text("Always empty."),
                 "meta": any("Always null."),
-                "created_at": int("When the file was created, in Unix milliseconds."),
-                "updated_at": int("When it last changed, in Unix milliseconds."),
+                "createdAt": int("When the file was created, in Unix milliseconds."),
+                "updatedAt": int("When it last changed, in Unix milliseconds."),
                 "tables": list(table_shape()),
                 "dashboards": list(shape("A dashboard's summary.", json!({
                     "id": text("The dashboard's id."), "title": text("Its title."), "order": json!({ "type": "number", "description": "Its position." }),
@@ -967,7 +971,7 @@ fn result_spec(method: &str) -> Value {
         "tableView.getSorts" | "tableView.setSorts" | "tableView.getGroups" | "tableView.setGroups" => sort_items(),
         "tableView.setConfig" => shape(
             "The view's whole configuration after the change.",
-            json!({ "config": map("filter_tree, sorts, groups, row_height, frozen_column_count, and the editor's settings.") }),
+            json!({ "config": map("filterTree, sorts, groups, rowHeight, frozenColumnCount, and the editor's settings.") }),
         ),
         "tableView.listFields" => {
             shape("The settings the view stores; fields without any show with the defaults.", json!({ "items": list(view_field_shape()) }))
@@ -997,15 +1001,15 @@ fn result_spec(method: &str) -> Value {
             json!({
                 "items": list(shape("One change.", json!({
                     "id": int("The entry's id."),
-                    "document_id": text("The document's KDM id."),
-                    "table_id": int("The table's id."),
-                    "record_id": int("The record's id."),
-                    "field_id": or_null(int("The field changed; null for a create or delete.")),
+                    "documentId": text("The document's KDM id."),
+                    "tableId": int("The table's id."),
+                    "recordId": int("The record's id."),
+                    "fieldId": or_null(int("The field changed; null for a create or delete.")),
                     "action": { "type": "string", "enum": ["create", "update", "delete"], "description": "What happened." },
                     "before": any("The value before (the whole record's values for a delete)."),
                     "after": any("The value after (the whole record's values for a create)."),
                     "actor": text("Who made the change."),
-                    "created_at": int("When, in Unix milliseconds."),
+                    "createdAt": int("When, in Unix milliseconds."),
                 }))),
                 "total": int("How many entries there are."),
                 "limit": int("The page size."),
@@ -1014,11 +1018,11 @@ fn result_spec(method: &str) -> Value {
         ),
         "record.bulkDelete" => shape(
             "What was deleted.",
-            json!({ "deleted_count": int("How many records were deleted."), "missing_keys": list(text("A row key that names no record.")) }),
+            json!({ "deletedCount": int("How many records were deleted."), "missingKeys": list(text("A row key that names no record.")) }),
         ),
         "record.bulkCopy" => shape(
             "The copies.",
-            json!({ "copied_count": int("How many records were copied."), "new_row_keys": list(text("A copy's row key, in order.")) }),
+            json!({ "copiedCount": int("How many records were copied."), "newRowKeys": list(text("A copy's row key, in order.")) }),
         ),
         "recordLink.list" | "recordLink.replace" | "field.linkCandidates" => link_items(),
         "recordLink.delete" => shape("Done.", json!({ "ok": flag("Always true.") })),
@@ -1072,7 +1076,7 @@ fn result_spec(method: &str) -> Value {
                 "accepted": int("Results taken (a batch)."),
                 "completed": int("Records written."),
                 "failed": int("Results that failed."),
-                "errors": list(shape("A result that failed.", json!({ "record_id": int("The record's id."), "message": text("Why.") }))),
+                "errors": list(shape("A result that failed.", json!({ "recordId": int("The record's id."), "message": text("Why.") }))),
                 "limit": int("The most records one batch takes."),
             }),
         ),
@@ -1093,7 +1097,7 @@ fn result_spec(method: &str) -> Value {
                 "columns": list(text("A field's name: the key of its values in record.add and record.set.")),
                 "rows": list(shape("A record.", json!({
                     "id": int("The record's local projection address (recordId)."),
-                    "tool_id": text("The stable UUID accepted by recordId and used by receipts and conflicts."),
+                    "toolId": text("The stable UUID accepted by recordId and used by receipts and conflicts."),
                     "cells": list(any("Its value in the column at the same position; null when empty. A link's records are {id, display}, by record id; text longer than 200 characters is cut and ends in an ellipsis.")),
                 }))),
                 "from": int("The first listed record's position, counted from 1."),

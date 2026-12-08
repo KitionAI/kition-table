@@ -35,10 +35,10 @@ async fn derived_receipt_edits_match_the_published_schema() {
 async fn new_table_import_holds_generated_name_dependencies() {
     let mut counts = [0; 4];
     let mut mismatches = Vec::new();
-    for kind in ["new_table", "new_document"] {
+    for kind in ["newTable", "newDocument"] {
         for related in [true, false] {
             let f = Fixture::new(Guard::Premise);
-            let table = f.disk().inspect().unwrap()["tables"][0]["tool_id"].clone();
+            let table = f.disk().inspect().unwrap()["tables"][0]["toolId"].clone();
             let basis = f.basis().await;
             if related {
                 f.colleague_model(json!([{"op":"set","target":table,"field":"name","value":"renamed"}]));
@@ -46,7 +46,7 @@ async fn new_table_import_holds_generated_name_dependencies() {
                 f.colleague("table.set", json!({"tableId":1,"title":"Other title"}));
             }
             let before = f.bytes();
-            let answer = f.write(basis,"file.runImport",json!({"fileName":"in.csv","content":base64::engine::general_purpose::STANDARD.encode("Title,Notes\nImported,N\n"),"target":{"kind":kind,"table_title":"Table"},"write_mode":"append","schema_mode":"preserve"})).await;
+            let answer = f.write(basis,"file.runImport",json!({"fileName":"in.csv","content":base64::engine::general_purpose::STANDARD.encode("Title,Notes\nImported,N\n"),"target":{"kind":kind,"tableTitle":"Table"},"writeMode":"append","schemaMode":"preserve"})).await;
             let expected = if related { 'R' } else { 'A' };
             let got = super::write_addresses::outcome(&answer);
             counts[0] += 1;
@@ -84,13 +84,13 @@ async fn creation_names_hold_collisions_without_holding_unrelated_names() {
             }
             let doc = f.disk();
             let inspect = doc.inspect().unwrap();
-            let table = inspect["tables"][0]["tool_id"].clone();
+            let table = inspect["tables"][0]["toolId"].clone();
             let fields = &inspect["tables"][0]["fields"];
             let basis = f.basis().await;
             let (object, name) = if kind == "table.add" {
                 (table.clone(), if related { "renamed" } else { "table" })
             } else {
-                (fields[if related { if kind == "field.duplicate" { 3 } else { 2 } } else { 1 }]["tool_id"].clone(), "renamed")
+                (fields[if related { if kind == "field.duplicate" { 3 } else { 2 } } else { 1 }]["toolId"].clone(), "renamed")
             };
             if kind == "table.add" && !related {
                 f.colleague("table.set", json!({"tableId":1,"title":"Unrelated title"}));
@@ -100,7 +100,7 @@ async fn creation_names_hold_collisions_without_holding_unrelated_names() {
             let (params, expected_name) = match kind {
                 "table.add" => (json!({"title":"Table"}), "table_2"),
                 "field.add" => (json!({"tableId":table,"title":"Notes"}), "notes_2"),
-                _ => (json!({"tableId":table,"fieldId":fields[2]["tool_id"]}), "notes_copy_2"),
+                _ => (json!({"tableId":table,"fieldId":fields[2]["toolId"]}), "notes_copy_2"),
             };
             let before = f.bytes();
             let answer = f.write(basis, kind, params).await;
@@ -143,8 +143,8 @@ async fn deleted_table_premise_in_upload() {
                 f.colleague("table.add", json!({"title":"Other"}));
             }
             let inspect = f.disk().inspect().unwrap();
-            let table = inspect["tables"][0]["tool_id"].clone();
-            let notes = inspect["tables"][0]["fields"][2]["tool_id"].clone();
+            let table = inspect["tables"][0]["toolId"].clone();
+            let notes = inspect["tables"][0]["fields"][2]["toolId"].clone();
             let basis = f.basis().await;
             if attachment && related {
                 f.colleague("table.delete", json!({"tableId":1}));
@@ -157,7 +157,7 @@ async fn deleted_table_premise_in_upload() {
             let (command, params) = if attachment {
                 ("attachment.add", json!({"tableId":table,"name":"file.txt","mimeType":"text/plain","data":"QQ=="}))
             } else {
-                ("tableView.add", json!({"tableId":table,"title":"Filtered","config":{"sorts":[{"field_id":notes,"direction":"asc"}]}}))
+                ("tableView.add", json!({"tableId":table,"title":"Filtered","config":{"sorts":[{"fieldId":notes,"direction":"asc"}]}}))
             };
             let answer = f.write(basis, command, params).await;
             // The deleted table is named by the tool id the agent observed.
@@ -175,7 +175,7 @@ async fn deleted_table_premise_in_upload() {
 #[tokio::test]
 async fn last_table_deletion_keeps_tool_ids() {
     let f = Fixture::new(Guard::Premise);
-    let table = f.disk().inspect().unwrap()["tables"][0]["tool_id"].clone();
+    let table = f.disk().inspect().unwrap()["tables"][0]["toolId"].clone();
     let basis = f.basis().await;
     f.colleague("table.delete", json!({"tableId":1}));
     let before = f.bytes();
@@ -189,7 +189,7 @@ async fn last_table_deletion_keeps_tool_ids() {
 #[tokio::test]
 async fn default_creation_without_a_place_parameter() {
     let f = Fixture::new(Guard::Premise);
-    let table = f.disk().inspect().unwrap()["tables"][0]["tool_id"].clone();
+    let table = f.disk().inspect().unwrap()["tables"][0]["toolId"].clone();
     let basis = f.basis().await;
     f.colleague_model(json!([{"op":"set","target":table,"field":"name","value":"renamed"}]));
     let before = f.bytes();

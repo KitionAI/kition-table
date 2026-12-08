@@ -64,13 +64,13 @@ describe('the design of a table from files', () => {
       }),
     )
     const seeds = fieldSeeds(plan)
-    expect(seeds.map((seed) => seed.name)).toEqual(['file_name', 'total_usd', 'total_usd_2', 'f_2nd_scan', 'merchant'])
+    expect(seeds.map((seed) => seed.name)).toEqual(['fileName', 'total_usd', 'total_usd_2', 'f_2nd_scan', 'merchant'])
     expect(seeds[0]).toMatchObject({ title: 'File Name', type: 'text', primary: true, required: true, readonly: false })
     expect(seeds[4]).toMatchObject({
       title: 'Merchant',
-      type: 'long_text',
+      type: 'longText',
       readonly: true,
-      options: { width: 2, ai_config: { enabled: true, type: 'extract', source_field_name: 'f_2nd_scan', extract_instruction: 'Who sold it?', output_format: 'text' } },
+      options: { width: 2, aiConfig: { enabled: true, type: 'extract', sourceFieldName: 'f_2nd_scan', extractInstruction: 'Who sold it?', outputFormat: 'text' } },
     })
     // No date field: the calendar is left out; a kind the engine has no view for is a grid.
     expect(viewSeeds(plan)).toEqual([{ title: 'Board', type: 'grid', config: null }])

@@ -29,12 +29,12 @@ async function unmount() {
 
 const baseField = (overrides: Partial<DataField>): DataField => ({
   id: 1, name: 'self', title: 'Self', type: 'attachment',
-  is_primary: false, readonly: false, options: {}, ...overrides,
+  isPrimary: false, readonly: false, options: {}, ...overrides,
 }) as DataField
 
 const fields: DataField[] = [
   baseField({ id: 1, type: 'attachment' }),
-  baseField({ id: 2, name: 'desc', title: 'Description', type: 'long_text' }),
+  baseField({ id: 2, name: 'desc', title: 'Description', type: 'longText' }),
 ]
 
 describe('AIConfigPanel', () => {
@@ -68,7 +68,7 @@ describe('AIConfigPanel', () => {
     })
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({
       enabled: true,
-      type: 'image_generation',
+      type: 'imageGeneration',
     }))
   })
 
@@ -78,25 +78,25 @@ describe('AIConfigPanel', () => {
       field: fields[0],
       fields,
       value: {
-        type: 'image_generation',
+        type: 'imageGeneration',
         enabled: true,
-        auto_update: false,
-        source_field_id: 2,
+        autoUpdate: false,
+        sourceFieldId: 2,
         n: 1,
         quality: 'medium',
-        aspect_ratio: '1:1',
+        aspectRatio: '1:1',
         resolution: '1K',
-        image_use_case: 'inline_illustration',
+        imageUseCase: 'inlineIllustration',
       },
       onChange,
     }))
     const select = container.querySelector('select[aria-label="Action"]') as HTMLSelectElement
     await act(async () => {
-      select.value = 'image_customization'
+      select.value = 'imageCustomization'
       select.dispatchEvent(new Event('change', { bubbles: true }))
     })
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({
-      type: 'image_customization',
+      type: 'imageCustomization',
       enabled: true,
     }))
   })

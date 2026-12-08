@@ -8,8 +8,8 @@ use base64::Engine as _;
 fn ids(f: &Fixture, field: &str, record: i64) -> (Value, Value, Value) {
     let inspect = f.disk().inspect().unwrap();
     let table = &inspect["tables"][0];
-    let field = table["fields"].as_array().unwrap().iter().find(|item| item["name"] == field).unwrap()["tool_id"].clone();
-    (table["tool_id"].clone(), field, json!(f.disk().file().get_record(1, record).unwrap().row_key))
+    let field = table["fields"].as_array().unwrap().iter().find(|item| item["name"] == field).unwrap()["toolId"].clone();
+    (table["toolId"].clone(), field, json!(f.disk().file().get_record(1, record).unwrap().row_key))
 }
 
 /// Where it is, for a call that does not depend on it: a delete by id after the record moved.
@@ -43,21 +43,21 @@ async fn a_sort_rests_on_its_field_name_not_its_title() {
     for necessary in [false, true] {
         let f = Fixture::new(Guard::Premise);
         let (table, notes, _) = ids(&f, "notes", 1);
-        let view = f.disk().inspect().unwrap()["tables"][0]["views"][0]["tool_id"].clone();
+        let view = f.disk().inspect().unwrap()["tables"][0]["views"][0]["toolId"].clone();
         let basis = f.basis().await;
         if necessary {
             f.colleague("field.delete", json!({"tableId":1,"fieldId":3}));
             conflict(
-                f.write(basis, "tableView.setSorts", json!({"tableId":table,"viewId":view,"items":[{"field_id":notes,"direction":"desc"}]})).await,
+                f.write(basis, "tableView.setSorts", json!({"tableId":table,"viewId":view,"items":[{"fieldId":notes,"direction":"desc"}]})).await,
                 "deleted",
             );
         } else {
             f.colleague("field.set", json!({"tableId":1,"fieldId":3,"title":"Remarks"}));
-            f.write(basis, "tableView.setSorts", json!({"tableId":table,"viewId":view,"items":[{"field_id":notes,"direction":"desc"}]}))
+            f.write(basis, "tableView.setSorts", json!({"tableId":table,"viewId":view,"items":[{"fieldId":notes,"direction":"desc"}]}))
                 .await
                 .unwrap();
             let sorts = f.disk().file().get_view(1, 1).unwrap().config["sorts"].clone();
-            assert_eq!(sorts[0]["field_name"], "notes", "{sorts}");
+            assert_eq!(sorts[0]["fieldName"], "notes", "{sorts}");
         }
         f.kits.shutdown().await;
     }
@@ -148,7 +148,7 @@ async fn a_schema_replacing_import_rests_on_the_primary_field() {
         let (table, _, _) = ids(&f, "notes", 1);
         let basis = f.basis().await;
         if necessary {
-            f.colleague("table.set", json!({"tableId":1,"primary_field_id":3}));
+            f.colleague("table.set", json!({"tableId":1,"primaryFieldId":3}));
         } else {
             f.colleague("table.set", json!({"tableId":1,"title":"Theirs"}));
         }
@@ -157,7 +157,7 @@ async fn a_schema_replacing_import_rests_on_the_primary_field() {
             .write(
                 basis,
                 "file.runImport",
-                json!({"fileName":"in.csv","content":base64::engine::general_purpose::STANDARD.encode("A,B\n1,2\n"),"target":{"kind":"existing_table","table_id":table},"write_mode":"append","schema_mode":"auto"}),
+                json!({"fileName":"in.csv","content":base64::engine::general_purpose::STANDARD.encode("A,B\n1,2\n"),"target":{"kind":"existingTable","tableId":table},"writeMode":"append","schemaMode":"auto"}),
             )
             .await;
         if necessary {

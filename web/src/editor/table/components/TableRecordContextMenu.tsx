@@ -59,7 +59,7 @@ export function TableRecordContextMenu({
     void action()
   }
 
-  const aiFields = fields.filter((field) => field.ai_config?.enabled)
+  const aiFields = fields.filter((field) => field.aiConfig?.enabled)
   const attachmentField = fields.find((field) => field.type === 'attachment')
   const selectedField = selectedFieldName
     ? fields.find((field) => field.name === selectedFieldName)
@@ -105,12 +105,12 @@ export function TableRecordContextMenu({
       onCreateDesign={!readOnly && requestDesignFromRecord ? () =>
         closeAndRun(() =>
           requestDesignFromRecord({
-            title: t('recordMenu.designTitle', { id: record.auto_number ?? record.id }),
+            title: t('recordMenu.designTitle', { id: record.autoNumber ?? record.id }),
             fields: record.values ?? {},
             record: attachmentField
               ? {
-                  documentId: record.document_id,
-                  tableId: record.table_id,
+                  documentId: record.documentId,
+                  tableId: record.tableId,
                   recordId: record.id,
                   field: attachmentField.name,
                 }

@@ -24,7 +24,7 @@ fn fixture() -> Fixture {
         title: "Tasks".into(),
         fields: vec![
             FieldSpec { title: "Name".into(), field_type: "text".into(), primary: true, ..FieldSpec::default() },
-            FieldSpec { title: "Notes".into(), field_type: "long_text".into(), ..FieldSpec::default() },
+            FieldSpec { title: "Notes".into(), field_type: "longText".into(), ..FieldSpec::default() },
         ],
         ..TableSpec::default()
     };
@@ -88,8 +88,8 @@ fn link_edits_update_the_linking_record() {
             fx.table,
             &FieldSpec {
                 title: "Blocks".into(),
-                field_type: "link_to_record".into(),
-                options: json!({ "target_table_id": fx.table, "allow_multiple": true }),
+                field_type: "linkToRecord".into(),
+                options: json!({ "targetTableId": fx.table, "allowMultiple": true }),
                 ..FieldSpec::default()
             },
         )

@@ -54,7 +54,7 @@ pub struct Arranged {
 }
 
 impl Arranged {
-    /// Arranges the records of `table_id` (with `fields`) as `arrangement` and the search `query`
+    /// Arranges the records of `tableId` (with `fields`) as `arrangement` and the search `query`
     /// (any field's text holding it, case ignored; blank for none) show them.
     pub fn new(file: &TableFile, table_id: i64, fields: &[Field], arrangement: &Arrangement, query: &str) -> Result<Self, String> {
         let filter = arrangement.compiled_filter(fields);
@@ -140,7 +140,7 @@ impl Arranged {
         Some(self.order.row(record, &self.groups))
     }
 
-    /// Moves the records with `row_keys` (created, changed or deleted since the arrangement) to
+    /// Moves the records with `rowKeys` (created, changed or deleted since the arrangement) to
     /// where they now belong: out when deleted or no longer shown, in when newly shown. Answers
     /// whether the axis changed. More than [`RELOCATE_LIMIT`] keys arrange again.
     pub fn relocate(&mut self, file: &TableFile, row_keys: &BTreeSet<String>) -> Result<bool, String> {
@@ -232,7 +232,7 @@ impl Arranged {
         Axis { epoch, total: u32_of(self.total), ids: self.ids().collect(), groups }
     }
 
-    /// Which of the fields `field_ids` hold the search in the `count` shown records from the
+    /// Which of the fields `fieldIds` hold the search in the `count` shown records from the
     /// `from`th (fewer past the last), read from the file as they are now; none without a search.
     /// `epoch` names the axis the rows are of.
     pub fn hits(&self, file: &TableFile, epoch: u32, from: usize, count: usize, field_ids: &[i64]) -> Result<Hits, String> {

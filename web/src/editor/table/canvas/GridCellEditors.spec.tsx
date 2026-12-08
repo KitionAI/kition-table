@@ -101,7 +101,7 @@ describe('the date editor', () => {
 
 describe('the choice list', () => {
   it('commits a single choice on the pick', async () => {
-    const { made, calls } = popup('single_select', 'To do', { choices: ['To do', 'Done'] })
+    const { made, calls } = popup('singleSelect', 'To do', { choices: ['To do', 'Done'] })
     await render(made)
     const done = document.querySelector('[data-choice="Done"]') as HTMLElement
     await act(async () => {
@@ -111,7 +111,7 @@ describe('the choice list', () => {
   })
 
   it("keeps a multiple choice's picks as a draft until it closes", async () => {
-    const { made, calls } = popup('multi_select', ['red'], { choices: ['red', 'green', 'blue'] })
+    const { made, calls } = popup('multiSelect', ['red'], { choices: ['red', 'green', 'blue'] })
     await render(made)
     const blue = document.querySelector('[data-choice="blue"]') as HTMLElement
     await act(async () => {

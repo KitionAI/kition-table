@@ -5,15 +5,15 @@ import { displayValue } from './tableEditorShared'
 const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
 
 export const TABLE_DATE_FORMATS: DataDateFormat[] = [
-  'year_month_day_slash',
-  'year_month_day_time_slash',
-  'year_month_day_time_zone_slash',
-  'year_month_day_dash',
-  'year_month_day_time_dash',
-  'year_month_day_time_zone_dash',
-  'month_day_dash',
-  'month_day_year_slash',
-  'day_month_year_slash',
+  'yearMonthDaySlash',
+  'yearMonthDayTimeSlash',
+  'yearMonthDayTimeZoneSlash',
+  'yearMonthDayDash',
+  'yearMonthDayTimeDash',
+  'yearMonthDayTimeZoneDash',
+  'monthDayDash',
+  'monthDayYearSlash',
+  'dayMonthYearSlash',
 ]
 
 const DATE_FORMAT_SET = new Set<DataDateFormat>(TABLE_DATE_FORMATS)
@@ -43,11 +43,11 @@ function parseCalendarDate(value: string): Date | null {
 }
 
 function defaultDateFormat(type: DataFieldType): DataDateFormat {
-  return type === 'date' ? 'year_month_day_slash' : 'year_month_day_time_slash'
+  return type === 'date' ? 'yearMonthDaySlash' : 'yearMonthDayTimeSlash'
 }
 
 export function getTableDateFormat(field: Pick<DataField, 'type' | 'options'>): DataDateFormat {
-  const configured = field.options?.date_format
+  const configured = field.options?.dateFormat
   return typeof configured === 'string' && DATE_FORMAT_SET.has(configured as DataDateFormat)
     ? configured as DataDateFormat
     : defaultDateFormat(field.type)
@@ -78,23 +78,23 @@ function formatWithPattern(date: Date, format: DataDateFormat): string {
   const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`
 
   switch (format) {
-    case 'year_month_day_time_slash':
+    case 'yearMonthDayTimeSlash':
       return `${year}/${month}/${day} ${time}`
-    case 'year_month_day_time_zone_slash':
+    case 'yearMonthDayTimeZoneSlash':
       return `${year}/${month}/${day} ${time} (${timezoneLabel(date)})`
-    case 'year_month_day_dash':
+    case 'yearMonthDayDash':
       return `${year}-${month}-${day}`
-    case 'year_month_day_time_dash':
+    case 'yearMonthDayTimeDash':
       return `${year}-${month}-${day} ${time}`
-    case 'year_month_day_time_zone_dash':
+    case 'yearMonthDayTimeZoneDash':
       return `${year}-${month}-${day} ${time} (${timezoneLabel(date)})`
-    case 'month_day_dash':
+    case 'monthDayDash':
       return `${month}-${day}`
-    case 'month_day_year_slash':
+    case 'monthDayYearSlash':
       return `${month}/${day}/${year}`
-    case 'day_month_year_slash':
+    case 'dayMonthYearSlash':
       return `${day}/${month}/${year}`
-    case 'year_month_day_slash':
+    case 'yearMonthDaySlash':
     default:
       return `${year}/${month}/${day}`
   }
@@ -109,8 +109,8 @@ export function formatTableFieldValue(
 
   const isDateField = field.type === 'date'
     || field.type === 'datetime'
-    || field.type === 'created_time'
-    || field.type === 'last_modified_time'
+    || field.type === 'createdTime'
+    || field.type === 'lastModifiedTime'
   if (!isDateField) return text
 
   const date = parseFieldDate(field, text)

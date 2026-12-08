@@ -309,7 +309,7 @@ fn bench_size(count: usize) -> Timings {
     let link = at(
         "create the link field",
         model::transact(&mut replica, &setup, |tx| {
-            model::create_field(tx, &table, &spec("Owner", "link_to_record", json!({ "target_table": owners_table.as_str() }), ""))
+            model::create_field(tx, &table, &spec("Owner", "linkToRecord", json!({ "targetTable": owners_table.as_str() }), ""))
         }),
     );
     for start in (0..records.len()).step_by(CREATE_CHUNK) {
@@ -325,7 +325,7 @@ fn bench_size(count: usize) -> Timings {
         at("link the items", model::transact(&mut replica, &setup, |tx| model::replace_links_many(tx, &link, &edits)));
     }
     let link_options = |target: &ObjectId, aggregation: Option<&str>| {
-        let mut options = json!({ "link_field": link.as_str(), "target_field": target.as_str() });
+        let mut options = json!({ "linkField": link.as_str(), "targetField": target.as_str() });
         if let (Some(aggregation), Some(map)) = (aggregation, options.as_object_mut()) {
             map.insert("aggregation".into(), Value::from(aggregation));
         }

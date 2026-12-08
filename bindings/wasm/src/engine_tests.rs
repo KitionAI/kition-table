@@ -64,7 +64,7 @@ fn import_previews_and_runs_as_one_request_outside_the_undo_history() {
     let preview = doc.execute("file.previewImport", json!({ "fileName": "people.csv", "content": b64(PEOPLE) })).unwrap();
     assert_eq!(preview["change"], Value::Null);
     let preview = preview["result"].clone();
-    assert_eq!(preview["row_count"], 2);
+    assert_eq!(preview["rowCount"], 2);
     assert!(!doc.dirty(), "a preview reads only");
     let run = doc
         .execute(
@@ -72,16 +72,16 @@ fn import_previews_and_runs_as_one_request_outside_the_undo_history() {
             json!({
                 "fileName": "people.csv",
                 "content": b64(PEOPLE),
-                "import_token": preview["import_token"],
-                "target": { "kind": "new_table", "document_id": 1, "table_title": "People" },
-                "write_mode": "append",
-                "schema_mode": "auto",
+                "importToken": preview["importToken"],
+                "target": { "kind": "newTable", "documentId": 1, "tableTitle": "People" },
+                "writeMode": "append",
+                "schemaMode": "auto",
             }),
         )
         .unwrap();
     let result = &run["result"];
-    assert_eq!((result["rows_created"].as_i64(), result["fields_created"].as_i64()), (Some(2), Some(2)));
-    assert_eq!(result["document_id"], 1);
+    assert_eq!((result["rowsCreated"].as_i64(), result["fieldsCreated"].as_i64()), (Some(2), Some(2)));
+    assert_eq!(result["documentId"], 1);
     assert_eq!(result["path"], "Tasks.ktable");
     assert_eq!(run["change"]["origin"], "import:import");
     assert!(doc.dirty());
@@ -89,7 +89,7 @@ fn import_previews_and_runs_as_one_request_outside_the_undo_history() {
     let changes = since(&mut doc, &start);
     let created = changes["created"].as_array().unwrap();
     assert_eq!(created.len(), 2);
-    assert!(created.iter().all(|item| item["origin"] == "import:import" && item["tableId"] == result["table_id"]));
+    assert!(created.iter().all(|item| item["origin"] == "import:import" && item["tableId"] == result["tableId"]));
     assert_eq!(changes["version"], version(&doc));
 }
 
@@ -105,9 +105,9 @@ fn a_failed_import_leaves_the_document_as_it_was() {
         json!({
             "fileName": "notes.csv",
             "content": b64(b"Extra,Notes\na,b\n"),
-            "target": { "kind": "existing_table", "table_id": table_id },
-            "write_mode": "append",
-            "schema_mode": "preserve",
+            "target": { "kind": "existingTable", "tableId": table_id },
+            "writeMode": "append",
+            "schemaMode": "preserve",
         }),
     );
     assert!(failed.is_err(), "{failed:?}");
@@ -125,7 +125,7 @@ fn ai_fields_prepare_prompts_and_apply_results_as_the_ai_field_origin() {
     let summary = doc
         .execute(
             "field.add",
-            json!({ "tableId": table_id, "title": "Summary", "type": "text", "options": { "ai_config": { "type": "summarize", "source_field_id": notes_id } } }),
+            json!({ "tableId": table_id, "title": "Summary", "type": "text", "options": { "aiConfig": { "type": "summarize", "sourceFieldId": notes_id } } }),
         )
         .unwrap()["result"]
         .clone();
@@ -136,7 +136,7 @@ fn ai_fields_prepare_prompts_and_apply_results_as_the_ai_field_origin() {
     let record_id = record["id"].as_i64().unwrap();
     let start = version(&doc);
 
-    let prepared = doc.execute("ai.prepare", json!({ "tableId": table_id, "fieldId": summary_id, "record_ids": [record_id] })).unwrap();
+    let prepared = doc.execute("ai.prepare", json!({ "tableId": table_id, "fieldId": summary_id, "recordIds": [record_id] })).unwrap();
     assert_eq!(prepared["change"], Value::Null);
     let request = &prepared["result"]["requests"][0];
     assert_eq!(request["recordId"], record_id);

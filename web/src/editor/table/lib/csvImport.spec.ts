@@ -44,8 +44,8 @@ describe('analyzeCsvImport', () => {
     const result = analyzeCsvImport(['Status,Description,Due,Enabled,Link,Score', ...rows].join('\n'))
 
     expect(result.fields).toEqual([
-      { title: 'Status', type: 'single_select', options: { choices: ['Done', 'Open'] } },
-      { title: 'Description', type: 'long_text' },
+      { title: 'Status', type: 'singleSelect', options: { choices: ['Done', 'Open'] } },
+      { title: 'Description', type: 'longText' },
       { title: 'Due', type: 'date' },
       { title: 'Enabled', type: 'checkbox' },
       { title: 'Link', type: 'url' },
@@ -63,12 +63,12 @@ describe('analyzeCsvImport', () => {
   it('applies reviewed field types and derives select choices', () => {
     const analysis = analyzeCsvImport('Status,Hours\nOpen,1\nDone,2\nOpen,3\n')
     const reviewed = applyCsvFieldTypeOverrides(analysis, [
-      { index: 0, type: 'single_select' },
+      { index: 0, type: 'singleSelect' },
       { index: 1, type: 'text' },
     ])
 
     expect(reviewed.fields).toEqual([
-      { title: 'Status', type: 'single_select', options: { choices: ['Open', 'Done'] } },
+      { title: 'Status', type: 'singleSelect', options: { choices: ['Open', 'Done'] } },
       { title: 'Hours', type: 'text' },
     ])
   })

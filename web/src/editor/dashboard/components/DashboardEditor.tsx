@@ -67,7 +67,7 @@ export function DashboardEditor({
         throw new Error(t('dashboard.notFound'))
       }
       const table = openedDocument.tables?.find(
-        (item) => item.id === openedDashboard.source_table_id,
+        (item) => item.id === openedDashboard.sourceTableId,
       ) || null
       if (!table) throw new Error(t('dashboard.sourceNotFound'))
       const result = await dataSource.records.list({ documentId: openedDocument.id, tableId: table.id, limit: 500, offset: 0 })
@@ -138,13 +138,13 @@ export function DashboardEditor({
     const nextDashboard: DataDashboard = {
       ...dashboard,
       layout: layout.map((item) => ({
-        widget_id: item.i,
+        widgetId: item.i,
         x: item.x,
         y: item.y,
         w: item.w,
         h: item.h,
-        ...(item.minW != null ? { min_w: item.minW } : {}),
-        ...(item.minH != null ? { min_h: item.minH } : {}),
+        ...(item.minW != null ? { minWidth: item.minW } : {}),
+        ...(item.minH != null ? { minHeight: item.minH } : {}),
       })),
     }
     setDashboard(nextDashboard)
@@ -240,7 +240,7 @@ export function DashboardEditor({
           onResizeStop={(layout) => persistLayout(layout)}
         >
           {dashboard.layout.map((item) => {
-            const widget = dashboard.widgets.find((candidate) => candidate.id === item.widget_id)
+            const widget = dashboard.widgets.find((candidate) => candidate.id === item.widgetId)
             const result = widget ? widgetResults.get(widget.id) : undefined
             if (!widget || !result) return null
             return (
@@ -261,13 +261,13 @@ function toGridLayout(layout: DashboardLayoutItem[]): Layout {
 
 function toGridItem(item: DashboardLayoutItem) {
   return {
-    i: item.widget_id,
+    i: item.widgetId,
     x: item.x,
     y: item.y,
     w: item.w,
     h: item.h,
-    minW: item.min_w,
-    minH: item.min_h,
+    minW: item.minWidth,
+    minH: item.minHeight,
   }
 }
 
@@ -275,13 +275,13 @@ function toSingleColumnLayout(layout: DashboardLayoutItem[]): Layout {
   let nextY = 0
   return layout.map((item) => {
     const next = {
-      i: item.widget_id,
+      i: item.widgetId,
       x: 0,
       y: nextY,
       w: 1,
       h: item.h,
       minW: 1,
-      minH: item.min_h,
+      minH: item.minHeight,
     }
     nextY += item.h
     return next

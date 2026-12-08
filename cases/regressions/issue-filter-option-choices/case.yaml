@@ -4,7 +4,7 @@ feature: table.editor.toolbar
 intent: >-
   A filter on a single- or multiple-choice field lists the field's options. The engine stores a
   select field's options as strings (`options.choices: ["To do", "Done"]`, tones in
-  `options.choice_tones`); the filter's value pickers read them as the grid and the field settings
+  `options.choiceTones`); the filter's value pickers read them as the grid and the field settings
   do, each once with the colour the grid gives it, numbers and `{ name }` objects as their text.
   Before, the pickers read only `{ name }` objects and showed "No options" for every real field, so
   no option filter could be set by hand.

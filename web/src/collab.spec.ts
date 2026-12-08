@@ -170,13 +170,13 @@ it('guards complete writes on the two replicas by record, field and table identi
     await refused('record.delete',local)
     await refused('field.set',{tableId:1,fieldId:field.id,title:'rename'})
     await refused('table.delete',{tableId:1})
-    await refused('edit.transact',{ops:[{op:'cells.set',tableId:1,records:[{rowKey:other.row_key,values:{title:'partial'}},{rowKey:row.row_key,values:{title:'held'}}]}]})
+    await refused('edit.transact',{ops:[{op:'cells.set',tableId:1,records:[{rowKey:other.rowKey,values:{title:'partial'}},{rowKey:row.rowKey,values:{title:'held'}}]}]})
     for (const [method,params] of [
       ['record.set',{...local,recordId:other.id}],
       ['record.set',{...local,values:{status:'Done'}}],
       ['record.add',{tableId:1,values:{title:'new'}}],
       ['tableView.setSorts',{tableId:1,viewId:table.views[0].id,items:[]}],
-      ['edit.transact',{ops:[{op:'records.move',tableId:1,rowKeys:[other.row_key],before:row.row_key}]}],
+      ['edit.transact',{ops:[{op:'records.move',tableId:1,rowKeys:[other.rowKey],before:row.rowKey}]}],
     ] as const) {
       const edit = vi.fn(async () => run(b,method,params))
       await session.run(method,params,edit)
@@ -277,7 +277,7 @@ it("takes for an agent's step the leases the person's edit takes, refusing it wh
     held(await person.cell(1, other.id, title.id))
     const before = doc.version()
     expect(await agentStep('record.set', { tableId: '1', recordId: String(other.id), values: { title: 'string ids' } })).toMatchObject({ granted: false, holder: { name: 'Ada' } })
-    expect(await agentStep('edit.transact', { ops: [{ op: 'cells.set', tableId: 1, records: [{ rowKey: other.row_key, values: { title: 'op' } }] }] })).toMatchObject({ granted: false })
+    expect(await agentStep('edit.transact', { ops: [{ op: 'cells.set', tableId: 1, records: [{ rowKey: other.rowKey, values: { title: 'op' } }] }] })).toMatchObject({ granted: false })
     // An AI field's results are written into cells, so they wait for the cell as a person's edit does.
     expect(await agentStep('ai.apply', { tableId: 1, fieldId: title.id, results: [{ recordId: other.id, text: 'generated' }] })).toMatchObject({ granted: false, holder: { name: 'Ada' } })
     expect(doc.version()).toEqual(before)

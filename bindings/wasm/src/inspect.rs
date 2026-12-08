@@ -4,7 +4,7 @@
 //! inspect `target` on to no kit command but a spreadsheet's or a text document's reader, so
 //! the part is read with that command instead, as the answer's `next` step says.
 //!
-//! Objects expose stable UUIDs as `tool_id`, accepted by every corresponding command parameter;
+//! Objects expose stable UUIDs as `toolId`, accepted by every corresponding command parameter;
 //! numeric ids remain local projection addresses. Dashboards use their UUID directly, and
 //! inspect's link chips retain local record addresses. Records are listed under
 //! `columns`, the field names their values are keyed by in `record.add` and
@@ -36,17 +36,8 @@ pub const MAX_READ_LIMIT: usize = 200;
 
 /// The field options an agent needs to write values and follow links; the editor's display
 /// settings are left out.
-const OPTIONS: &[&str] = &[
-    "choices",
-    "target_table_id",
-    "allow_multiple",
-    "symmetric_field_id",
-    "link_field_id",
-    "target_field_id",
-    "multi_value_mode",
-    "aggregation",
-    "max",
-];
+const OPTIONS: &[&str] =
+    &["choices", "targetTableId", "allowMultiple", "symmetricFieldId", "linkFieldId", "targetFieldId", "multiValueMode", "aggregation", "max"];
 
 /// The document as `inspect()` answers it, without the session's keys.
 pub fn overview(file: &TableFile) -> Result<Value, String> {
@@ -64,7 +55,7 @@ pub fn overview(file: &TableFile) -> Result<Value, String> {
         .iter()
         .map(|dashboard| {
             let mut entry = json!({ "id": dashboard.id, "title": dashboard.name, "label": dashboard.name, "widgets": dashboard.widgets.len() });
-            if let Some(source) = dashboard.config.get("source_table_id").filter(|source| !source.is_null()) {
+            if let Some(source) = dashboard.config.get("sourceTableId").filter(|source| !source.is_null()) {
                 entry["sourceTableId"] = source.clone();
             }
             entry
@@ -80,7 +71,7 @@ fn table_json(file: &TableFile, table: &Table, limit: usize) -> Result<(Value, u
     let views = table.views.iter().map(|view| view_json(file, table, view)).collect::<Result<Vec<_>, _>>()?;
     let mut listed = json!({
         "id": table.id,
-        "tool_id": crate::address::tool(file, "Table", &json!(table.id)),
+        "toolId": crate::address::tool(file, "Table", &json!(table.id)),
         "name": table.name,
         "title": table.title,
         "label": table.title,
@@ -142,7 +133,7 @@ fn view_json(file: &TableFile, table: &Table, view: &View) -> Result<Value, Stri
     if !arrangement.groups.is_empty() {
         listed["groups"] = Value::Array(ordered(&arrangement.groups));
     }
-    let named: Vec<&str> = view.config.get("hidden_field_names").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
+    let named: Vec<&str> = view.config.get("hiddenFieldNames").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
     let layouts = file.list_view_fields(view.id).map_err(error)?;
     let hidden: Vec<Value> = table
         .fields
@@ -186,7 +177,7 @@ fn rows_json(file: &TableFile, fields: &[Field], records: &[Record], offset: usi
         .iter()
         .map(|record| {
             let cells: Vec<Value> = fields.iter().map(|field| cell(file, field, record.values.get(&field.name))).collect();
-            json!({ "id": record.id, "tool_id": record.row_key, "cells": cells })
+            json!({ "id": record.id, "toolId": record.row_key, "cells": cells })
         })
         .collect();
     let mut listed = json!({ "columns": columns, "rows": rows, "total": total });
@@ -212,11 +203,11 @@ fn cell(file: &TableFile, field: &Field, value: Option<&Value>) -> Value {
     let Some(value) = value.filter(|value| !value.is_null()) else {
         return Value::Null;
     };
-    if field.field_type == "link_to_record" {
+    if field.field_type == "linkToRecord" {
         let linked = value.as_array().into_iter().flatten().map(|item| {
-            let key = item.get("row_key").and_then(Value::as_str).unwrap_or_default();
+            let key = item.get("rowKey").and_then(Value::as_str).unwrap_or_default();
             let id = file.live_local_id(ObjectKind::Record, key);
-            json!({ "id": id, "tool_id": key, "display": item.get("display").cloned().unwrap_or(Value::Null) })
+            json!({ "id": id, "toolId": key, "display": item.get("display").cloned().unwrap_or(Value::Null) })
         });
         return Value::Array(linked.collect());
     }

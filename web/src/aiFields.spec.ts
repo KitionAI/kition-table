@@ -46,7 +46,7 @@ describe('AI fields over the engine and host/generate', () => {
     const result = await ai.runCell({ documentId: 1, tableId: 2, recordId: 7, fieldId: 3, action: 'text', config: { type: 'text' } as never, force: true })
 
     expect(result.record).toBe(record)
-    expect(command).toHaveBeenNthCalledWith(1, 'ai.prepare', { tableId: 2, fieldId: 3, record_ids: [7], action: 'text', config: { type: 'text' } })
+    expect(command).toHaveBeenNthCalledWith(1, 'ai.prepare', { tableId: 2, fieldId: 3, recordIds: [7], action: 'text', config: { type: 'text' } })
     expect(read).toHaveBeenCalledWith({ documentId: 0, hash: 'abc' })
     expect(generate).toHaveBeenCalledWith({
       purpose: 'ai-field',
@@ -83,9 +83,9 @@ describe('AI fields over the engine and host/generate', () => {
     )
     generate.mockResolvedValueOnce({ image: { mime: 'image/png', bytes: new Uint8Array([104, 105]).buffer } }).mockRejectedValueOnce(new Error('No credits left'))
 
-    await ai.runBatch({ documentId: 1, tableId: 2, fieldId: 3, record_ids: [1, 2], scope: 'column-menu', limit: 100, action: 'image', config: {} as never })
+    await ai.runBatch({ documentId: 1, tableId: 2, fieldId: 3, recordIds: [1, 2], scope: 'column-menu', limit: 100, action: 'image', config: {} as never })
 
-    expect(command).toHaveBeenNthCalledWith(1, 'ai.prepare', { tableId: 2, fieldId: 3, record_ids: [1, 2], limit: 100, action: 'image', config: {} })
+    expect(command).toHaveBeenNthCalledWith(1, 'ai.prepare', { tableId: 2, fieldId: 3, recordIds: [1, 2], limit: 100, action: 'image', config: {} })
     expect(command).toHaveBeenNthCalledWith(2, 'ai.apply', {
       tableId: 2,
       fieldId: 3,
@@ -106,7 +106,7 @@ describe('AI fields over the engine and host/generate', () => {
       'Files cannot be added here',
     )
 
-    await ai.runBatch({ documentId: 1, tableId: 2, fieldId: 3, record_ids: [1], action: 'image', config: {} as never })
+    await ai.runBatch({ documentId: 1, tableId: 2, fieldId: 3, recordIds: [1], action: 'image', config: {} as never })
 
     expect(generate).not.toHaveBeenCalled()
     expect(kept).toEqual([])
@@ -121,7 +121,7 @@ describe('AI fields over the engine and host/generate', () => {
     )
     generate.mockResolvedValue({ image: { mime: 'image/png', bytes: new Uint8Array([104, 105]).buffer } })
 
-    await ai.runBatch({ documentId: 1, tableId: 2, fieldId: 3, record_ids: [1], action: 'image', config: {} as never })
+    await ai.runBatch({ documentId: 1, tableId: 2, fieldId: 3, recordIds: [1], action: 'image', config: {} as never })
 
     expect(generate).toHaveBeenCalledTimes(2)
     const image = { mime: 'image/png', url: `kition-asset:${HASH}`, size: 2 }

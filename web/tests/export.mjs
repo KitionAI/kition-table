@@ -23,7 +23,7 @@ function fixture(name, second) {
     return answer.result
   }
   const table = call('file.get').tables[0]
-  const primary = (of) => of.fields.find((field) => field.id === of.primary_field_id).name
+  const primary = (of) => of.fields.find((field) => field.id === of.primaryFieldId).name
   call('table.set', { tableId: table.id, title: 'People' })
   for (const title of ['Ada, Countess', 'Grace']) call('record.add', { tableId: table.id, values: { [primary(table)]: title } })
   let places = null

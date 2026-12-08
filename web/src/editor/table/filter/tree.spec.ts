@@ -6,7 +6,7 @@ import type { FilterCondition, FilterGroup } from './types'
 // (crates/engine/arrange/src/filter.rs) with the editor's filter.
 
 function cond(over: Partial<FilterCondition>): FilterCondition {
-  return { id: 'c1', kind: 'condition', field_name: 'label', operator: 'is', value: null, ...over }
+  return { id: 'c1', kind: 'condition', fieldName: 'label', operator: 'is', value: null, ...over }
 }
 function group(children: FilterGroup['children'], conjunction: 'and' | 'or' = 'and'): FilterGroup {
   return { id: 'g1', kind: 'group', conjunction, children }
@@ -17,7 +17,7 @@ describe('filterTreeHasActiveCondition / countFilterConditions', () => {
     const tree = group([
       cond({ operator: 'contains', value: 'x' }),       // active
       cond({ operator: 'contains', value: '' }),         // inactive
-      cond({ field_name: 'qty', operator: 'isGreater', value: 0 }), // active
+      cond({ fieldName: 'qty', operator: 'isGreater', value: 0 }), // active
     ])
     expect(countFilterConditions(tree)).toBe(2)
     expect(filterTreeHasActiveCondition(tree)).toBe(true)
@@ -31,16 +31,16 @@ describe('filterTreeHasActiveCondition / countFilterConditions', () => {
 describe('parseFilterTree', () => {
   it('accepts a well-formed tree', () => {
     const raw = { kind: 'group', id: 'g', conjunction: 'and', children: [
-      { kind: 'condition', id: 'c', field_name: 'label', operator: 'is', value: 'x' },
+      { kind: 'condition', id: 'c', fieldName: 'label', operator: 'is', value: 'x' },
     ] }
     expect(parseFilterTree(raw)).toEqual(raw)
   })
   it('returns null when top node is not a group', () => {
-    expect(parseFilterTree({ kind: 'condition', id: 'c', field_name: 'label', operator: 'is', value: 'x' })).toBeNull()
+    expect(parseFilterTree({ kind: 'condition', id: 'c', fieldName: 'label', operator: 'is', value: 'x' })).toBeNull()
   })
   it('returns null when operator is unknown (e.g. legacy "equals")', () => {
     const raw = { kind: 'group', id: 'g', conjunction: 'and', children: [
-      { kind: 'condition', id: 'c', field_name: 'label', operator: 'equals', value: 'x' },
+      { kind: 'condition', id: 'c', fieldName: 'label', operator: 'equals', value: 'x' },
     ] }
     expect(parseFilterTree(raw)).toBeNull()
   })
@@ -53,7 +53,7 @@ describe('parseFilterTree', () => {
     const raw = {
       kind: 'group', id: 'g0', conjunction: 'and', children: [
         { kind: 'group', id: 'g1', conjunction: 'or', children: [
-          { kind: 'condition', id: 'c', field_name: 'label', operator: 'is', value: 'x' },
+          { kind: 'condition', id: 'c', fieldName: 'label', operator: 'is', value: 'x' },
         ] },
       ],
     }

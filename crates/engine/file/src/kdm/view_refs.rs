@@ -1,15 +1,15 @@
 //! Field references inside a view's config.
 //!
-//! Writers (the editor, the API) name a view config's fields by name (`field_name` in the entries
-//! of `filter_tree`, `sorts` and `groups`; `cover_field_name`, `hidden_field_names`), and the
-//! API's sorts and groups also by the field's integer id (`field_id`), which is local to one
-//! open document's index. The document names them by object id instead (`field`, `cover_field`,
-//! `hidden_fields`), so the references
+//! Writers (the editor, the API) name a view config's fields by name (`fieldName` in the entries
+//! of `filterTree`, `sorts` and `groups`; `coverFieldName`, `hiddenFieldNames`), and the
+//! API's sorts and groups also by the field's integer id (`fieldId`), which is local to one
+//! open document's index. The document names them by object id instead (`field`, `coverField`,
+//! `hiddenFields`), so the references
 //! survive a rename and mean the same field in every replica; [`config_to_kdm`] and
 //! [`config_from_kdm`] convert between the two forms. A name that names no field of the view's
 //! table is stored as `null` (a list of names leaves it out).
 //!
-//! `search_query` is the editor's search text: private to one person's session, it is never
+//! `searchQuery` is the editor's search text: private to one person's session, it is never
 //! stored in the document ([`PRIVATE_KEYS`]).
 
 use kition_kdm::ObjectId;
@@ -20,12 +20,12 @@ const ENTRY_LISTS: [&str; 2] = ["sorts", "groups"];
 /// Entry lists whose entries the API's form also gives the field's integer id, as the API wrote them.
 const WITH_LOCAL_IDS: [&str; 2] = ["sorts", "groups"];
 /// `(relational, document)` keys naming one field.
-const FIELD_KEYS: [(&str, &str); 1] = [("cover_field_name", "cover_field")];
+const FIELD_KEYS: [(&str, &str); 1] = [("coverFieldName", "coverField")];
 
 /// Config keys a view no longer has, each a second form of a setting it keeps: a single sort (one
-/// of `sorts`), a single filter (a condition of `filter_tree`) and a group field (the first of
+/// of `sorts`), a single filter (a condition of `filterTree`) and a group field (the first of
 /// `groups`, also a board's columns). A config naming one is refused ([`refused_key`]).
-pub const REMOVED_KEYS: [(&str, &str); 4] = [("sort", "sorts"), ("filter", "filter_tree"), ("group_field_name", "groups"), ("group_field", "groups")];
+pub const REMOVED_KEYS: [(&str, &str); 4] = [("sort", "sorts"), ("filter", "filterTree"), ("groupFieldName", "groups"), ("groupField", "groups")];
 
 /// The first key of `config` a view no longer has, with the one that holds its setting.
 pub fn refused_key(config: &Value) -> Option<(&'static str, &'static str)> {
@@ -33,16 +33,16 @@ pub fn refused_key(config: &Value) -> Option<(&'static str, &'static str)> {
     REMOVED_KEYS.into_iter().find(|(key, _)| map.contains_key(*key))
 }
 /// `(relational, document)` keys naming a list of fields.
-const FIELD_LISTS: [(&str, &str); 1] = [("hidden_field_names", "hidden_fields")];
+const FIELD_LISTS: [(&str, &str); 1] = [("hiddenFieldNames", "hiddenFields")];
 /// The filter tree's key.
-const FILTER_TREE: &str = "filter_tree";
+const FILTER_TREE: &str = "filterTree";
 
 /// Keys of a view config that are one person's state: never stored in the document.
-pub const PRIVATE_KEYS: [&str; 1] = ["search_query"];
+pub const PRIVATE_KEYS: [&str; 1] = ["searchQuery"];
 
 /// The document's form of a view config written by name: `field_of_name` answers the object id
-/// of the view's table's field of a name. `field_id`s are dropped (name them first: an entry with
-/// only a `field_id` is stored with `field: null`), and so are the [`PRIVATE_KEYS`].
+/// of the view's table's field of a name. `fieldId`s are dropped (name them first: an entry with
+/// only a `fieldId` is stored with `field: null`), and so are the [`PRIVATE_KEYS`].
 pub fn config_to_kdm(config: &Value, field_of_name: &dyn Fn(&str) -> Option<ObjectId>) -> Value {
     let Value::Object(map) = config else {
         return config.clone();
@@ -81,8 +81,8 @@ fn entry_to_kdm(item: &mut Value, field_of_name: &dyn Fn(&str) -> Option<ObjectI
     let Value::Object(entry) = item else {
         return;
     };
-    let name = entry.remove("field_name");
-    let local = entry.remove("field_id");
+    let name = entry.remove("fieldName");
+    let local = entry.remove("fieldId");
     if name.is_none() && local.is_none() {
         return;
     }
@@ -156,9 +156,9 @@ fn entry_from_kdm(item: &mut Value, describe: &dyn Fn(&ObjectId) -> Described, l
     };
     let mut named = Map::new();
     if let Some((name, id)) = field.as_str().and_then(|id| describe(&ObjectId::from_string(id))) {
-        named.insert("field_name".into(), json!(name));
+        named.insert("fieldName".into(), json!(name));
         if local && let Some(id) = id {
-            named.insert("field_id".into(), json!(id));
+            named.insert("fieldId".into(), json!(id));
         }
     }
     // The name first, as writers put it.
@@ -178,7 +178,7 @@ fn tree_from_kdm(node: &mut Value, describe: &dyn Fn(&ObjectId) -> Described) {
 }
 
 /// A relational view config with every entry that names its field only by integer id
-/// (`field_id`, as the API's sorts and groups do) named by `name_of_local` too, so
+/// (`fieldId`, as the API's sorts and groups do) named by `name_of_local` too, so
 /// [`config_to_kdm`] can resolve it.
 pub fn name_local_ids(config: &Value, name_of_local: &dyn Fn(i64) -> Option<String>) -> Value {
     let Value::Object(map) = config else {
@@ -187,10 +187,10 @@ pub fn name_local_ids(config: &Value, name_of_local: &dyn Fn(i64) -> Option<Stri
     let mut out = map.clone();
     let name = |item: &mut Value| {
         if let Value::Object(entry) = item
-            && !entry.contains_key("field_name")
-            && let Some(name) = entry.get("field_id").and_then(Value::as_i64).and_then(name_of_local)
+            && !entry.contains_key("fieldName")
+            && let Some(name) = entry.get("fieldId").and_then(Value::as_i64).and_then(name_of_local)
         {
-            entry.insert("field_name".into(), json!(name));
+            entry.insert("fieldName".into(), json!(name));
         }
     };
     for key in ENTRY_LISTS {

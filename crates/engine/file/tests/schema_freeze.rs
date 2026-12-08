@@ -54,8 +54,8 @@ fn copies() -> Copies {
         title: "Tasks".into(),
         fields: vec![
             FieldSpec { primary: true, ..field("Title", "text") },
-            FieldSpec { options: json!({ "choices": ["To do", "Done"] }), ..field("Status", "single_select") },
-            field("Notes", "long_text"),
+            FieldSpec { options: json!({ "choices": ["To do", "Done"] }), ..field("Status", "singleSelect") },
+            field("Notes", "longText"),
             FieldSpec { ai_prompt: "Summarize notes".into(), ..field("Summary", "ai") },
         ],
         ..TableSpec::default()
@@ -198,7 +198,7 @@ fn a_long_text_changes_type_and_back() {
     ok(c.here.update_field(c.table, notes, &FieldPatch { field_type: Some("text".into()), ..FieldPatch::default() }));
     assert_eq!(ok(c.here.get_record(c.table, c.record)).values.get("notes"), Some(&json!("hello world")));
     assert!(c.here.replica().objects_of_type(CELL_TEXT).is_empty(), "a text cell holds its value");
-    ok(c.here.update_field(c.table, notes, &FieldPatch { field_type: Some("long_text".into()), ..FieldPatch::default() }));
+    ok(c.here.update_field(c.table, notes, &FieldPatch { field_type: Some("longText".into()), ..FieldPatch::default() }));
     assert_eq!(ok(c.here.get_record(c.table, c.record)).values.get("notes"), Some(&json!("hello world")));
     assert_eq!(c.here.replica().objects_of_type(CELL_TEXT).len(), 1);
     // Clearing the cell drops its text.
@@ -224,23 +224,23 @@ fn a_view_config_names_fields_by_id_and_never_stores_the_search() {
     let mut here = c.here;
     let view = ok(here.get_table(c.table)).views.first().map(|view| view.id).unwrap_or_default();
     let config = json!({
-        "search_query": "secret words",
-        "sorts": [{ "field_name": "status", "direction": "desc" }],
-        "cover_field_name": "status",
-        "hidden_field_names": ["notes"],
-        "filter_tree": { "kind": "group", "conjunction": "and", "children": [
-            { "kind": "condition", "field_name": "title", "operator": "contains", "value": "a" }
+        "searchQuery": "secret words",
+        "sorts": [{ "fieldName": "status", "direction": "desc" }],
+        "coverFieldName": "status",
+        "hiddenFieldNames": ["notes"],
+        "filterTree": { "kind": "group", "conjunction": "and", "children": [
+            { "kind": "condition", "fieldName": "title", "operator": "contains", "value": "a" }
         ] },
     });
     let updated = ok(here.update_view(c.table, view, &ViewPatch { config: Some(config), ..ViewPatch::default() }));
     // The projection, which the API and the editor read, names the fields by name.
-    assert_eq!(updated.config.get("search_query"), None);
+    assert_eq!(updated.config.get("searchQuery"), None);
     let sorts = updated.config["sorts"].as_array().cloned().unwrap_or_default();
     assert_eq!(sorts.len(), 1, "{sorts:?}");
-    assert_eq!((&sorts[0]["field_name"], &sorts[0]["direction"]), (&json!("status"), &json!("desc")), "{sorts:?}");
-    assert_eq!(updated.config["cover_field_name"], json!("status"));
-    assert_eq!(updated.config["hidden_field_names"], json!(["notes"]));
-    assert_eq!(updated.config["filter_tree"]["children"][0]["field_name"], json!("title"));
+    assert_eq!((&sorts[0]["fieldName"], &sorts[0]["direction"]), (&json!("status"), &json!("desc")), "{sorts:?}");
+    assert_eq!(updated.config["coverFieldName"], json!("status"));
+    assert_eq!(updated.config["hiddenFieldNames"], json!(["notes"]));
+    assert_eq!(updated.config["filterTree"]["children"][0]["fieldName"], json!("title"));
     // The document names them by object id, and holds no search.
     let object = here.replica().objects_of_type("View").into_iter().next().unwrap_or_else(|| panic!("no view"));
     let register = ok(here.replica().get(&object, "config"));
@@ -250,14 +250,14 @@ fn a_view_config_names_fields_by_id_and_never_stores_the_search() {
     assert_eq!(ok(here.replica().list(&object, "sorts")).len(), 1, "the sorts are Sort objects");
     assert!(register.get("sorts").is_none(), "not in the config register: {register}");
     assert_eq!(register["coverField"], json!(status));
-    assert!(register.get("search_query").is_none() && register.get("cover_field_name").is_none());
+    assert!(register.get("searchQuery").is_none() && register.get("coverFieldName").is_none());
     assert!(!String::from_utf8_lossy(&ok(here.replica().snapshot())).contains("secret words"), "the search is in no byte of the replica");
     // The API's sorts name the field by its integer id; the document does not.
     let est = ok(here.create_field(c.table, &field("Est", "number"))).id;
     ok(here.replace_view_sorts(view, &[kition_table_file::ViewSort { field_id: est, direction: "asc".into() }]));
     assert_eq!(ok(here.list_view_sorts(view)), vec![kition_table_file::ViewSort { field_id: est, direction: "asc".into() }]);
     let stored = ok(kition_table_file::kdm::view_store::assemble(here.replica(), &object));
-    assert!(stored["sorts"][0].get("field_id").is_none() && stored["sorts"][0]["field"].is_string(), "{stored}");
+    assert!(stored["sorts"][0].get("fieldId").is_none() && stored["sorts"][0]["field"].is_string(), "{stored}");
 }
 
 /// The view's config as the editor reads it, with `change` applied to it.
@@ -273,7 +273,7 @@ fn view_config(file: &TableFile, table: i64) -> Map<String, Value> {
 }
 
 fn condition(id: &str, field: &str, value: &str) -> Value {
-    json!({ "id": id, "kind": "condition", "field_name": field, "operator": "contains", "value": value })
+    json!({ "id": id, "kind": "condition", "fieldName": field, "operator": "contains", "value": value })
 }
 
 #[test]
@@ -281,17 +281,17 @@ fn filters_added_on_both_sides_are_both_kept() {
     let mut c = copies();
     let tree = |children: Vec<Value>| json!({ "id": "root", "kind": "group", "conjunction": "and", "children": children });
     edit_view(&mut c.here, c.table, |config| {
-        config.insert("filter_tree".into(), tree(vec![condition("a", "title", "Write")]));
+        config.insert("filterTree".into(), tree(vec![condition("a", "title", "Write")]));
     });
     let start = ok(c.here.export_replica_changes(&c.there.replica_version()));
     ok(c.there.import_replica_changes(&start));
     edit_view(&mut c.here, c.table, |config| {
-        config.insert("filter_tree".into(), tree(vec![condition("a", "title", "Write"), condition("b", "title", "Here")]));
+        config.insert("filterTree".into(), tree(vec![condition("a", "title", "Write"), condition("b", "title", "Here")]));
     });
     c.exchange();
     edit_view(&mut c.there, c.table, |config| {
         config.insert(
-            "filter_tree".into(),
+            "filterTree".into(),
             tree(vec![condition("a", "title", "Write"), condition("b", "title", "Here"), condition("c", "notes", "There")]),
         );
     });
@@ -299,7 +299,7 @@ fn filters_added_on_both_sides_are_both_kept() {
     let (here, there) = (view_config(&c.here, c.table), view_config(&c.there, c.table));
     assert_eq!(here, there, "both copies read the same");
     let ids: Vec<&str> =
-        here["filter_tree"]["children"].as_array().unwrap_or_else(|| panic!("{here:?}")).iter().filter_map(|node| node["id"].as_str()).collect();
+        here["filterTree"]["children"].as_array().unwrap_or_else(|| panic!("{here:?}")).iter().filter_map(|node| node["id"].as_str()).collect();
     assert_eq!(ids.first(), Some(&"a"));
     let mut sorted = ids.clone();
     sorted.sort_unstable();
@@ -309,14 +309,14 @@ fn filters_added_on_both_sides_are_both_kept() {
     assert_eq!(filters.len(), 4, "the root group and three conditions");
     let view = c.here.replica().objects_of_type("View").into_iter().next().unwrap_or_else(|| panic!("no view"));
     let stored = ok(c.here.replica().get(&view, "config"));
-    assert!(stored.get("filter_tree").is_none(), "the tree is not in the config register: {stored}");
+    assert!(stored.get("filterTree").is_none(), "the tree is not in the config register: {stored}");
 }
 
 #[test]
 fn sorts_reordered_on_one_side_and_added_on_the_other_merge() {
     let mut c = copies();
     let items = |names: &[&str]| {
-        json!(names.iter().map(|name| json!({ "id": format!("s-{name}"), "field_name": name, "direction": "asc" })).collect::<Vec<_>>())
+        json!(names.iter().map(|name| json!({ "id": format!("s-{name}"), "fieldName": name, "direction": "asc" })).collect::<Vec<_>>())
     };
     edit_view(&mut c.here, c.table, |config| {
         config.insert("sorts".into(), items(&["title", "status"]));
@@ -334,7 +334,7 @@ fn sorts_reordered_on_one_side_and_added_on_the_other_merge() {
     let (here, there) = (view_config(&c.here, c.table), view_config(&c.there, c.table));
     assert_eq!(here, there);
     let names: Vec<&str> =
-        here["sorts"].as_array().unwrap_or_else(|| panic!("{here:?}")).iter().filter_map(|item| item["field_name"].as_str()).collect();
+        here["sorts"].as_array().unwrap_or_else(|| panic!("{here:?}")).iter().filter_map(|item| item["fieldName"].as_str()).collect();
     assert_eq!(names.len(), 3, "{names:?}");
     let at = |name: &str| names.iter().position(|found| *found == name).unwrap_or_else(|| panic!("{name} in {names:?}"));
     assert!(at("status") < at("title"), "the reorder is kept: {names:?}");
@@ -345,14 +345,14 @@ fn sorts_reordered_on_one_side_and_added_on_the_other_merge() {
 fn columns_hidden_and_placed_on_both_sides_are_all_kept() {
     let mut c = copies();
     edit_view(&mut c.here, c.table, |config| {
-        config.insert("hidden_field_names".into(), json!(["notes"]));
+        config.insert("hiddenFieldNames".into(), json!(["notes"]));
     });
     c.exchange();
     edit_view(&mut c.there, c.table, |config| {
-        config.insert("hidden_field_names".into(), json!(["notes", "status"]));
+        config.insert("hiddenFieldNames".into(), json!(["notes", "status"]));
     });
     c.exchange();
-    let mut hidden: Vec<String> = view_config(&c.here, c.table)["hidden_field_names"]
+    let mut hidden: Vec<String> = view_config(&c.here, c.table)["hiddenFieldNames"]
         .as_array()
         .into_iter()
         .flatten()
@@ -369,7 +369,7 @@ fn columns_hidden_and_placed_on_both_sides_are_all_kept() {
     c.exchange();
     ok(c.there.upsert_view_field(view, second, &kition_table_file::ViewFieldPatch { frozen: Some(true), ..Default::default() }));
     c.exchange();
-    let layout = view_config(&c.here, c.table)["field_layout"].clone();
+    let layout = view_config(&c.here, c.table)["fieldLayout"].clone();
     assert_eq!(layout.as_object().map(Map::len), Some(2), "{layout}");
     assert_eq!(view_config(&c.here, c.table), view_config(&c.there, c.table));
 }
@@ -377,30 +377,31 @@ fn columns_hidden_and_placed_on_both_sides_are_all_kept() {
 #[test]
 fn widgets_added_and_edited_on_both_sides_are_both_kept_and_name_fields_by_id() {
     let mut c = copies();
-    let widget = |id: &str, title: &str| json!({ "id": id, "title": title, "type": "bar", "query": { "aggregation": "count", "group_by_field_name": "status" } });
+    let widget =
+        |id: &str, title: &str| json!({ "id": id, "title": title, "type": "bar", "query": { "aggregation": "count", "groupByFieldName": "status" } });
     let dashboard = |widgets: Vec<Value>, layout: Value| -> (Value, Map<String, Value>) {
-        let config = json!({ "order": 1, "source_table_id": 0, "layout": layout });
+        let config = json!({ "order": 1, "sourceTableId": 0, "layout": layout });
         (config, widgets.into_iter().map(|w| (w["id"].as_str().unwrap_or_default().to_owned(), w)).collect())
     };
     let table = c.table;
     let config_of = |config: Value| -> Value {
         let mut config = config;
-        config["source_table_id"] = json!(table);
+        config["sourceTableId"] = json!(table);
         config
     };
-    let (config, widgets) = dashboard(vec![widget("w1", "By status")], json!([{ "widget_id": "w1", "x": 0, "y": 0, "w": 4, "h": 3 }]));
+    let (config, widgets) = dashboard(vec![widget("w1", "By status")], json!([{ "widgetId": "w1", "x": 0, "y": 0, "w": 4, "h": 3 }]));
     ok(c.here.upsert_dashboard(Some("d1"), "Overview", config_of(config), &widgets));
     let start = ok(c.here.export_replica_changes(&c.there.replica_version()));
     ok(c.there.import_replica_changes(&start));
     let (config, widgets) = dashboard(
         vec![widget("w1", "By status"), widget("w2", "Added here")],
-        json!([{ "widget_id": "w1", "x": 0, "y": 0, "w": 4, "h": 3 }, { "widget_id": "w2", "x": 4, "y": 0, "w": 4, "h": 3 }]),
+        json!([{ "widgetId": "w1", "x": 0, "y": 0, "w": 4, "h": 3 }, { "widgetId": "w2", "x": 4, "y": 0, "w": 4, "h": 3 }]),
     );
     ok(c.here.upsert_dashboard(Some("d1"), "Overview", config_of(config), &widgets));
     c.exchange();
     let (config, widgets) = dashboard(
         vec![widget("w1", "Renamed there"), widget("w2", "Added here")],
-        json!([{ "widget_id": "w1", "x": 0, "y": 0, "w": 4, "h": 3 }, { "widget_id": "w2", "x": 4, "y": 0, "w": 4, "h": 3 }]),
+        json!([{ "widgetId": "w1", "x": 0, "y": 0, "w": 4, "h": 3 }, { "widgetId": "w2", "x": 4, "y": 0, "w": 4, "h": 3 }]),
     );
     ok(c.there.upsert_dashboard(Some("d1"), "Overview", config_of(config), &widgets));
     c.exchange();
@@ -409,12 +410,12 @@ fn widgets_added_and_edited_on_both_sides_are_both_kept_and_name_fields_by_id() 
     let board = &here[0];
     assert_eq!(board.widgets["w1"]["title"], "Renamed there");
     assert_eq!(board.widgets["w2"]["title"], "Added here");
-    assert_eq!(board.widgets["w2"]["query"]["group_by_field_name"], "status", "readers name the field");
+    assert_eq!(board.widgets["w2"]["query"]["groupByFieldName"], "status", "readers name the field");
     assert_eq!(board.config["layout"].as_array().map(Vec::len), Some(2), "{:?}", board.config);
     // The document names the field by its object id.
     let stored: Vec<Value> = c.here.replica().objects_of_type("Widget").iter().map(|id| ok(c.here.replica().get(id, "query"))).collect();
     let status = status_object(&c.here);
-    assert!(stored.iter().all(|query| query["groupByField"] == json!(status) && query.get("group_by_field_name").is_none()), "{stored:?}");
+    assert!(stored.iter().all(|query| query["groupByField"] == json!(status) && query.get("groupByFieldName").is_none()), "{stored:?}");
 }
 
 #[test]
@@ -422,13 +423,13 @@ fn an_ai_instruction_edited_in_two_places_keeps_both() {
     let mut c = copies();
     let field = ok(c.here.create_field(
         c.table,
-        &FieldSpec { options: json!({ "ai_config": { "type": "customize", "enabled": true, "prompt": "Write a summary" } }), ..field("Brief", "ai") },
+        &FieldSpec { options: json!({ "aiConfig": { "type": "customize", "enabled": true, "prompt": "Write a summary" } }), ..field("Brief", "ai") },
     ))
     .id;
     let start = ok(c.here.export_replica_changes(&c.there.replica_version()));
     ok(c.there.import_replica_changes(&start));
     let options = |prompt: &str| FieldPatch {
-        options: Some(json!({ "ai_config": { "type": "customize", "enabled": true, "prompt": prompt } })),
+        options: Some(json!({ "aiConfig": { "type": "customize", "enabled": true, "prompt": prompt } })),
         ..FieldPatch::default()
     };
     ok(c.here.update_field(c.table, field, &options("Write a short summary")));
@@ -436,7 +437,7 @@ fn an_ai_instruction_edited_in_two_places_keeps_both() {
     ok(c.there.update_field(c.table, field, &options("Write a short summary of the notes")));
     c.exchange();
     let (_, options, ai_prompt) = c.converged(field);
-    assert_eq!(options["ai_config"]["prompt"], "Write a short summary of the notes");
+    assert_eq!(options["aiConfig"]["prompt"], "Write a short summary of the notes");
     assert_eq!(ai_prompt, "Write a short summary of the notes", "the instruction is the field's aiPrompt");
     // The options in the document hold no copy of it.
     let object = c.here.replica().objects_of_type("Field").into_iter().find(|id| ok(c.here.replica().get(id, "name")) == json!("brief"));

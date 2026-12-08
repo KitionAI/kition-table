@@ -13,31 +13,31 @@ let root: Root | null = null
 
 const baseField: DataField = {
   id: 1,
-  user_id: 1,
-  document_id: 1,
-  table_id: 1,
+  userId: 1,
+  documentId: 1,
+  tableId: 1,
   name: 'title',
   title: 'Title',
   description: '',
   type: 'text',
   required: false,
   readonly: false,
-  is_primary: true,
+  isPrimary: true,
   formula: '',
-  ai_config: null,
-  options: { column_tone: 'slate' },
+  aiConfig: null,
+  options: { columnTone: 'slate' },
   order: 0,
 } as unknown as DataField
 
-const secondField: DataField = { ...baseField, id: 2, name: 'desc', title: 'Desc', type: 'long_text', is_primary: false }
+const secondField: DataField = { ...baseField, id: 2, name: 'desc', title: 'Desc', type: 'longText', isPrimary: false }
 const dateField: DataField = {
   ...baseField,
   id: 3,
   name: 'received_at',
   title: 'Received At',
   type: 'datetime',
-  is_primary: false,
-  options: { date_format: 'year_month_day_time_slash' },
+  isPrimary: false,
+  options: { dateFormat: 'yearMonthDayTimeSlash' },
 }
 
 async function mount(node: ReturnType<typeof createElement>) {
@@ -169,7 +169,7 @@ describe('FieldConfigPanel', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('long_text shows Show as section; selecting Markdown saves options.showAs = "markdown"', async () => {
+  it('longText shows Show as section; selecting Markdown saves options.showAs = "markdown"', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined)
     await mount(
       createElement(FieldConfigPanel, {
@@ -191,7 +191,7 @@ describe('FieldConfigPanel', () => {
     expect(onSave.mock.calls[0][0].options.showAs).toBe('markdown')
   })
 
-  it('non-long_text fields do not render Show as section and save with showAs undefined', async () => {
+  it('non-longText fields do not render Show as section and save with showAs undefined', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined)
     await mount(
       createElement(FieldConfigPanel, {
@@ -231,7 +231,7 @@ describe('FieldConfigPanel', () => {
     expect(formatSelect).not.toBeNull()
     await act(async () => {
       const nativeSetter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set
-      nativeSetter?.call(formatSelect, 'day_month_year_slash')
+      nativeSetter?.call(formatSelect, 'dayMonthYearSlash')
       formatSelect.dispatchEvent(new Event('change', { bubbles: true }))
     })
 
@@ -240,7 +240,7 @@ describe('FieldConfigPanel', () => {
     expect(save.disabled).toBe(false)
     await act(async () => { save.click() })
 
-    expect(onSave.mock.calls[0][0].options.date_format).toBe('day_month_year_slash')
+    expect(onSave.mock.calls[0][0].options.dateFormat).toBe('dayMonthYearSlash')
   })
 
   it('removes a legacy image customization size when saving field changes', async () => {
@@ -250,19 +250,19 @@ describe('FieldConfigPanel', () => {
       name: 'thumbnail',
       title: 'Thumbnail',
       type: 'attachment',
-      is_primary: false,
-      ai_config: {
-        type: 'image_customization',
+      isPrimary: false,
+      aiConfig: {
+        type: 'imageCustomization',
         enabled: true,
-        auto_update: true,
-        source_field_id: secondField.id,
+        autoUpdate: true,
+        sourceFieldId: secondField.id,
         prompt: 'Create a thumbnail for {{desc}}',
         size: '1792x1024',
         n: 3,
         quality: 'medium',
-        aspect_ratio: '16:9',
+        aspectRatio: '16:9',
         resolution: '1K',
-        image_use_case: 'cover_illustration',
+        imageUseCase: 'coverIllustration',
       },
     } as unknown as DataField
     const onSave = vi.fn().mockResolvedValue(undefined)
@@ -288,6 +288,6 @@ describe('FieldConfigPanel', () => {
     await act(async () => { save.click() })
 
     expect(onSave).toHaveBeenCalledTimes(1)
-    expect(onSave.mock.calls[0][0].options.ai_config).not.toHaveProperty('size')
+    expect(onSave.mock.calls[0][0].options.aiConfig).not.toHaveProperty('size')
   })
 })

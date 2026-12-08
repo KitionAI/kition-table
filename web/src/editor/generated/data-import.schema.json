@@ -10,17 +10,17 @@
     },
     "field_type": {
       "type": "string",
-      "enum": ["text", "long_text", "number", "date", "datetime", "single_select", "multi_select", "checkbox", "url"]
+      "enum": ["text", "longText", "number", "date", "datetime", "singleSelect", "multiSelect", "checkbox", "url"]
     },
     "source": {
       "oneOf": [
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["kind", "workspace_path"],
+          "required": ["kind", "workspacePath"],
           "properties": {
             "kind": { "const": "workspace" },
-            "workspace_path": {
+            "workspacePath": {
               "type": "string",
               "minLength": 1,
               "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+$"
@@ -30,10 +30,10 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["kind", "upload_name"],
+          "required": ["kind", "uploadName"],
           "properties": {
             "kind": { "const": "upload" },
-            "upload_name": { "type": "string", "minLength": 1 }
+            "uploadName": { "type": "string", "minLength": 1 }
           }
         }
       ]
@@ -53,7 +53,7 @@
     "field": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["index", "title", "type", "nullable", "sample_values"],
+      "required": ["index", "title", "type", "nullable", "sampleValues"],
       "properties": {
         "index": { "type": "integer", "minimum": 0 },
         "title": { "type": "string", "minLength": 1 },
@@ -63,7 +63,7 @@
           "type": "object",
           "additionalProperties": true
         },
-        "sample_values": {
+        "sampleValues": {
           "type": "array",
           "items": { "type": ["string", "number", "boolean", "null"] },
           "maxItems": 20
@@ -73,13 +73,13 @@
     "sheet": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "index", "hidden", "row_count", "field_count"],
+      "required": ["name", "index", "hidden", "rowCount", "fieldCount"],
       "properties": {
         "name": { "type": "string", "minLength": 1 },
         "index": { "type": "integer", "minimum": 0 },
         "hidden": { "type": "boolean" },
-        "row_count": { "type": "integer", "minimum": 0 },
-        "field_count": { "type": "integer", "minimum": 0 }
+        "rowCount": { "type": "integer", "minimum": 0 },
+        "fieldCount": { "type": "integer", "minimum": 0 }
       }
     },
     "preview_request": {
@@ -94,23 +94,23 @@
     "preview_response": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["import_token", "source", "format", "row_count", "field_count", "fields", "sample_rows", "warnings", "sheets"],
+      "required": ["importToken", "source", "format", "rowCount", "fieldCount", "fields", "sampleRows", "warnings", "sheets"],
       "properties": {
-        "import_token": { "type": "string", "minLength": 1 },
-        "expires_at": { "type": "string", "format": "date-time" },
+        "importToken": { "type": "string", "minLength": 1 },
+        "expiresAt": { "type": "string", "format": "date-time" },
         "source": { "$ref": "#/$defs/source" },
         "filename": { "type": "string", "minLength": 1 },
         "format": { "$ref": "#/$defs/format" },
         "encoding": { "type": "string" },
         "delimiter": { "type": "string", "maxLength": 1 },
-        "selected_sheet": { "type": "string" },
-        "row_count": { "type": "integer", "minimum": 0 },
-        "field_count": { "type": "integer", "minimum": 0 },
+        "selectedSheet": { "type": "string" },
+        "rowCount": { "type": "integer", "minimum": 0 },
+        "fieldCount": { "type": "integer", "minimum": 0 },
         "fields": {
           "type": "array",
           "items": { "$ref": "#/$defs/field" }
         },
-        "sample_rows": {
+        "sampleRows": {
           "type": "array",
           "items": {
             "type": "array",
@@ -133,31 +133,31 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["kind", "path", "table_title"],
+          "required": ["kind", "path", "tableTitle"],
           "properties": {
-            "kind": { "const": "new_document" },
+            "kind": { "const": "newDocument" },
             "path": { "type": "string", "minLength": 1 },
-            "table_title": { "type": "string", "minLength": 1 }
+            "tableTitle": { "type": "string", "minLength": 1 }
           }
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["kind", "document_id", "table_title"],
+          "required": ["kind", "documentId", "tableTitle"],
           "properties": {
-            "kind": { "const": "new_table" },
-            "document_id": { "type": "integer", "minimum": 1 },
-            "table_title": { "type": "string", "minLength": 1 }
+            "kind": { "const": "newTable" },
+            "documentId": { "type": "integer", "minimum": 1 },
+            "tableTitle": { "type": "string", "minLength": 1 }
           }
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["kind", "document_id", "table_id"],
+          "required": ["kind", "documentId", "tableId"],
           "properties": {
-            "kind": { "const": "existing_table" },
-            "document_id": { "type": "integer", "minimum": 1 },
-            "table_id": { "type": "integer", "minimum": 1 }
+            "kind": { "const": "existingTable" },
+            "documentId": { "type": "integer", "minimum": 1 },
+            "tableId": { "type": "integer", "minimum": 1 }
           }
         }
       ]
@@ -176,38 +176,38 @@
     "execute_request": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["import_token", "target", "write_mode", "schema_mode"],
+      "required": ["importToken", "target", "writeMode", "schemaMode"],
       "properties": {
-        "import_token": { "type": "string", "minLength": 1 },
+        "importToken": { "type": "string", "minLength": 1 },
         "target": { "$ref": "#/$defs/target" },
-        "write_mode": { "type": "string", "enum": ["replace", "append", "upsert"] },
-        "schema_mode": { "type": "string", "enum": ["auto", "preserve", "replace"] },
-        "unique_by": {
+        "writeMode": { "type": "string", "enum": ["replace", "append", "upsert"] },
+        "schemaMode": { "type": "string", "enum": ["auto", "preserve", "replace"] },
+        "uniqueBy": {
           "type": "array",
           "items": { "type": "string", "minLength": 1 },
           "uniqueItems": true
         },
-        "field_overrides": {
+        "fieldOverrides": {
           "type": "array",
           "items": { "$ref": "#/$defs/field_override" }
         },
-        "idempotency_key": { "type": "string", "minLength": 1 }
+        "idempotencyKey": { "type": "string", "minLength": 1 }
       }
     },
     "result": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["rows_total", "rows_created", "rows_updated", "rows_skipped", "fields_created", "fields_updated", "warnings"],
+      "required": ["rowsTotal", "rowsCreated", "rowsUpdated", "rowsSkipped", "fieldsCreated", "fieldsUpdated", "warnings"],
       "properties": {
-        "document_id": { "type": "integer", "minimum": 1 },
-        "table_id": { "type": "integer", "minimum": 1 },
+        "documentId": { "type": "integer", "minimum": 1 },
+        "tableId": { "type": "integer", "minimum": 1 },
         "path": { "type": "string" },
-        "rows_total": { "type": "integer", "minimum": 0 },
-        "rows_created": { "type": "integer", "minimum": 0 },
-        "rows_updated": { "type": "integer", "minimum": 0 },
-        "rows_skipped": { "type": "integer", "minimum": 0 },
-        "fields_created": { "type": "integer", "minimum": 0 },
-        "fields_updated": { "type": "integer", "minimum": 0 },
+        "rowsTotal": { "type": "integer", "minimum": 0 },
+        "rowsCreated": { "type": "integer", "minimum": 0 },
+        "rowsUpdated": { "type": "integer", "minimum": 0 },
+        "rowsSkipped": { "type": "integer", "minimum": 0 },
+        "fieldsCreated": { "type": "integer", "minimum": 0 },
+        "fieldsUpdated": { "type": "integer", "minimum": 0 },
         "warnings": {
           "type": "array",
           "items": { "$ref": "#/$defs/warning" }
@@ -217,7 +217,7 @@
     "job": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "status", "stage", "processed_rows", "total_rows", "created_at", "updated_at"],
+      "required": ["id", "status", "stage", "processed_rows", "total_rows", "createdAt", "updatedAt"],
       "properties": {
         "id": { "type": "string", "minLength": 1 },
         "status": { "type": "string", "enum": ["queued", "running", "completed", "failed", "canceled"] },
@@ -234,8 +234,8 @@
             "message": { "type": "string", "minLength": 1 }
           }
         },
-        "created_at": { "type": "string", "format": "date-time" },
-        "updated_at": { "type": "string", "format": "date-time" }
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       }
     }
   },

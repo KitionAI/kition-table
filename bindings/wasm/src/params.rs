@@ -14,11 +14,11 @@ type Roles = (&'static [&'static str], &'static [&'static str]);
 
 pub(crate) fn kind(path: &str) -> Option<&'static [&'static str]> {
     Some(match path.rsplit('.').next()? {
-        "tableId" | "table_id" | "target_table_id" | "source_table_id" | "sourceTableId" => &["Table"],
-        "fieldId" | "fieldIds" | "field_id" | "primary_field_id" | "primaryFieldId" | "symmetric_field_id" | "link_field_id" | "target_field_id"
-        | "source_field_id" => &["Field"],
-        "viewId" | "view_id" => &["View"],
-        "recordId" | "record_ids" | "rowKey" | "rowKeys" | "row_keys" | "target_row_keys" | "before" | "after" => &["Record"],
+        "tableId" | "tableId" | "targetTableId" | "sourceTableId" | "sourceTableId" => &["Table"],
+        "fieldId" | "fieldIds" | "fieldId" | "primaryFieldId" | "primaryFieldId" | "symmetricFieldId" | "linkFieldId" | "targetFieldId"
+        | "sourceFieldId" => &["Field"],
+        "viewId" | "viewId" => &["View"],
+        "recordId" | "recordIds" | "rowKey" | "rowKeys" | "rowKeys" | "targetRowKeys" | "before" | "after" => &["Record"],
         "dashboardId" => &["Dashboard"],
         _ => return None,
     })
@@ -72,15 +72,15 @@ pub fn declare(commands: &mut [KitCommand]) {
                     }
                 }
                 if matches!(command.id.as_str(), "ai.apply" | "ai.prepare") {
-                    found.push(("config.source_field_id".into(), &["Field"]));
+                    found.push(("config.sourceFieldId".into(), &["Field"]));
                 }
                 if command.id == "file.runImport" {
                     for (path, types) in [
-                        ("field_overrides[].options.target_table_id", &["Table"][..]),
-                        ("field_overrides[].options.link_field_id", &["Field"][..]),
-                        ("field_overrides[].options.target_field_id", &["Field"][..]),
-                        ("field_overrides[].options.symmetric_field_id", &["Field"][..]),
-                        ("field_overrides[].options.ai_config.source_field_id", &["Field"][..]),
+                        ("fieldOverrides[].options.targetTableId", &["Table"][..]),
+                        ("fieldOverrides[].options.linkFieldId", &["Field"][..]),
+                        ("fieldOverrides[].options.targetFieldId", &["Field"][..]),
+                        ("fieldOverrides[].options.symmetricFieldId", &["Field"][..]),
+                        ("fieldOverrides[].options.aiConfig.sourceFieldId", &["Field"][..]),
                     ] {
                         found.push((path.into(), types));
                     }
@@ -92,9 +92,9 @@ pub fn declare(commands: &mut [KitCommand]) {
                 let objects =
                     Box::leak(types.iter().filter_map(|(p, _)| (Some(*p) != command.targets).then_some(*p)).collect::<Vec<_>>().into_boxed_slice());
                 let names: Names = match command.id.as_str() {
-                    "field.add" | "field.set" => &[("options.ai_config.source_field_name", "name")],
-                    "ai.apply" | "ai.prepare" => &[("config.source_field_name", "name")],
-                    "file.runImport" => &[("field_overrides[].options.ai_config.source_field_name", "name")],
+                    "field.add" | "field.set" => &[("options.aiConfig.sourceFieldName", "name")],
+                    "ai.apply" | "ai.prepare" => &[("config.sourceFieldName", "name")],
+                    "file.runImport" => &[("fieldOverrides[].options.aiConfig.sourceFieldName", "name")],
                     _ => &[],
                 };
                 let types: Types = if names.is_empty() {

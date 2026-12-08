@@ -58,7 +58,7 @@ pub const METHODS: &[(&str, &str)] = &[
 /// Answers one request against `file`, as the runtime route named in [`METHODS`] answers it
 /// (the `data` of its response envelope). `params` is an object (or `null`): the route's path
 /// ids (`tableId`, `fieldId`, `viewId`, `recordId`, `dashboardId`; numbers or decimal strings),
-/// its query values (`limit`, `offset`, `field_id`, `q`), and its body's fields.
+/// its query values (`limit`, `offset`, `fieldId`, `q`), and its body's fields.
 ///
 /// `attachment.add` takes the file's bytes as `data` (base64) next to `name` and `mimeType`,
 /// where the route takes a multipart upload; `attachment.get` answers the blob with its bytes
@@ -181,7 +181,7 @@ pub fn handle(file: &mut TableFile, doc: &DocRef, method: &str, params: &Value) 
         }
         "recordLink.list" => {
             let (table_id, record_id) = (p.id("tableId")?, p.id("recordId")?);
-            let field_id = records::link_field_id(p.text("field_id").as_deref())?;
+            let field_id = records::link_field_id(p.text("fieldId").as_deref())?;
             records::list_links(file, table_id, record_id, field_id)
         }
         "recordLink.replace" | "recordLink.delete" => {

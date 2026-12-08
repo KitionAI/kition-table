@@ -35,13 +35,13 @@ fn a_count_rollup_without_a_target_field_is_clean() {
     let link = call(
         &mut doc,
         "field.add",
-        json!({ "tableId": companies, "name": "deals", "title": "Deals", "type": "link_to_record", "options": { "target_table_id": deals, "allow_multiple": true } }),
+        json!({ "tableId": companies, "name": "deals", "title": "Deals", "type": "linkToRecord", "options": { "targetTableId": deals, "allowMultiple": true } }),
     )["id"]
         .clone();
     call(
         &mut doc,
         "field.add",
-        json!({ "tableId": companies, "name": "deal_count", "title": "Deal count", "type": "rollup", "options": { "link_field_id": link, "aggregation": "count" } }),
+        json!({ "tableId": companies, "name": "deal_count", "title": "Deal count", "type": "rollup", "options": { "linkFieldId": link, "aggregation": "count" } }),
     );
     let created = call(
         &mut doc,
@@ -57,7 +57,7 @@ fn a_count_rollup_without_a_target_field_is_clean() {
     call(
         &mut doc,
         "field.add",
-        json!({ "tableId": companies, "name": "total", "title": "Total", "type": "rollup", "options": { "link_field_id": link, "aggregation": "sum" } }),
+        json!({ "tableId": companies, "name": "total", "title": "Total", "type": "rollup", "options": { "linkFieldId": link, "aggregation": "sum" } }),
     );
     assert!(codes(&doc).iter().any(|code| code.starts_with("table.broken-lookup")), "{:?}", codes(&doc));
 }
@@ -75,7 +75,7 @@ fn a_csv_import_stores_each_cell_as_its_type() {
             { "name": "price", "title": "Price", "type": "number" },
             { "name": "quality", "title": "Quality", "type": "rating", "options": { "max": 5 } },
             { "name": "active", "title": "Active", "type": "checkbox" },
-            { "name": "tags", "title": "Tags", "type": "multi_select", "options": { "choices": ["Road", "Gravel", "Kids"] } },
+            { "name": "tags", "title": "Tags", "type": "multiSelect", "options": { "choices": ["Road", "Gravel", "Kids"] } },
             { "name": "code", "title": "Code", "type": "text" },
         ] }),
     )["id"]

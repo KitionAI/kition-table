@@ -7,7 +7,7 @@ change closes a gap, then this list. The comparison with the target application 
 
 ## Features not done
 
-- `table.agent.ids` (P0, partial): One id space for tables, fields, views and records that survives reopening; receipts name them. Reads retain local integer addresses and expose stable tool_id UUIDs.
+- `table.agent.ids` (P0, partial): One id space for tables, fields, views and records that survives reopening; receipts name them. Reads retain local integer addresses and expose stable toolId UUIDs.
 - `table.agent.premises` (P0, partial): Writes hold their addressed cells, properties, settings and insertion gaps. Large derived-map preimages can conservatively refuse unrelated same-server structural edits. Whole-object source fallbacks remain for destructive operations.
 - `table.agent.environment` (P1, partial): Offline editing tasks use the table model's words and value domains. A hand-made raw Record create needs its read-only createdAt, and replaying a creation receipt by hand mints fresh UUIDs and drops required empty strings; untyped cell values limit generation.
 - `table.collab.live` (P1, partial): Two or more people edit one table at the same time, live. The KDM does not merge concurrent edits, so two people cannot edit one table at the same time. Replicas of one document take each other's changes in order, and an imported change reaches the table editor through the data source.
@@ -29,20 +29,20 @@ Found by reading the write handlers; not fixed yet:
 
 - Link values written through `values`, `edit.transact`, `file.importCsv` and `file.runImport` accept a record
   of any table, where `recordLink.replace` requires the target table.
-- `table.set` with `primary_field_id` skips the cycle check that `field.set` with
-  `is_primary` runs.
+- `table.set` with `primaryFieldId` skips the cycle check that `field.set` with
+  `isPrimary` runs.
 - A type change away from `formula` keeps `readonly`; `required` on a computed field blocks every
   create.
 - Option ids resolve deleted rows and other tables' rows.
 - `field.duplicate` copies a symmetric partner claim.
 - Deleting a field or a table leaves lookups, formulas, partners, view settings and dashboards
   that name it dangling.
-- `tableView.set` drops `filter_tree` but keeps sorts and groups; `setField` writes its three
+- `tableView.set` drops `filterTree` but keeps sorts and groups; `setField` writes its three
   parts in three commits; `setSorts` and `setGroups`
   answer the request rather than what was stored, and report validation errors as internal.
 - Upsert imports write each match from a snapshot taken before the first write; `file.importCsv` and
   `file.runImport` map columns and convert cells differently.
-- `ai.apply` writes into a field of any type with an `ai_config`, reports a dropped computed write
+- `ai.apply` writes into a field of any type with an `aiConfig`, reports a dropped computed write
   as done, and hashes the stored config rather than the one run.
 - `attachment.add` answers the first stored MIME type and name of identical bytes.
 - `record.add` ignores `order`.

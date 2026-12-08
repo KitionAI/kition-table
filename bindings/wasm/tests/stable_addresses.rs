@@ -9,8 +9,8 @@ fn published_schemas_accept_stable_and_local_addresses() {
     let mut doc = TableDocument::create("Work.ktable", 0, 0).unwrap();
     doc.execute("record.add", json!({"tableId":1,"values":{"title":"One"}})).unwrap();
     let overview = doc.inspect().unwrap();
-    let table = overview["tables"][0]["tool_id"].clone();
-    let field = overview["tables"][0]["fields"][0]["tool_id"].clone();
+    let table = overview["tables"][0]["toolId"].clone();
+    let field = overview["tables"][0]["fields"][0]["toolId"].clone();
     let record = doc.file().get_record(1, 1).unwrap().row_key;
     for (command, local, stable) in [
         (
@@ -20,8 +20,8 @@ fn published_schemas_accept_stable_and_local_addresses() {
         ),
         (
             "field.add",
-            json!({"tableId":1,"name":"friends","type":"link_to_record","options":{"target_table_id":1}}),
-            json!({"tableId":table,"name":"friends","type":"link_to_record","options":{"target_table_id":table}}),
+            json!({"tableId":1,"name":"friends","type":"linkToRecord","options":{"targetTableId":1}}),
+            json!({"tableId":table,"name":"friends","type":"linkToRecord","options":{"targetTableId":table}}),
         ),
         (
             "edit.transact",
@@ -44,18 +44,18 @@ fn document_and_history_ids_are_not_mislabelled_as_child_ids() {
     doc.execute("record.set", json!({"tableId":1,"recordId":1,"values":{"title":"Two"}})).unwrap();
     let base = doc.file().replica().objects_of_type("Base")[0].to_string();
     let answer = doc.execute("file.get", json!({})).unwrap();
-    assert_eq!(answer["result"]["tool_id"], base);
+    assert_eq!(answer["result"]["toolId"], base);
     let answer = doc.execute("record.history", json!({"tableId":1,"recordId":1})).unwrap();
     assert!(!answer["result"]["items"].as_array().unwrap().is_empty());
-    assert!(answer["result"]["items"].as_array().unwrap().iter().all(|item| item.get("tool_id").is_none()));
+    assert!(answer["result"]["items"].as_array().unwrap().iter().all(|item| item.get("toolId").is_none()));
 }
 
 #[test]
 fn preview_diagnostic_paths_accept_stable_ids() {
     let mut doc = TableDocument::create("Work.ktable", 0, 0).unwrap();
     let overview = doc.inspect().unwrap();
-    let table = overview["tables"][0]["tool_id"].as_str().unwrap();
-    let field = overview["tables"][0]["fields"][0]["tool_id"].as_str().unwrap();
+    let table = overview["tables"][0]["toolId"].as_str().unwrap();
+    let field = overview["tables"][0]["fields"][0]["toolId"].as_str().unwrap();
     let numeric = doc.execute("file.render", json!({"target":{"path":"tables/1/fields/1"},"maxSize":64})).unwrap();
     let stable = doc.execute("file.render", json!({"target":{"path":format!("tables/{table}/fields/{field}")},"maxSize":64})).unwrap();
     assert_eq!(stable, numeric);
@@ -69,9 +69,9 @@ fn changed_layout_preimages_refuse_the_replaced_entry() {
     let mut doc = TableDocument::create("Work.ktable", 0, 0).unwrap();
     let overview = doc.inspect().unwrap();
     let table = &overview["tables"][0];
-    let view = table["views"][0]["tool_id"].clone();
-    let field = table["fields"][2]["tool_id"].clone();
-    let params = json!({"tableId":table["tool_id"],"viewId":view,"fieldId":field,"position":2});
+    let view = table["views"][0]["toolId"].clone();
+    let field = table["fields"][2]["toolId"].clone();
+    let params = json!({"tableId":table["toolId"],"viewId":view,"fieldId":field,"position":2});
     doc.execute("tableView.setField", json!({"tableId":1,"viewId":1,"fieldId":3,"position":7})).unwrap();
     let under = doc.under("tableView.setField", &params).unwrap().unwrap();
     let held = under.premises.iter().find(|premise| premise.id == view).and_then(|premise| premise.fields.clone()).unwrap_or_default();

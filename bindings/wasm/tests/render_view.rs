@@ -34,7 +34,7 @@ fn document() -> TableDocument {
     result(
         &mut doc,
         "tableView.setFilterTree",
-        json!({ "tableId": 2, "viewId": 3, "tree": { "conjunction": "and", "children": [{ "condition": { "field_id": 5, "operator": "neq", "value": true } }] } }),
+        json!({ "tableId": 2, "viewId": 3, "tree": { "conjunction": "and", "children": [{ "condition": { "fieldId": 5, "operator": "neq", "value": true } }] } }),
     );
     doc
 }

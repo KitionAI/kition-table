@@ -188,7 +188,7 @@ async function loggedData(engine: KitEngine, tableId: number, viewId: number | n
       await data.patchFieldWidth(fieldId, width)
     },
     async setFrozen(count) {
-      writes.push({ command: 'tableView.setConfig', params: { frozen_column_count: count } })
+      writes.push({ command: 'tableView.setConfig', params: { frozenColumnCount: count } })
       await data.setFrozen(count)
     },
   }

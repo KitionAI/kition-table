@@ -25,8 +25,8 @@ export function CustomizeForm({
       </label>
       <Checkbox
         className="data-inline-ai-config-checkbox"
-        checked={value.auto_update}
-        onChange={(checked) => onChange({ ...value, auto_update: checked })}
+        checked={value.autoUpdate}
+        onChange={(checked) => onChange({ ...value, autoUpdate: checked })}
         label={t('aiConfig.autoRegenerateColumns')}
       />
     </div>

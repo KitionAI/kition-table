@@ -4,9 +4,9 @@ use base64::Engine as _;
 fn ids(f: &Fixture) -> (Value, Value, Value) {
     let doc = f.disk();
     (
-        doc.inspect().unwrap()["tables"][0]["tool_id"].clone(),
+        doc.inspect().unwrap()["tables"][0]["toolId"].clone(),
         json!(doc.file().get_record(1, 1).unwrap().row_key),
-        doc.inspect().unwrap()["tables"][0]["fields"][2]["tool_id"].clone(),
+        doc.inspect().unwrap()["tables"][0]["fields"][2]["toolId"].clone(),
     )
 }
 
@@ -43,7 +43,7 @@ async fn bulk_operations_hold_selected_sources_only() {
             let (table, record, _) = ids(&f);
             let basis = f.basis().await;
             f.colleague("record.set", json!({"tableId":1,"recordId":if related {1} else {2},"values":{"notes":"Theirs"}}));
-            let answer = f.write(basis, &format!("record.{method}"), json!({"tableId":table,"row_keys":[record]})).await;
+            let answer = f.write(basis, &format!("record.{method}"), json!({"tableId":table,"rowKeys":[record]})).await;
             if related {
                 conflict(answer, "changed");
             } else {
@@ -68,7 +68,7 @@ async fn imports_hold_schema_and_written_rows() {
             } else {
                 f.colleague("record.set", json!({"tableId":1,"recordId":if related {1} else {2},"values":{"notes":"Theirs"}}));
             }
-            let answer = f.write(basis,"file.runImport",json!({"fileName":"in.csv","content":base64::engine::general_purpose::STANDARD.encode("Title,Notes\nOne,Mine\n"),"target":{"kind":"existing_table","table_id":table},"write_mode":mode,"schema_mode":"preserve","unique_by":if mode == "upsert" {json!(["Title"])} else {json!([])}})).await;
+            let answer = f.write(basis,"file.runImport",json!({"fileName":"in.csv","content":base64::engine::general_purpose::STANDARD.encode("Title,Notes\nOne,Mine\n"),"target":{"kind":"existingTable","tableId":table},"writeMode":mode,"schemaMode":"preserve","uniqueBy":if mode == "upsert" {json!(["Title"])} else {json!([])}})).await;
             if related {
                 conflict(answer, "changed");
             } else {
@@ -121,23 +121,23 @@ async fn destructive_commands_hold_removed_links_and_child_values() {
     for method in ["edit.transact", "file.runImport", "table.delete", "record.bulkCopy"] {
         for related in [true, false] {
             let f = Fixture::new(Guard::Premise);
-            f.colleague("field.add", json!({"tableId":1,"name":"friends","type":"link_to_record","options":{"target_table_id":1}}));
+            f.colleague("field.add", json!({"tableId":1,"name":"friends","type":"linkToRecord","options":{"targetTableId":1}}));
             f.colleague("table.add", json!({"title":"Other"}));
             let (table, record, _) = ids(&f);
             let target = f.disk().file().get_record(1, 2).unwrap().row_key;
             let basis = f.basis().await;
             if related {
-                f.colleague("recordLink.replace", json!({"tableId":1,"recordId":1,"field_id":4,"target_row_keys":[target]}));
+                f.colleague("recordLink.replace", json!({"tableId":1,"recordId":1,"fieldId":4,"targetRowKeys":[target]}));
             } else {
                 f.colleague("table.set", json!({"tableId":2,"title":"Theirs"}));
             }
             let params = match method {
                 "edit.transact" => json!({"ops":[{"op":"records.delete","tableId":table,"rowKeys":[record]}]}),
                 "file.runImport" => {
-                    json!({"fileName":"in.csv","content":base64::engine::general_purpose::STANDARD.encode("Title,Notes\nOne,Mine\n"),"target":{"kind":"existing_table","table_id":table},"write_mode":"replace","schema_mode":"preserve"})
+                    json!({"fileName":"in.csv","content":base64::engine::general_purpose::STANDARD.encode("Title,Notes\nOne,Mine\n"),"target":{"kind":"existingTable","tableId":table},"writeMode":"replace","schemaMode":"preserve"})
                 }
                 "table.delete" => json!({"tableId":table}),
-                _ => json!({"tableId":table,"row_keys":[record]}),
+                _ => json!({"tableId":table,"rowKeys":[record]}),
             };
             let before = f.bytes();
             let answer = f.write(basis, method, params).await;
@@ -185,7 +185,7 @@ async fn import_field_overrides_hold_external_schema_dependencies() {
     for related in [true, false] {
         let f = Fixture::new(Guard::Premise);
         f.colleague("table.add", json!({"title":"Other"}));
-        let table = f.disk().inspect().unwrap()["tables"][0]["tool_id"].clone();
+        let table = f.disk().inspect().unwrap()["tables"][0]["toolId"].clone();
         let basis = f.basis().await;
         if related {
             f.colleague("table.delete", json!({"tableId":2}));
@@ -193,7 +193,7 @@ async fn import_field_overrides_hold_external_schema_dependencies() {
             f.colleague("record.set", json!({"tableId":1,"recordId":1,"values":{"notes":"Theirs"}}));
         }
         let before = f.bytes();
-        let answer = f.write(basis,"file.runImport",json!({"fileName":"in.csv","content":base64::engine::general_purpose::STANDARD.encode("Title,Linked\nOne,\n"),"target":{"kind":"existing_table","table_id":table},"write_mode":"append","schema_mode":"preserve","field_overrides":[{"index":1,"type":"link_to_record","options":{"target_table_id":2}}]})).await;
+        let answer = f.write(basis,"file.runImport",json!({"fileName":"in.csv","content":base64::engine::general_purpose::STANDARD.encode("Title,Linked\nOne,\n"),"target":{"kind":"existingTable","tableId":table},"writeMode":"append","schemaMode":"preserve","fieldOverrides":[{"index":1,"type":"linkToRecord","options":{"targetTableId":2}}]})).await;
         if related {
             conflict(answer, "deleted");
             assert_eq!(before, f.bytes());

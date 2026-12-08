@@ -5,7 +5,7 @@ use kition_table_kit::{KitDocument, TableDocument};
 use serde_json::Value;
 
 // This denotes the host's singleton document, not an object in the table replica.
-const ALLOW: &[(&str, &str)] = &[("file.runImport", "target.document_id")];
+const ALLOW: &[(&str, &str)] = &[("file.runImport", "target.documentId")];
 
 fn walk(node: &Value, path: &str, visit: &mut impl FnMut(&str, &Value)) {
     visit(path, node);
@@ -42,7 +42,7 @@ fn every_id_parameter_is_marked_and_typed() {
             count += 1;
         }
     }
-    println!("ID declarations: {count} marked; {} allowed: target.document_id is the host singleton", ALLOW.len());
+    println!("ID declarations: {count} marked; {} allowed: target.documentId is the host singleton", ALLOW.len());
     // The SDK scanner also has to detect a declaration removed later.
     let mut missing = commands;
     missing.iter_mut().find(|c| c.id == "table.set").unwrap().objects = &[];
@@ -83,12 +83,12 @@ fn nested_references_follow_the_resolver() {
     let commands = doc.commands();
     for (id, path, ty) in [
         ("ai.apply", "results[].recordId", "Record"),
-        ("field.add", "options.target_table_id", "Table"),
-        ("field.set", "options.ai_config.source_field_id", "Field"),
-        ("tableView.setSorts", "items[].field_id", "Field"),
+        ("field.add", "options.targetTableId", "Table"),
+        ("field.set", "options.aiConfig.sourceFieldId", "Field"),
+        ("tableView.setSorts", "items[].fieldId", "Field"),
         ("edit.transact", "ops[].fieldIds", "Field"),
         ("edit.transact", "ops[].records[].rowKey", "Record"),
-        ("file.runImport", "target.table_id", "Table"),
+        ("file.runImport", "target.tableId", "Table"),
     ] {
         let command = commands.iter().find(|c| c.id == id).unwrap();
         assert!(command.objects.contains(&path), "{id} {path}");
@@ -101,6 +101,6 @@ fn source_field_names_are_declared_as_names_not_new_labels() {
     let doc = TableDocument::create("Tasks.ktable", 0, 0).unwrap();
     for id in ["field.add", "field.set"] {
         let command = doc.commands().into_iter().find(|c| c.id == id).unwrap();
-        assert!(command.name_params.contains(&("options.ai_config.source_field_name", "name")), "{id}");
+        assert!(command.name_params.contains(&("options.aiConfig.sourceFieldName", "name")), "{id}");
     }
 }

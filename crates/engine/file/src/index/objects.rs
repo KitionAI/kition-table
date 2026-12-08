@@ -87,7 +87,7 @@ pub(crate) fn stored_values(replica: &Replica, schema: &TableSchema, record: &Ob
 }
 
 pub(crate) fn is_derived_type(field_type: &str) -> bool {
-    matches!(field_type, "formula" | "lookup" | "rollup" | "link_to_record")
+    matches!(field_type, "formula" | "lookup" | "rollup" | "linkToRecord")
 }
 
 /// A `Link` object's ends.

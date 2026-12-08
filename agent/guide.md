@@ -29,14 +29,14 @@ draft.
 
 ## Addressing and coordinates
 
-- **Use stable object IDs.** Tables, fields, views and records expose a UUID as `tool_id` in
-  inspect and command reads. A record also exposes it as `row_key`. Commands, their nested
+- **Use stable object IDs.** Tables, fields, views and records expose a UUID as `toolId` in
+  inspect and command reads. A record also exposes it as `rowKey`. Commands, their nested
   references, `on`, table/view parts, queries, batches, receipts and conflicts use the same
   UUID. It survives rename, reorder, save and reopen. Dashboards already use their string `id`.
   Existing integer inputs remain supported as local projection addresses, counted from 1 and
   scoped by kind. They are declared as index addressing and hold the relevant list window;
   structural changes can refuse them as `relocated`. They are not stable tool IDs. The short
-  numeric examples below assume a fresh read; prefer its `tool_id` in subsequent calls.
+  numeric examples below assume a fresh read; prefer its `toolId` in subsequent calls.
 - **Record values are keyed by the field's `name`**, not its `title`: a field titled `Status` is
   written as `{"status": "Done"}`. A key that names no field of the table is refused with
   `invalid_params`, one `data.errors` entry per key at `/values/<key>` (in `edit.transact`,
@@ -49,24 +49,24 @@ draft.
   Without one, the name is derived from the title: letters and digits kept and lowercased, every
   other run of characters made one `_`, `f_` before a leading digit, `field` when nothing is left
   (a title such as `电话`), then `_2`, `_3`, … when taken. Read derived names back from the answer.
-- **A `link_to_record` value** is a list of the linked records' row keys or record ids
+- **A `linkToRecord` value** is a list of the linked records' row keys or record ids
   (`{"members": [3, 4]}`), in [`record.add`](/kits/table/commands/record.add/),
   [`record.set`](/kits/table/commands/record.set/) and [`edit.transact`](/kits/table/commands/edit.transact/); records read
-  it back as `{row_key, display}` objects, and `null` or `[]` unlinks. A link field whose
-  `symmetric_field_id` names the target table's link field back shows the links made from either
+  it back as `{rowKey, display}` objects, and `null` or `[]` unlinks. A link field whose
+  `symmetricFieldId` names the target table's link field back shows the links made from either
   side.
-- **Filters and sorts refer to fields by `field_id`**, not by name.
+- **Filters and sorts refer to fields by `fieldId`**, not by name.
 - [`record.list`](/kits/table/commands/record.list/) pages with `offset` (the number
   of records to skip, counted from **0**) and `limit`; it answers `total`.
 - Leave `asOrigin` out of every call: it is for host features, not agents.
-- **Field types** are the identifiers `text`, `long_text`, `number`, `date`, `datetime`,
-  `single_select`, `multi_select`, `checkbox`, `url`, `attachment`, `document_link`, `formula`,
-  `ai`, `rating`, `user`, `link_to_record`, `lookup`, `rollup`, `button`, `created_time`,
-  `last_modified_time`, `created_by`, `last_modified_by` and `auto_number`; view types are `grid`,
+- **Field types** are the identifiers `text`, `longText`, `number`, `date`, `datetime`,
+  `singleSelect`, `multiSelect`, `checkbox`, `url`, `attachment`, `documentLink`, `formula`,
+  `ai`, `rating`, `user`, `linkToRecord`, `lookup`, `rollup`, `button`, `createdTime`,
+  `lastModifiedTime`, `createdBy`, `lastModifiedBy` and `autoNumber`; view types are `grid`,
   `kanban`, `calendar` and `gallery`. The `type` and `options` of
   [`field.add`](/kits/table/commands/field.add/) and
   [`table.add`](/kits/table/commands/table.add/) describe each type and the
-  options it reads (a select's `choices`, a link's `target_table_id`, …). There is no email or
+  options it reads (a select's `choices`, a link's `targetTableId`, …). There is no email or
   phone type: use `text`, or `url` for a link to open. Any other `type` is refused, naming the
   valid ones.
 - **Answers:** every command answers `{"result": …, "change": …}`: `result` is the request's own
@@ -111,9 +111,9 @@ picture, and drawing it changes nothing.
   integer id, the tables, schemas and views it changed and the records upserted or deleted (with
   their row keys). A successful `table_run` or `table_batch` also answers `changes`: `created`,
   `changed` (each with `edits`: a field, `before` and `after`), `moved` and `deleted`, naming
-  objects by the object model's ids: a record by its `row_key` (its `cells` keyed by the fields'
+  objects by the object model's ids: a record by its `rowKey` (its `cells` keyed by the fields'
   object-model ids), a field, view or table by its object-model id. Match them with
-  `record.list` (each record's `row_key`) or `table_query`.
+  `record.list` (each record's `rowKey`) or `table_query`.
 - **Pass the latest `revision` as `basis`.** Every answer of inspect, query, run and batch has a
   short `revision`. Pass the last one you were given as `basis` on your next call: the answer then
   says what others (people, other agents) changed since, in `others` (with `by`).
@@ -121,12 +121,12 @@ picture, and drawing it changes nothing.
   (`deleted`, `relocated`, `changed`, or `unknown` when it cannot be told object by object). Nothing was run.
   Read `others` and `conflicts`, look again, decide again, and send the call with the `revision`
   the refusal gives as `basis`. Do not undo others' changes. A typed per-call premise resolves a record's integer id to its persistent
-  `row_key`, including a deleted record's tombstone, before comparing changes.
+  `rowKey`, including a deleted record's tombstone, before comparing changes.
 
 ## What writes hold
 
 Every command object parameter accepts the UUID used by receipts, conflicts and queries.
-Reads expose it as `tool_id`; records also call it `row_key`. Use these UUIDs for `on` and
+Reads expose it as `toolId`; records also call it `rowKey`. Use these UUIDs for `on` and
 for table/view parts. Existing integer inputs remain local projection addresses, not stable
 tool ids. Their declarations use index addressing and list windows: a structural change
 before such an address can refuse it as `relocated`. UUID writes do not hold those windows.
@@ -138,12 +138,12 @@ dependency safe. Their direct tests are `places`, `outside`, and `saved`.
 |---|---|
 | `table.set`, `field.set`, `tableView.set` | Supplied stored properties; replacing `options`, `meta`, or `config` holds that whole value. Changing the primary field also holds `Table.primaryField`; the new primary field only that it is one of the table's fields. |
 | `tableView.setConfig`, `setFilterTree`, `setSorts`, `setGroups` | Effective setting, reported as derived `~rowHeight`, `~frozenColumnCount`, `~filterTree`, `~sorts`, or `~groups`. The search is the editor's own and is never stored. An absent config and an absent key have the same value. |
-| `tableView.setField` | The addressed width, visibility, position or frozen value; field existence. Widths are integer pixels, rounded and clamped to 40 through 1200 on model-batch entry. Position and freezing are stored in `config.field_layout`, not SQL-only editor state. |
+| `tableView.setField` | The addressed width, visibility, position or frozen value; field existence. Widths are integer pixels, rounded and clamped to 40 through 1200 on model-batch entry. Position and freezing are stored in `config.fieldLayout`, not SQL-only editor state. |
 | `record.add`, `record.set`, transaction `cells.set` | Each written cell, and its field's name membership and type (a link's options too, a select's choices: the names of the choices its values name, or every choice and the field's list of them when a value names none it lists; a computed field's value is dropped). Required flags and `readonly` are not held: the required check only refuses the call, and no write reads `readonly`. The table need only exist. Repeated transaction operations union their dependencies. |
 | All named cell writes, including transaction values and combined values/order writes | Table-scoped name membership, including prior ownership after a cross-table move; a name swapped, renamed away or moved out changes the address. |
 | Record order changes, field insertion, transaction `fields.move`, positive-position bulk copy | The destination gap, in stored list coordinates. Moves additionally hold the moving object's position. Record anchors hold their position. |
 | Link writes, through cells or `recordLink.replace`/`delete` | Existing membership, target record existence and ownership, the effective symmetric partner, its schema and the reverse membership the write may replace. Target display-cell changes alone are unrelated. |
-| Formula/lookup/rollup schema and AI results | Fields a formula names, by name membership; fields and tables an option names, that they are there (the cycle check reads more, but only refuses). AI application holds the AI field's settings, the source's name, title and type, and transitive source values, linked membership and linked source cells. A whole-record concatenating rollup holds every linked field and value. Formula references are `{field_name}`; there is no separate UUID formula syntax. |
+| Formula/lookup/rollup schema and AI results | Fields a formula names, by name membership; fields and tables an option names, that they are there (the cycle check reads more, but only refuses). AI application holds the AI field's settings, the source's name, title and type, and transitive source values, linked membership and linked source cells. A whole-record concatenating rollup holds every linked field and value. Formula references are `{fieldName}`; there is no separate UUID formula syntax. |
 | `field.duplicate` | The source field's settings and position, and the names occupying generated-name candidates. It creates an empty column; it does not copy source cells. |
 | `table.add`, `field.add`, new-table `file.runImport` | Name membership through the first free generated suffix; unrelated names and display titles are independent, also for `table.add {}` with no place parameter. |
 | Field delete | Every stored property of the field, not where it is; all current cell values in that field, row membership and affected links. |
@@ -175,18 +175,18 @@ record's place and its other cells are independent.
 What the document holds, for raw writes: a select's options are `Choice` objects (`name`,
 `color`) its `Field.choices` lists in order (a value it does not list is one of its
 `otherChoices`), and its cells hold choice ids (a
-`multi_select` a list of them); a `long_text` cell holds the id of a `CellText` object (the ids of its `record`
+`multiSelect` a list of them); a `longText` cell holds the id of a `CellText` object (the ids of its `record`
 and `field`, and its `text`, which merges per character); a field's AI prompt is its `aiPrompt` text.
 A view's filters are `Filter` objects in `View.filters` (groups and conditions, each naming its
 group by `parent` and, a condition, its field by object id); its sorts and groups are `Sort` and
 `Group` objects in `View.sorts` and `View.groups` (the config's `sorts` and `groups`, which the
 editor and `tableView.setSorts`/`tableView.setGroups` write alike); its hidden columns and column layout
-are the maps `View.hiddenFields` (the config's `hidden_field_names`, which `tableView.setField`'s
+are the maps `View.hiddenFields` (the config's `hiddenFieldNames`, which `tableView.setField`'s
 visibility writes too) and `View.layout`; `View.config` keeps the rest, which changes as a unit
-(row height, frozen columns, `cover_field`). A dashboard's widgets are `Widget`
+(row height, frozen columns, `coverField`). A dashboard's widgets are `Widget`
 objects in `Dashboard.widgets` (`key`, `title`, `type`, `query` naming fields by object id,
 `settings`, `layout`). An AI action's instruction is the field's `aiPrompt` text, not a key of
-`options.ai_config`. The commands take and answer plain values (option
+`options.aiConfig`. The commands take and answer plain values (option
 names, the text, fields by name) and store them in that shape.
 
 A call that reads a table's schema in field order holds that table's own `~fieldOrder`, a
@@ -222,14 +222,14 @@ creation, inspect `required` fields and supply their values, for example
 
 `table_inspect` answers every table with:
 
-- `id`, `tool_id`, `name`, `label` (the title people see, which `title` params set), `recordCount`;
+- `id`, `toolId`, `name`, `label` (the title people see, which `title` params set), `recordCount`;
 - `fields`: each field's `id`, `name` (the key of its values), `label`, `type`, `primary`, and the
-  `options` that matter for values: a select's `choices`, a link's `target_table_id`, a lookup's or
-  rollup's `link_field_id` and `target_field_id`;
+  `options` that matter for values: a select's `choices`, a link's `targetTableId`, a lookup's or
+  rollup's `linkFieldId` and `targetFieldId`;
 - `views`: each view's `id`, `label`, `type`, and what it does by field name: `filter`
   (`status neq "Done"`), `sorts` and `groups` (`title asc`), `hidden`;
 - `records`: its first records as `{columns, rows, from, to, total, next?}`. `columns` are the field
-  names, and each row is `{id, tool_id, cells}`, one cell per column (`null` when empty). A link's cell lists
+  names, and each row is `{id, toolId, cells}`, one cell per column (`null` when empty). A link's cell lists
   the linked records as `{id, display}`, by record id; text over 200 characters is cut and ends in
   `…`.
 
@@ -249,8 +249,8 @@ table_run {"path": "crm.ktable", "steps": [
 
 A new file (`table_create`, or a host's `document.open` with `create: {"format": "ktable"}`) is
 not empty: like a new table in the editor, it holds one starter table, table 1 `Table` (name
-`table`), with fields `title` (text, primary), `status` (single_select: `To do`, `In progress`,
-`Done`) and `notes` (long_text), one grid view `All`, and no records.
+`table`), with fields `title` (text, primary), `status` (singleSelect: `To do`, `In progress`,
+`Done`) and `notes` (longText), one grid view `All`, and no records.
 
 To build your own schema, rename the starter table and change its fields, or delete it. A host
 that makes a file for its own schema deletes it as a system write, so the person's Undo does not
@@ -261,7 +261,7 @@ bring it back; ids are never reused, so its first own table is table 2:
 {"command": "table.add", "params": {"title": "Contacts", "fields": [
   {"title": "Name", "type": "text", "primary": true},
   {"title": "Email", "type": "text"},
-  {"title": "Stage", "type": "single_select", "options": {"choices": ["Lead", "Customer"]}}
+  {"title": "Stage", "type": "singleSelect", "options": {"choices": ["Lead", "Customer"]}}
 ]}}
 ```
 
@@ -314,8 +314,8 @@ The field is answered with `"id": 4`, the view with `"id": 2`. Show only what is
 ```json
 table_run {"path": "crm.ktable", "steps": [
   {"command": "tableView.setFilterTree", "params": {"tableId": 1, "viewId": 2,
-    "tree": {"conjunction": "and", "children": [{"condition": {"field_id": 2, "operator": "neq", "value": "Done"}}]}}},
-  {"command": "tableView.setSorts", "params": {"tableId": 1, "viewId": 2, "items": [{"field_id": 1, "direction": "asc"}]}}
+    "tree": {"conjunction": "and", "children": [{"condition": {"fieldId": 2, "operator": "neq", "value": "Done"}}]}}},
+  {"command": "tableView.setSorts", "params": {"tableId": 1, "viewId": 2, "items": [{"fieldId": 1, "direction": "asc"}]}}
 ]}
 table_check {"path": "crm.ktable"}
 ```

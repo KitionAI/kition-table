@@ -8,36 +8,36 @@ use crate::DocRef;
 
 pub fn field(doc: &DocRef, field: &Field) -> Value {
     json!({
-        "id": field.id, "user_id": doc.user_id, "document_id": doc.document_id, "table_id": field.table_id,
+        "id": field.id, "userId": doc.user_id, "documentId": doc.document_id, "tableId": field.table_id,
         "name": field.name, "title": field.title, "type": field.field_type, "required": field.required,
-        "unique": field.unique, "readonly": field.readonly, "is_primary": field.is_primary, "order": field.order,
-        "options": field.options, "formula": field.formula, "ai_prompt": field.ai_prompt,
-        "meta": field.meta, "created_at": field.created_at, "updated_at": field.updated_at,
+        "unique": field.unique, "readonly": field.readonly, "isPrimary": field.is_primary, "order": field.order,
+        "options": field.options, "formula": field.formula, "aiPrompt": field.ai_prompt,
+        "meta": field.meta, "createdAt": field.created_at, "updatedAt": field.updated_at,
     })
 }
 
 pub fn view(doc: &DocRef, view: &View) -> Value {
     json!({
-        "id": view.id, "user_id": doc.user_id, "document_id": doc.document_id, "table_id": view.table_id,
+        "id": view.id, "userId": doc.user_id, "documentId": doc.document_id, "tableId": view.table_id,
         "title": view.title, "type": view.view_type, "order": view.order, "locked": view.locked,
-        "config": view.config, "created_at": view.created_at, "updated_at": view.updated_at,
+        "config": view.config, "createdAt": view.created_at, "updatedAt": view.updated_at,
     })
 }
 
 pub fn record(doc: &DocRef, record: &Record) -> Value {
     json!({
-        "id": record.id, "user_id": doc.user_id, "document_id": doc.document_id, "table_id": record.table_id,
-        "row_key": record.row_key, "order": record.order, "values": record.values,
-        "created_at": record.created_at, "updated_at": record.updated_at,
+        "id": record.id, "userId": doc.user_id, "documentId": doc.document_id, "tableId": record.table_id,
+        "rowKey": record.row_key, "order": record.order, "values": record.values,
+        "createdAt": record.created_at, "updatedAt": record.updated_at,
     })
 }
 
 pub fn table(doc: &DocRef, table: &Table, include_schema: bool) -> Value {
     let mut value = json!({
-        "id": table.id, "user_id": doc.user_id, "document_id": doc.document_id, "name": table.name,
+        "id": table.id, "userId": doc.user_id, "documentId": doc.document_id, "name": table.name,
         "title": table.title, "description": table.description, "order": table.order,
-        "primary_field_id": table.primary_field_id, "meta": table.meta,
-        "created_at": table.created_at, "updated_at": table.updated_at,
+        "primaryFieldId": table.primary_field_id, "meta": table.meta,
+        "createdAt": table.created_at, "updatedAt": table.updated_at,
     });
     if include_schema {
         value["fields"] = Value::Array(table.fields.iter().map(|f| field(doc, f)).collect());

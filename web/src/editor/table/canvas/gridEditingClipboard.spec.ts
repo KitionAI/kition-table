@@ -10,7 +10,7 @@ import type { GridInteraction } from './interaction'
 import { GridRows, RowKind } from './rows'
 import { cellSelection, type CellRef, type GridSelection } from './selection'
 
-const TITLE = { id: 1, name: 'title', title: 'Title', type: 'text', readonly: false, is_primary: true, order: 0, required: false, unique: false, user_id: 0, document_id: 0, table_id: 1, created_at: '', updated_at: '' } as DataField
+const TITLE = { id: 1, name: 'title', title: 'Title', type: 'text', readonly: false, isPrimary: true, order: 0, required: false, unique: false, userId: 0, documentId: 0, tableId: 1, createdAt: '', updatedAt: '' } as DataField
 const CELL: CellRef = { row: 0, col: 0 }
 
 let writeText: ReturnType<typeof vi.fn>
@@ -27,7 +27,7 @@ afterEach(() => {
 
 /** An editing over one record (id 12, title `Record 2`), its one cell selected, on a Mac or not. */
 function setup(mac: boolean, selection: GridSelection = cellSelection(CELL)) {
-  const records = vi.fn(async (ids: number[]): Promise<GridRecord[]> => ids.map((id) => ({ id, row_key: `r${id}`, values: { title: 'Record 2' } })))
+  const records = vi.fn(async (ids: number[]): Promise<GridRecord[]> => ids.map((id) => ({ id, rowKey: `r${id}`, values: { title: 'Record 2' } })))
   const transact = vi.fn(async (_ops: unknown[]) => {})
   const data = { tableId: 1, viewId: 1, field: (id: number) => (id === TITLE.id ? TITLE : undefined), records, transact, update: vi.fn(async () => {}) } as unknown as GridData
   const editing = new GridEditing(data, { onWritten: () => {} }, { mac })

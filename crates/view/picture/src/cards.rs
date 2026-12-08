@@ -58,7 +58,7 @@ fn card_box(scene: &mut Scene, area: Rect, radius: f64) {
 /// other value the records hold, each with its records.
 fn board_columns<'r>(shown: &'r TableShown, field: &Field) -> Vec<(String, Vec<&'r Record>)> {
     let mut columns: Vec<(String, Vec<&Record>)> = Vec::new();
-    if field.field_type == "single_select" {
+    if field.field_type == "singleSelect" {
         for choice in field.options.get("choices").and_then(Value::as_array).into_iter().flatten() {
             let text = display(Some(choice));
             if !text.is_empty() && !columns.iter().any(|(key, _)| *key == text) {
@@ -119,7 +119,7 @@ pub fn board(scene: &mut Scene, shown: &TableShown, top: f64) -> f64 {
         let count = shape(&records.len().to_string(), SMALL, MEDIUM, f64::INFINITY);
         let count_width = count.width + 14.0;
         let count_x = area.x1 - 12.0 - count_width;
-        if field.field_type == "single_select" && key != "Empty" {
+        if field.field_type == "singleSelect" && key != "Empty" {
             cell::chip(scene, area.x0 + 12.0, middle, &label, tone(field, key, &kition_table_grid::theme::Theme::LIGHT), count_x - 8.0);
         } else {
             let line = shape(&label, LARGE, MEDIUM, count_x - area.x0 - 20.0);

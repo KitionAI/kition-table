@@ -119,21 +119,21 @@ async function fixture() {
   const table = call('file.get').tables[0]
   const tableId = table.id
   const grid = table.views[0].id
-  const primary = table.fields.find((field) => field.is_primary)
-  for (const field of table.fields.filter((field) => !field.is_primary)) call('field.delete', { tableId, fieldId: field.id })
+  const primary = table.fields.find((field) => field.isPrimary)
+  for (const field of table.fields.filter((field) => !field.isPrimary)) call('field.delete', { tableId, fieldId: field.id })
   const field = (title, type, options) => {
     const made = call('field.add', { tableId, title, type, ...(options ? { options } : {}) })
     return made.field ?? made
   }
   const amount = field('Amount', 'number')
-  const notes = field('Notes', 'long_text')
-  const status = field('Status', 'single_select', { choices: ['To do', 'Doing', 'Done'] })
-  const tags = field('Tags', 'multi_select', { choices: ['red', 'green', 'blue'] })
+  const notes = field('Notes', 'longText')
+  const status = field('Status', 'singleSelect', { choices: ['To do', 'Doing', 'Done'] })
+  const tags = field('Tags', 'multiSelect', { choices: ['red', 'green', 'blue'] })
   const done = field('Done', 'checkbox')
   const score = field('Score', 'rating', { max: 5 })
   const due = field('Due', 'datetime')
   const files = field('Files', 'attachment')
-  const summary = field('Summary', 'ai', { ai_config: { type: 'summarize', source_field_id: notes.id, enabled: true } })
+  const summary = field('Summary', 'ai', { aiConfig: { type: 'summarize', sourceFieldId: notes.id, enabled: true } })
   const picture = call('attachment.add', { tableId, name: 'red.png', mimeType: 'image/png', data: png(8, 4, [220, 20, 30]).toString('base64') })
   const held = (name, mimeType, bytes) => call('attachment.add', { tableId, name, mimeType, data: bytes.toString('base64') })
   const drawn = held('drawn.svg', 'image/svg+xml', svg(GREEN))
@@ -148,11 +148,11 @@ async function fixture() {
     [done.name]: false,
     [score.name]: 1,
     [due.name]: '2026-07-23T04:14:47Z',
-    [files.name]: i === 0 ? [picture] : i === 3 ? [{ name: 'blue.png', url: WEB_PICTURE, mime_type: 'image/png' }] : i === 9 ? [drawn] : i === 10 ? [moving] : i === 11 ? [photo] : [],
+    [files.name]: i === 0 ? [picture] : i === 3 ? [{ name: 'blue.png', url: WEB_PICTURE, mimeType: 'image/png' }] : i === 9 ? [drawn] : i === 10 ? [moving] : i === 11 ? [photo] : [],
     [summary.name]: `Summary ${i + 1}`,
   }))
   call('edit.transact', { ops: [{ op: 'records.create', tableId, at: null, records }] })
-  call('tableView.setConfig', { tableId, viewId: grid, frozen_column_count: 1 })
+  call('tableView.setConfig', { tableId, viewId: grid, frozenColumnCount: 1 })
   doc.markSaved()
   const bytes = doc.save()
   doc.free()
@@ -619,7 +619,7 @@ try {
     const ops = made[0]?.params.ops ?? []
     step(
       'a row dragged by its handle is one records.move',
-      made.length === 1 && ops.length === 1 && ops[0].op === 'records.move' && ops[0].rowKeys[0] === before[2].row_key && ops[0].before === before[0].row_key && after[0].id === before[2].id && after[1].id === before[0].id,
+      made.length === 1 && ops.length === 1 && ops[0].op === 'records.move' && ops[0].rowKeys[0] === before[2].rowKey && ops[0].before === before[0].rowKey && after[0].id === before[2].id && after[1].id === before[0].id,
       JSON.stringify({ ops, order: after.slice(0, 3).map((record) => record.id) }),
     )
   })
@@ -720,7 +720,7 @@ try {
     await page.mouse.up()
     const made = await waitWrites(page, from)
     const frozen = await page.evaluate(() => window.__ktableGrid.view.currentAxes.columns.filter((column) => column.frozen).length)
-    step('the frozen edge dragged saves the frozen columns', cursor === 'col-resize' && made.length === 1 && made[0].command === 'tableView.setConfig' && made[0].params.frozen_column_count === 2 && frozen === 2, JSON.stringify({ cursor, made, frozen }))
+    step('the frozen edge dragged saves the frozen columns', cursor === 'col-resize' && made.length === 1 && made[0].command === 'tableView.setConfig' && made[0].params.frozenColumnCount === 2 && frozen === 2, JSON.stringify({ cursor, made, frozen }))
   })
 
   // The frozen edge's handle shows after the pointer
@@ -935,7 +935,7 @@ try {
     const rowHeight = (height) =>
       page.evaluate(async ([tableId, viewId, height]) => {
         const { engine, view } = window.__ktableGrid
-        await engine.invoke('call', 'tableView.setConfig', JSON.stringify({ tableId, viewId, row_height: height }))
+        await engine.invoke('call', 'tableView.setConfig', JSON.stringify({ tableId, viewId, rowHeight: height }))
         await view.reopen()
       }, [made.tableId, made.view, height])
     const editorBox = () =>
@@ -951,7 +951,7 @@ try {
       const id = data.fields().find((field) => field.name === name).id
       return view.currentAxes.columns.findIndex((column) => column.fieldId === id)
     }, N.notes)
-    await rowHeight('extra_tall')
+    await rowHeight('extraTall')
     await idle(page)
     let at = await cell(page, 2, notes)
     await page.mouse.click(at.x, at.y)

@@ -136,7 +136,7 @@ export function createThumbnailGeneratorTemplate(
         {
           title: 'Key Message',
           name: 'key_message',
-          type: 'long_text',
+          type: 'longText',
           primary: true,
           options: { description: 'Describe the specific story the video delivers.' },
         },
@@ -149,7 +149,7 @@ export function createThumbnailGeneratorTemplate(
         {
           title: 'Content Type',
           name: 'content_type',
-          type: 'single_select',
+          type: 'singleSelect',
           options: {
             choices: CONTENT_TYPES,
             description: 'Choose the category that best matches the video.',
@@ -158,7 +158,7 @@ export function createThumbnailGeneratorTemplate(
         {
           title: 'Core Emotion',
           name: 'core_emotion',
-          type: 'single_select',
+          type: 'singleSelect',
           options: {
             choices: CORE_EMOTIONS,
             description: 'Choose the main emotion the image should communicate.',
@@ -167,31 +167,31 @@ export function createThumbnailGeneratorTemplate(
         {
           title: 'Thumbnail Title (16:9)',
           name: 'thumbnail_title_16_9',
-          type: 'long_text',
+          type: 'longText',
           options: { description: 'Short title generated for the landscape thumbnail.' },
           aiConfig: {
             type: 'customize',
             prompt: YOUTUBE_TITLE_PROMPT,
             enabled: true,
-            auto_update: true,
+            autoUpdate: true,
           },
         },
         {
           title: 'Thumbnail Title (9:16)',
           name: 'thumbnail_title_9_16',
-          type: 'long_text',
+          type: 'longText',
           options: { description: 'Compact title generated for the vertical cover.' },
           aiConfig: {
             type: 'customize',
             prompt: TIKTOK_TITLE_PROMPT,
             enabled: true,
-            auto_update: true,
+            autoUpdate: true,
           },
         },
         {
           title: 'Thumbnail Layout',
           name: 'thumbnail_layout',
-          type: 'single_select',
+          type: 'singleSelect',
           options: {
             choices: THUMBNAIL_LAYOUTS,
             defaultValue: 'Auto',
@@ -202,7 +202,7 @@ export function createThumbnailGeneratorTemplate(
         {
           title: 'Hook Strength',
           name: 'hook_strength',
-          type: 'single_select',
+          type: 'singleSelect',
           options: {
             choices: ['Auto', 'Off', 'Low', 'High'],
             defaultValue: 'Auto',
@@ -215,16 +215,16 @@ export function createThumbnailGeneratorTemplate(
           type: 'attachment',
           options: { description: 'Two landscape variants generated from the portrait and brief.' },
           aiConfig: {
-            type: 'image_customization',
+            type: 'imageCustomization',
             sourceFieldTitle: 'Face Photo',
             prompt: YOUTUBE_IMAGE_PROMPT,
             enabled: true,
-            auto_update: true,
+            autoUpdate: true,
             n: 2,
             quality: 'high',
-            aspect_ratio: '16:9',
+            aspectRatio: '16:9',
             resolution: '1K',
-            image_use_case: 'cover_illustration',
+            imageUseCase: 'coverIllustration',
           },
         },
         {
@@ -233,16 +233,16 @@ export function createThumbnailGeneratorTemplate(
           type: 'attachment',
           options: { description: 'Two vertical variants generated from the portrait and brief.' },
           aiConfig: {
-            type: 'image_customization',
+            type: 'imageCustomization',
             sourceFieldTitle: 'Face Photo',
             prompt: TIKTOK_IMAGE_PROMPT,
             enabled: true,
-            auto_update: true,
+            autoUpdate: true,
             n: 2,
             quality: 'high',
-            aspect_ratio: '9:16',
+            aspectRatio: '9:16',
             resolution: '1K',
-            image_use_case: 'cover_illustration',
+            imageUseCase: 'coverIllustration',
           },
         },
       ],
@@ -250,7 +250,7 @@ export function createThumbnailGeneratorTemplate(
         {
           title: 'Quick Start',
           type: 'grid',
-          config: { row_height: 'extra_tall', frozen_column_count: 1 },
+          config: { rowHeight: 'extraTall', frozenColumnCount: 1 },
           hiddenFieldTitles: [
             'Thumbnail Title (16:9)',
             'Thumbnail Title (9:16)',
@@ -262,7 +262,7 @@ export function createThumbnailGeneratorTemplate(
         {
           title: 'Advanced',
           type: 'grid',
-          config: { row_height: 'extra_tall', frozen_column_count: 1 },
+          config: { rowHeight: 'extraTall', frozenColumnCount: 1 },
           fieldLayouts: advancedLayouts,
         },
       ],

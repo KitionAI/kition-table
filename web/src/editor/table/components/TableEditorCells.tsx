@@ -28,7 +28,7 @@ import { AttachmentCell } from './AttachmentCell'
 import { buttonConfig } from '../lib/buttonAction'
 import { Select } from '@kition/sdk/editor'
 
-type LinkRefLike = { row_key?: string; display?: string }
+type LinkRefLike = { rowKey?: string; display?: string }
 type UserRefLike = { id?: string; name?: string; avatar?: string }
 
 function normalizeLinkRefs(value: DataRecordValue): LinkRefLike[] {
@@ -64,7 +64,7 @@ export function LinkFieldEditor({
   const [query, setQuery] = useState('')
   const [candidates, setCandidates] = useState<LinkRef[]>([])
   const [loading, setLoading] = useState(false)
-  const allowMultiple = (field.options as Record<string, unknown> | undefined)?.allow_multiple !== false
+  const allowMultiple = (field.options as Record<string, unknown> | undefined)?.allowMultiple !== false
   const refs = normalizeLinkRefs(value)
 
   useEffect(() => {
@@ -88,32 +88,32 @@ export function LinkFieldEditor({
   }
 
   function toggleCandidate(rowKey: string) {
-    if (refs.some((ref) => ref.row_key === rowKey)) {
-      void commit(refs.map((ref) => ref.row_key || '').filter((k) => k && k !== rowKey))
+    if (refs.some((ref) => ref.rowKey === rowKey)) {
+      void commit(refs.map((ref) => ref.rowKey || '').filter((k) => k && k !== rowKey))
       return
     }
     const nextKeys = allowMultiple
-      ? [...refs.map((ref) => ref.row_key || '').filter(Boolean), rowKey]
+      ? [...refs.map((ref) => ref.rowKey || '').filter(Boolean), rowKey]
       : [rowKey]
     void commit(nextKeys)
     if (!allowMultiple) setOpen(false)
   }
 
   function removeRef(rowKey: string) {
-    void commit(refs.map((ref) => ref.row_key || '').filter((k) => k && k !== rowKey))
+    void commit(refs.map((ref) => ref.rowKey || '').filter((k) => k && k !== rowKey))
   }
 
   return (
     <div className="data-inline-link-editor">
       <div className="data-inline-link-chip-row">
         {refs.length ? refs.map((ref) => (
-          <span key={ref.row_key} className="data-inline-link-chip">
-            {ref.display || ref.row_key || t('cell.untitled')}
+          <span key={ref.rowKey} className="data-inline-link-chip">
+            {ref.display || ref.rowKey || t('cell.untitled')}
             {!field.readonly ? (
               <button
                 type="button"
                 className="data-inline-link-chip-remove"
-                onClick={() => removeRef(ref.row_key || '')}
+                onClick={() => removeRef(ref.rowKey || '')}
                 aria-label={t('cell.removeLink')}
               >
                 <X className="size-3" />
@@ -140,15 +140,15 @@ export function LinkFieldEditor({
             {loading ? <div className="data-inline-link-picker-empty"><LoaderCircle className="size-3.5 animate-spin" /></div> : null}
             {!loading && !candidates.length ? <div className="data-inline-link-picker-empty">{t('cell.noMatches')}</div> : null}
             {candidates.map((candidate) => {
-              const selected = refs.some((ref) => ref.row_key === candidate.row_key)
+              const selected = refs.some((ref) => ref.rowKey === candidate.rowKey)
               return (
                 <button
-                  key={candidate.row_key}
+                  key={candidate.rowKey}
                   type="button"
                   className={cn('data-inline-link-picker-row', selected && 'is-selected')}
-                  onClick={() => toggleCandidate(candidate.row_key)}
+                  onClick={() => toggleCandidate(candidate.rowKey)}
                 >
-                  <span>{candidate.display || candidate.row_key || t('cell.untitled')}</span>
+                  <span>{candidate.display || candidate.rowKey || t('cell.untitled')}</span>
                   {selected ? <Check className="size-3.5" /> : null}
                 </button>
               )
@@ -167,8 +167,8 @@ function LinkChips({ value, placeholder }: { value: DataRecordValue; placeholder
   return (
     <span className="data-inline-link-chips">
       {refs.map((ref, index) => (
-        <span key={`${ref.row_key}-${index}`} className="data-inline-link-chip" title={ref.display || ref.row_key}>
-          {ref.display || ref.row_key || t('cell.untitled')}
+        <span key={`${ref.rowKey}-${index}`} className="data-inline-link-chip" title={ref.display || ref.rowKey}>
+          {ref.display || ref.rowKey || t('cell.untitled')}
         </span>
       ))}
     </span>
@@ -292,7 +292,7 @@ export function DataInlineCell({
     const input = event.currentTarget
     let finish: () => void
     const completed = new Promise<void>(resolve => { finish = resolve })
-    const state = {original:input.value, granted:field.type === 'long_text', finish:(write?: Promise<unknown>) => {
+    const state = {original:input.value, granted:field.type === 'longText', finish:(write?: Promise<unknown>) => {
       if (write) void write.then(finish, finish)
       else finish()
     }}
@@ -318,7 +318,7 @@ export function DataInlineCell({
     editing.current = null
     if (!state) { onCommit(next); return }
     if (!state.granted || draft === state.original) { state.finish(); return }
-    state.finish(Promise.resolve(onCommit(next, field.type === 'long_text' ? state.original : undefined)))
+    state.finish(Promise.resolve(onCommit(next, field.type === 'longText' ? state.original : undefined)))
   }
 
   async function appendFiles(files: File[]) {
@@ -339,7 +339,7 @@ export function DataInlineCell({
   // An AI field's value is generated, not typed: show it as the grid does (its
   // images, text, and status), never as an input whose blur would write over it.
   // Without a model in the app (`host.ai`), it stays a value the person edits.
-  if (field.ai_config?.enabled && host.ai) {
+  if (field.aiConfig?.enabled && host.ai) {
     return (
       <DataCellDisplay
         field={field}
@@ -443,7 +443,7 @@ export function DataInlineCell({
     )
   }
 
-  if (field.type === 'single_select') {
+  if (field.type === 'singleSelect') {
     const choices = normalizeChoiceList(field)
     return (
       <Select value={draft} disabled={field.readonly} onChange={(event) => {
@@ -460,7 +460,7 @@ export function DataInlineCell({
     )
   }
 
-  if (field.type === 'multi_select') {
+  if (field.type === 'multiSelect') {
     const values = Array.isArray(value) ? value.map(String) : displayValue(value).split(',').map((item) => item.trim()).filter(Boolean)
     return (
       <input
@@ -509,7 +509,7 @@ export function DataInlineCell({
     )
   }
 
-  if (field.type === 'document_link') {
+  if (field.type === 'documentLink') {
     return (
       <div className="data-inline-url-cell">
         <input
@@ -545,7 +545,7 @@ export function DataInlineCell({
     return <RatingControl field={field} value={value} readonly={Boolean(field.readonly)} onCommit={onCommit} />
   }
 
-  if (field.type === 'link_to_record') {
+  if (field.type === 'linkToRecord') {
     return <LinkChips value={value} placeholder={t('cell.noLinksExpand')} />
   }
 
@@ -557,7 +557,7 @@ export function DataInlineCell({
     const { label, action } = buttonConfig(field, t('cell.runButton'))
     // A workflow runs in the app: without `runWorkflow` (or a workflow), the button only names it.
     const runWorkflow = host.runWorkflow
-    if (action.kind === 'run_workflow' && (!runWorkflow || action.workflow_id == null || !tableId || !recordId)) {
+    if (action.kind === 'runWorkflow' && (!runWorkflow || action.workflowId == null || !tableId || !recordId)) {
       return <span className="data-inline-readonly-cell">{label}</span>
     }
     return (
@@ -567,10 +567,10 @@ export function DataInlineCell({
         onClick={(event) => {
           event.preventDefault()
           event.stopPropagation()
-          if (action.kind === 'open_url' && action.url) {
+          if (action.kind === 'openUrl' && action.url) {
             window.open(action.url, '_blank', 'noopener,noreferrer')
-          } else if (action.kind === 'run_workflow' && runWorkflow && action.workflow_id != null && tableId && recordId) {
-            void runWorkflow({ workflowId: action.workflow_id, tableId, recordId })
+          } else if (action.kind === 'runWorkflow' && runWorkflow && action.workflowId != null && tableId && recordId) {
+            void runWorkflow({ workflowId: action.workflowId, tableId, recordId })
           }
         }}
       >
@@ -580,11 +580,11 @@ export function DataInlineCell({
   }
 
   if (
-    field.type === 'auto_number' ||
-    field.type === 'created_time' ||
-    field.type === 'last_modified_time' ||
-    field.type === 'created_by' ||
-    field.type === 'last_modified_by' ||
+    field.type === 'autoNumber' ||
+    field.type === 'createdTime' ||
+    field.type === 'lastModifiedTime' ||
+    field.type === 'createdBy' ||
+    field.type === 'lastModifiedBy' ||
     field.type === 'lookup' ||
     field.type === 'rollup'
   ) {
@@ -596,7 +596,7 @@ export function DataInlineCell({
     )
   }
 
-  if (field.type === 'long_text') {
+  if (field.type === 'longText') {
     return (
       <textarea
         className="data-inline-longtext-cell"
@@ -654,7 +654,7 @@ export function DataCellDisplay({
   onRegenerate?: (field: DataField) => void
 }) {
   const { t } = useTranslation('table')
-  if (field.ai_config?.enabled && tableId != null && recordId != null) {
+  if (field.aiConfig?.enabled && tableId != null && recordId != null) {
     return (
       <AICellDisplay
         field={field}
@@ -676,7 +676,7 @@ export function DataCellDisplay({
       />
     )
   }
-  if (field.type === 'document_link') {
+  if (field.type === 'documentLink') {
     const path = displayValue(value)
     return path && onOpenDocument ? (
       <button
@@ -697,17 +697,17 @@ export function DataCellDisplay({
   if (
     field.type === 'date'
     || field.type === 'datetime'
-    || field.type === 'created_time'
-    || field.type === 'last_modified_time'
+    || field.type === 'createdTime'
+    || field.type === 'lastModifiedTime'
   ) {
     const text = formatTableFieldValue(field, value)
     return text ? <span>{text}</span> : <span className="text-muted-foreground">{t('cell.empty')}</span>
   }
-  if (field.type === 'single_select') {
+  if (field.type === 'singleSelect') {
     const text = displayValue(value)
     return text ? <span className={cn('data-inline-select-pill', `tone-${getSelectChoiceTone(field, text)}`)}>{text}</span> : <span className="text-muted-foreground">{t('cell.empty')}</span>
   }
-  if (field.type === 'multi_select') {
+  if (field.type === 'multiSelect') {
     const values = Array.isArray(value) ? value.map(String) : displayValue(value).split(',').map((item) => item.trim()).filter(Boolean)
     return (
       <span className="data-inline-multi-pills">
@@ -722,7 +722,7 @@ export function DataCellDisplay({
   if (field.type === 'rating') {
     return readOnly ? <span>{Number(value ?? 0)} / {ratingMax(field)}</span> : <RatingControl field={field} value={value} readonly />
   }
-  if (field.type === 'link_to_record') {
+  if (field.type === 'linkToRecord') {
     return <LinkChips value={value} placeholder={t('cell.empty')} />
   }
   if (field.type === 'user') {
@@ -733,14 +733,14 @@ export function DataCellDisplay({
     return <span className="data-inline-readonly-cell">{label}</span>
   }
   if (
-    field.type === 'auto_number' ||
+    field.type === 'autoNumber' ||
     field.type === 'lookup' ||
     field.type === 'rollup'
   ) {
     const text = displayValue(value)
     return text ? <span className="data-inline-readonly-cell">{text}</span> : <span className="text-muted-foreground">{t('cell.empty')}</span>
   }
-  if (field.type === 'created_by' || field.type === 'last_modified_by') {
+  if (field.type === 'createdBy' || field.type === 'lastModifiedBy') {
     const text = displayValue(value)
     return (
       <span className="data-inline-user-chip">
@@ -787,7 +787,7 @@ function AICellDisplay({
 }) {
   const { t } = useTranslation('table')
   const status = useAICellStatus(buildCellKey(tableId, recordId, field.id))
-  const isImage = isAttachmentAIConfig(field.ai_config)
+  const isImage = isAttachmentAIConfig(field.aiConfig)
   const attachments = isImage && Array.isArray(value)
     ? (value as unknown as DataAttachment[]).filter((item): item is DataAttachment => Boolean(item && typeof item === 'object' && 'url' in item))
     : []

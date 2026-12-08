@@ -38,6 +38,7 @@ pub struct RecordRequest {
 /// A draft text editor can span remote submissions while composing. The edit
 /// carries its original text so the worker can fit it to the current cell.
 #[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct RecordUpdate {
     #[serde(flatten)]
     pub record: RecordRequest,
@@ -97,7 +98,7 @@ pub fn update(file: &mut TableFile, table_id: i64, record_id: i64, request: Reco
     if !request.text_base.is_empty() {
         let fields = file.list_fields(table_id).map_err(bad)?;
         for (key, base) in request.text_base {
-            if !fields.iter().any(|field| field.name == key && field.field_type == "long_text") {
+            if !fields.iter().any(|field| field.name == key && field.field_type == "longText") {
                 return Err(ApiError::bad_request("The edited long-text field has changed."));
             }
             let draft = values.get(&key).and_then(Value::as_str).ok_or_else(|| ApiError::bad_request("A text draft needs a string value."))?;
@@ -117,9 +118,9 @@ pub fn delete(file: &mut TableFile, table_id: i64, record_id: i64) -> ApiResult<
 
 fn history_entry(entry: &HistoryEntry) -> Value {
     json!({
-        "id": entry.id, "document_id": entry.document_id, "table_id": entry.table_id,
-        "record_id": entry.record_id, "field_id": entry.field_id, "action": entry.action,
-        "before": entry.before, "after": entry.after, "actor": entry.actor, "created_at": entry.created_at,
+        "id": entry.id, "documentId": entry.document_id, "tableId": entry.table_id,
+        "recordId": entry.record_id, "fieldId": entry.field_id, "action": entry.action,
+        "before": entry.before, "after": entry.after, "actor": entry.actor, "createdAt": entry.created_at,
     })
 }
 
@@ -168,12 +169,12 @@ pub fn history_points(value: Option<&Value>) -> ApiResult<Vec<HistoryPoint>> {
 }
 
 fn link_items(refs: &[LinkRef]) -> Value {
-    json!({ "items": refs.iter().map(|r| json!({ "row_key": r.row_key, "display": r.display })).collect::<Vec<_>>() })
+    json!({ "items": refs.iter().map(|r| json!({ "rowKey": r.row_key, "display": r.display })).collect::<Vec<_>>() })
 }
 
-/// The `field_id` query value of `GET /records/{recordId}/links`: a positive integer.
+/// The `fieldId` query value of `GET /records/{recordId}/links`: a positive integer.
 pub fn link_field_id(value: Option<&str>) -> ApiResult<i64> {
-    value.and_then(|v| v.parse::<i64>().ok()).filter(|id| *id > 0).ok_or_else(|| ApiError::bad_request("field_id is required"))
+    value.and_then(|v| v.parse::<i64>().ok()).filter(|id| *id > 0).ok_or_else(|| ApiError::bad_request("fieldId is required"))
 }
 
 /// `GET /records/{recordId}/links`.
@@ -184,6 +185,7 @@ pub fn list_links(file: &TableFile, table_id: i64, record_id: i64, field_id: i64
 
 /// The body of `POST` and `DELETE /records/{recordId}/links`.
 #[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct LinkRequest {
     #[serde(default)]
     pub field_id: Option<i64>,
@@ -192,10 +194,10 @@ pub struct LinkRequest {
 }
 
 impl LinkRequest {
-    /// Refuses a request without a positive `field_id`.
+    /// Refuses a request without a positive `fieldId`.
     pub fn check(self) -> ApiResult<Self> {
         if self.field_id.unwrap_or_default() <= 0 {
-            return Err(ApiError::bad_request("field_id is required"));
+            return Err(ApiError::bad_request("fieldId is required"));
         }
         Ok(self)
     }
@@ -284,7 +286,7 @@ pub fn csv_value(field_type: &str, cell: &str) -> Option<Value> {
             "false" | "no" | "n" | "0" | "unchecked" => Value::Bool(false),
             _ => as_text(),
         },
-        "multi_select" => {
+        "multiSelect" => {
             Value::Array(text.split(',').map(str::trim).filter(|item| !item.is_empty()).map(|item| Value::String(item.to_owned())).collect())
         }
         _ => as_text(),
@@ -297,7 +299,7 @@ pub fn stringify_cell(value: &Value) -> String {
         Value::Null => String::new(),
         Value::String(text) => text.clone(),
         Value::Array(items) => items.iter().map(stringify_cell).collect::<Vec<_>>().join(", "),
-        Value::Object(map) => ["display", "name", "title", "url", "href", "row_key"]
+        Value::Object(map) => ["display", "name", "title", "url", "href", "rowKey"]
             .iter()
             .find_map(|key| map.get(*key).and_then(Value::as_str).filter(|s| !s.is_empty()))
             .unwrap_or_default()

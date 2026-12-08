@@ -31,7 +31,7 @@ pub use dispatch::{METHODS, handle};
 pub use kition_table_file::TableFile;
 
 /// The document a request acts on, as the responses name it: the runtime's index row (`id`,
-/// `user_id`), or whatever an embedding host chooses (`0` when it has none).
+/// `userId`), or whatever an embedding host chooses (`0` when it has none).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct DocRef {
     pub document_id: i64,

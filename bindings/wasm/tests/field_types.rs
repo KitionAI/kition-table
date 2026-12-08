@@ -57,12 +57,12 @@ fn the_options_a_type_reads_are_in_the_schema() {
         ("field.set options", schema("field.set")["options"].clone()),
     ] {
         assert_eq!(options["type"], "object", "{at}: {options}");
-        assert_eq!(options["additionalProperties"], true, "{at}: keys the editor keeps (column_tone, …) stay allowed");
+        assert_eq!(options["additionalProperties"], true, "{at}: keys the editor keeps (columnTone, …) stay allowed");
         let properties = &options["properties"];
         assert_eq!(properties["choices"]["type"], "array", "{at}: select choices");
         assert_eq!(properties["choices"]["items"]["type"], "string", "{at}");
         // The three ids take the local integer or the stable id a receipt shows (one id space).
-        for key in ["target_table_id", "link_field_id", "target_field_id"] {
+        for key in ["targetTableId", "linkFieldId", "targetFieldId"] {
             assert_eq!(properties[key]["oneOf"], json!([{ "type": "integer" }, { "type": "string" }]), "{at}: {key}");
         }
         assert_eq!(properties["max"]["type"], "integer", "{at}: max");
@@ -80,13 +80,13 @@ fn an_unknown_field_type_is_refused_naming_type_and_the_valid_ones() {
     // The schema check the headless host runs before the engine (KHP A5, A18).
     let refused = kition_kit::schema::check_params(&schema("field.add"), &object(json!({ "tableId": 1, "title": "Email", "type": "no-such-type" })))
         .unwrap_err();
-    assert!(refused.contains("`type`") && refused.contains("\"single_select\"") && refused.contains("\"url\""), "{refused}");
+    assert!(refused.contains("`type`") && refused.contains("\"singleSelect\"") && refused.contains("\"url\""), "{refused}");
     let nested = kition_kit::schema::check_params(
         &schema("table.add"),
         &object(json!({ "title": "Contacts", "fields": [{ "title": "Name", "type": "text" }, { "title": "Email", "type": "email" }] })),
     )
     .unwrap_err();
-    assert!(nested.contains("`fields[1].type`") && nested.contains("\"long_text\""), "{nested}");
+    assert!(nested.contains("`fields[1].type`") && nested.contains("\"longText\""), "{nested}");
     let view = kition_kit::schema::check_params(&schema("tableView.add"), &object(json!({ "tableId": 1, "type": "form" }))).unwrap_err();
     assert!(view.contains("`type`") && view.contains("\"kanban\""), "{view}");
 
@@ -116,11 +116,11 @@ fn a_new_document_holds_the_documented_starter_table_and_a_host_removes_it() {
     assert_eq!((starter["id"].as_i64(), starter["title"].as_str(), starter["name"].as_str()), (Some(1), Some("Table"), Some("table")));
     let fields: Vec<(&str, &str)> =
         starter["fields"].as_array().unwrap().iter().map(|field| (field["name"].as_str().unwrap(), field["type"].as_str().unwrap())).collect();
-    assert_eq!(fields, [("title", "text"), ("status", "single_select"), ("notes", "long_text")]);
+    assert_eq!(fields, [("title", "text"), ("status", "singleSelect"), ("notes", "longText")]);
     let views: Vec<(&str, &str)> =
         starter["views"].as_array().unwrap().iter().map(|view| (view["title"].as_str().unwrap(), view["type"].as_str().unwrap())).collect();
     assert_eq!(views, [("All", "grid")]);
-    for documented in ["starter table", "`title` (text, primary)", "`status` (single_select", "`notes` (long_text)"] {
+    for documented in ["starter table", "`title` (text, primary)", "`status` (singleSelect", "`notes` (longText)"] {
         assert!(GUIDE.contains(documented), "agent/guide.md describes the starter table: {documented}");
     }
     assert!(

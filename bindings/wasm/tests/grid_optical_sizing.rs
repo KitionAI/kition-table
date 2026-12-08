@@ -179,7 +179,7 @@ fn table(doc: &mut TableDocument) -> (i64, i64) {
     let table = call(doc, "file.get", json!({}))["tables"][0].clone();
     let table_id = table["id"].as_i64().unwrap();
     let view = table["views"][0]["id"].as_i64().unwrap();
-    let primary = table["fields"].as_array().unwrap().iter().find(|field| field["is_primary"] == true).unwrap()["name"].as_str().unwrap().to_owned();
+    let primary = table["fields"].as_array().unwrap().iter().find(|field| field["isPrimary"] == true).unwrap()["name"].as_str().unwrap().to_owned();
     call(doc, "edit.transact", json!({ "ops": [{ "op": "records.create", "tableId": table_id, "at": null, "records": [{ primary: TEXT }] }] }));
     (table_id, view)
 }

@@ -3,7 +3,7 @@ id: regressions/issue-select-without-choices
 feature: table.editor.grid
 intent: >-
   A select field that lists no choices draws each of its values as a neutral chip (the theme's chip
-  colour and text), in the grid and in the headless picture, whatever `choice_tones` names. The old
+  colour and text), in the grid and in the headless picture, whatever `choiceTones` names. The old
   grid found no choice for such a value and drew it neutral; the new grid hashed the text into a
   palette tone, so the same value changed colour when the grid was replaced.
 layer: gate

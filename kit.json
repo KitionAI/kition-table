@@ -103,7 +103,7 @@
         "paramsJson"
       ],
       "returns": "string",
-      "description": "The records of some ids for the grid to edit ({tableId, ids, fields?}): [{id, row_key, values}] in the order asked, values only of the fields named when some are, ids that name no record left out."
+      "description": "The records of some ids for the grid to edit ({tableId, ids, fields?}): [{id, rowKey, values}] in the order asked, values only of the fields named when some are, ids that name no record left out."
     },
     "gridClear": {
       "params": [

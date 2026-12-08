@@ -26,7 +26,7 @@ fn build() -> Vec<u8> {
             "table.add",
             &json!({ "title": "Deals", "fields": [
                 { "name": "deal", "title": "Deal", "type": "text", "primary": true },
-                { "name": "stage", "title": "Stage", "type": "single_select", "options": { "choices": ["Lead", "Won"] } },
+                { "name": "stage", "title": "Stage", "type": "singleSelect", "options": { "choices": ["Lead", "Won"] } },
                 { "name": "value", "title": "Value", "type": "number" },
             ] }),
         )
@@ -45,12 +45,12 @@ fn build() -> Vec<u8> {
     let view = doc.call("tableView.add", &json!({ "tableId": table_id, "title": "Open", "type": "grid" })).unwrap()["result"]["id"].as_i64().unwrap();
     doc.call(
         "tableView.setFilterTree",
-        &json!({ "tableId": table_id, "viewId": view, "tree": { "conjunction": "and", "children": [{ "condition": { "field_id": stage, "operator": "neq", "value": "Won" } }] } }),
+        &json!({ "tableId": table_id, "viewId": view, "tree": { "conjunction": "and", "children": [{ "condition": { "fieldId": stage, "operator": "neq", "value": "Won" } }] } }),
     )
     .unwrap();
     doc.call(
         "dashboard.set",
-        &json!({ "dashboardId": "overview", "title": "Overview", "order": 0, "source_table_id": table_id, "layout": [], "widgets": [] }),
+        &json!({ "dashboardId": "overview", "title": "Overview", "order": 0, "sourceTableId": table_id, "layout": [], "widgets": [] }),
     )
     .unwrap();
     doc.saved_bytes().unwrap()
@@ -94,8 +94,8 @@ fn the_same_commands_save_the_same_bytes() {
     let table = tables["result"]["items"].as_array().unwrap().iter().find(|table| table["title"] == "Deals").unwrap();
     let records = doc.call("record.list", &json!({ "tableId": table["id"] })).unwrap();
     for record in records["result"]["items"].as_array().unwrap() {
-        assert_eq!(record["created_at"], json!(EPOCH * 1000), "{record}");
-        assert_eq!(record["updated_at"], json!(EPOCH * 1000), "{record}");
+        assert_eq!(record["createdAt"], json!(EPOCH * 1000), "{record}");
+        assert_eq!(record["updatedAt"], json!(EPOCH * 1000), "{record}");
     }
-    assert_eq!(table["created_at"], json!(EPOCH * 1000));
+    assert_eq!(table["createdAt"], json!(EPOCH * 1000));
 }

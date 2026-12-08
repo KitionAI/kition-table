@@ -172,7 +172,7 @@ fn names(value: Option<&Value>) -> Vec<String> {
 
 /// Whether an attachment item is a picture (its MIME type, else its name's extension).
 pub fn is_picture(item: &Value) -> bool {
-    let mime = ["mime_type", "mimeType", "type"].iter().find_map(|key| item.get(key).and_then(Value::as_str)).unwrap_or_default();
+    let mime = ["mimeType", "mimeType", "type"].iter().find_map(|key| item.get(key).and_then(Value::as_str)).unwrap_or_default();
     if !mime.is_empty() {
         return mime.starts_with("image/");
     }
@@ -191,9 +191,9 @@ pub fn attachment_url(item: &Value) -> Option<String> {
 }
 
 /// The proportions (width over height) a field gives its pictures: an AI field's
-/// `aspect_ratio` ("16:9"), as the editor reads it.
+/// `aspectRatio` ("16:9"), as the editor reads it.
 fn aspect_ratio(field: &Field) -> Option<f32> {
-    let text = field.options.get("ai_config")?.get("aspect_ratio")?.as_str()?;
+    let text = field.options.get("aiConfig")?.get("aspectRatio")?.as_str()?;
     let (width, height) = text.split_once(':')?;
     let (width, height) = (width.trim().parse::<f32>().ok()?, height.trim().parse::<f32>().ok()?);
     (width.is_finite() && height.is_finite() && width > 0.0 && height > 0.0).then_some(width / height)
@@ -320,9 +320,9 @@ pub fn cell(out: &mut Out<'_>, field: &Field, value: Option<&Value>, area: Area,
             checkbox(out, at.x, at.y, CHECKBOX, value.is_some_and(format::truthy));
             out.hit(HitKind::Checkbox, 0, col, row, at);
         }
-        "single_select" | "multi_select" => {
+        "singleSelect" | "multiSelect" => {
             let mut items = choices(value);
-            if field.field_type == "single_select" {
+            if field.field_type == "singleSelect" {
                 items.truncate(1);
             }
             let mut x = start(chips_width(out, &items, inner.w));
@@ -351,7 +351,7 @@ pub fn cell(out: &mut Out<'_>, field: &Field, value: Option<&Value>, area: Area,
                 out.hit(HitKind::Rating, u16::try_from(index).unwrap_or(u16::MAX), col, row, at);
             }
         }
-        "user" | "created_by" | "last_modified_by" => {
+        "user" | "createdBy" | "lastModifiedBy" => {
             let people = names(value);
             let widths: Vec<f32> = people.iter().map(|name| out.shaper.width(name, REGULAR, BODY) + AVATAR + 12.0).collect();
             let total = widths.iter().map(|width| width + CHIP_GAP).sum::<f32>() - CHIP_GAP;
@@ -391,7 +391,7 @@ pub fn cell(out: &mut Out<'_>, field: &Field, value: Option<&Value>, area: Area,
                 return;
             }
             let color = match kind {
-                "link_to_record" | "document_link" => theme.primary,
+                "linkToRecord" | "documentLink" => theme.primary,
                 "url" => theme.url,
                 _ => theme.text,
             };
@@ -422,17 +422,17 @@ fn paragraph(out: &mut Out<'_>, text: &str, area: Area, color: Rgba) {
 /// writes as "Aa").
 pub fn field_icon(field: &Field) -> Option<&'static str> {
     Some(match field.field_type.as_str() {
-        "number" | "auto_number" => "hash",
-        "date" | "datetime" | "created_time" | "last_modified_time" => "calendar-days",
-        "url" | "document_link" | "link_to_record" => "link-2",
+        "number" | "autoNumber" => "hash",
+        "date" | "datetime" | "createdTime" | "lastModifiedTime" => "calendar-days",
+        "url" | "documentLink" | "linkToRecord" => "link-2",
         "checkbox" => "check",
-        "long_text" => "file-text",
+        "longText" => "file-text",
         "rating" => "star",
-        "user" | "created_by" | "last_modified_by" => "user",
+        "user" | "createdBy" | "lastModifiedBy" => "user",
         "button" => "circle-dot",
         "lookup" | "rollup" => "workflow",
-        "single_select" => "list",
-        "multi_select" => "list-checks",
+        "singleSelect" => "list",
+        "multiSelect" => "list-checks",
         "attachment" => "paperclip",
         "formula" => "sigma",
         "ai" => "sparkles",
