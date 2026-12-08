@@ -29,7 +29,7 @@ export type DataFieldAIImageUseCase = z.infer<typeof useCaseSchema>
 
 const imageGenerationConfig = aiConfigBase.extend({
   kind: z.literal('imageGeneration'),
-  sourceFieldId: z.number().int().positive(),
+  sourceField: z.number().int().positive(),
   n: z.number().int().min(1).max(MAX_AI_IMAGE_VARIANTS).default(1),
   quality: qualitySchema.default('medium'),
   aspectRatio: aspectRatioSchema.default('1:1'),
@@ -40,7 +40,7 @@ const imageGenerationConfig = aiConfigBase.extend({
 const imageCustomizationConfig = aiConfigBase.extend({
   kind: z.literal('imageCustomization'),
   prompt: z.string().min(1),
-  sourceFieldId: z.number().int().positive().optional(),
+  sourceField: z.number().int().positive().optional(),
   n: z.number().int().min(1).max(MAX_AI_IMAGE_VARIANTS).default(1),
   quality: qualitySchema.default('medium'),
   aspectRatio: aspectRatioSchema.default('1:1'),
@@ -61,25 +61,25 @@ const textGenerationConfig = aiConfigBase.extend({
 
 const summarizeConfig = aiConfigBase.extend({
   kind: z.literal('summarize'),
-  sourceFieldId: z.number().int().positive(),
+  sourceField: z.number().int().positive(),
   maxWords: z.number().int().positive().optional(),
 })
 
 const extractConfig = aiConfigBase.extend({
   kind: z.literal('extract'),
-  sourceFieldId: z.number().int().positive(),
+  sourceField: z.number().int().positive(),
   schema: z.string().optional(),
 })
 
 const translateConfig = aiConfigBase.extend({
   kind: z.literal('translate'),
-  sourceFieldId: z.number().int().positive(),
+  sourceField: z.number().int().positive(),
   targetLanguage: z.string().min(2),
 })
 
 const classifyConfig = aiConfigBase.extend({
   kind: z.literal('classify'),
-  sourceFieldId: z.number().int().positive(),
+  sourceField: z.number().int().positive(),
   categories: z.array(z.string()).min(2),
 })
 

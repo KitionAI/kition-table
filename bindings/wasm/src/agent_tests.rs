@@ -196,7 +196,7 @@ fn real_answers_and_errors_of_every_command_match_their_schemas() {
     let mut r = Runner { doc: TableDocument::create("Tasks.ktable", 640, 420).unwrap(), ran: BTreeSet::new() };
     let document = r.ok("file.get", json!({}));
     let table = document["tables"][0]["id"].as_i64().unwrap();
-    let primary = document["tables"][0]["primaryFieldId"].as_i64().unwrap();
+    let primary = document["tables"][0]["primaryField"].as_i64().unwrap();
     let title = document["tables"][0]["fields"].as_array().unwrap().iter().find(|field| field["id"].as_i64() == Some(primary)).unwrap()["name"]
         .as_str()
         .unwrap()
@@ -325,7 +325,7 @@ fn link_ai_and_import_answers_match_their_schemas_key_by_key() {
 
     let summary = r.ok(
         "field.add",
-        json!({ "tableId": 1, "title": "Summary", "kind": "ai", "options": { "aiConfig": { "kind": "summarize", "sourceFieldId": 1 } } }),
+        json!({ "tableId": 1, "title": "Summary", "kind": "ai", "options": { "aiConfig": { "kind": "summarize", "sourceField": 1 } } }),
     )["id"]
         .as_i64()
         .unwrap();

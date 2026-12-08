@@ -29,7 +29,7 @@ Found by reading the write handlers; not fixed yet:
 
 - Link values written through `values`, `edit.transact`, `file.importCsv` and `file.runImport` accept a record
   of any table, where `recordLink.replace` requires the target table.
-- `table.set` with `primaryFieldId` skips the cycle check that `field.set` with
+- `table.set` with `primaryField` skips the cycle check that `field.set` with
   `isPrimary` runs.
 - A type change away from `formula` keeps `readonly`; `required` on a computed field blocks every
   create.

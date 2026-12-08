@@ -61,7 +61,7 @@ async function configureAIFields(source: TableDataSource, documentId: number, { 
     const resolved = {
       ...config,
       ...('prompt' in config ? { prompt: resolvePrompt(config.prompt, fieldByTitle) } : {}),
-      ...(sourceField?.id ? { sourceFieldId: sourceField.id } : {}),
+      ...(sourceField?.id ? { sourceField: sourceField.id } : {}),
     }
     await source.fields.update({
       documentId,

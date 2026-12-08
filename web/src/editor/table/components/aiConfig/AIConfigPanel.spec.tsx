@@ -81,7 +81,7 @@ describe('AIConfigPanel', () => {
         kind: 'imageGeneration',
         enabled: true,
         autoUpdate: false,
-        sourceFieldId: 2,
+        sourceField: 2,
         n: 1,
         quality: 'medium',
         aspectRatio: '1:1',

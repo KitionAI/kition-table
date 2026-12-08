@@ -27,7 +27,7 @@ let at = performance.now()
 const doc = TableDocument.open(name, fs.readFileSync(file))
 console.log(`open ${ms(at)} ms`)
 const table = call(doc, 'file.get').tables[0]
-const primary = table.fields.find((field) => field.id === table.primaryFieldId).name
+const primary = table.fields.find((field) => field.id === table.primaryField).name
 const record = call(doc, 'record.list', { tableId: table.id, limit: 1 }).items[0]
 const points = []
 for (let n = 0; n < count; n += 1) {

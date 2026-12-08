@@ -58,7 +58,7 @@ describe('text action forms', () => {
 
   it('SummarizeForm updates maxWords', async () => {
     const onChange = vi.fn()
-    const value: TextAIConfig = { kind: 'summarize', enabled: true, autoUpdate: false, sourceFieldId: 2 }
+    const value: TextAIConfig = { kind: 'summarize', enabled: true, autoUpdate: false, sourceField: 2 }
     await mount(createElement(SummarizeForm, { fields, currentFieldId: 1, value, onChange }))
     const input = container.querySelector('input[aria-label="Max words"]') as HTMLInputElement
     expect(input).not.toBeNull()
@@ -72,7 +72,7 @@ describe('text action forms', () => {
 
   it('ExtractForm updates schema', async () => {
     const onChange = vi.fn()
-    const value: TextAIConfig = { kind: 'extract', enabled: true, autoUpdate: false, sourceFieldId: 2 }
+    const value: TextAIConfig = { kind: 'extract', enabled: true, autoUpdate: false, sourceField: 2 }
     await mount(createElement(ExtractForm, { fields, currentFieldId: 1, value, onChange }))
     const textarea = container.querySelector('textarea[aria-label="Schema"]') as HTMLTextAreaElement
     expect(textarea).not.toBeNull()
@@ -86,7 +86,7 @@ describe('text action forms', () => {
 
   it('TranslateForm updates targetLanguage', async () => {
     const onChange = vi.fn()
-    const value: TextAIConfig = { kind: 'translate', enabled: true, autoUpdate: false, sourceFieldId: 2, targetLanguage: 'en' }
+    const value: TextAIConfig = { kind: 'translate', enabled: true, autoUpdate: false, sourceField: 2, targetLanguage: 'en' }
     await mount(createElement(TranslateForm, { fields, currentFieldId: 1, value, onChange }))
     const select = container.querySelector('select[aria-label="Target language"]') as HTMLSelectElement
     expect(select).not.toBeNull()
@@ -99,7 +99,7 @@ describe('text action forms', () => {
 
   it('ClassifyForm parses categories from textarea', async () => {
     const onChange = vi.fn()
-    const value: TextAIConfig = { kind: 'classify', enabled: true, autoUpdate: false, sourceFieldId: 2, categories: ['a', 'b'] }
+    const value: TextAIConfig = { kind: 'classify', enabled: true, autoUpdate: false, sourceField: 2, categories: ['a', 'b'] }
     await mount(createElement(ClassifyForm, { fields, currentFieldId: 1, value, onChange }))
     const textarea = container.querySelector('textarea[aria-label="Categories"]') as HTMLTextAreaElement
     expect(textarea).not.toBeNull()

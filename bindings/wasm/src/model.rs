@@ -104,7 +104,7 @@ mod tests {
 
         let table = first_table(&mut doc);
         let table_id = table["id"].as_i64().unwrap();
-        let primary = table["fields"].as_array().unwrap().iter().find(|field| field["id"] == table["primaryFieldId"]).unwrap()["name"].clone();
+        let primary = table["fields"].as_array().unwrap().iter().find(|field| field["id"] == table["primaryField"]).unwrap()["name"].clone();
         let values = json!({ primary.as_str().unwrap(): "From a script" });
         let command = json!({ "ops": [{ "op": "command", "id": "record.add", "params": { "tableId": table_id, "values": values } }] });
         assert_eq!(exchange.batch(&mut doc, &command, true).unwrap_err().code, ModelErrorCode::ReadOnly);

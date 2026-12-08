@@ -202,7 +202,7 @@ fn create_table_as(tx: &mut Tx<'_>, base: &ObjectId, spec: &TableSpec, index: Op
 pub fn update_table(tx: &mut Tx<'_>, table: &ObjectId, patch: &TablePatch, primary_field: Option<&ObjectId>) -> Result<()> {
     require(tx, table, TABLE)?;
     if patch.primary_field_id.is_some() {
-        return Err(TableFileError::invalid("primaryFieldId is a relational id; pass the primary field's object id"));
+        return Err(TableFileError::invalid("primaryField holds a relational id here; pass the primary field's object id"));
     }
     if let Some(title) = patch.title.as_deref().map(str::trim)
         && !title.is_empty()

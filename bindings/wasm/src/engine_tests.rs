@@ -125,7 +125,7 @@ fn ai_fields_prepare_prompts_and_apply_results_as_the_ai_field_origin() {
     let summary = doc
         .execute(
             "field.add",
-            json!({ "tableId": table_id, "title": "Summary", "kind": "text", "options": { "aiConfig": { "kind": "summarize", "sourceFieldId": notes_id } } }),
+            json!({ "tableId": table_id, "title": "Summary", "kind": "text", "options": { "aiConfig": { "kind": "summarize", "sourceField": notes_id } } }),
         )
         .unwrap()["result"]
         .clone();

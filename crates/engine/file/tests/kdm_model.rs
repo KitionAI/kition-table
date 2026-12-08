@@ -843,7 +843,7 @@ fn options_convert_between_relational_and_object_ids() {
         "linkField": "7",
         "targetField": 0,
         "allowMultiple": false,
-        "aiConfig": { "kind": "summarize", "sourceFieldId": 7 },
+        "aiConfig": { "kind": "summarize", "sourceField": 7 },
     });
     let kdm = ok(options_to_kdm(&relational, resolve));
     assert_eq!(
@@ -870,7 +870,7 @@ fn options_convert_between_relational_and_object_ids() {
             "linkField": 7,
             "targetField": null,
             "allowMultiple": false,
-            "aiConfig": { "kind": "summarize", "sourceFieldId": 7 },
+            "aiConfig": { "kind": "summarize", "sourceField": 7 },
         })
     );
     let dashboard = ok(options_to_kdm(&json!({ "sourceTable": 3, "order": 1 }), resolve));
@@ -894,7 +894,7 @@ fn relational_ids_and_foreign_records_are_refused() {
     });
     assert!(matches!(refused, Err(TableFileError::Invalid(_))));
     let relational = model::transact(&mut replica, &person(), |tx| {
-        model::create_field(tx, &one.table, &FieldSpec { options: json!({ "aiConfig": { "sourceFieldId": 1 } }), ..field("AI", "ai") })
+        model::create_field(tx, &one.table, &FieldSpec { options: json!({ "aiConfig": { "sourceField": 1 } }), ..field("AI", "ai") })
     });
     assert!(matches!(relational, Err(TableFileError::Invalid(_))));
     let relational =

@@ -275,12 +275,12 @@ pub fn under(file: &TableFile, command: &KitCommand, params: &Value) -> Result<O
             if let Some(table) = table {
                 needs.set(
                     table,
-                    patches(params, &[("title", "title"), ("description", "description"), ("meta", "meta"), ("primaryFieldId", "primaryField")]),
+                    patches(params, &[("title", "title"), ("description", "description"), ("meta", "meta"), ("primaryField", "primaryField")]),
                     Vec::new(),
                 );
             }
             // The new primary field: that it is one of the table's fields (`~owner`), nothing of it.
-            if let Some(field) = named("primaryFieldId", "Field") {
+            if let Some(field) = named("primaryField", "Field") {
                 needs.exists(field);
             }
         }

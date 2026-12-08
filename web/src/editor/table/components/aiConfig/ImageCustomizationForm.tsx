@@ -57,8 +57,8 @@ export function ImageCustomizationForm({
         <SourceFieldPicker
           fields={fields}
           currentFieldId={currentFieldId}
-          value={value.sourceFieldId ?? null}
-          onChange={(id) => patch({ sourceFieldId: id })}
+          value={value.sourceField ?? null}
+          onChange={(id) => patch({ sourceField: id })}
         />
       </label>
       <label>

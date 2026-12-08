@@ -16,7 +16,7 @@ describe('attachmentAIConfigSchema', () => {
       kind: 'imageGeneration',
       enabled: true,
       autoUpdate: false,
-      sourceFieldId: 12,
+      sourceField: 12,
       n: 2,
       quality: 'medium',
       aspectRatio: '1:1',
@@ -25,7 +25,7 @@ describe('attachmentAIConfigSchema', () => {
     expect(result.success).toBe(true)
   })
 
-  it('rejects imageGeneration missing sourceFieldId', () => {
+  it('rejects imageGeneration missing sourceField', () => {
     const result = attachmentAIConfigSchema.safeParse({
       kind: 'imageGeneration',
       enabled: true,
@@ -34,12 +34,12 @@ describe('attachmentAIConfigSchema', () => {
     expect(result.success).toBe(false)
   })
 
-  it('rejects imageGeneration with negative sourceFieldId', () => {
+  it('rejects imageGeneration with negative sourceField', () => {
     const result = attachmentAIConfigSchema.safeParse({
       kind: 'imageGeneration',
       enabled: true,
       autoUpdate: false,
-      sourceFieldId: -1,
+      sourceField: -1,
     })
     expect(result.success).toBe(false)
   })
@@ -101,7 +101,7 @@ describe('normalizeAIConfig', () => {
       kind: 'imageGeneration',
       enabled: true,
       autoUpdate: false,
-      sourceFieldId: 1,
+      sourceField: 1,
       size: '1024x1024',
       n: 1,
       quality: 'medium',
@@ -126,7 +126,7 @@ describe('useCaseSchema / imageUseCase', () => {
     kind: 'imageGeneration' as const,
     enabled: true,
     autoUpdate: false,
-    sourceFieldId: 1,
+    sourceField: 1,
   }
 
   const baseCustomization = {
@@ -186,12 +186,12 @@ describe('textAIConfigSchema', () => {
     expect(result.success).toBe(true)
   })
 
-  it('accepts summarize with sourceFieldId', () => {
+  it('accepts summarize with sourceField', () => {
     expect(textAIConfigSchema.safeParse({
       kind: 'summarize',
       enabled: true,
       autoUpdate: false,
-      sourceFieldId: 7,
+      sourceField: 7,
     }).success).toBe(true)
   })
 
@@ -200,7 +200,7 @@ describe('textAIConfigSchema', () => {
       kind: 'translate',
       enabled: true,
       autoUpdate: false,
-      sourceFieldId: 7,
+      sourceField: 7,
       targetLanguage: 'zh',
     }).success).toBe(true)
   })
@@ -210,17 +210,17 @@ describe('textAIConfigSchema', () => {
       kind: 'classify',
       enabled: true,
       autoUpdate: false,
-      sourceFieldId: 7,
+      sourceField: 7,
       categories: ['only one'],
     }).success).toBe(false)
   })
 
-  it('accepts extract with sourceFieldId', () => {
+  it('accepts extract with sourceField', () => {
     expect(textAIConfigSchema.safeParse({
       kind: 'extract',
       enabled: true,
       autoUpdate: false,
-      sourceFieldId: 7,
+      sourceField: 7,
     }).success).toBe(true)
   })
 
@@ -240,7 +240,7 @@ describe('type guards', () => {
       kind: 'imageGeneration',
       enabled: true,
       autoUpdate: false,
-      sourceFieldId: 1,
+      sourceField: 1,
       n: 1,
       quality: 'medium',
       aspectRatio: '1:1',
@@ -278,7 +278,7 @@ describe('type guards', () => {
         enabled: true,
         autoUpdate: false,
         prompt: 'x',
-        sourceFieldId: 1,
+        sourceField: 1,
         targetLanguage: 'en',
         categories: ['a', 'b'],
       } as any
@@ -292,7 +292,7 @@ describe('type guards', () => {
       kind: 'imageGeneration',
       enabled: true,
       autoUpdate: false,
-      sourceFieldId: 1,
+      sourceField: 1,
       n: 1,
       quality: 'medium',
       aspectRatio: '1:1',

@@ -255,7 +255,7 @@ describe('FieldConfigPanel', () => {
         kind: 'imageCustomization',
         enabled: true,
         autoUpdate: true,
-        sourceFieldId: secondField.id,
+        sourceField: secondField.id,
         prompt: 'Create a thumbnail for {{desc}}',
         size: '1792x1024',
         n: 3,

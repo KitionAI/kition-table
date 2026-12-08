@@ -38,19 +38,19 @@ function defaultConfigFor(actionType: string, fields: DataField[], currentFieldI
   const firstOtherId = firstOther?.id ?? 1
   switch (actionType) {
     case 'imageGeneration':
-      return { kind: 'imageGeneration', enabled: true, autoUpdate: false, sourceFieldId: firstOtherId, n: 1, quality: 'medium', aspectRatio: '1:1', resolution: '1K', imageUseCase: 'inlineIllustration' }
+      return { kind: 'imageGeneration', enabled: true, autoUpdate: false, sourceField: firstOtherId, n: 1, quality: 'medium', aspectRatio: '1:1', resolution: '1K', imageUseCase: 'inlineIllustration' }
     case 'imageCustomization':
       return { kind: 'imageCustomization', enabled: true, autoUpdate: false, prompt: '', n: 1, quality: 'medium', aspectRatio: '1:1', resolution: '1K', imageUseCase: 'inlineIllustration' }
     case 'textGeneration':
       return { kind: 'textGeneration', enabled: true, autoUpdate: false, prompt: '' }
     case 'summarize':
-      return { kind: 'summarize', enabled: true, autoUpdate: false, sourceFieldId: firstOtherId }
+      return { kind: 'summarize', enabled: true, autoUpdate: false, sourceField: firstOtherId }
     case 'extract':
-      return { kind: 'extract', enabled: true, autoUpdate: false, sourceFieldId: firstOtherId }
+      return { kind: 'extract', enabled: true, autoUpdate: false, sourceField: firstOtherId }
     case 'translate':
-      return { kind: 'translate', enabled: true, autoUpdate: false, sourceFieldId: firstOtherId, targetLanguage: 'en' }
+      return { kind: 'translate', enabled: true, autoUpdate: false, sourceField: firstOtherId, targetLanguage: 'en' }
     case 'classify':
-      return { kind: 'classify', enabled: true, autoUpdate: false, sourceFieldId: firstOtherId, categories: ['Category A', 'Category B'] }
+      return { kind: 'classify', enabled: true, autoUpdate: false, sourceField: firstOtherId, categories: ['Category A', 'Category B'] }
     case 'customize':
       return { kind: 'customize', enabled: true, autoUpdate: false, prompt: '' }
     default:
@@ -85,8 +85,8 @@ export function AIConfigPanel({
   // works when the runtime model can actually read images. So we filter the
   // model picker to vision-capable models and surface a hint so the user
   // doesn't pick a text-only model and quietly get empty extractions.
-  const sourceFieldId = value && 'sourceFieldId' in value ? (value as { sourceFieldId?: number }).sourceFieldId : undefined
-  const sourceField = typeof sourceFieldId === 'number' ? fields.find((item) => item.id === sourceFieldId) : undefined
+  const sourceId = value && 'sourceField' in value ? (value as { sourceField?: number }).sourceField : undefined
+  const sourceField = typeof sourceId === 'number' ? fields.find((item) => item.id === sourceId) : undefined
   const isTextActionWithAttachmentSource = !!value
     && (value.kind === 'summarize' || value.kind === 'extract' || value.kind === 'translate' || value.kind === 'classify')
     && sourceField?.kind === 'attachment'

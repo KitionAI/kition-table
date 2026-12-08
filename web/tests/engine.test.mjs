@@ -18,12 +18,12 @@ const call = (doc, method, params = {}) => JSON.parse(doc.call(method, JSON.stri
 const firstTable = (doc) => call(doc, 'file.get').result.tables[0]
 const titles = (doc) => {
   const table = firstTable(doc)
-  const primary = table.fields.find((field) => field.id === table.primaryFieldId).name
+  const primary = table.fields.find((field) => field.id === table.primaryField).name
   return call(doc, 'record.list', { tableId: table.id }).result.items.map((record) => record.values[primary])
 }
 const add = (doc, title) => {
   const table = firstTable(doc)
-  const primary = table.fields.find((field) => field.id === table.primaryFieldId).name
+  const primary = table.fields.find((field) => field.id === table.primaryField).name
   return call(doc, 'record.add', { tableId: table.id, values: { [primary]: title } })
 }
 
@@ -137,7 +137,7 @@ test('attachments are put into the file, read back, and synced to a copy beside 
 test('a large table opens, pages, and edits within budget', () => {
   const doc = TableDocument.create('Large.ktable', 0, 0)
   const table = firstTable(doc)
-  const primary = table.fields.find((field) => field.id === table.primaryFieldId).name
+  const primary = table.fields.find((field) => field.id === table.primaryField).name
   for (let chunk = 0; chunk < 10; chunk += 1) {
     const records = Array.from({ length: 1000 }, (_, index) => ({ [primary]: `Item ${chunk * 1000 + index}` }))
     call(doc, 'edit.transact', { ops: [{ op: 'records.create', tableId: table.id, at: null, records }] })
@@ -188,7 +188,7 @@ test('a step run as the agent is the agent’s: the agent’s undo and redo take
   const doc = TableDocument.create('Tasks.ktable', 0, 0)
   const agent = JSON.stringify(['agent', 'agent:kition', null])
   const table = firstTable(doc)
-  const primary = table.fields.find((field) => field.id === table.primaryFieldId).name
+  const primary = table.fields.find((field) => field.id === table.primaryField).name
   assert.equal(typeof doc.executeAs, 'function')
   const edit = JSON.parse(doc.executeAs('record.add', JSON.stringify({ tableId: table.id, values: { [primary]: 'From the agent' } }), agent))
   assert.equal(edit.change.origin, 'agent:agent:kition')
@@ -225,7 +225,7 @@ test('gridOpen and gridSync answer the arrangement as axis bytes the editor read
   const doc = TableDocument.create('Tasks.ktable', 0, 0)
   for (const title of ['b', 'a', 'c']) add(doc, title)
   const table = firstTable(doc)
-  const primary = table.fields.find((field) => field.id === table.primaryFieldId).name
+  const primary = table.fields.find((field) => field.id === table.primaryField).name
   const ids = (bytes) => {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
     assert.equal(String.fromCharCode(...bytes.subarray(0, 4)), 'KTAX')
@@ -247,7 +247,7 @@ test('gridOpen and gridSync answer the arrangement as axis bytes the editor read
 test('gridClear clears many records from their ids in one undo step', () => {
   const doc = TableDocument.create('Tasks.ktable', 0, 0)
   const table = firstTable(doc)
-  const primary = table.fields.find((field) => field.id === table.primaryFieldId).name
+  const primary = table.fields.find((field) => field.id === table.primaryField).name
   const amount = call(doc, 'field.add', { tableId: table.id, title: 'Amount', kind: 'number' }).result
   const name = (amount.field ?? amount).name
   const records = Array.from({ length: 1500 }, (_, index) => ({ [primary]: `Row ${index}`, [name]: index }))

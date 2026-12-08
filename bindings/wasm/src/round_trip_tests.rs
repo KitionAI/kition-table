@@ -28,7 +28,7 @@ fn read(doc: &mut TableDocument, command: &str, params: Value) -> Value {
 fn first_table(doc: &mut TableDocument) -> (i64, i64, String) {
     let document = read(doc, "file.get", json!({}));
     let table = &document["tables"][0];
-    let primary = table["primaryFieldId"].as_i64().unwrap();
+    let primary = table["primaryField"].as_i64().unwrap();
     let field = table["fields"].as_array().unwrap().iter().find(|field| field["id"].as_i64() == Some(primary)).unwrap();
     (table["id"].as_i64().unwrap(), primary, field["name"].as_str().unwrap().to_owned())
 }
@@ -37,7 +37,7 @@ fn first_table(doc: &mut TableDocument) -> (i64, i64, String) {
 fn primary_name(doc: &mut TableDocument, table_id: i64) -> String {
     let document = read(doc, "file.get", json!({}));
     let table = document["tables"].as_array().unwrap().iter().find(|table| table["id"].as_i64() == Some(table_id)).unwrap().clone();
-    let primary = table["primaryFieldId"].as_i64().unwrap();
+    let primary = table["primaryField"].as_i64().unwrap();
     table["fields"].as_array().unwrap().iter().find(|field| field["id"].as_i64() == Some(primary)).unwrap()["name"].as_str().unwrap().to_owned()
 }
 
@@ -86,7 +86,7 @@ fn round_trip_with(doc: &mut TableDocument, ids: fn(&TableDocument, Value) -> Va
 }
 
 /// The read with every field's integer id (a field's `id` in a table's `fields`, and every
-/// `fieldId` and `primaryFieldId`) replaced by the field's tool id: the ids of a file opened
+/// `fieldId` and `primaryField`) replaced by the field's tool id: the ids of a file opened
 /// again follow creation order (plan D7), so a field deleted before the save leaves no gap and
 /// the fields after it are compared by the identity they keep.
 fn field_tool_ids(doc: &TableDocument, read: Value) -> Value {
@@ -99,7 +99,7 @@ fn field_tool_ids(doc: &TableDocument, read: Value) -> Value {
                 map.into_iter()
                     .map(|(key, value)| {
                         let value = match key.as_str() {
-                            "fieldId" | "primaryFieldId" => tool_id(doc, &value),
+                            "fieldId" | "primaryField" => tool_id(doc, &value),
                             "id" if in_fields => tool_id(doc, &value),
                             "fields" => walk(doc, value, true),
                             _ => walk(doc, value, false),

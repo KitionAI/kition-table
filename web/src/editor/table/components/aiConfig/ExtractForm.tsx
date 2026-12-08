@@ -25,8 +25,8 @@ export function ExtractForm({
         <SourceFieldPicker
           fields={fields}
           currentFieldId={currentFieldId}
-          value={value.sourceFieldId}
-          onChange={(id) => onChange({ ...value, sourceFieldId: id })}
+          value={value.sourceField}
+          onChange={(id) => onChange({ ...value, sourceField: id })}
         />
       </label>
       <label>

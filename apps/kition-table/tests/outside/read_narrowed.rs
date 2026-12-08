@@ -148,7 +148,7 @@ async fn a_schema_replacing_import_rests_on_the_primary_field() {
         let (table, _, _) = ids(&f, "notes", 1);
         let basis = f.basis().await;
         if necessary {
-            f.colleague("table.set", json!({"tableId":1,"primaryFieldId":3}));
+            f.colleague("table.set", json!({"tableId":1,"primaryField":3}));
         } else {
             f.colleague("table.set", json!({"tableId":1,"title":"Theirs"}));
         }

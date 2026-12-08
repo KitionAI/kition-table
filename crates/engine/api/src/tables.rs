@@ -194,7 +194,7 @@ pub fn update_table(file: &mut TableFile, doc: &DocRef, table_id: i64, request: 
         title: request.get("title").map(|v| as_str(v).to_owned()),
         description: request.get("description").map(|v| as_str(v).to_owned()),
         meta: request.get("meta").cloned(),
-        primary_field_id: request.get("primaryFieldId").map(as_i64).filter(|id| *id > 0),
+        primary_field_id: request.get("primaryField").map(as_i64).filter(|id| *id > 0),
     };
     let table = file.update_table(table_id, &patch).map_err(|_| ApiError::internal("Failed to update table"))?;
     Ok(respond::table(doc, &table, true))

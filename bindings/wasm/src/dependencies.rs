@@ -220,7 +220,7 @@ fn schema(file: &TableFile, needs: &mut Needs, selected: &mut Selection, table: 
     if let Some(name) = config["sourceFieldName"].as_str().filter(|s| !s.is_empty()) {
         selected.name(table, name);
     }
-    if let Some(id) = config["sourceFieldId"].as_i64().and_then(|id| resolve(file, "Field", &json!(id))) {
+    if let Some(id) = config["sourceField"].as_i64().and_then(|id| resolve(file, "Field", &json!(id))) {
         needs.exists(id);
     }
 }

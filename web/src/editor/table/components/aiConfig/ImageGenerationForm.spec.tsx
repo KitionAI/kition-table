@@ -55,7 +55,7 @@ describe('ImageGenerationForm', () => {
       kind: 'imageGeneration',
       enabled: true,
       autoUpdate: false,
-      sourceFieldId: 2,
+      sourceField: 2,
       n: 1,
       quality: 'medium',
       aspectRatio: '1:1',
@@ -82,13 +82,13 @@ describe('ImageGenerationForm', () => {
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ aspectRatio: '16:9' }))
   })
 
-  it('updates sourceFieldId via picker', async () => {
+  it('updates sourceField via picker', async () => {
     const onChange = vi.fn()
     const config: AttachmentAIConfig = {
       kind: 'imageGeneration',
       enabled: true,
       autoUpdate: false,
-      sourceFieldId: 2,
+      sourceField: 2,
       n: 1,
       quality: 'medium',
       aspectRatio: '1:1',
@@ -109,7 +109,7 @@ describe('ImageGenerationForm', () => {
       select.value = '2'
       select.dispatchEvent(new Event('change', { bubbles: true }))
     })
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ sourceFieldId: 2 }))
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ sourceField: 2 }))
   })
 
   it('caps image variants at five', async () => {
@@ -118,7 +118,7 @@ describe('ImageGenerationForm', () => {
       kind: 'imageGeneration',
       enabled: true,
       autoUpdate: false,
-      sourceFieldId: 2,
+      sourceField: 2,
       n: 1,
       quality: 'medium',
       aspectRatio: '1:1',
@@ -148,7 +148,7 @@ describe('ImageGenerationForm', () => {
       kind: 'imageGeneration',
       enabled: true,
       autoUpdate: false,
-      sourceFieldId: 2,
+      sourceField: 2,
       n: 1,
       quality: 'medium',
       aspectRatio: '1:1',
@@ -182,7 +182,7 @@ describe('ImageGenerationForm', () => {
       kind: 'imageGeneration',
       enabled: true,
       autoUpdate: false,
-      sourceFieldId: 2,
+      sourceField: 2,
       n: 1,
       quality: 'medium',
       aspectRatio: '1:1',
@@ -208,7 +208,7 @@ describe('ImageGenerationForm', () => {
       kind: 'imageGeneration',
       enabled: true,
       autoUpdate: false,
-      sourceFieldId: 2,
+      sourceField: 2,
       n: 1,
       quality: 'medium',
       aspectRatio: '1:1',

@@ -22,8 +22,8 @@ export function getAIFieldDependencyIds(
   const config = field.aiConfig
   if (!config?.enabled) return []
   const dependencyIds = new Set<number>()
-  if ('sourceFieldId' in config && config.sourceFieldId) {
-    dependencyIds.add(config.sourceFieldId)
+  if ('sourceField' in config && config.sourceField) {
+    dependencyIds.add(config.sourceField)
   }
   if ('prompt' in config) {
     const fieldByName = new Map(fields.map((item) => [item.name, item]))
@@ -136,13 +136,13 @@ export function canRunAutoAIField(
     .filter((item): item is DataField => Boolean(item))
   if (!dependencyFields.length) return false
 
-  const sourceFieldId = field.aiConfig && 'sourceFieldId' in field.aiConfig
-    ? field.aiConfig.sourceFieldId
+  const sourceId = field.aiConfig && 'sourceField' in field.aiConfig
+    ? field.aiConfig.sourceField
     : undefined
   const mandatoryDependencies = dependencyFields.filter((dependency) =>
     dependency.required
     || Boolean(dependency.aiConfig?.enabled)
-    || sourceFieldId === dependency.id,
+    || sourceId === dependency.id,
   )
   if (mandatoryDependencies.length) {
     return mandatoryDependencies.every(

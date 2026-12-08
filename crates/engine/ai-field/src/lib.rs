@@ -143,7 +143,7 @@ pub fn parse_config(options: &Map<String, Value>, ai_prompt: &str) -> Result<Con
     }
     let mut config = Config {
         action: text(&raw, &["kind"]),
-        source_field_id: int(&raw, &["sourceFieldId"]),
+        source_field_id: int(&raw, &["sourceField"]),
         source_field_name: text(&raw, &["sourceFieldName"]),
         target_language: text(&raw, &["targetLanguage"]),
         extract_instruction: text(&raw, &["extractInstruction"]),

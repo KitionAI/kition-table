@@ -49,8 +49,8 @@ export function ImageGenerationForm({
         <SourceFieldPicker
           fields={fields}
           currentFieldId={currentFieldId}
-          value={value.sourceFieldId}
-          onChange={(id) => patch({ sourceFieldId: id })}
+          value={value.sourceField}
+          onChange={(id) => patch({ sourceField: id })}
         />
       </label>
       <label>

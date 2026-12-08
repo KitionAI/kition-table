@@ -75,7 +75,7 @@ fn table_json(file: &TableFile, table: &Table, limit: usize) -> Result<(Value, u
         "name": table.name,
         "title": table.title,
         "label": table.title,
-        "primaryFieldId": table.primary_field_id,
+        "primaryField": table.primary_field_id,
         "recordCount": total,
         "fields": table.fields.iter().map(|field| field_json(file, field)).collect::<Vec<_>>(),
         "views": views,

@@ -77,7 +77,7 @@ fn every_value() -> (TableDocument, Value) {
         ("site", "url", json!({})),
         ("files", "attachment", json!({})),
         ("brief", "documentLink", json!({})),
-        ("summary", "ai", json!({ "aiConfig": { "kind": "summarize", "sourceFieldId": title, "maxWords": 40 } })),
+        ("summary", "ai", json!({ "aiConfig": { "kind": "summarize", "sourceField": title, "maxWords": 40 } })),
         ("stars", "rating", json!({ "max": 5, "icon": "heart" })),
         ("assignee", "user", json!({})),
         ("owner_name", "lookup", json!({ "linkField": owner, "targetField": name, "multiValueMode": "concat" })),

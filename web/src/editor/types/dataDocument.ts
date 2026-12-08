@@ -161,7 +161,7 @@ export type DataTable = {
   title: string
   description: string
   order: number
-  primaryFieldId?: number | null
+  primaryField?: number | null
   meta?: Record<string, unknown> | null
   fields?: DataField[]
   views?: DataView[]

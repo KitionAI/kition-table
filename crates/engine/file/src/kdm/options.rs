@@ -3,9 +3,8 @@
 //! The relational API names tables and fields in field options and dashboard configs by their
 //! integer ids (`targetTable: 3`, `linkField: 7`). The KDM document stores object ids under the
 //! same keys (`targetTable: "<object id>"`), because integer ids are local to one open document's
-//! index: the relational form holds a number there, the document an object id. Only an AI field's
-//! `aiConfig.sourceFieldId` still has a relational name of its own (`sourceField` in the document).
-//! [`ID_KEYS`] is the one list of such keys; [`options_to_kdm`] and [`options_from_kdm`] convert
+//! index: the relational form holds a number there, the document an object id (`aiConfig.sourceField`
+//! too). [`ID_KEYS`] is the one list of such keys; [`options_to_kdm`] and [`options_from_kdm`] convert
 //! between the two forms.
 
 use serde_json::{Map, Value};
@@ -45,7 +44,7 @@ pub const ID_KEYS: [IdKey; 6] = [
     key(None, "linkField", "linkField", IdKind::Field),
     key(None, "targetField", "targetField", IdKind::Field),
     // AI fields
-    key(Some("aiConfig"), "sourceFieldId", "sourceField", IdKind::Field),
+    key(Some("aiConfig"), "sourceField", "sourceField", IdKind::Field),
     // dashboards
     key(None, "sourceTable", "sourceTable", IdKind::Table),
 ];

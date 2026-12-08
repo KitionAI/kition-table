@@ -94,7 +94,7 @@ fn fixture() -> (TableDocument, Vec<Role>) {
     );
     let calc = run(&mut doc, "field.add", json!({"tableId":1,"title":"Calc","kind":"formula","formula":"{est} * 2"}));
     let summary =
-        run(&mut doc, "field.add", json!({"tableId":1,"title":"Summary","kind":"ai","options":{"aiConfig":{"kind":"summarize","sourceFieldId":3}}}));
+        run(&mut doc, "field.add", json!({"tableId":1,"title":"Summary","kind":"ai","options":{"aiConfig":{"kind":"summarize","sourceField":3}}}));
     let p1 = run(&mut doc, "record.add", json!({"tableId":pid,"values":{"name":"Ada"}}));
     let p2 = run(&mut doc, "record.add", json!({"tableId":pid,"values":{"name":"Grace"}}));
     let r1 = run(
@@ -390,7 +390,7 @@ const ROWS: &[Row] = &[
     r("table.set", r#"{"tableId":"$T","title":"Tasks"}"#, &[("$T", "title", "-")]),
     r("table.set", r#"{"tableId":"$T","description":"D"}"#, &[("$T", "description", "-")]),
     r("table.set", r#"{"tableId":"$T","meta":{"k":1}}"#, &[("$T", "meta", "-")]),
-    r("table.set", r#"{"tableId":"$T","primaryFieldId":"$Notes"}"#, &[("$T", "primaryField", "-"), ("$Notes", "~owner", "-")]),
+    r("table.set", r#"{"tableId":"$T","primaryField":"$Notes"}"#, &[("$T", "primaryField", "-"), ("$Notes", "~owner", "-")]),
     // table.delete: the table and everything it holds go, wherever they are.
     // pinned: what it holds (each field, view and record, every field) and the links into its
     // records and of its fields (`~linkCells`), which go with it.

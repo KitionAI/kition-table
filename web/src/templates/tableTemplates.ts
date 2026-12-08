@@ -20,9 +20,9 @@ export type TableTemplateCategory =
   | 'projects'
 
 type TableTemplateAIConfigFor<Config extends AnyAIConfig> =
-  Config extends { sourceFieldId: number }
-    ? Omit<Config, 'sourceFieldId'> & { sourceFieldTitle: string }
-    : Omit<Config, 'sourceFieldId'> & { sourceFieldTitle?: string }
+  Config extends { sourceField: number }
+    ? Omit<Config, 'sourceField'> & { sourceFieldTitle: string }
+    : Omit<Config, 'sourceField'> & { sourceFieldTitle?: string }
 
 export type TableTemplateAIFieldConfig = AnyAIConfig extends infer Config
   ? Config extends AnyAIConfig

@@ -183,7 +183,7 @@ display }` by record id, text over 200 characters cut and ending in `…`. `from
 listed records from 1 among `total`; `next` is the step that lists the records after them
 (`{ "command": "file.read", "params": { …, "cursor" } }`), absent after the last.
 
-`inspect()` answers each table as `{ id, name, title, label, primaryFieldId, recordCount, fields,
+`inspect()` answers each table as `{ id, name, title, label, primaryField, recordCount, fields,
 views, records }` (`records` as `file.read` answers it, at most 20 a table and 100 in all), and the
 dashboards as `{ id, title, label, widgets, sourceTable? }`. Hosts that relay `inspect()` over the
 Kit Protocol leave out every `title` key, so `label` carries each title to agents.

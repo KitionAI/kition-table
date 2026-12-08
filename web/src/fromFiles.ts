@@ -474,7 +474,7 @@ export type FromFilesProgress =
   | { stage: 'ai'; field: string; done: number; total: number }
 
 type CreatedField = { id: number; name: string; title?: string; kind: string; isPrimary?: boolean; options?: { aiConfig?: unknown } | null; aiConfig?: unknown }
-type CreatedTable = { id: number; title: string; primaryFieldId?: number | null; fields: CreatedField[] }
+type CreatedTable = { id: number; title: string; primaryField?: number | null; fields: CreatedField[] }
 
 /** Runs an AI field on records (`engineAIRun` of `aiFields.ts`). */
 export type AIFieldRun = (params: { tableId: number; fieldId: number; recordIds: number[] }, signal?: AbortSignal) => Promise<unknown>
@@ -630,7 +630,7 @@ export async function tableFromFiles(options: FromFilesOptions): Promise<FromFil
   }
   try {
     onProgress?.({ stage: 'table', tableId: table.id, title: table.title })
-    const primary = table.fields.find((field) => field.isPrimary || field.id === table.primaryFieldId)?.name
+    const primary = table.fields.find((field) => field.isPrimary || field.id === table.primaryField)?.name
     const attachmentField = table.fields.find((field) => field.kind === 'attachment')?.name
     const recordIds: number[] = []
     for (const [index, file] of files.entries()) {

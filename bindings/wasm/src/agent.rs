@@ -41,7 +41,7 @@ struct TableUpdate {
     /// Free-form metadata the host keeps with the table.
     meta: Option<Value>,
     /// The id of the field that becomes the primary field.
-    primary_field_id: Option<i64>,
+    primary_field: Option<i64>,
 }
 
 /// The keys `field.set` reads (`kition_table_api::tables::update_field`).
@@ -439,7 +439,7 @@ fn field_options_spec() -> Value {
                         "enum": ["summarize", "translate", "extract", "improve", "customize", "classify", "textGeneration", "imageGeneration", "imageCustomization"],
                         "description": "The action.",
                     },
-                    "sourceFieldId": { "type": "integer", "description": "The field it reads; not needed by customize, textGeneration and imageCustomization." },
+                    "sourceField": { "type": "integer", "description": "The field it reads; not needed by customize, textGeneration and imageCustomization." },
                     "prompt": { "type": "string", "description": "The instruction of customize, textGeneration and imageCustomization." },
                     "targetLanguage": { "type": "string", "description": "translate: the language to write." },
                     "categories": { "type": "array", "items": { "type": "string" }, "description": "classify: two or more categories." },
@@ -696,7 +696,7 @@ fn table_shape() -> Value {
             "title": text("The table's title."),
             "description": text("The table's description."),
             "order": int("Its position among the tables, from 1."),
-            "primaryFieldId": or_null(int("The id of the field that names a record.")),
+            "primaryField": or_null(int("The id of the field that names a record.")),
             "meta": map("Metadata the host keeps with the table."),
             "fields": list(field_shape()),
             "views": list(view_shape()),

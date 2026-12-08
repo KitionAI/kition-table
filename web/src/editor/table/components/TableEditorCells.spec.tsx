@@ -43,7 +43,7 @@ const attachmentField = {
     kind: 'imageGeneration',
     enabled: true,
     autoUpdate: false,
-    sourceFieldId: 1,
+    sourceField: 1,
     n: 1,
     quality: 'medium',
     aspectRatio: '1:1',

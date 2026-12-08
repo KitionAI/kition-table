@@ -84,7 +84,7 @@ fn nested_references_follow_the_resolver() {
     for (id, path, ty) in [
         ("ai.apply", "results[].recordId", "Record"),
         ("field.add", "options.targetTable", "Table"),
-        ("field.set", "options.aiConfig.sourceFieldId", "Field"),
+        ("field.set", "options.aiConfig.sourceField", "Field"),
         ("tableView.setSorts", "items[].fieldId", "Field"),
         ("edit.transact", "ops[].fieldIds", "Field"),
         ("edit.transact", "ops[].records[].rowKey", "Record"),

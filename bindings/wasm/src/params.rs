@@ -14,11 +14,10 @@ type Roles = (&'static [&'static str], &'static [&'static str]);
 
 pub(crate) fn kind(path: &str) -> Option<&'static [&'static str]> {
     Some(match path.rsplit('.').next()? {
-        "tableId" | "tableId" | "targetTable" | "sourceTable" | "sourceTable" => &["Table"],
-        "fieldId" | "fieldIds" | "fieldId" | "primaryFieldId" | "primaryFieldId" | "symmetricField" | "linkField" | "targetField"
-        | "sourceFieldId" => &["Field"],
-        "viewId" | "viewId" => &["View"],
-        "recordId" | "recordIds" | "rowKey" | "rowKeys" | "rowKeys" | "targetRowKeys" | "before" | "after" => &["Record"],
+        "tableId" | "targetTable" | "sourceTable" => &["Table"],
+        "fieldId" | "fieldIds" | "primaryField" | "symmetricField" | "linkField" | "targetField" | "sourceField" => &["Field"],
+        "viewId" => &["View"],
+        "recordId" | "recordIds" | "rowKey" | "rowKeys" | "targetRowKeys" | "before" | "after" => &["Record"],
         "dashboardId" => &["Dashboard"],
         _ => return None,
     })
@@ -72,7 +71,7 @@ pub fn declare(commands: &mut [KitCommand]) {
                     }
                 }
                 if matches!(command.id.as_str(), "ai.apply" | "ai.prepare") {
-                    found.push(("config.sourceFieldId".into(), &["Field"]));
+                    found.push(("config.sourceField".into(), &["Field"]));
                 }
                 if command.id == "file.runImport" {
                     for (path, types) in [
@@ -80,7 +79,7 @@ pub fn declare(commands: &mut [KitCommand]) {
                         ("fieldOverrides[].options.linkField", &["Field"][..]),
                         ("fieldOverrides[].options.targetField", &["Field"][..]),
                         ("fieldOverrides[].options.symmetricField", &["Field"][..]),
-                        ("fieldOverrides[].options.aiConfig.sourceFieldId", &["Field"][..]),
+                        ("fieldOverrides[].options.aiConfig.sourceField", &["Field"][..]),
                     ] {
                         found.push((path.into(), types));
                     }

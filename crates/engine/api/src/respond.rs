@@ -36,7 +36,7 @@ pub fn table(doc: &DocRef, table: &Table, include_schema: bool) -> Value {
     let mut value = json!({
         "id": table.id, "userId": doc.user_id, "documentId": doc.document_id, "name": table.name,
         "title": table.title, "description": table.description, "order": table.order,
-        "primaryFieldId": table.primary_field_id, "meta": table.meta,
+        "primaryField": table.primary_field_id, "meta": table.meta,
         "createdAt": table.created_at, "updatedAt": table.updated_at,
     });
     if include_schema {
