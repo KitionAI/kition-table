@@ -45,7 +45,7 @@ pub fn normalize(file: &TableFile, command: &KitCommand, params: &Value) -> Resu
         }
         let Some(ty) = types.first().filter(|ty| ObjectKind::from_type(ty).is_some()) else { continue };
         let key = path.rsplit('.').next().unwrap_or(path);
-        let record_key = matches!(key, "rowKey" | "rowKeys" | "rowKeys" | "targetRowKeys" | "before" | "after");
+        let record_key = matches!(key, "rowKey" | "rowKeys" | "targetRowKeys" | "before" | "after");
         visit(&mut out, &path.split('.').collect::<Vec<_>>(), &mut |value| {
             if record_key {
                 if value.as_i64().is_some() || value.as_str().is_some_and(|s| s.parse::<i64>().is_ok()) {
