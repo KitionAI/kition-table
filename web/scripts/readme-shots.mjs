@@ -43,42 +43,42 @@ function sample() {
   const tasks = call('table.add', {
     title: 'Tasks',
     fields: [
-      { name: 'task', title: 'Task', type: 'text', primary: true },
-      { name: 'status', title: 'Status', type: 'singleSelect', options: { choices: ['Backlog', 'In progress', 'In review', 'Done'] } },
-      { name: 'priority', title: 'Priority', type: 'singleSelect', options: { choices: ['High', 'Medium', 'Low'] } },
-      { name: 'area', title: 'Area', type: 'singleSelect', options: { choices: ['Product', 'Design', 'Marketing', 'Support'] } },
-      { name: 'due', title: 'Due', type: 'date' },
-      { name: 'estimate', title: 'Estimate (h)', type: 'number' },
-      { name: 'confidence', title: 'Confidence', type: 'rating', options: { max: 5, icon: 'star' } },
+      { name: 'task', title: 'Task', kind: 'text', primary: true },
+      { name: 'status', title: 'Status', kind: 'singleSelect', options: { choices: ['Backlog', 'In progress', 'In review', 'Done'] } },
+      { name: 'priority', title: 'Priority', kind: 'singleSelect', options: { choices: ['High', 'Medium', 'Low'] } },
+      { name: 'area', title: 'Area', kind: 'singleSelect', options: { choices: ['Product', 'Design', 'Marketing', 'Support'] } },
+      { name: 'due', title: 'Due', kind: 'date' },
+      { name: 'estimate', title: 'Estimate (h)', kind: 'number' },
+      { name: 'confidence', title: 'Confidence', kind: 'rating', options: { max: 5, icon: 'star' } },
     ],
-    views: [{ title: 'All tasks', type: 'grid' }, { title: 'Board', type: 'kanban' }],
+    views: [{ title: 'All tasks', kind: 'grid' }, { title: 'Board', kind: 'kanban' }],
   })
   const team = call('table.add', {
     title: 'Team',
     fields: [
-      { name: 'name', title: 'Name', type: 'text', primary: true },
-      { name: 'role', title: 'Role', type: 'singleSelect', options: { choices: ['Product manager', 'Engineer', 'Designer', 'Marketing lead', 'Support lead'] } },
-      { name: 'email', title: 'Email', type: 'text' },
+      { name: 'name', title: 'Name', kind: 'text', primary: true },
+      { name: 'role', title: 'Role', kind: 'singleSelect', options: { choices: ['Product manager', 'Engineer', 'Designer', 'Marketing lead', 'Support lead'] } },
+      { name: 'email', title: 'Email', kind: 'text' },
     ],
-    views: [{ title: 'Everyone', type: 'grid' }],
+    views: [{ title: 'Everyone', kind: 'grid' }],
   })
   const milestones = call('table.add', {
     title: 'Milestones',
     fields: [
-      { name: 'milestone', title: 'Milestone', type: 'text', primary: true },
-      { name: 'date', title: 'Date', type: 'date' },
+      { name: 'milestone', title: 'Milestone', kind: 'text', primary: true },
+      { name: 'date', title: 'Date', kind: 'date' },
     ],
-    views: [{ title: 'Timeline', type: 'grid' }],
+    views: [{ title: 'Timeline', kind: 'grid' }],
   })
   call('table.delete', { tableId: starter.id })
 
-  const owner = call('field.add', { tableId: tasks.id, name: 'owner', title: 'Owner', type: 'linkToRecord', options: { targetTable: team.id } })
-  const milestone = call('field.add', { tableId: tasks.id, name: 'milestone', title: 'Milestone', type: 'linkToRecord', options: { targetTable: milestones.id } })
-  const teamTasks = call('field.add', { tableId: team.id, name: 'tasks', title: 'Tasks', type: 'linkToRecord', options: { targetTable: tasks.id, allowMultiple: true, symmetricField: owner.id } })
-  call('field.add', { tableId: team.id, name: 'open_hours', title: 'Hours planned', type: 'rollup', options: { linkField: teamTasks.id, targetField: tasks.fields.find((field) => field.name === 'estimate').id, aggregation: 'sum' } })
-  const milestoneTasks = call('field.add', { tableId: milestones.id, name: 'tasks', title: 'Tasks', type: 'linkToRecord', options: { targetTable: tasks.id, allowMultiple: true, symmetricField: milestone.id } })
-  call('field.add', { tableId: milestones.id, name: 'task_count', title: 'Task count', type: 'rollup', options: { linkField: milestoneTasks.id, aggregation: 'count' } })
-  call('field.add', { tableId: tasks.id, name: 'owner_role', title: 'Owner role', type: 'lookup', options: { linkField: owner.id, targetField: team.fields.find((field) => field.name === 'role').id } })
+  const owner = call('field.add', { tableId: tasks.id, name: 'owner', title: 'Owner', kind: 'linkToRecord', options: { targetTable: team.id } })
+  const milestone = call('field.add', { tableId: tasks.id, name: 'milestone', title: 'Milestone', kind: 'linkToRecord', options: { targetTable: milestones.id } })
+  const teamTasks = call('field.add', { tableId: team.id, name: 'tasks', title: 'Tasks', kind: 'linkToRecord', options: { targetTable: tasks.id, allowMultiple: true, symmetricField: owner.id } })
+  call('field.add', { tableId: team.id, name: 'open_hours', title: 'Hours planned', kind: 'rollup', options: { linkField: teamTasks.id, targetField: tasks.fields.find((field) => field.name === 'estimate').id, aggregation: 'sum' } })
+  const milestoneTasks = call('field.add', { tableId: milestones.id, name: 'tasks', title: 'Tasks', kind: 'linkToRecord', options: { targetTable: tasks.id, allowMultiple: true, symmetricField: milestone.id } })
+  call('field.add', { tableId: milestones.id, name: 'task_count', title: 'Task count', kind: 'rollup', options: { linkField: milestoneTasks.id, aggregation: 'count' } })
+  call('field.add', { tableId: tasks.id, name: 'owner_role', title: 'Owner role', kind: 'lookup', options: { linkField: owner.id, targetField: team.fields.find((field) => field.name === 'role').id } })
 
   // Column widths that fit each table in the shots' 1440-pixel view.
   const widths = (table, sizes) => {
@@ -151,13 +151,13 @@ function sample() {
     ],
     // Dashboards count records (`count`, or `countTrue` of a checkbox).
     widgets: [
-      { id: 'total', title: 'Tasks', description: 'Everything on the launch plan', type: 'metric', query: { aggregation: 'count' }, config: { valueLabel: 'tasks', color: { preset: 'purple' } } },
-      { id: 'done', title: 'Done', description: 'Finished and shipped', type: 'metric', query: { aggregation: 'count', filters: [{ fieldName: 'status', operator: 'equals', value: 'Done' }] }, config: { valueLabel: 'tasks', color: { preset: 'green' } } },
-      { id: 'review', title: 'In review', description: 'Waiting for a second look', type: 'metric', query: { aggregation: 'count', filters: [{ fieldName: 'status', operator: 'equals', value: 'In review' }] }, config: { valueLabel: 'tasks', color: { preset: 'blue' } } },
-      { id: 'high', title: 'High priority open', description: 'Not done yet', type: 'metric', query: { aggregation: 'count', filters: [{ fieldName: 'priority', operator: 'equals', value: 'High' }, { fieldName: 'status', operator: 'notEquals', value: 'Done' }] }, config: { valueLabel: 'tasks', color: { preset: 'red' } } },
-      { id: 'by-status', title: 'Tasks by status', description: 'Where the work stands', type: 'pie', query: { aggregation: 'count', groupByFieldName: 'status' }, config: { categoryOrder: ['Backlog', 'In progress', 'In review', 'Done'] } },
-      { id: 'by-area', title: 'Tasks by area', description: 'Who the launch needs most', type: 'bar', query: { aggregation: 'count', groupByFieldName: 'area' }, config: { color: { preset: 'purple' } } },
-      { id: 'open-by-priority', title: 'Open tasks by priority', description: 'What is left before launch day', type: 'bar', query: { aggregation: 'count', groupByFieldName: 'priority', filters: [{ fieldName: 'status', operator: 'notEquals', value: 'Done' }] }, config: { color: { preset: 'blue' }, categoryOrder: ['High', 'Medium', 'Low'] } },
+      { id: 'total', title: 'Tasks', description: 'Everything on the launch plan', kind: 'metric', query: { aggregation: 'count' }, config: { valueLabel: 'tasks', color: { preset: 'purple' } } },
+      { id: 'done', title: 'Done', description: 'Finished and shipped', kind: 'metric', query: { aggregation: 'count', filters: [{ fieldName: 'status', operator: 'is', value: 'Done' }] }, config: { valueLabel: 'tasks', color: { preset: 'green' } } },
+      { id: 'review', title: 'In review', description: 'Waiting for a second look', kind: 'metric', query: { aggregation: 'count', filters: [{ fieldName: 'status', operator: 'is', value: 'In review' }] }, config: { valueLabel: 'tasks', color: { preset: 'blue' } } },
+      { id: 'high', title: 'High priority open', description: 'Not done yet', kind: 'metric', query: { aggregation: 'count', filters: [{ fieldName: 'priority', operator: 'is', value: 'High' }, { fieldName: 'status', operator: 'isNot', value: 'Done' }] }, config: { valueLabel: 'tasks', color: { preset: 'red' } } },
+      { id: 'by-status', title: 'Tasks by status', description: 'Where the work stands', kind: 'pie', query: { aggregation: 'count', groupByFieldName: 'status' }, config: { categoryOrder: ['Backlog', 'In progress', 'In review', 'Done'] } },
+      { id: 'by-area', title: 'Tasks by area', description: 'Who the launch needs most', kind: 'bar', query: { aggregation: 'count', groupByFieldName: 'area' }, config: { color: { preset: 'purple' } } },
+      { id: 'open-by-priority', title: 'Open tasks by priority', description: 'What is left before launch day', kind: 'bar', query: { aggregation: 'count', groupByFieldName: 'priority', filters: [{ fieldName: 'status', operator: 'isNot', value: 'Done' }] }, config: { color: { preset: 'blue' }, categoryOrder: ['High', 'Medium', 'Low'] } },
     ],
   })
 

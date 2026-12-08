@@ -185,7 +185,8 @@ are the maps `View.hiddenFields` (the config's `hiddenFieldNames`, which `tableV
 visibility writes too) and `View.layout`; `View.config` keeps the rest, which changes as a unit
 (row height, frozen columns, `coverField`). A dashboard's widgets are `Widget`
 objects in `Dashboard.widgets` (`key`, `title`, `kind`, `query` naming fields by object id,
-`settings`, `layout`). An AI action's instruction is the field's `aiPrompt` text, not a key of
+`settings`, whose `config.color` is a tone as `{"preset": "purple"}`, `layout`). A field's
+`options.columnTone` is a tone as `{"preset": "sky"}` too. An AI action's instruction is the field's `aiPrompt` text, not a key of
 `options.aiConfig`. The commands take and answer plain values (option
 names, the text, fields by name) and store them in that shape.
 

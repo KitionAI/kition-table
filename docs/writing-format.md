@@ -4,7 +4,8 @@ How a model writes Kition Table documents: the steps it sends, how it names what
 what a new document starts with, the named values commands accept, and worked examples.
 The package ships the short version for models as [agent/guide.md](../agent/guide.md); this file is
 the complete reference it is drawn from. Everything below comes from the engine itself
-(its 55 commands and their parameter schemas, and what `inspect` reports) and from the guide.
+(its commands and their parameter schemas, the stored schema `model/schema.json`, and what
+`inspect` reports) and from the guide.
 
 ## What a model writes
 
@@ -32,10 +33,20 @@ A step is one engine command with its parameters, as JSON:
 names, types and required fields come from each command's schema; `table_commands` returns them.
 Commands by namespace (the part of the id before the first dot):
 
-| Namespace | Commands | Change the document | Open to the agent | Examples |
-| --- | ---: | ---: | ---: | --- |
-| `edit` | 2 | 2 | 2 | `edit.undo`, `edit.redo` |
-| `table` | 52 | 31 | 52 | `file.get`, `table.list`, `table.add` |
+| Namespace | What it changes or reads | Examples |
+| --- | --- | --- |
+| `table` | The tables | `table.list`, `table.add`, `table.set`, `table.delete` |
+| `field` | A table's fields | `field.list`, `field.add`, `field.set`, `field.delete` |
+| `record` | A table's records | `record.list`, `record.add`, `record.set`, `record.bulkDelete` |
+| `recordLink` | The links of a `linkToRecord` cell | `recordLink.list`, `recordLink.replace`, `recordLink.delete` |
+| `tableView` | A table's views: filter, sorts, groups, columns | `tableView.add`, `tableView.setFilterTree`, `tableView.setSorts`, `tableView.setField` |
+| `dashboard` | The dashboards and their widgets | `dashboard.list`, `dashboard.set`, `dashboard.delete` |
+| `attachment` | Files held in attachment cells | `attachment.add`, `attachment.get` |
+| `ai` | AI fields, filled by the host's model | `ai.prepare`, `ai.apply` |
+| `edit` | Several changes at once, undo and redo | `edit.transact`, `edit.undo`, `edit.redo` |
+| `history` | The undo history | `history.state`, `history.undo`, `history.redo` |
+| `file` | The whole file: read, import, export, picture | `file.get`, `file.importCsv`, `file.runImport`, `file.export`, `file.render` |
+| `preview` | What the picture shows | `preview.show` |
 
 ### How things are addressed
 
@@ -56,8 +67,26 @@ Commands by namespace (the part of the id before the first dot):
   records read it back as `{rowKey, display}` objects, and `null` or `[]` unlinks. A link field
   whose `symmetricField` names the target table's link field back shows the links made from
   either side.
-- **Filters and sorts refer to fields by `fieldId`**, not by name.
+- **A field's options name other tables and fields by id, under the names the document stores**
+  (no `Id` suffix): a `linkToRecord` field's `targetTable` (the table it links to) and
+  `symmetricField` (the target table's link field back), a `lookup`'s or `rollup`'s `linkField`
+  (this table's link field to follow) and `targetField` (the linked records' field to read):
+  `{"kind": "lookup", "options": {"linkField": 5, "targetField": 2}}`. A dashboard names its table
+  `sourceTable` (`dashboard.set {dashboardId, title, sourceTable, layout, widgets}`).
+- **Filters and sorts refer to fields by `fieldId`**, not by name. A filter condition is
+  `{"fieldId": 2, "operator": "isNot", "value": "Done"}` (the operators are listed below).
+- **A view's columns** are set with `tableView.setField {tableId, viewId, fieldId, hidden?,
+  width?, position?, frozen?}`: `hidden: true` hides the column, `width` is in pixels, `position` is
+  its place among the view's columns.
 - `record.list` pages with `offset` (from 0) and `limit`; it answers `total`.
+- **Every member is lower camel case, and so is every word value** (`longText`, `rowHeight`,
+  `extraTall`). A field's, a view's and a widget's variety is its `kind`, never `type`. A member
+  that is not set is left out.
+- **A colour is one of the kit's named tones, written `{"preset": "<tone>"}`**, never a bare name
+  or a hex string: a choice's `color` (`options.choices[].color`, or `options.choiceTones` by
+  choice name), a field's `options.columnTone`, and a dashboard widget's `config.color`. A bare
+  name is refused with how to write it.
+- `file.render` answers a PNG (`png`, base64) with its size as `pixelWidth` and `pixelHeight`.
 - Leave `asOrigin` out of every call: it is for host features, not agents.
 
 ## Text writing format
@@ -104,7 +133,24 @@ Parameters that take one of a fixed list of names (themes, layouts, presets, sty
 units and similar), from the command schemas. A parameter not listed here takes free values; its
 schema says which.
 
-The command schemas declare no fixed name lists; values are described in each parameter's text.
+| Where | Values |
+| --- | --- |
+| A field's `kind` (`field.add`, `table.add` `fields[]`) | `text`, `longText`, `number`, `date`, `datetime`, `singleSelect`, `multiSelect`, `checkbox`, `url`, `attachment`, `documentLink`, `formula`, `ai`, `rating`, `user`, `linkToRecord`, `lookup`, `rollup`, `button`, `createdTime`, `lastModifiedTime`, `createdBy`, `lastModifiedBy`, `autoNumber` |
+| A view's `kind` (`tableView.add`) | `grid`, `kanban`, `calendar`, `gallery` |
+| A filter condition's `operator` (`tableView.setFilterTree`) | `is`, `isNot`, `isEmpty`, `isNotEmpty`, `contains`, `doesNotContain`, `isGreater`, `isGreaterEqual`, `isLess`, `isLessEqual`, `isAnyOf`, `isNoneOf`, `hasAnyOf`, `hasAllOf`, `isExactly`, `isNotExactly`, `hasNoneOf`, `isWithIn`, `isBefore`, `isAfter`, `isOnOrBefore`, `isOnOrAfter`; another word is refused |
+| A filter tree's `conjunction` | `and`, `or` |
+| A sort's or a group's `direction` | `asc`, `desc` |
+| A view's `config.rowHeight` | `short`, `medium`, `tall`, `extraTall` |
+| A dashboard widget's query filter `operator` | `is`, `isNot`, `isEmpty`, `isNotEmpty` |
+| A dashboard widget's query `aggregation` | `count`, `countTrue` |
+| A choice's tone (`{"preset": ...}`), and a dashboard widget's `config.color` | `green`, `blue`, `yellow`, `red`, `purple`, `gray` |
+| A field's `options.columnTone` (`{"preset": ...}`) | `slate`, `amber`, `sky`, `violet`, `emerald`, `cyan`, `blue`, `rose` |
+| A `lookup`'s `options.multiValueMode` | `list`, `concat` |
+| A `rollup`'s `options.aggregation` | `count`, `sum`, `avg`, `max`, `min`, `and`, `or`, `concat` |
+| A `rating`'s `options.icon` | `star`, `heart`, `thumbs` |
+| A long text's `options.showAs` | `text`, `markdown` |
+| A date's `options.dateFormat` | `yearMonthDaySlash`, `yearMonthDayTimeSlash`, `yearMonthDayTimeZoneSlash`, `yearMonthDayDash`, `yearMonthDayTimeDash`, `yearMonthDayTimeZoneDash`, `monthDayDash`, `monthDayYearSlash`, `dayMonthYearSlash` |
+| An AI field's `aiConfig.kind` | `summarize`, `translate`, `extract`, `improve`, `customize`, `classify`, `textGeneration`, `imageGeneration`, `imageCustomization` |
 
 ## Examples
 
