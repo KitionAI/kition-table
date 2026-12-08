@@ -53,7 +53,7 @@ draft.
   (`{"members": [3, 4]}`), in [`record.add`](/kits/table/commands/record.add/),
   [`record.set`](/kits/table/commands/record.set/) and [`edit.transact`](/kits/table/commands/edit.transact/); records read
   it back as `{rowKey, display}` objects, and `null` or `[]` unlinks. A link field whose
-  `symmetricFieldId` names the target table's link field back shows the links made from either
+  `symmetricField` names the target table's link field back shows the links made from either
   side.
 - **Filters and sorts refer to fields by `fieldId`**, not by name.
 - [`record.list`](/kits/table/commands/record.list/) pages with `offset` (the number
@@ -225,7 +225,7 @@ creation, inspect `required` fields and supply their values, for example
 - `id`, `toolId`, `name`, `label` (the title people see, which `title` params set), `recordCount`;
 - `fields`: each field's `id`, `name` (the key of its values), `label`, `kind`, `primary`, and the
   `options` that matter for values: a select's `choices`, a link's `targetTable`, a lookup's or
-  rollup's `linkFieldId` and `targetFieldId`;
+  rollup's `linkField` and `targetField`;
 - `views`: each view's `id`, `label`, `kind`, and what it does by field name: `filter`
   (`status isNot "Done"`), `sorts` and `groups` (`title asc`), `hidden`;
 - `records`: its first records as `{columns, rows, from, to, total, next?}`. `columns` are the field

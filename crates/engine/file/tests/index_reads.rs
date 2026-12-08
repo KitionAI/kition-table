@@ -304,7 +304,7 @@ fn doc() -> Doc {
     ok(file.create_field(tasks.id, &FieldSpec { formula: "{points} * 2".into(), ..field("Double", "formula") }));
     let owner = ok(file.create_field(tasks.id, &FieldSpec { options: json!({ "targetTable": people.id }), ..field("Owner", "linkToRecord") }));
     let name = nth(&ok(file.list_fields(people.id)), 0);
-    ok(file.create_field(tasks.id, &FieldSpec { options: json!({ "linkFieldId": owner.id, "targetFieldId": name.id }), ..field("Who", "lookup") }));
+    ok(file.create_field(tasks.id, &FieldSpec { options: json!({ "linkField": owner.id, "targetField": name.id }), ..field("Who", "lookup") }));
     ok(file.create_field(tasks.id, &FieldSpec { name: "say \"hi\"".into(), ..field("Quoted", "text") }));
     let deleted_field = ok(file.create_field(tasks.id, &field("Scratch", "text")));
 

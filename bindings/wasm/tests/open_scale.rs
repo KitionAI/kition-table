@@ -40,7 +40,7 @@ fn large() -> (TableDocument, i64) {
         .collect();
     let table = call(&mut doc, "table.add", json!({ "title": "Rows", "fields": fields }));
     let table_id = table["id"].as_i64().unwrap();
-    call(&mut doc, "dashboard.set", json!({ "dashboardId": "overview", "title": "Overview", "sourceTableId": table_id, "widgets": [] }));
+    call(&mut doc, "dashboard.set", json!({ "dashboardId": "overview", "title": "Overview", "sourceTable": table_id, "widgets": [] }));
     for start in (0..RECORDS).step_by(1_000) {
         let records: Vec<Value> = (start..start + 1_000)
             .map(|row| (0..FIELDS).map(|column| (format!("f{column}"), json!(format!("row {row} review shipping invoice {column}")))).collect())

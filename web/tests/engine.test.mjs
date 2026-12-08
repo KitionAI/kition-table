@@ -398,7 +398,7 @@ test('live history resolves field choices, view rules and dashboard widgets to t
     const view = table.views[0]
     const status = table.fields.find(field => field.kind === 'singleSelect')
     call(doc, 'tableView.setSorts', {tableId:table.id, viewId:view.id, items:[{fieldId:status.id,direction:'asc'}]})
-    call(doc, 'dashboard.set', {dashboardId:'summary', title:'Summary', sourceTableId:table.id, layout:[], widgets:[{id:'total',kind:'metric',title:'Total'}]})
+    call(doc, 'dashboard.set', {dashboardId:'summary', title:'Summary', sourceTable:table.id, layout:[], widgets:[{id:'total',kind:'metric',title:'Total'}]})
     const {objects} = JSON.parse(new TextDecoder().decode(doc.snapshot()))
     const byType = kind => Object.keys(objects).find(id => objects[id].$type === kind)
     const ids = ['Base','Choice','Sort','Dashboard','Widget'].map(byType)

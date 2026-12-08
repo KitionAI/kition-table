@@ -74,11 +74,11 @@ function sample() {
 
   const owner = call('field.add', { tableId: tasks.id, name: 'owner', title: 'Owner', type: 'linkToRecord', options: { targetTable: team.id } })
   const milestone = call('field.add', { tableId: tasks.id, name: 'milestone', title: 'Milestone', type: 'linkToRecord', options: { targetTable: milestones.id } })
-  const teamTasks = call('field.add', { tableId: team.id, name: 'tasks', title: 'Tasks', type: 'linkToRecord', options: { targetTable: tasks.id, allowMultiple: true, symmetricFieldId: owner.id } })
-  call('field.add', { tableId: team.id, name: 'open_hours', title: 'Hours planned', type: 'rollup', options: { linkFieldId: teamTasks.id, targetFieldId: tasks.fields.find((field) => field.name === 'estimate').id, aggregation: 'sum' } })
-  const milestoneTasks = call('field.add', { tableId: milestones.id, name: 'tasks', title: 'Tasks', type: 'linkToRecord', options: { targetTable: tasks.id, allowMultiple: true, symmetricFieldId: milestone.id } })
-  call('field.add', { tableId: milestones.id, name: 'task_count', title: 'Task count', type: 'rollup', options: { linkFieldId: milestoneTasks.id, aggregation: 'count' } })
-  call('field.add', { tableId: tasks.id, name: 'owner_role', title: 'Owner role', type: 'lookup', options: { linkFieldId: owner.id, targetFieldId: team.fields.find((field) => field.name === 'role').id } })
+  const teamTasks = call('field.add', { tableId: team.id, name: 'tasks', title: 'Tasks', type: 'linkToRecord', options: { targetTable: tasks.id, allowMultiple: true, symmetricField: owner.id } })
+  call('field.add', { tableId: team.id, name: 'open_hours', title: 'Hours planned', type: 'rollup', options: { linkField: teamTasks.id, targetField: tasks.fields.find((field) => field.name === 'estimate').id, aggregation: 'sum' } })
+  const milestoneTasks = call('field.add', { tableId: milestones.id, name: 'tasks', title: 'Tasks', type: 'linkToRecord', options: { targetTable: tasks.id, allowMultiple: true, symmetricField: milestone.id } })
+  call('field.add', { tableId: milestones.id, name: 'task_count', title: 'Task count', type: 'rollup', options: { linkField: milestoneTasks.id, aggregation: 'count' } })
+  call('field.add', { tableId: tasks.id, name: 'owner_role', title: 'Owner role', type: 'lookup', options: { linkField: owner.id, targetField: team.fields.find((field) => field.name === 'role').id } })
 
   // Column widths that fit each table in the shots' 1440-pixel view.
   const widths = (table, sizes) => {
@@ -139,7 +139,7 @@ function sample() {
   call('dashboard.set', {
     dashboardId: dashboard,
     title: 'Launch overview',
-    sourceTableId: tasks.id,
+    sourceTable: tasks.id,
     layout: [
       { widgetId: 'total', x: 0, y: 0, width: 3, height: 2, minWidth: 2, minHeight: 2 },
       { widgetId: 'done', x: 3, y: 0, width: 3, height: 2, minWidth: 2, minHeight: 2 },

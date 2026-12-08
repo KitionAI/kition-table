@@ -321,7 +321,7 @@ fn a_document_written_through_the_file_agrees() {
     let tasks = ok(file.create_table(&table_spec("Tasks", vec![primary("Title")])));
     let owner = ok(file.create_field(tasks.id, &FieldSpec { options: json!({ "targetTable": people.id }), ..field("Owner", "linkToRecord") }));
     let name = ok(file.list_fields(people.id)).first().map(|f| f.id).unwrap_or_default();
-    ok(file.create_field(tasks.id, &FieldSpec { options: json!({ "linkFieldId": owner.id, "targetFieldId": name }), ..field("Who", "lookup") }));
+    ok(file.create_field(tasks.id, &FieldSpec { options: json!({ "linkField": owner.id, "targetField": name }), ..field("Who", "lookup") }));
     let (folks, _) = ok(file.transact(&[TableOp::RecordsCreate {
         table_id: people.id,
         at: None,

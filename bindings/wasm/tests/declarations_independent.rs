@@ -83,14 +83,14 @@ fn fixture() -> (TableDocument, Vec<Role>) {
     let ptasks = run(
         &mut doc,
         "field.add",
-        json!({"tableId":pid,"title":"Tasks","kind":"linkToRecord","options":{"targetTable":1,"symmetricFieldId":int(&owner)}}),
+        json!({"tableId":pid,"title":"Tasks","kind":"linkToRecord","options":{"targetTable":1,"symmetricField":int(&owner)}}),
     );
     let est = run(&mut doc, "field.add", json!({"tableId":1,"title":"Est","kind":"number"}));
     let tags = run(&mut doc, "field.add", json!({"tableId":1,"title":"Tags","kind":"multiSelect","options":{"choices":["a","b"]}}));
     let look = run(
         &mut doc,
         "field.add",
-        json!({"tableId":1,"title":"Look","kind":"lookup","options":{"linkFieldId":int(&owner),"targetFieldId":p["fields"][0]["id"]}}),
+        json!({"tableId":1,"title":"Look","kind":"lookup","options":{"linkField":int(&owner),"targetField":p["fields"][0]["id"]}}),
     );
     let calc = run(&mut doc, "field.add", json!({"tableId":1,"title":"Calc","kind":"formula","formula":"{est} * 2"}));
     let summary =
@@ -115,7 +115,7 @@ fn fixture() -> (TableDocument, Vec<Role>) {
     run(
         &mut doc,
         "dashboard.set",
-        json!({"dashboardId":"d1","title":"Overview","order":1,"sourceTableId":1,"layout":[],"widgets":[{"id":"w1","kind":"metric"}]}),
+        json!({"dashboardId":"d1","title":"Overview","order":1,"sourceTable":1,"layout":[],"widgets":[{"id":"w1","kind":"metric"}]}),
     );
     let bytes = doc.saved_bytes().unwrap();
     let doc = TableDocument::open("Read.ktable", &bytes).unwrap();
@@ -422,7 +422,7 @@ const ROWS: &[Row] = &[
     // every field, view and record a parameter names.
     r(
         "field.add",
-        r#"{"tableId":"$T","title":"Who","kind":"lookup","options":{"linkFieldId":"$Owner","targetFieldId":"$Name"}}"#,
+        r#"{"tableId":"$T","title":"Who","kind":"lookup","options":{"linkField":"$Owner","targetField":"$Name"}}"#,
         &[("$T", "~names:who", "-"), ("$Owner", "~owner", "-"), ("$Name", "~owner", "-")],
     ),
     // field.set: each supplied property is replaced (readonly is re-derived from the values at
@@ -756,22 +756,22 @@ const ROWS: &[Row] = &[
     // table exists. dashboard.delete: the dashboard goes.
     r(
         "dashboard.set",
-        r#"{"dashboardId":"$D","title":"O2","order":1,"sourceTableId":"$T","layout":[],"widgets":[]}"#,
+        r#"{"dashboardId":"$D","title":"O2","order":1,"sourceTable":"$T","layout":[],"widgets":[]}"#,
         &[("$D", "*", "-"), ("$T", "-", "-")],
     ),
-    r("dashboard.set", r#"{"dashboardId":"d2","title":"New","order":2,"sourceTableId":"$T","layout":[],"widgets":[]}"#, &[("$T", "-", "-")]),
+    r("dashboard.set", r#"{"dashboardId":"d2","title":"New","order":2,"sourceTable":"$T","layout":[],"widgets":[]}"#, &[("$T", "-", "-")]),
     r("dashboard.delete", r#"{"dashboardId":"$D"}"#, &[("$D", "*", "-")]),
     // Further code paths, written after the first comparison (when the full suite showed widget
     // references), before their own: a widget is stored as given, so a field it names by id need
     // only be there, and one it names by name is the table's name.
     r(
         "dashboard.set",
-        r#"{"dashboardId":"$D","title":"O2","order":1,"sourceTableId":"$T","layout":[],"widgets":[{"id":"w","kind":"metric","query":{"fieldId":"$Est"}}]}"#,
+        r#"{"dashboardId":"$D","title":"O2","order":1,"sourceTable":"$T","layout":[],"widgets":[{"id":"w","kind":"metric","query":{"fieldId":"$Est"}}]}"#,
         &[("$D", "*", "-"), ("$T", "-", "-"), ("$Est", "~owner", "-")],
     ),
     r(
         "dashboard.set",
-        r#"{"dashboardId":"$D","title":"O2","order":1,"sourceTableId":"$T","layout":[],"widgets":[{"id":"w","kind":"metric","query":{"fieldName":"est"}}]}"#,
+        r#"{"dashboardId":"$D","title":"O2","order":1,"sourceTable":"$T","layout":[],"widgets":[{"id":"w","kind":"metric","query":{"fieldName":"est"}}]}"#,
         &[("$D", "*", "-"), ("$T", "~names:est", "-"), ("$Est", "-", "-")],
     ),
 ];

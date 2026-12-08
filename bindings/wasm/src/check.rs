@@ -161,7 +161,7 @@ impl Checker<'_> {
     }
 
     fn lookup(&mut self, table: &Table, field: &Field) {
-        let link = option_id(&field.options, "linkFieldId").and_then(|id| self.field_by_id(id));
+        let link = option_id(&field.options, "linkField").and_then(|id| self.field_by_id(id));
         let problem = match link {
             None => Some("its link field does not exist"),
             Some(link) if link.field_type != "linkToRecord" || link.table_id != table.id => Some("its link field is not a link field of this table"),
@@ -169,7 +169,7 @@ impl Checker<'_> {
             Some(link) if !self.link_resolves(link) => None,
             Some(link) => {
                 let target_table = option_id(&link.options, "targetTable");
-                let target = option_id(&field.options, "targetFieldId");
+                let target = option_id(&field.options, "targetField");
                 // A count rollup counts the linked records: it reads no field.
                 let counts = field.field_type == "rollup" && field.options.get("aggregation").and_then(Value::as_str) == Some("count");
                 match target.and_then(|id| self.field_by_id(id)) {
@@ -185,7 +185,7 @@ impl Checker<'_> {
                     "table.broken-lookup",
                     Severity::Error,
                     format!(
-                        "The {} field \"{}\" of \"{}\" shows nothing: {problem}; set options.linkFieldId and options.targetFieldId, or delete the field.",
+                        "The {} field \"{}\" of \"{}\" shows nothing: {problem}; set options.linkField and options.targetField, or delete the field.",
                         field.field_type,
                         label(field),
                         table.title
@@ -337,13 +337,13 @@ pub fn check(file: &TableFile) -> Vec<Diagnostic> {
     }
     for dashboard in file.list_dashboards().unwrap_or_default() {
         let Some(config) = dashboard.config.as_object() else { continue };
-        if !config.contains_key("sourceTableId") || option_id(config, "sourceTableId").is_some_and(|table| checker.table_exists(table)) {
+        if !config.contains_key("sourceTable") || option_id(config, "sourceTable").is_some_and(|table| checker.table_exists(table)) {
             continue;
         }
         let mut found = Diagnostic::new(
             "table.dashboard-missing-table",
             Severity::Error,
-            format!("The dashboard \"{}\" reads a table that does not exist; set its sourceTableId to a table.", dashboard.name),
+            format!("The dashboard \"{}\" reads a table that does not exist; set its sourceTable to a table.", dashboard.name),
         )
         .on(Target { path: Some(format!("dashboards/{}", dashboard.id)), ..Target::default() });
         if let Some(first) = tables.first() {
@@ -351,7 +351,7 @@ pub fn check(file: &TableFile) -> Vec<Diagnostic> {
             if let Some(body) = body.as_object_mut() {
                 body.remove("id");
                 body.insert("dashboardId".into(), json!(dashboard.id));
-                body.insert("sourceTableId".into(), json!(first.id));
+                body.insert("sourceTable".into(), json!(first.id));
             }
             found = found.fix("dashboard.set", Some(body));
         }

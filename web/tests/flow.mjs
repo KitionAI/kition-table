@@ -50,7 +50,7 @@ function viewsFixture() {
   call('table.set', { tableId: first.id, title: 'Tasks' })
   call('record.add', { tableId: first.id, values: { title: 'Phase 2 wrap' } })
   const second = call('table.add', { title: 'People' })
-  call('dashboard.set', { dashboardId: 'overview', title: 'Overview', sourceTableId: first.id, layout: [], widgets: [] })
+  call('dashboard.set', { dashboardId: 'overview', title: 'Overview', sourceTable: first.id, layout: [], widgets: [] })
   doc.markSaved()
   const bytes = Buffer.from(doc.save()).toString('base64')
   doc.free()
@@ -1209,7 +1209,7 @@ try {
     const made = await until(async () => (await engine('dashboard.list')).items.length === 1, 100)
     const [dashboard] = (await engine('dashboard.list')).items
     const shown = await until(async () => (await kit.getByTestId(`dashboard-tab-${dashboard?.id}`).getAttribute('aria-current')) === 'page' && (await kit.getByTestId('dashboard-editor-pane').isVisible()))
-    step('Insert ▸ New dashboard makes a dashboard and shows it', made && shown && dashboard?.sourceTableId === table.id, JSON.stringify({ made, shown, dashboard: dashboard && { id: dashboard.id, title: dashboard.title, source: dashboard.sourceTableId } }))
+    step('Insert ▸ New dashboard makes a dashboard and shows it', made && shown && dashboard?.sourceTable === table.id, JSON.stringify({ made, shown, dashboard: dashboard && { id: dashboard.id, title: dashboard.title, source: dashboard.sourceTable } }))
   })
 
   // The frame's status bar holds the editor's footer (the record count) as its status text, and

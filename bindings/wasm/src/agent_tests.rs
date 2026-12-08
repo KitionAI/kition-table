@@ -257,7 +257,7 @@ fn real_answers_and_errors_of_every_command_match_their_schemas() {
     r.ok("edit.undo", json!({}));
     r.ok("edit.redo", json!({}));
 
-    r.ok("dashboard.set", json!({ "dashboardId": "d1", "title": "Overview", "order": 1, "sourceTableId": table, "layout": [], "widgets": [{ "id": "w1", "kind": "metric" }] }));
+    r.ok("dashboard.set", json!({ "dashboardId": "d1", "title": "Overview", "order": 1, "sourceTable": table, "layout": [], "widgets": [{ "id": "w1", "kind": "metric" }] }));
     r.ok("dashboard.list", json!({}));
     r.ok("dashboard.delete", json!({ "dashboardId": "d1" }));
 

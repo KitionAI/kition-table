@@ -119,7 +119,7 @@ pub fn read(file: &TableFile, shown: &Shown) -> Result<Document, String> {
     if let Some(id) = &shown.dashboard {
         let dashboard = dashboards.iter().find(|dashboard| &dashboard.id == id).cloned().ok_or_else(|| format!("not found: dashboard {id}"))?;
         let tabs = tabs(&tables, &dashboards, None, Some(id));
-        let source = dashboard.config.get("sourceTableId").and_then(Value::as_i64);
+        let source = dashboard.config.get("sourceTable").and_then(Value::as_i64);
         let (fields, records) = match source.and_then(|id| tables.iter().find(|table| table.id == id)) {
             Some(table) => (table.fields.clone(), file.list_records(table.id).map_err(failed)?),
             None => (Vec::new(), Vec::new()),

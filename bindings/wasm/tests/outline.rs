@@ -15,7 +15,7 @@ fn file() -> (TableDocument, i64, i64) {
     doc.execute("table.set", json!({ "tableId": first, "title": "People" })).unwrap();
     let created = doc.execute("table.add", json!({ "title": "Second" })).unwrap()["result"].clone();
     let second = created["id"].as_i64().unwrap();
-    doc.execute("dashboard.set", json!({ "dashboardId": "overview", "title": "Overview", "sourceTableId": first, "layout": [], "widgets": [] }))
+    doc.execute("dashboard.set", json!({ "dashboardId": "overview", "title": "Overview", "sourceTable": first, "layout": [], "widgets": [] }))
         .unwrap();
     doc.mark_saved();
     (doc, first, second)

@@ -214,11 +214,11 @@ fn rich(file: &mut TableFile) -> Rich {
     let owner = ok(file.create_field(tasks.id, &FieldSpec { options: json!({ "targetTable": people.id }), ..field("Owner", "linkToRecord") }));
     applied(file, "create a link field");
     let who =
-        ok(file.create_field(tasks.id, &FieldSpec { options: json!({ "linkFieldId": owner.id, "targetFieldId": name }), ..field("Who", "lookup") }));
+        ok(file.create_field(tasks.id, &FieldSpec { options: json!({ "linkField": owner.id, "targetField": name }), ..field("Who", "lookup") }));
     applied(file, "create a lookup");
     ok(file.create_field(
         tasks.id,
-        &FieldSpec { options: json!({ "linkFieldId": owner.id, "targetFieldId": age, "aggregation": "sum" }), ..field("Ages", "rollup") },
+        &FieldSpec { options: json!({ "linkField": owner.id, "targetField": age, "aggregation": "sum" }), ..field("Ages", "rollup") },
     ));
     applied(file, "create a rollup");
     ok(file.create_field(tasks.id, &FieldSpec { formula: "{points} * 2".into(), ..field("Score", "formula") }));
@@ -453,13 +453,13 @@ struct Derived {
 fn derived_fields(file: &mut TableFile, d: &Rich) -> Derived {
     ok(file.create_field(
         d.tasks,
-        &FieldSpec { options: json!({ "linkFieldId": d.owner, "targetFieldId": d.name, "aggregation": "count" }), ..field("Owners", "rollup") },
+        &FieldSpec { options: json!({ "linkField": d.owner, "targetField": d.name, "aggregation": "count" }), ..field("Owners", "rollup") },
     ));
     applied(file, "create a count");
     let lead = ok(file
         .create_field(d.tasks, &FieldSpec { options: json!({ "targetTable": d.people, "allowMultiple": false }), ..field("Lead", "linkToRecord") }));
     applied(file, "create a single-target link field");
-    ok(file.create_field(d.tasks, &FieldSpec { options: json!({ "linkFieldId": lead.id, "targetFieldId": d.age }), ..field("Years", "lookup") }));
+    ok(file.create_field(d.tasks, &FieldSpec { options: json!({ "linkField": lead.id, "targetField": d.age }), ..field("Years", "lookup") }));
     applied(file, "create a lookup through it");
     ok(file.create_field(d.tasks, &FieldSpec { formula: "{ages} + {points}".into(), ..field("Total", "formula") }));
     applied(file, "create a formula reading a rollup");
@@ -844,13 +844,13 @@ fn record_op(file: &mut TableFile, rng: &mut Rng, op: usize, table: i64, step: u
             let read: Vec<i64> = file.index().fields(target).map(|row| row.id()).collect();
             let Some(read) = read.get(rng.below(read.len().max(1))).copied() else { return };
             let spec = match rng.below(3) {
-                0 => FieldSpec { options: json!({ "linkFieldId": link, "targetFieldId": read }), ..field(&format!("L{step}"), "lookup") },
+                0 => FieldSpec { options: json!({ "linkField": link, "targetField": read }), ..field(&format!("L{step}"), "lookup") },
                 1 => FieldSpec {
-                    options: json!({ "linkFieldId": link, "targetFieldId": read, "aggregation": "count" }),
+                    options: json!({ "linkField": link, "targetField": read, "aggregation": "count" }),
                     ..field(&format!("C{step}"), "rollup")
                 },
                 _ => FieldSpec {
-                    options: json!({ "linkFieldId": link, "targetFieldId": read, "aggregation": "sum" }),
+                    options: json!({ "linkField": link, "targetField": read, "aggregation": "sum" }),
                     ..field(&format!("S{step}"), "rollup")
                 },
             };

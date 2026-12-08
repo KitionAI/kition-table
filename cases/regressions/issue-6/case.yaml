@@ -2,7 +2,7 @@ format: 1
 id: regressions/issue-6
 feature: table.import-export
 intent: >-
-  Tables that work are not reported. A count rollup without targetFieldId counts the linked
+  Tables that work are not reported. A count rollup without targetField counts the linked
   records (as the field's options describe) and is not table.broken-lookup; a sum without it still
   is. file.importCsv stores each cell as its field's type: number and rating cells as numbers,
   checkbox cells as booleans, multiSelect cells as the list, empty cells as no value; a cell that

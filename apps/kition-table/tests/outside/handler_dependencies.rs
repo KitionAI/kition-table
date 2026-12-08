@@ -86,7 +86,7 @@ async fn symmetric_link_writes_hold_the_partner_membership() {
         f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTable":1}}));
         f.colleague(
             "field.add",
-            json!({"tableId":1,"name":"back","kind":"linkToRecord","options":{"targetTable":1,"symmetricFieldId":4,"allowMultiple":false}}),
+            json!({"tableId":1,"name":"back","kind":"linkToRecord","options":{"targetTable":1,"symmetricField":4,"allowMultiple":false}}),
         );
         let (table, record, target) = (table(&f), row(&f, 1), row(&f, 2));
         let basis = f.basis().await;
@@ -234,7 +234,7 @@ async fn nested_dashboard_field_names_and_ids_are_dependencies() {
                 .write(
                     basis,
                     "dashboard.set",
-                    json!({"dashboardId":"report","title":"Report","sourceTableId":1,"widgets":[{"id":"w","kind":"metric","query":query}]}),
+                    json!({"dashboardId":"report","title":"Report","sourceTable":1,"widgets":[{"id":"w","kind":"metric","query":query}]}),
                 )
                 .await;
             // A widget is stored as given: a field it names by id need only be there; the
@@ -294,7 +294,7 @@ async fn computed_ai_sources_hold_their_inputs() {
             let f = Fixture::new(Guard::Premise);
             f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTable":1}}));
             f.colleague("record.set", json!({"tableId":1,"recordId":1,"values":{"friends":[row(&f,2)]}}));
-            f.colleague("field.add", json!({"tableId":1,"name":"input","kind":source_type,"formula":"{notes}","options":{"linkFieldId":4,"targetFieldId":3,"aggregation":"concat"}}));
+            f.colleague("field.add", json!({"tableId":1,"name":"input","kind":source_type,"formula":"{notes}","options":{"linkField":4,"targetField":3,"aggregation":"concat"}}));
             f.colleague(
                 "field.add",
                 json!({"tableId":1,"name":"summary","kind":"ai","options":{"aiConfig":{"kind":"summarize","sourceFieldName":"input"}}}),
@@ -332,7 +332,7 @@ async fn whole_record_rollup_ai_sources_hold_linked_values() {
         f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTable":2}}));
         let link = f.disk().file().list_fields(1).unwrap().into_iter().find(|field| field.name == "friends").unwrap().id;
         f.colleague("record.set", json!({"tableId":1,"recordId":1,"values":{"friends":[target.row_key]}}));
-        f.colleague("field.add", json!({"tableId":1,"name":"input","kind":"rollup","options":{"linkFieldId":link,"aggregation":"concat"}}));
+        f.colleague("field.add", json!({"tableId":1,"name":"input","kind":"rollup","options":{"linkField":link,"aggregation":"concat"}}));
         f.colleague(
             "field.add",
             json!({"tableId":1,"name":"summary","kind":"ai","options":{"aiConfig":{"kind":"summarize","sourceFieldName":"input"}}}),

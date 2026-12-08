@@ -29,7 +29,7 @@ const hash = createHash('sha256').update(svg).digest('hex')
 const picture = { url: `kition-asset:${hash}`, name: 'proof.svg', mimeType: 'image/svg+xml', sizeBytes: svg.length, sha256: hash }
 call('record.add', { tableId, values: { title: 'First delivery', files: [picture], done: true, stars: 3, stage: 'Ready' } })
 call('record.add', { tableId, values: { title: 'Second delivery' } })
-call('dashboard.set', { dashboardId: 'overview', title: 'Overview', sourceTableId: tableId, layout: [], widgets: [] })
+call('dashboard.set', { dashboardId: 'overview', title: 'Overview', sourceTable: tableId, layout: [], widgets: [] })
 const fixture = Buffer.from(doc.save()).toString('base64')
 doc.free()
 

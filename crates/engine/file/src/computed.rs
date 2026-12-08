@@ -148,7 +148,7 @@ impl Deriver {
         ))
     }
 
-    /// The values of the live records `recordId` links to through `linkFieldId`, without the
+    /// The values of the live records `recordId` links to through `linkField`, without the
     /// fields of `cycle`.
     fn linked_values<S: DeriveSource + ?Sized>(
         &self,
@@ -173,8 +173,8 @@ impl Deriver {
     }
 
     fn lookup<S: DeriveSource + ?Sized>(&self, source: &S, record_id: i64, field: &Field, cycle: Option<usize>, hidden: Hidden<'_>) -> Result<Value> {
-        let link_field_id = json::int_option(&field.options, "linkFieldId");
-        let target_field_id = json::int_option(&field.options, "targetFieldId");
+        let link_field_id = json::int_option(&field.options, "linkField");
+        let target_field_id = json::int_option(&field.options, "targetField");
         if link_field_id == 0 || target_field_id == 0 {
             return Ok(Value::Null);
         }
@@ -193,8 +193,8 @@ impl Deriver {
     }
 
     fn rollup<S: DeriveSource + ?Sized>(&self, source: &S, record_id: i64, field: &Field, cycle: Option<usize>, hidden: Hidden<'_>) -> Result<Value> {
-        let link_field_id = json::int_option(&field.options, "linkFieldId");
-        let target_field_id = json::int_option(&field.options, "targetFieldId");
+        let link_field_id = json::int_option(&field.options, "linkField");
+        let target_field_id = json::int_option(&field.options, "targetField");
         let aggregation = field.options.get("aggregation").and_then(Value::as_str).unwrap_or_default();
         if link_field_id == 0 || aggregation.is_empty() {
             return Ok(Value::Null);

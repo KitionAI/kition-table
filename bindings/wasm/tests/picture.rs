@@ -127,7 +127,7 @@ fn a_dashboard_is_drawn_with_its_widgets_data() {
     call(
         &mut doc,
         "dashboard.set",
-        json!({ "dashboardId": "pipeline", "title": "Pipeline", "order": 0, "sourceTableId": table,
+        json!({ "dashboardId": "pipeline", "title": "Pipeline", "order": 0, "sourceTable": table,
                 "layout": [{ "widgetId": "won", "x": 0, "y": 0, "width": 4, "height": 2 }],
                 "widgets": [{ "id": "won", "title": "Won", "kind": "metric", "query": { "aggregation": "count", "filters": [{ "fieldName": "stage", "operator": "is", "value": "Won" }] } }] }),
     );

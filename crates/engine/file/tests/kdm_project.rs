@@ -443,8 +443,8 @@ fn options_snap(options: &Map<String, Value>, names: &Names, labels: &Labels) ->
         let id = value.as_i64();
         let named = |map: &HashMap<i64, String>| id.and_then(|id| map.get(&id)).map_or(Value::Null, |name| Value::String(name.clone()));
         let mapped = match key.as_str() {
-            "targetTable" | "sourceTableId" => named(&names.tables),
-            "linkFieldId" | "targetFieldId" | "symmetricFieldId" => named(&names.fields),
+            "targetTable" | "sourceTable" => named(&names.tables),
+            "linkField" | "targetField" | "symmetricField" => named(&names.fields),
             _ => labels.value(value),
         };
         out.insert(key.clone(), mapped);
@@ -839,8 +839,8 @@ impl Twin {
             }
             Opts::Lookup { link_field, target_table, target_field, concat } => {
                 let mut out = json!({
-                    "linkFieldId": self.l_field(table, link_field).id,
-                    "targetFieldId": self.l_field(target_table, target_field).id,
+                    "linkField": self.l_field(table, link_field).id,
+                    "targetField": self.l_field(target_table, target_field).id,
                 });
                 if *concat {
                     out["multiValueMode"] = json!("concat");
@@ -849,11 +849,11 @@ impl Twin {
             }
             Opts::Rollup { link_field, target_table, target_field, aggregation } => {
                 let mut out = json!({
-                    "linkFieldId": self.l_field(table, link_field).id,
+                    "linkField": self.l_field(table, link_field).id,
                     "aggregation": aggregation,
                 });
                 if let Some(target) = target_field {
-                    out["targetFieldId"] = json!(self.l_field(target_table, target).id);
+                    out["targetField"] = json!(self.l_field(target_table, target).id);
                 }
                 out
             }
@@ -1259,7 +1259,7 @@ impl Twin {
                 op
             }
             5 => {
-                let mut used: HashSet<i64> = fields.iter().filter_map(|field| field.options.get("linkFieldId").and_then(Value::as_i64)).collect();
+                let mut used: HashSet<i64> = fields.iter().filter_map(|field| field.options.get("linkField").and_then(Value::as_i64)).collect();
                 // A rollup whose target is gone aggregates whole records, which over a self-link
                 // feeds on itself without end.
                 used.extend(
@@ -1267,7 +1267,7 @@ impl Twin {
                         .iter()
                         .flat_map(|s| &s.table.fields)
                         .filter(|field| field.field_type == "rollup")
-                        .filter_map(|field| field.options.get("targetFieldId").and_then(Value::as_i64)),
+                        .filter_map(|field| field.options.get("targetField").and_then(Value::as_i64)),
                 );
                 let candidates: Vec<&Field> = fields.iter().filter(|field| !field.is_primary && !used.contains(&field.id)).collect();
                 Op::DeleteField { table, field: pick(rng, &candidates)?.name.clone() }

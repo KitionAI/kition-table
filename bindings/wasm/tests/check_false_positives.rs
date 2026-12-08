@@ -41,7 +41,7 @@ fn a_count_rollup_without_a_target_field_is_clean() {
     call(
         &mut doc,
         "field.add",
-        json!({ "tableId": companies, "name": "deal_count", "title": "Deal count", "kind": "rollup", "options": { "linkFieldId": link, "aggregation": "count" } }),
+        json!({ "tableId": companies, "name": "deal_count", "title": "Deal count", "kind": "rollup", "options": { "linkField": link, "aggregation": "count" } }),
     );
     let created = call(
         &mut doc,
@@ -57,7 +57,7 @@ fn a_count_rollup_without_a_target_field_is_clean() {
     call(
         &mut doc,
         "field.add",
-        json!({ "tableId": companies, "name": "total", "title": "Total", "kind": "rollup", "options": { "linkFieldId": link, "aggregation": "sum" } }),
+        json!({ "tableId": companies, "name": "total", "title": "Total", "kind": "rollup", "options": { "linkField": link, "aggregation": "sum" } }),
     );
     assert!(codes(&doc).iter().any(|code| code.starts_with("table.broken-lookup")), "{:?}", codes(&doc));
 }

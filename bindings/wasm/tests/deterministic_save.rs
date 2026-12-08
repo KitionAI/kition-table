@@ -50,7 +50,7 @@ fn build() -> Vec<u8> {
     .unwrap();
     doc.call(
         "dashboard.set",
-        &json!({ "dashboardId": "overview", "title": "Overview", "order": 0, "sourceTableId": table_id, "layout": [], "widgets": [] }),
+        &json!({ "dashboardId": "overview", "title": "Overview", "order": 0, "sourceTable": table_id, "layout": [], "widgets": [] }),
     )
     .unwrap();
     doc.saved_bytes().unwrap()

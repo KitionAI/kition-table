@@ -37,7 +37,7 @@ pub const MAX_READ_LIMIT: usize = 200;
 /// The field options an agent needs to write values and follow links; the editor's display
 /// settings are left out.
 const OPTIONS: &[&str] =
-    &["choices", "targetTable", "allowMultiple", "symmetricFieldId", "linkFieldId", "targetFieldId", "multiValueMode", "aggregation", "max"];
+    &["choices", "targetTable", "allowMultiple", "symmetricField", "linkField", "targetField", "multiValueMode", "aggregation", "max"];
 
 /// The document as `inspect()` answers it, without the session's keys.
 pub fn overview(file: &TableFile) -> Result<Value, String> {
@@ -55,8 +55,8 @@ pub fn overview(file: &TableFile) -> Result<Value, String> {
         .iter()
         .map(|dashboard| {
             let mut entry = json!({ "id": dashboard.id, "title": dashboard.name, "label": dashboard.name, "widgets": dashboard.widgets.len() });
-            if let Some(source) = dashboard.config.get("sourceTableId").filter(|source| !source.is_null()) {
-                entry["sourceTableId"] = source.clone();
+            if let Some(source) = dashboard.config.get("sourceTable").filter(|source| !source.is_null()) {
+                entry["sourceTable"] = source.clone();
             }
             entry
         })

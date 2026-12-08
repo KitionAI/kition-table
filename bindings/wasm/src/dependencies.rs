@@ -208,7 +208,7 @@ fn schema(file: &TableFile, needs: &mut Needs, selected: &mut Selection, table: 
             selected.name(table, &name);
         }
     }
-    for key in ["linkFieldId", "targetFieldId", "symmetricFieldId"] {
+    for key in ["linkField", "targetField", "symmetricField"] {
         if let Some(id) = options[key].as_i64().and_then(|id| resolve(file, "Field", &json!(id))) {
             needs.exists(id);
         }
@@ -247,9 +247,9 @@ fn values(file: &TableFile, needs: &mut Needs, selected: &mut Selection, table: 
 fn symmetric(file: &TableFile, field: &Field) -> Option<Field> {
     let mut fields: Vec<_> = file.list_tables().ok()?.into_iter().flat_map(|t| t.fields).filter(|f| f.field_type == "linkToRecord").collect();
     fields.sort_by_key(|f| resolve(file, "Field", &json!(f.id)));
-    let declared = field.options.get("symmetricFieldId").and_then(Value::as_i64).and_then(|id| fields.iter().find(|f| f.id == id));
-    let partner = declared
-        .or_else(|| fields.iter().find(|f| f.id != field.id && f.options.get("symmetricFieldId").and_then(Value::as_i64) == Some(field.id)))?;
+    let declared = field.options.get("symmetricField").and_then(Value::as_i64).and_then(|id| fields.iter().find(|f| f.id == id));
+    let partner =
+        declared.or_else(|| fields.iter().find(|f| f.id != field.id && f.options.get("symmetricField").and_then(Value::as_i64) == Some(field.id)))?;
     (partner.options.get("targetTable").and_then(Value::as_i64) == Some(field.table_id)
         && field.options.get("targetTable").and_then(Value::as_i64) == Some(partner.table_id))
     .then(|| partner.clone())
@@ -300,7 +300,7 @@ fn source_value(file: &TableFile, needs: &mut Needs, selected: &mut Selection, f
     let link = if field.field_type == "linkToRecord" {
         Some(field.id)
     } else if matches!(field.field_type.as_str(), "lookup" | "rollup") {
-        field.options.get("linkFieldId").and_then(Value::as_i64)
+        field.options.get("linkField").and_then(Value::as_i64)
     } else {
         None
     };
@@ -314,7 +314,7 @@ fn source_value(file: &TableFile, needs: &mut Needs, selected: &mut Selection, f
                 .and_then(|t| file.get_table(t).ok())
                 .and_then(|t| t.fields.into_iter().find(|f| f.is_primary))
         } else {
-            let target = field.options.get("targetFieldId").and_then(Value::as_i64);
+            let target = field.options.get("targetField").and_then(Value::as_i64);
             file.list_tables().unwrap_or_default().into_iter().flat_map(|t| t.fields).find(|f| Some(f.id) == target)
         };
         for object in file.replica().objects_of_type("Link") {
@@ -350,10 +350,8 @@ fn references(file: &TableFile, needs: &mut Needs, selected: &mut Selection, tab
             }
         }
         Value::Object(map) => {
-            let table = ["tableId", "tableId", "sourceTableId", "sourceTableId"]
-                .iter()
-                .find_map(|key| map.get(*key).and_then(Value::as_i64))
-                .unwrap_or(table);
+            let table =
+                ["tableId", "tableId", "sourceTable", "sourceTable"].iter().find_map(|key| map.get(*key).and_then(Value::as_i64)).unwrap_or(table);
             for (key, value) in map {
                 if let Some(types) = crate::params::kind(key) {
                     for ty in types {
@@ -596,7 +594,7 @@ pub(crate) fn refine(file: &TableFile, method: &str, params: &Value, needs: &mut
     if method == "dashboard.set" {
         // Widgets are stored as given: the fields they name by id are there, those by name are
         // the table's names.
-        let table = params["sourceTableId"].as_i64().unwrap_or_default();
+        let table = params["sourceTable"].as_i64().unwrap_or_default();
         references(file, needs, &mut selected, table, &params["widgets"], &[]);
     }
     // A type change writes the stored cells again in the new type's shape, from what they hold

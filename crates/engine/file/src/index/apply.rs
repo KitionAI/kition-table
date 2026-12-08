@@ -1044,7 +1044,7 @@ impl<'a> Apply<'a> {
                 continue;
             }
             let names = |key: &str| self.fields_changed.contains(&json::int_option(&row.field.options, key));
-            if names("linkFieldId") || names("targetFieldId") {
+            if names("linkField") || names("targetField") {
                 self.recompute_tables.insert(row.field.table_id);
             }
         }

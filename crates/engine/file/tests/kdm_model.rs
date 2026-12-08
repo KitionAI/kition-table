@@ -839,9 +839,9 @@ fn options_convert_between_relational_and_object_ids() {
     };
     let relational = json!({
         "targetTable": 3,
-        "symmetricFieldId": null,
-        "linkFieldId": "7",
-        "targetFieldId": 0,
+        "symmetricField": null,
+        "linkField": "7",
+        "targetField": 0,
         "allowMultiple": false,
         "aiConfig": { "kind": "summarize", "sourceFieldId": 7 },
     });
@@ -866,18 +866,18 @@ fn options_convert_between_relational_and_object_ids() {
         options_from_kdm(&kdm, local),
         json!({
             "targetTable": 3,
-            "symmetricFieldId": null,
-            "linkFieldId": 7,
-            "targetFieldId": null,
+            "symmetricField": null,
+            "linkField": 7,
+            "targetField": null,
             "allowMultiple": false,
             "aiConfig": { "kind": "summarize", "sourceFieldId": 7 },
         })
     );
-    let dashboard = ok(options_to_kdm(&json!({ "sourceTableId": 3, "order": 1 }), resolve));
+    let dashboard = ok(options_to_kdm(&json!({ "sourceTable": 3, "order": 1 }), resolve));
     assert_eq!(dashboard, json!({ "sourceTable": "table-a", "order": 1 }));
     // A dangling reference reads back as null.
     assert_eq!(options_from_kdm(&json!({ "targetTable": "gone" }), local), json!({ "targetTable": null }));
-    for bad in [json!({ "targetTable": 99 }), json!({ "linkFieldId": "x" })] {
+    for bad in [json!({ "targetTable": 99 }), json!({ "linkField": "x" })] {
         assert!(matches!(options_to_kdm(&bad, resolve), Err(TableFileError::Invalid(_))));
     }
     assert_eq!(ok(options_to_kdm(&Value::Null, resolve)), Value::Null);
@@ -898,7 +898,7 @@ fn relational_ids_and_foreign_records_are_refused() {
     });
     assert!(matches!(relational, Err(TableFileError::Invalid(_))));
     let relational =
-        model::transact(&mut replica, &person(), |tx| model::upsert_dashboard(tx, &base, None, "D", json!({ "sourceTableId": 1 }), &Map::new()));
+        model::transact(&mut replica, &person(), |tx| model::upsert_dashboard(tx, &base, None, "D", json!({ "sourceTable": 1 }), &Map::new()));
     assert!(matches!(relational, Err(TableFileError::Invalid(_))));
     let record = nth(&records(&mut replica, &two.table, vec![json!({})]), 0);
     let foreign = model::transact(&mut replica, &person(), |tx| {

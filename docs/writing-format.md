@@ -54,7 +54,7 @@ Commands by namespace (the part of the id before the first dot):
 - **A `linkToRecord` value** is a list of the linked records' row keys or record ids
   (`{"members": [3, 4]}`), in `record.add`, `record.set` and `edit.transact`;
   records read it back as `{rowKey, display}` objects, and `null` or `[]` unlinks. A link field
-  whose `symmetricFieldId` names the target table's link field back shows the links made from
+  whose `symmetricField` names the target table's link field back shows the links made from
   either side.
 - **Filters and sorts refer to fields by `fieldId`**, not by name.
 - `record.list` pages with `offset` (from 0) and `limit`; it answers `total`.

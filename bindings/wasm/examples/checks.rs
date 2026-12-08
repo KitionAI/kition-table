@@ -191,7 +191,7 @@ pub fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
                     .and_then(|fields| fields.first())
                     .map(id)
                     .ok_or("no field in Projects")??;
-                field(doc, TASKS, json!({ "title": "Project name", "kind": "lookup", "options": { "linkFieldId": link, "targetFieldId": read } }))?;
+                field(doc, TASKS, json!({ "title": "Project name", "kind": "lookup", "options": { "linkField": link, "targetField": read } }))?;
                 task(doc, json!({ "title": "Write the plan" }))?;
                 call(doc, "field.delete", json!({ "tableId": TASKS, "fieldId": link })).map(|_| ())
             })?,
@@ -203,7 +203,7 @@ pub fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
                 call(
                     doc,
                     "dashboard.set",
-                    json!({ "dashboardId": "projects", "title": "Projects", "sourceTableId": target, "layout": [], "widgets": [] }),
+                    json!({ "dashboardId": "projects", "title": "Projects", "sourceTable": target, "layout": [], "widgets": [] }),
                 )?;
                 call(doc, "table.delete", json!({ "tableId": target })).map(|_| ())
             })?,

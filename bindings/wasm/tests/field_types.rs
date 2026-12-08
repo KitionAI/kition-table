@@ -62,7 +62,7 @@ fn the_options_a_type_reads_are_in_the_schema() {
         assert_eq!(properties["choices"]["type"], "array", "{at}: select choices");
         assert_eq!(properties["choices"]["items"]["type"], "string", "{at}");
         // The three ids take the local integer or the stable id a receipt shows (one id space).
-        for key in ["targetTable", "linkFieldId", "targetFieldId"] {
+        for key in ["targetTable", "linkField", "targetField"] {
             assert_eq!(properties[key]["oneOf"], json!([{ "type": "integer" }, { "type": "string" }]), "{at}: {key}");
         }
         assert_eq!(properties["max"]["type"], "integer", "{at}: max");

@@ -67,7 +67,7 @@ export function DashboardEditor({
         throw new Error(t('dashboard.notFound'))
       }
       const table = openedDocument.tables?.find(
-        (item) => item.id === openedDashboard.sourceTableId,
+        (item) => item.id === openedDashboard.sourceTable,
       ) || null
       if (!table) throw new Error(t('dashboard.sourceNotFound'))
       const result = await dataSource.records.list({ documentId: openedDocument.id, tableId: table.id, limit: 500, offset: 0 })

@@ -279,9 +279,9 @@ fn dashboards_survive_save_and_reopen() {
     run(
         &mut doc,
         "dashboard.set",
-        json!({ "dashboardId": "d1", "title": "Overview", "order": 1, "sourceTableId": table, "layout": [], "widgets": [{ "id": "w1", "kind": "metric" }] }),
+        json!({ "dashboardId": "d1", "title": "Overview", "order": 1, "sourceTable": table, "layout": [], "widgets": [{ "id": "w1", "kind": "metric" }] }),
     );
-    run(&mut doc, "dashboard.set", json!({ "dashboardId": "d2", "title": "Spare", "order": 2, "sourceTableId": table, "layout": [], "widgets": [] }));
+    run(&mut doc, "dashboard.set", json!({ "dashboardId": "d2", "title": "Spare", "order": 2, "sourceTable": table, "layout": [], "widgets": [] }));
     run(&mut doc, "dashboard.delete", json!({ "dashboardId": "d2" }));
     let dashboards = read(&mut doc, "dashboard.list", json!({}));
     assert!(dashboards.to_string().contains("Overview") && !dashboards.to_string().contains("Spare"), "{dashboards}");

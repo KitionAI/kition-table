@@ -21,7 +21,7 @@ export function materializeDashboardSeeds(
     const { sourceTableName: _sourceTableName, ...dashboard } = seed
     return {
       ...dashboard,
-      sourceTableId: table.id,
+      sourceTable: table.id,
     }
   })
 }

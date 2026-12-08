@@ -1,7 +1,7 @@
 //! Link values are written with the records: `record.add`, `record.set`
 //! and `transact` take a `linkToRecord` field's value as a list of row keys, record ids or the
 //! `{rowKey}` objects `record.list` answers, and link the records. A link field whose
-//! `symmetricFieldId` names the target table's field that links back shows the links made from
+//! `symmetricField` names the target table's field that links back shows the links made from
 //! the other side. `record.add` and `record.set` answer `changed`.
 
 #![allow(clippy::unwrap_used)]
@@ -51,7 +51,7 @@ fn teams() -> Teams {
         &mut doc,
         "field.add",
         json!({ "tableId": teams, "name": "members", "title": "Members", "kind": "linkToRecord",
-                "options": { "targetTable": people, "allowMultiple": true, "symmetricFieldId": person_teams } }),
+                "options": { "targetTable": people, "allowMultiple": true, "symmetricField": person_teams } }),
     );
     let created = call(
         &mut doc,

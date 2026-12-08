@@ -39,11 +39,11 @@ async fn derived_value_matrix() {
             f.colleague("recordLink.replace", json!({"tableId":1,"recordId":1,"fieldId":6,"targetRowKeys":[targets[0].row_key]}));
             if kind != "link display" {
                 let options = if kind == "count" {
-                    json!({"linkFieldId":6,"aggregation":"count"})
+                    json!({"linkField":6,"aggregation":"count"})
                 } else if kind == "formula" {
                     json!({})
                 } else {
-                    json!({"linkFieldId":6,"targetFieldId":5,"aggregation":"concat"})
+                    json!({"linkField":6,"targetField":5,"aggregation":"concat"})
                 };
                 f.colleague(
                     "field.add",

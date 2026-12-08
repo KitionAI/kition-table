@@ -1,11 +1,12 @@
 //! Object references inside option JSON.
 //!
 //! The relational API names tables and fields in field options and dashboard configs by their
-//! integer ids (`targetTable: 3`, `linkFieldId: 7`). The KDM document stores object ids instead,
-//! under keys without the `Id` suffix (`targetTable: "<object id>"`, `linkField`), because integer
-//! ids are local to one open document's index. `targetTable` has one name in both forms: the
-//! relational form holds a number there, the document an object id. [`ID_KEYS`] is the one list of such keys; [`options_to_kdm`] and
-//! [`options_from_kdm`] convert between the two forms.
+//! integer ids (`targetTable: 3`, `linkField: 7`). The KDM document stores object ids under the
+//! same keys (`targetTable: "<object id>"`), because integer ids are local to one open document's
+//! index: the relational form holds a number there, the document an object id. Only an AI field's
+//! `aiConfig.sourceFieldId` still has a relational name of its own (`sourceField` in the document).
+//! [`ID_KEYS`] is the one list of such keys; [`options_to_kdm`] and [`options_from_kdm`] convert
+//! between the two forms.
 
 use serde_json::{Map, Value};
 
@@ -39,14 +40,14 @@ const fn key(parent: Option<&'static str>, relational: &'static str, kdm: &'stat
 pub const ID_KEYS: [IdKey; 6] = [
     // linkToRecord
     key(None, "targetTable", "targetTable", IdKind::Table),
-    key(None, "symmetricFieldId", "symmetricField", IdKind::Field),
+    key(None, "symmetricField", "symmetricField", IdKind::Field),
     // lookup and rollup
-    key(None, "linkFieldId", "linkField", IdKind::Field),
-    key(None, "targetFieldId", "targetField", IdKind::Field),
+    key(None, "linkField", "linkField", IdKind::Field),
+    key(None, "targetField", "targetField", IdKind::Field),
     // AI fields
     key(Some("aiConfig"), "sourceFieldId", "sourceField", IdKind::Field),
     // dashboards
-    key(None, "sourceTableId", "sourceTable", IdKind::Table),
+    key(None, "sourceTable", "sourceTable", IdKind::Table),
 ];
 
 /// The KDM form of relational options: every key of [`ID_KEYS`] present is replaced by its KDM
@@ -95,7 +96,7 @@ pub fn options_from_kdm(options: &Value, local: impl Fn(&ObjectId) -> Option<i64
 }
 
 /// The first relational key of [`ID_KEYS`] present in `options`, if any. A key both forms name
-/// (`targetTable`) is relational when it holds a number or a decimal string, not an object id.
+/// (`targetTable`, `linkField`, ...) is relational when it holds a number or a decimal string, not an object id.
 pub fn relational_key(options: &Value) -> Option<&'static str> {
     ID_KEYS.iter().find_map(|id_key| {
         let map = options.as_object()?;

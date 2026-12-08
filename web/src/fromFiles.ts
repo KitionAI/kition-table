@@ -126,9 +126,9 @@ const ENGINE_OPTION_KEYS = new Set([
   'action',
   'targetTable',
   'allowMultiple',
-  'symmetricFieldId',
-  'linkFieldId',
-  'targetFieldId',
+  'symmetricField',
+  'linkField',
+  'targetField',
   'aggregation',
   'formula',
 ])

@@ -7,7 +7,7 @@ use serde_json::{Map, Value, json};
 use crate::{ApiError, ApiResult};
 
 /// A dashboard in the frontend's shape (`src/types/dataDocument.ts`'s `DataDashboard`): `title`
-/// is the KDM dashboard's `name`; `order`, `sourceTableId`, and `layout` are its `config`;
+/// is the KDM dashboard's `name`; `order`, `sourceTable`, and `layout` are its `config`;
 /// `widgets` is its widgets map, as an array (each widget already carries its own `id`).
 pub fn dashboard_json(dashboard: &Dashboard) -> Value {
     let config = dashboard.config.as_object().cloned().unwrap_or_default();
@@ -20,7 +20,7 @@ pub fn dashboard_json(dashboard: &Dashboard) -> Value {
         "id": dashboard.id,
         "title": dashboard.name,
         "order": config.get("order").cloned().unwrap_or(json!(0)),
-        "sourceTableId": config.get("sourceTableId").cloned().unwrap_or(Value::Null),
+        "sourceTable": config.get("sourceTable").cloned().unwrap_or(Value::Null),
         "layout": config.get("layout").cloned().unwrap_or(json!([])),
         "widgets": widgets,
     })
@@ -32,7 +32,7 @@ pub fn dashboard_from_request(body: &Map<String, Value>) -> (String, Value, Map<
     let title = body.get("title").and_then(Value::as_str).unwrap_or_default().to_owned();
     let config = json!({
         "order": body.get("order").cloned().unwrap_or(json!(0)),
-        "sourceTableId": body.get("sourceTableId").cloned().unwrap_or(Value::Null),
+        "sourceTable": body.get("sourceTable").cloned().unwrap_or(Value::Null),
         "layout": body.get("layout").cloned().unwrap_or(json!([])),
     });
     let widgets: Map<String, Value> = body
@@ -97,20 +97,20 @@ mod tests {
         let dashboard = Dashboard {
             id: "d1".into(),
             name: "Overview".into(),
-            config: json!({ "order": 2, "sourceTableId": 7, "layout": [{ "widgetId": "w1" }] }),
+            config: json!({ "order": 2, "sourceTable": 7, "layout": [{ "widgetId": "w1" }] }),
             widgets: Map::from_iter([("w1".to_owned(), json!({ "id": "w1", "title": "Count", "kind": "metric" }))]),
         };
         let json = dashboard_json(&dashboard);
         assert_eq!(json["id"], "d1");
         assert_eq!(json["title"], "Overview");
         assert_eq!(json["order"], 2);
-        assert_eq!(json["sourceTableId"], 7);
+        assert_eq!(json["sourceTable"], 7);
         assert_eq!(json["widgets"], json!([{ "id": "w1", "title": "Count", "kind": "metric" }]));
 
         let body = json.as_object().cloned().unwrap_or_default();
         let (title, config, widgets) = dashboard_from_request(&body);
         assert_eq!(title, "Overview");
-        assert_eq!(config["sourceTableId"], 7);
+        assert_eq!(config["sourceTable"], 7);
         assert_eq!(widgets.get("w1"), dashboard.widgets.get("w1"));
     }
 

@@ -12,7 +12,7 @@ use crate::kdm::widgets;
 use crate::{Result, TableFile, TableFileError};
 
 /// One dashboard, in the relational API's shape: `config`'s table reference (when present) is
-/// a local `sourceTableId`, not a KDM object id (see
+/// a local `sourceTable`, not a KDM object id (see
 /// [`options::options_to_kdm`]/[`options::options_from_kdm`]). `widgets` are keyed by widget id.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Dashboard {

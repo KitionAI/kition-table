@@ -139,7 +139,7 @@ export function createStarterDataDashboard(
     order: existingDashboards.reduce((maximum, dashboard) => (
       Math.max(maximum, dashboard.order)
     ), -1) + 1,
-    sourceTableId: table.id,
+    sourceTable: table.id,
     layout,
     widgets,
   }

@@ -54,14 +54,14 @@ export type RatingOptions = {
 export type LinkOptions = {
   targetTable: number
   allowMultiple?: boolean
-  symmetricFieldId?: number | null
+  symmetricField?: number | null
 }
 
 export type LookupAggregation = 'list' | 'concat'
 
 export type LookupOptions = {
-  linkFieldId: number
-  targetFieldId: number
+  linkField: number
+  targetField: number
   multiValueMode?: LookupAggregation
 }
 
@@ -76,8 +76,8 @@ export type RollupAggregation =
   | 'concat'
 
 export type RollupOptions = {
-  linkFieldId: number
-  targetFieldId: number
+  linkField: number
+  targetField: number
   aggregation: RollupAggregation
 }
 
@@ -213,12 +213,12 @@ export type DataDashboard = {
   id: string
   title: string
   order: number
-  sourceTableId: number
+  sourceTable: number
   layout: DashboardLayoutItem[]
   widgets: DataDashboardWidget[]
 }
 
-export type DataDashboardSeed = Omit<DataDashboard, 'sourceTableId'> & {
+export type DataDashboardSeed = Omit<DataDashboard, 'sourceTable'> & {
   sourceTableName: string
 }
 

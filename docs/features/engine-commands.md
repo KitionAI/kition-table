@@ -185,7 +185,7 @@ listed records from 1 among `total`; `next` is the step that lists the records a
 
 `inspect()` answers each table as `{ id, name, title, label, primaryFieldId, recordCount, fields,
 views, records }` (`records` as `file.read` answers it, at most 20 a table and 100 in all), and the
-dashboards as `{ id, title, label, widgets, sourceTableId? }`. Hosts that relay `inspect()` over the
+dashboards as `{ id, title, label, widgets, sourceTable? }`. Hosts that relay `inspect()` over the
 Kit Protocol leave out every `title` key, so `label` carries each title to agents.
 
 ## `file.outline`

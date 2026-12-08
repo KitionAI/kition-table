@@ -56,7 +56,7 @@ describe('dashboard creation', () => {
       id: 'prospects-dashboard',
       title: 'Prospects Dashboard',
       order: 0,
-      sourceTableId: 11,
+      sourceTable: 11,
     })
     expect(dashboard.widgets).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: 'total-records', kind: 'metric' }),
@@ -88,7 +88,7 @@ describe('dashboard creation', () => {
       id: 'prospects-dashboard',
       title: 'Prospects Dashboard',
       order: 4,
-      sourceTableId: 11,
+      sourceTable: 11,
       layout: [],
       widgets: [],
     }] satisfies DataDashboard[]

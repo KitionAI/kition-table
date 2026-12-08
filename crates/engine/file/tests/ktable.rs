@@ -452,14 +452,14 @@ fn linked() -> Linked {
     ok(file.create_field(
         tasks.id,
         &FieldSpec {
-            options: json!({"linkFieldId": link.id, "targetFieldId": projects.fields[0].id, "multiValueMode": "concat"}),
+            options: json!({"linkField": link.id, "targetField": projects.fields[0].id, "multiValueMode": "concat"}),
             ..field("project_name", "lookup")
         },
     ));
     ok(file.create_field(
         tasks.id,
         &FieldSpec {
-            options: json!({"linkFieldId": link.id, "targetFieldId": projects.fields[1].id, "aggregation": "sum"}),
+            options: json!({"linkField": link.id, "targetField": projects.fields[1].id, "aggregation": "sum"}),
             ..field("budget_sum", "rollup")
         },
     ));
@@ -629,17 +629,17 @@ fn dashboards_round_trip_through_the_relational_api() {
     assert_eq!(ok(file.list_dashboards()), Vec::new());
 
     let widgets = values(json!({ "w1": { "kind": "chart", "title": "Sales" } }));
-    let created = ok(file.upsert_dashboard(None, "Overview", json!({ "sourceTableId": table.id, "layout": [] }), &widgets));
+    let created = ok(file.upsert_dashboard(None, "Overview", json!({ "sourceTable": table.id, "layout": [] }), &widgets));
     assert_eq!(created.name, "Overview");
-    assert_eq!(created.config["sourceTableId"], json!(table.id));
-    assert!(created.config.get("sourceTable").is_none());
+    assert_eq!(created.config["sourceTable"], json!(table.id));
+    assert!(created.config["sourceTable"].is_i64(), "the relational form holds the table's number, not its object id");
     assert_eq!(created.widgets, widgets);
 
     let listed = ok(file.list_dashboards());
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0].id, created.id);
 
-    let renamed = ok(file.upsert_dashboard(Some(&created.id), "Overview 2", json!({ "sourceTableId": table.id }), &Map::new()));
+    let renamed = ok(file.upsert_dashboard(Some(&created.id), "Overview 2", json!({ "sourceTable": table.id }), &Map::new()));
     assert_eq!(renamed.id, created.id);
     assert_eq!(renamed.name, "Overview 2");
     assert_eq!(renamed.widgets, Map::new(), "an empty widgets map clears it");
@@ -658,10 +658,10 @@ fn import_dashboards_moves_legacy_dashboards_in_as_one_transaction() {
         (
             "legacy-a".into(),
             "Legacy A".into(),
-            json!({ "sourceTableId": table.id, "order": 0 }),
+            json!({ "sourceTable": table.id, "order": 0 }),
             values(json!({ "w1": { "id": "w1", "kind": "metric" } })),
         ),
-        ("legacy-b".into(), "Legacy B".into(), json!({ "sourceTableId": table.id, "order": 1 }), Map::new()),
+        ("legacy-b".into(), "Legacy B".into(), json!({ "sourceTable": table.id, "order": 1 }), Map::new()),
     ]));
 
     let mut listed = ok(file.list_dashboards());
@@ -669,7 +669,7 @@ fn import_dashboards_moves_legacy_dashboards_in_as_one_transaction() {
     assert_eq!(listed.len(), 2);
     assert_eq!(listed[0].id, "legacy-a");
     assert_eq!(listed[0].name, "Legacy A");
-    assert_eq!(listed[0].config["sourceTableId"], json!(table.id));
+    assert_eq!(listed[0].config["sourceTable"], json!(table.id));
     assert_eq!(listed[1].id, "legacy-b");
     assert!(!file.can_undo(), "import_dashboards keeps the file's own origin");
 }

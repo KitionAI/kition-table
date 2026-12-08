@@ -80,8 +80,8 @@ fn every_value() -> (TableDocument, Value) {
         ("summary", "ai", json!({ "aiConfig": { "kind": "summarize", "sourceFieldId": title, "maxWords": 40 } })),
         ("stars", "rating", json!({ "max": 5, "icon": "heart" })),
         ("assignee", "user", json!({})),
-        ("owner_name", "lookup", json!({ "linkFieldId": owner, "targetFieldId": name, "multiValueMode": "concat" })),
-        ("owner_age", "rollup", json!({ "linkFieldId": owner, "targetFieldId": age, "aggregation": "sum" })),
+        ("owner_name", "lookup", json!({ "linkField": owner, "targetField": name, "multiValueMode": "concat" })),
+        ("owner_age", "rollup", json!({ "linkField": owner, "targetField": age, "aggregation": "sum" })),
         ("open", "button", json!({ "label": "Open", "action": { "kind": "openUrl", "url": "https://kition.ai" } })),
         ("made", "createdTime", json!({})),
         ("changed", "lastModifiedTime", json!({})),
@@ -136,7 +136,7 @@ fn every_value() -> (TableDocument, Value) {
     run(
         &mut doc,
         "dashboard.set",
-        json!({ "dashboardId": "d2", "title": "Lists", "order": 2, "sourceTableId": tasks,
+        json!({ "dashboardId": "d2", "title": "Lists", "order": 2, "sourceTable": tasks,
             "layout": [{ "widgetId": "w3", "x": 0, "y": 0, "width": 12, "height": 4 }],
             "widgets": [
                 { "id": "w3", "title": "Open tasks", "kind": "table", "description": "What is left",
@@ -148,7 +148,7 @@ fn every_value() -> (TableDocument, Value) {
     run(
         &mut doc,
         "dashboard.set",
-        json!({ "dashboardId": "d1", "title": "Overview", "order": 1, "sourceTableId": tasks,
+        json!({ "dashboardId": "d1", "title": "Overview", "order": 1, "sourceTable": tasks,
             "layout": [{ "widgetId": "w1", "x": 0, "y": 0, "width": 4, "height": 2, "minWidth": 2, "minHeight": 1 }],
             "widgets": [
                 { "id": "w1", "title": "Done", "kind": "metric", "query": { "aggregation": "countTrue", "fieldName": "done" }, "valueLabel": "Done" },

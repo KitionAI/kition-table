@@ -429,7 +429,7 @@ fn two_copies_sync_a_blob_attachment() {
 fn inspect_lists_the_tables_and_dashboards_a_view_can_name() {
     let mut doc = new_document();
     let (table_id, _) = first_table(&mut doc);
-    doc.execute("dashboard.set", json!({ "dashboardId": "overview", "title": "Overview", "sourceTableId": table_id, "layout": [], "widgets": [] }))
+    doc.execute("dashboard.set", json!({ "dashboardId": "overview", "title": "Overview", "sourceTable": table_id, "layout": [], "widgets": [] }))
         .unwrap();
     let inspected = doc.inspect().unwrap();
     assert_eq!(inspected["tables"][0]["id"], table_id);
