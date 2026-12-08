@@ -141,8 +141,8 @@ export function DashboardEditor({
         widgetId: item.i,
         x: item.x,
         y: item.y,
-        w: item.w,
-        h: item.h,
+        width: item.w,
+        height: item.h,
         ...(item.minW != null ? { minWidth: item.minW } : {}),
         ...(item.minH != null ? { minHeight: item.minH } : {}),
       })),
@@ -264,8 +264,8 @@ function toGridItem(item: DashboardLayoutItem) {
     i: item.widgetId,
     x: item.x,
     y: item.y,
-    w: item.w,
-    h: item.h,
+    w: item.width,
+    h: item.height,
     minW: item.minWidth,
     minH: item.minHeight,
   }
@@ -279,11 +279,11 @@ function toSingleColumnLayout(layout: DashboardLayoutItem[]): Layout {
       x: 0,
       y: nextY,
       w: 1,
-      h: item.h,
+      h: item.height,
       minW: 1,
       minH: item.minHeight,
     }
-    nextY += item.h
+    nextY += item.height
     return next
   })
 }

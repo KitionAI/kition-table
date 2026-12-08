@@ -389,19 +389,19 @@ fn widgets_added_and_edited_on_both_sides_are_both_kept_and_name_fields_by_id() 
         config["sourceTableId"] = json!(table);
         config
     };
-    let (config, widgets) = dashboard(vec![widget("w1", "By status")], json!([{ "widgetId": "w1", "x": 0, "y": 0, "w": 4, "h": 3 }]));
+    let (config, widgets) = dashboard(vec![widget("w1", "By status")], json!([{ "widgetId": "w1", "x": 0, "y": 0, "width": 4, "height": 3 }]));
     ok(c.here.upsert_dashboard(Some("d1"), "Overview", config_of(config), &widgets));
     let start = ok(c.here.export_replica_changes(&c.there.replica_version()));
     ok(c.there.import_replica_changes(&start));
     let (config, widgets) = dashboard(
         vec![widget("w1", "By status"), widget("w2", "Added here")],
-        json!([{ "widgetId": "w1", "x": 0, "y": 0, "w": 4, "h": 3 }, { "widgetId": "w2", "x": 4, "y": 0, "w": 4, "h": 3 }]),
+        json!([{ "widgetId": "w1", "x": 0, "y": 0, "width": 4, "height": 3 }, { "widgetId": "w2", "x": 4, "y": 0, "width": 4, "height": 3 }]),
     );
     ok(c.here.upsert_dashboard(Some("d1"), "Overview", config_of(config), &widgets));
     c.exchange();
     let (config, widgets) = dashboard(
         vec![widget("w1", "Renamed there"), widget("w2", "Added here")],
-        json!([{ "widgetId": "w1", "x": 0, "y": 0, "w": 4, "h": 3 }, { "widgetId": "w2", "x": 4, "y": 0, "w": 4, "h": 3 }]),
+        json!([{ "widgetId": "w1", "x": 0, "y": 0, "width": 4, "height": 3 }, { "widgetId": "w2", "x": 4, "y": 0, "width": 4, "height": 3 }]),
     );
     ok(c.there.upsert_dashboard(Some("d1"), "Overview", config_of(config), &widgets));
     c.exchange();

@@ -141,13 +141,13 @@ function sample() {
     title: 'Launch overview',
     sourceTableId: tasks.id,
     layout: [
-      { widgetId: 'total', x: 0, y: 0, w: 3, h: 2, minWidth: 2, minHeight: 2 },
-      { widgetId: 'done', x: 3, y: 0, w: 3, h: 2, minWidth: 2, minHeight: 2 },
-      { widgetId: 'review', x: 6, y: 0, w: 3, h: 2, minWidth: 2, minHeight: 2 },
-      { widgetId: 'high', x: 9, y: 0, w: 3, h: 2, minWidth: 2, minHeight: 2 },
-      { widgetId: 'by-status', x: 0, y: 2, w: 4, h: 4, minWidth: 3, minHeight: 3 },
-      { widgetId: 'by-area', x: 4, y: 2, w: 4, h: 4, minWidth: 3, minHeight: 3 },
-      { widgetId: 'open-by-priority', x: 8, y: 2, w: 4, h: 4, minWidth: 3, minHeight: 3 },
+      { widgetId: 'total', x: 0, y: 0, width: 3, height: 2, minWidth: 2, minHeight: 2 },
+      { widgetId: 'done', x: 3, y: 0, width: 3, height: 2, minWidth: 2, minHeight: 2 },
+      { widgetId: 'review', x: 6, y: 0, width: 3, height: 2, minWidth: 2, minHeight: 2 },
+      { widgetId: 'high', x: 9, y: 0, width: 3, height: 2, minWidth: 2, minHeight: 2 },
+      { widgetId: 'by-status', x: 0, y: 2, width: 4, height: 4, minWidth: 3, minHeight: 3 },
+      { widgetId: 'by-area', x: 4, y: 2, width: 4, height: 4, minWidth: 3, minHeight: 3 },
+      { widgetId: 'open-by-priority', x: 8, y: 2, width: 4, height: 4, minWidth: 3, minHeight: 3 },
     ],
     // Dashboards count records (`count`, or `countTrue` of a checkbox).
     widgets: [

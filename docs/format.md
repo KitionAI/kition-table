@@ -108,7 +108,7 @@ dashboard's grid as `layout`:
 { "$type": "Widget", "key": "w1", "title": "Done", "type": "metric",
   "query": { "aggregation": "countTrue", "field": "<field id>" },
   "settings": { "id": "w1", "valueLabel": "Done" },
-  "layout": { "x": 0, "y": 0, "w": 4, "h": 2 } }
+  "layout": { "x": 0, "y": 0, "width": 4, "height": 2 } }
 ```
 
 The `meta` of a base, a table and a field belongs to the host that wrote it: the kit stores it as

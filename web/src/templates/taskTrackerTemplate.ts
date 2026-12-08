@@ -281,14 +281,14 @@ export function createTaskTrackerTemplate(
       order: 0,
       sourceTableName: 'Task Management',
       layout: [
-        { widgetId: 'total-tasks', x: 0, y: 0, w: 3, h: 2, minWidth: 2, minHeight: 2 },
-        { widgetId: 'completed-tasks', x: 3, y: 0, w: 3, h: 2, minWidth: 2, minHeight: 2 },
-        { widgetId: 'important-tasks', x: 6, y: 0, w: 3, h: 2, minWidth: 2, minHeight: 2 },
-        { widgetId: 'not-started-tasks', x: 9, y: 0, w: 3, h: 2, minWidth: 2, minHeight: 2 },
-        { widgetId: 'progress-distribution', x: 0, y: 2, w: 5, h: 4, minWidth: 4, minHeight: 3 },
-        { widgetId: 'assignee-workload', x: 5, y: 2, w: 7, h: 4, minWidth: 5, minHeight: 3 },
-        { widgetId: 'completion-timeline', x: 0, y: 6, w: 5, h: 5, minWidth: 4, minHeight: 4 },
-        { widgetId: 'important-open-tasks', x: 5, y: 6, w: 7, h: 5, minWidth: 5, minHeight: 4 },
+        { widgetId: 'total-tasks', x: 0, y: 0, width: 3, height: 2, minWidth: 2, minHeight: 2 },
+        { widgetId: 'completed-tasks', x: 3, y: 0, width: 3, height: 2, minWidth: 2, minHeight: 2 },
+        { widgetId: 'important-tasks', x: 6, y: 0, width: 3, height: 2, minWidth: 2, minHeight: 2 },
+        { widgetId: 'not-started-tasks', x: 9, y: 0, width: 3, height: 2, minWidth: 2, minHeight: 2 },
+        { widgetId: 'progress-distribution', x: 0, y: 2, width: 5, height: 4, minWidth: 4, minHeight: 3 },
+        { widgetId: 'assignee-workload', x: 5, y: 2, width: 7, height: 4, minWidth: 5, minHeight: 3 },
+        { widgetId: 'completion-timeline', x: 0, y: 6, width: 5, height: 5, minWidth: 4, minHeight: 4 },
+        { widgetId: 'important-open-tasks', x: 5, y: 6, width: 7, height: 5, minWidth: 5, minHeight: 4 },
       ],
       widgets: [
         {

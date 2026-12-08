@@ -52,7 +52,7 @@ pub fn draw(scene: &mut Scene, shown: &DashboardShown, top: f64) -> f64 {
     for item in &layout {
         let Some(id) = item.get("widgetId").and_then(Value::as_str) else { continue };
         let number = |key: &str, default: f64| item.get(key).and_then(Value::as_f64).unwrap_or(default).max(0.0);
-        let (x, y, w, h) = (number("x", 0.0), number("y", 0.0), number("w", 4.0).max(1.0), number("h", 2.0).max(1.0));
+        let (x, y, w, h) = (number("x", 0.0), number("y", 0.0), number("width", 4.0).max(1.0), number("height", 2.0).max(1.0));
         let left = PAD + x * (column + MARGIN);
         let up = top + PAD + y * (ROW + MARGIN);
         let area = Rect::new(left, up, left + w * column + (w - 1.0) * MARGIN, up + h * ROW + (h - 1.0) * MARGIN);

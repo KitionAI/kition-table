@@ -674,7 +674,8 @@ fn dashboards_upsert_and_delete() {
         "w1": { "id": "w1", "title": "Count", "type": "metric", "query": { "aggregation": "count" } },
         "w2": { "id": "w2", "title": "By stage", "type": "bar", "query": { "aggregation": "count", "groupByFieldName": "stage" } },
     }));
-    let config = json!({ "title": "Sales", "order": 1, "sourceTable": "t", "layout": [{ "widgetId": "w1", "x": 0, "y": 0, "w": 3, "h": 2 }] });
+    let config =
+        json!({ "title": "Sales", "order": 1, "sourceTable": "t", "layout": [{ "widgetId": "w1", "x": 0, "y": 0, "width": 3, "height": 2 }] });
     let id = write(&mut replica, |tx| model::upsert_dashboard(tx, &base, None, "Sales", config.clone(), &widgets));
     let chosen = ObjectId::from_string("dashboard-ops");
     write(&mut replica, |tx| model::upsert_dashboard(tx, &base, Some(&chosen), "Ops", Value::Null, &Map::new()));

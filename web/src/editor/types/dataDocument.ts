@@ -190,8 +190,8 @@ export type DashboardLayoutItem = {
   widgetId: string
   x: number
   y: number
-  w: number
-  h: number
+  width: number
+  height: number
   minWidth?: number
   minHeight?: number
 }

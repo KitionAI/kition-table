@@ -59,7 +59,7 @@ export function createStarterDataDashboard(
       query: { aggregation: 'count' },
       config: { valueLabel: say('records') },
     },
-    layout: { x: 0, y: 0, w: 3, h: 2, minWidth: 2, minHeight: 2 },
+    layout: { x: 0, y: 0, width: 3, height: 2, minWidth: 2, minHeight: 2 },
   })
 
   if (checkboxField) {
@@ -72,7 +72,7 @@ export function createStarterDataDashboard(
         query: { aggregation: 'countTrue', fieldName: checkboxField.name },
         config: { valueLabel: say('records') },
       },
-      layout: { x: 3, y: 0, w: 3, h: 2, minWidth: 2, minHeight: 2 },
+      layout: { x: 3, y: 0, width: 3, height: 2, minWidth: 2, minHeight: 2 },
     })
   }
 
@@ -90,7 +90,7 @@ export function createStarterDataDashboard(
             : undefined,
         },
       },
-      layout: { x: 0, y: 2, w: 6, h: 4, minWidth: 4, minHeight: 3 },
+      layout: { x: 0, y: 2, width: 6, height: 4, minWidth: 4, minHeight: 3 },
     })
   }
 
@@ -106,8 +106,8 @@ export function createStarterDataDashboard(
       layout: {
         x: selectField ? 6 : 0,
         y: 2,
-        w: 6,
-        h: 4,
+        width: 6,
+        height: 4,
         minWidth: 4,
         minHeight: 3,
       },
@@ -126,8 +126,8 @@ export function createStarterDataDashboard(
     layout: {
       x: 0,
       y: selectField || dateField ? 6 : 2,
-      w: 12,
-      h: 5,
+      width: 12,
+      height: 5,
       minWidth: 5,
       minHeight: 4,
     },

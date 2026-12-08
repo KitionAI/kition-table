@@ -344,10 +344,10 @@
       "members": {
         "x": { "kind": "number", "unit": "gridColumn", "description": "Its left edge." },
         "y": { "kind": "number", "unit": "gridRow", "description": "Its top edge." },
-        "w": { "kind": "number", "unit": "gridColumn", "description": "Its width." },
-        "h": { "kind": "number", "unit": "gridRow", "description": "Its height." },
-        "minW": { "kind": "number", "unit": "gridColumn", "optional": true, "description": "The narrowest it may be made." },
-        "minH": { "kind": "number", "unit": "gridRow", "optional": true, "description": "The lowest it may be made." },
+        "width": { "kind": "number", "unit": "gridColumn", "description": "Its width." },
+        "height": { "kind": "number", "unit": "gridRow", "description": "Its height." },
+        "minWidth": { "kind": "number", "unit": "gridColumn", "optional": true, "description": "The narrowest it may be made." },
+        "minHeight": { "kind": "number", "unit": "gridRow", "optional": true, "description": "The lowest it may be made." },
         "*": { "kind": "any", "optional": true, "description": "A member the kit does not read, stored as it was written." }
       }
     }

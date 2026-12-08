@@ -137,7 +137,7 @@ fn every_value() -> (TableDocument, Value) {
         &mut doc,
         "dashboard.set",
         json!({ "dashboardId": "d2", "title": "Lists", "order": 2, "sourceTableId": tasks,
-            "layout": [{ "widgetId": "w3", "x": 0, "y": 0, "w": 12, "h": 4 }],
+            "layout": [{ "widgetId": "w3", "x": 0, "y": 0, "width": 12, "height": 4 }],
             "widgets": [
                 { "id": "w3", "title": "Open tasks", "type": "table", "description": "What is left",
                     "query": { "aggregation": "count", "columns": ["title", "points"], "limit": 5,
@@ -149,7 +149,7 @@ fn every_value() -> (TableDocument, Value) {
         &mut doc,
         "dashboard.set",
         json!({ "dashboardId": "d1", "title": "Overview", "order": 1, "sourceTableId": tasks,
-            "layout": [{ "widgetId": "w1", "x": 0, "y": 0, "w": 4, "h": 2, "minWidth": 2, "minHeight": 1 }],
+            "layout": [{ "widgetId": "w1", "x": 0, "y": 0, "width": 4, "height": 2, "minWidth": 2, "minHeight": 1 }],
             "widgets": [
                 { "id": "w1", "title": "Done", "type": "metric", "query": { "aggregation": "countTrue", "fieldName": "done" }, "valueLabel": "Done" },
                 { "id": "w2", "title": "By stage", "type": "bar", "query": { "aggregation": "count", "groupByFieldName": "stage", "categoryOrder": ["Open", "Done"] } },
