@@ -248,9 +248,16 @@ impl TableFile {
         if let Some(tree) = tree {
             validate_tree(tree)?;
         }
-        let (table_id, _) = self.view_config(view_id)?;
+        let (table_id, config) = self.view_config(view_id)?;
         let names = field_names_by_id(&self.index, table_id);
         let value = tree.map_or(Value::Null, |tree| tree_to_config(tree, &names));
+        // The tree the view already holds (a tree read and written back) writes nothing: each
+        // write gives its nodes new ids, which would otherwise rewrite every node.
+        let ids = field_ids_by_name(&self.index, table_id);
+        let current = config.get(FILTER_TREE_KEY).and_then(|tree| tree_from_config(tree, &ids));
+        if current == tree_from_config(&value, &ids) {
+            return Ok(());
+        }
         self.set_view_config_key(view_id, FILTER_TREE_KEY, value)
     }
 
@@ -345,6 +352,15 @@ impl TableFile {
         let (table_id, _) = self.view_config(view_id)?;
         let view = view_object(&self.index, table_id, view_id)?;
         let field: ObjectId = self.index.field(field_id).map(|row| row.object.clone()).ok_or(TableFileError::NotFound)?;
+        // A setting the column already has (a layout read and written back, or the default of a
+        // column the view holds nothing for) writes nothing.
+        let (was_visible, was_width, was_position, was_frozen) = self.index.read_view_field(view_id, field_id);
+        let patch = ViewFieldPatch {
+            visible: patch.visible.filter(|visible| *visible != was_visible),
+            width: patch.width.filter(|width| (*width).clamp(model::MIN_WIDTH, model::MAX_WIDTH) != was_width),
+            position: patch.position.filter(|position| *position != was_position),
+            frozen: patch.frozen.filter(|frozen| *frozen != was_frozen),
+        };
         if let Some(width) = patch.width {
             // Resizing a column is no undo step.
             self.commit_as(&Origin::system("view-width"), |tx| model::set_view_width(tx, &view, &field, width))?;
