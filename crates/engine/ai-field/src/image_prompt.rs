@@ -28,7 +28,11 @@ const COVER_AVOID: &[&str] = &[
     "Full-bleed single-color background; purple is the lead color but negative space is still required",
 ];
 
-/// The known use cases; anything else is an inline illustration.
+/// The use cases an image field's `options.aiConfig.imageUseCase` takes.
+pub const USE_CASES: [&str; 6] = ["inlineIllustration", "coverIllustration", "infographicDiagram", "productShowcase", "iconBrand", "other"];
+
+/// The known use cases; none (or anything else) is an inline illustration. A field's config
+/// with another word is refused before it gets here ([`crate::parse_config`]).
 pub fn parse_use_case(raw: &str) -> &'static str {
     match raw.trim() {
         "coverIllustration" => "coverIllustration",

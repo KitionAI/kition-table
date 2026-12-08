@@ -222,6 +222,10 @@ pub fn parse_config(options: &Map<String, Value>, ai_prompt: &str) -> Result<Con
         if !["low", "medium", "high"].contains(&config.image_quality.as_str()) {
             return Err("Image generation has an invalid image quality".into());
         }
+        let use_case = config.image_use_case.trim();
+        if !use_case.is_empty() && !image_prompt::USE_CASES.contains(&use_case) {
+            return Err(format!("options.aiConfig.imageUseCase got {use_case:?}: it must be one of {}", image_prompt::USE_CASES.join(", ")));
+        }
         config.image_use_case = image_prompt::parse_use_case(&config.image_use_case).to_owned();
     }
     Ok(config)

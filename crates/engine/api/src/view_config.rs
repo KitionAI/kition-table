@@ -197,6 +197,9 @@ pub fn put_groups(file: &mut TableFile, view_id: i64, request: ItemsRequest) -> 
     Ok(items_response(&items))
 }
 
+/// The row heights a view takes (`View.config.rowHeight`).
+const ROW_HEIGHTS: [&str; 4] = ["short", "medium", "tall", "extraTall"];
+
 /// `PATCH /views/{viewId}/config`: row height and frozen columns; a blank text value removes its
 /// key. The search is the editor's own state, never stored in the document.
 pub fn patch_config(file: &mut TableFile, table_id: i64, view_id: i64, request: ConfigPatch) -> ApiResult<Value> {
@@ -213,6 +216,11 @@ pub fn patch_config(file: &mut TableFile, table_id: i64, view_id: i64, request: 
             }
         }
     };
+    if let Some(height) = request.row_height.as_deref().map(str::trim).filter(|height| !height.is_empty())
+        && !ROW_HEIGHTS.contains(&height)
+    {
+        return Err(ApiError::bad_request(format!("rowHeight got {height:?}: a row height is one of {}", ROW_HEIGHTS.join(", "))));
+    }
     set_text("rowHeight", request.row_height);
     if let Some(count) = request.frozen_column_count {
         if count < 0 {
