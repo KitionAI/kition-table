@@ -49,7 +49,7 @@ fn render(doc: &mut TableDocument, params: Value) -> (Value, Image, Vec<u8>) {
     assert_eq!(answer["mimeType"], "image/png");
     let bytes = base64::engine::general_purpose::STANDARD.decode(answer["png"].as_str().unwrap()).unwrap();
     let image = decode(&bytes);
-    assert_eq!((answer["width"].as_u64().unwrap(), answer["height"].as_u64().unwrap()), (u64::from(image.width), u64::from(image.height)));
+    assert_eq!((answer["pixelWidth"].as_u64().unwrap(), answer["pixelHeight"].as_u64().unwrap()), (u64::from(image.width), u64::from(image.height)));
     (answer, image, bytes)
 }
 

@@ -95,7 +95,7 @@ impl Kit {
         let answer = self.run(&command, value.clone()).unwrap_or_else(|error| panic!("{value}: {error}"));
         let png = answer["png"].as_str().unwrap_or_else(|| panic!("no top-level png in {answer}"));
         let image = decode(&base64::engine::general_purpose::STANDARD.decode(png).unwrap());
-        assert_eq!((answer["width"].as_u64(), answer["height"].as_u64()), (Some(u64::from(image.width)), Some(u64::from(image.height))));
+        assert_eq!((answer["pixelWidth"].as_u64(), answer["pixelHeight"].as_u64()), (Some(u64::from(image.width)), Some(u64::from(image.height))));
         image
     }
 

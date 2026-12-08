@@ -70,10 +70,10 @@ fn a_table_or_a_view_is_named_by_its_id() {
     let open = render(&mut doc, json!({ "target": { "view": 3 } }));
     assert_eq!((open["tableId"].clone(), open["viewId"].clone()), (json!(2), json!(3)), "a view names its table");
     assert_ne!(open["png"], table["png"], "the Open view hides a record");
-    assert!(open["height"].as_u64() < table["height"].as_u64(), "{open:?}");
+    assert!(open["pixelHeight"].as_u64() < table["pixelHeight"].as_u64(), "{open:?}");
     assert_eq!(render(&mut doc, json!({ "target": { "table": 2, "view": 3 } }))["png"], open["png"]);
     assert_ne!(render(&mut doc, json!({ "target": { "table": 1 } }))["png"], table["png"]);
-    let size = |answer: &Value| (answer["width"].as_u64().unwrap(), answer["height"].as_u64().unwrap());
+    let size = |answer: &Value| (answer["pixelWidth"].as_u64().unwrap(), answer["pixelHeight"].as_u64().unwrap());
     let small = render(&mut doc, json!({ "target": { "table": 2 }, "scale": 2, "maxSize": 100 }));
     assert!(size(&small).0.max(size(&small).1) <= 100, "{small:?}");
     let two = render(&mut doc, json!({ "target": { "table": 2 }, "scale": 2 }));

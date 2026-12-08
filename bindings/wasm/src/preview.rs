@@ -172,8 +172,8 @@ pub fn render(file: &TableFile, params: &Value) -> Result<Value, String> {
     Ok(json!({
         "png": base64::engine::general_purpose::STANDARD.encode(bytes),
         "mimeType": "image/png",
-        "width": width,
-        "height": height,
+        "pixelWidth": width,
+        "pixelHeight": height,
         "scale": scale,
         "tableId": picture.shown["tableId"],
         "viewId": picture.shown["viewId"],
@@ -209,8 +209,8 @@ pub fn output_schema(error_spec: Value) -> Value {
         "properties": {
             "png": { "type": "string", "description": "Base64 of the PNG." },
             "mimeType": { "type": "string", "description": "image/png." },
-            "width": { "type": "integer", "description": "Its width in pixels." },
-            "height": { "type": "integer", "description": "Its height in pixels." },
+            "pixelWidth": { "type": "integer", "unit": "px", "description": "Its width in pixels." },
+            "pixelHeight": { "type": "integer", "unit": "px", "description": "Its height in pixels." },
             "scale": { "type": "number", "description": "The scale it was drawn at." },
             "tableId": { "oneOf": [{ "type": "integer" }, { "type": "null" }], "description": "The table drawn; null for a dashboard." },
             "viewId": { "oneOf": [{ "type": "integer" }, { "type": "null" }], "description": "The view drawn; null without one." },
