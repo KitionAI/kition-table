@@ -166,6 +166,60 @@ fn views_with_filters_sorts_groups_and_columns_survive_save_and_reopen() {
     assert_eq!(read(&mut back, "tableView.getSorts", at), sorts);
 }
 
+/// A table with a scored field and a second view that filters, hides and widens it: the
+/// table's id, the view's id and the score field's id.
+fn arranged_view(doc: &mut TableDocument) -> (i64, i64, i64) {
+    let (table, _, title) = first_table(doc);
+    let created = run(doc, "field.add", json!({ "tableId": table, "title": "Score", "kind": "number" }));
+    let (score, score_name) = (created["id"].as_i64().unwrap(), created["name"].as_str().unwrap().to_owned());
+    for (name, points) in [("Ada", 3), ("Grace", 5)] {
+        run(doc, "record.add", json!({ "tableId": table, "values": { title.clone(): name, score_name.clone(): points } }));
+    }
+    let view_id = run(doc, "tableView.add", json!({ "tableId": table, "title": "Open", "kind": "grid" }))["id"].as_i64().unwrap();
+    let tree = json!({ "conjunction": "or", "children": [
+        { "condition": { "fieldId": score, "operator": "isGreater", "value": 2 } },
+        { "group": { "conjunction": "and", "children": [{ "condition": { "fieldId": score, "operator": "isEmpty", "value": null } }] } },
+    ] });
+    run(doc, "tableView.setFilterTree", json!({ "tableId": table, "viewId": view_id, "tree": tree }));
+    run(doc, "tableView.setField", json!({ "tableId": table, "viewId": view_id, "fieldId": score, "hidden": true, "width": 120, "frozen": false }));
+    (table, view_id, score)
+}
+
+#[test]
+fn a_view_field_read_by_list_fields_and_written_back_by_set_field_changes_nothing() {
+    let mut doc = new_document();
+    let (table, view_id, _) = arranged_view(&mut doc);
+    let at = json!({ "tableId": table, "viewId": view_id });
+    let listed = read(&mut doc, "tableView.listFields", at.clone());
+    let before = view(&mut doc);
+    let items = listed["items"].as_array().cloned().unwrap_or_default();
+    assert!(!items.is_empty(), "{listed}");
+    for item in items {
+        let mut params = item.clone();
+        params["tableId"] = json!(table);
+        let written = run(&mut doc, "tableView.setField", params);
+        assert_eq!(written, item, "setField answers what listFields read");
+    }
+    assert_eq!(read(&mut doc, "tableView.listFields", at), listed);
+    assert_eq!(view(&mut doc), before);
+}
+
+#[test]
+fn a_view_filter_read_and_written_back_changes_nothing() {
+    let mut doc = new_document();
+    let (table, view_id, _) = arranged_view(&mut doc);
+    let at = json!({ "tableId": table, "viewId": view_id });
+    let read_tree = read(&mut doc, "tableView.getFilterTree", at.clone());
+    let before = view(&mut doc);
+    let mut params = at.clone();
+    params["tree"] = read_tree["tree"].clone();
+    let answer = doc.execute("tableView.setFilterTree", params.clone()).unwrap_or_else(|error| panic!("{params}: {error}"));
+    assert_eq!(answer["result"], read_tree, "setFilterTree answers the tree getFilterTree read");
+    assert_eq!(answer["change"], Value::Null, "writing the tree it read changes nothing");
+    assert_eq!(read(&mut doc, "tableView.getFilterTree", at), read_tree);
+    assert_eq!(view(&mut doc), before);
+}
+
 #[test]
 fn record_links_survive_save_and_reopen() {
     let mut doc = new_document();
