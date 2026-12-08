@@ -23,14 +23,14 @@ fn document() -> TableDocument {
         &mut doc,
         "table.add",
         json!({ "title": "Tasks", "name": "tasks", "fields": [
-            { "title": "Title", "name": "title", "type": "text", "primary": true },
-            { "title": "Done", "name": "done", "type": "checkbox" },
+            { "title": "Title", "name": "title", "kind": "text", "primary": true },
+            { "title": "Done", "name": "done", "kind": "checkbox" },
         ] }),
     );
     for (title, done) in [("Book", true), ("Pack", false), ("Go", false)] {
         result(&mut doc, "record.add", json!({ "tableId": 2, "values": { "title": title, "done": done } }));
     }
-    result(&mut doc, "tableView.add", json!({ "tableId": 2, "title": "Open", "type": "grid" }));
+    result(&mut doc, "tableView.add", json!({ "tableId": 2, "title": "Open", "kind": "grid" }));
     result(
         &mut doc,
         "tableView.setFilterTree",

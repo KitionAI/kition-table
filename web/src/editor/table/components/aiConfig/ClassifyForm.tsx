@@ -4,7 +4,7 @@ import type { DataField } from '../../../types/dataDocument'
 import type { TextAIConfig } from '../../../types/aiConfig'
 import { SourceFieldPicker } from './sourceFieldPicker'
 
-type ClassifyConfig = Extract<TextAIConfig, { type: 'classify' }>
+type ClassifyConfig = Extract<TextAIConfig, { kind: 'classify' }>
 
 export function ClassifyForm({
   fields,

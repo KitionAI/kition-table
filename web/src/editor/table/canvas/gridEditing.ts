@@ -118,7 +118,7 @@ const inside = (area: Area, x: number, y: number) => x >= area.x && x <= area.x 
 /** The text a text editor starts from: the value as the person typed it. */
 export function editText(field: DataField, value: DataRecordValue): string {
   if (value == null) return ''
-  if (field.type === 'url' && typeof value === 'object' && !Array.isArray(value)) {
+  if (field.kind === 'url' && typeof value === 'object' && !Array.isArray(value)) {
     const link = value as { href?: unknown; url?: unknown }
     return String(link.href ?? link.url ?? '')
   }
@@ -266,7 +266,7 @@ export class GridEditing {
       // Text that reached the hidden textarea without a key the grid saw (a dead key, dictation).
       if (!this.session && !this.composing && input.value) this.startTyping(input.value, false)
       // Long text in a tall row keeps its lines centred as they grow.
-      else if (this.session?.kind === 'text' && this.session.field.type === 'longText') this.place()
+      else if (this.session?.kind === 'text' && this.session.field.kind === 'longText') this.place()
     })
     on(input, 'copy', (event) => this.onCopy(event, false))
     on(input, 'cut', (event) => this.onCopy(event, true))
@@ -364,7 +364,7 @@ export class GridEditing {
     const style = this.input.style
     if (session?.kind === 'text') {
       const brand = grid.style?.border ?? 'currentColor'
-      const long = session.field.type === 'longText'
+      const long = session.field.kind === 'longText'
       if (!area) {
         style.visibility = 'hidden'
         return
@@ -471,8 +471,8 @@ export class GridEditing {
     if (hit.region !== 'cell' || hit.part || !active || active.row !== hit.row || active.col !== hit.col) return
     if (selection.kind !== 'cells' || !sameCell(selection.anchor, selection.focus)) return
     const at = this.cellOf(active)
-    if (at?.field.type === 'documentLink') this.handlers.onOpenLink?.({ recordId: at.recordId, fieldId: at.field.id, index: 0 })
-    else if (at && (at.field.type === 'date' || at.field.type === 'datetime')) this.edit(active, null)
+    if (at?.field.kind === 'documentLink') this.handlers.onOpenLink?.({ recordId: at.recordId, fieldId: at.field.id, index: 0 })
+    else if (at && (at.field.kind === 'date' || at.field.kind === 'datetime')) this.edit(active, null)
   }
 
   /** Enter, F2, a double click (`text` null) or a typed character on a cell. */
@@ -481,7 +481,7 @@ export class GridEditing {
     const at = this.cellOf(cell)
     if (!at || !writable(at.field)) return
     const { recordId, field } = at
-    if (this.handlers.holdCell && field.type !== 'longText' && (TEXT_TYPES.has(field.type) || ['date', 'datetime', 'singleSelect', 'multiSelect'].includes(field.type))) {
+    if (this.handlers.holdCell && field.kind !== 'longText' && (TEXT_TYPES.has(field.kind) || ['date', 'datetime', 'singleSelect', 'multiSelect'].includes(field.kind))) {
       if (this.pending?.record === recordId && this.pending.field === field.id) {
         if (text != null) this.pending.text = (this.pending.text ?? '') + text
         return
@@ -506,7 +506,7 @@ export class GridEditing {
   }
 
   private openCell(cell: CellRef, recordId: number, field: DataField, text: string | null, keep: boolean) {
-    switch (field.type) {
+    switch (field.kind) {
       case 'checkbox':
         if (text === null) void this.toggle(recordId, field)
         return
@@ -523,7 +523,7 @@ export class GridEditing {
         if (text === null) void this.preview(recordId, field, 0)
         return
     }
-    if (!TEXT_TYPES.has(field.type)) return
+    if (!TEXT_TYPES.has(field.kind)) return
     this.openText(cell, recordId, field, text, keep)
   }
 
@@ -539,7 +539,7 @@ export class GridEditing {
       this.input.value = ''
       return
     }
-    if (TEXT_TYPES.has(at.field.type)) {
+    if (TEXT_TYPES.has(at.field.kind)) {
       // The composition (or the text) stays in the textarea, which becomes the editor.
       this.edit(active, composing ? null : text, true)
       return
@@ -613,7 +613,7 @@ export class GridEditing {
       session.original = JSON.stringify(value ?? null)
       const area = this.interaction.cellScreenArea(cell)
       session.popup = {
-        kind: field.type === 'date' || field.type === 'datetime' ? 'date' : 'select',
+        kind: field.kind === 'date' || field.kind === 'datetime' ? 'date' : 'select',
         field,
         recordId,
         value,
@@ -665,7 +665,7 @@ export class GridEditing {
     const values = { [field.name]: value }
     // A long text's edit names the text it started from (merged with co-editors' edits); other
     // cells are written as they are, with no base.
-    const update = field.type === 'longText' ? () => this.data.update(recordId, values, { [field.name]: original }) : () => this.data.update(recordId, values)
+    const update = field.kind === 'longText' ? () => this.data.update(recordId, values, { [field.name]: original }) : () => this.data.update(recordId, values)
     await this.write(update, cells([recordId]))
   }
 
@@ -677,7 +677,7 @@ export class GridEditing {
     const release = this.release
     this.release = undefined
     this.close()
-    const stored = field.type === 'date' || field.type === 'datetime' ? (value === '' ? null : value) : value
+    const stored = field.kind === 'date' || field.kind === 'datetime' ? (value === '' ? null : value) : value
     if (JSON.stringify(stored ?? null) === original) return release?.()
     void this.write(() => this.data.update(recordId, { [field.name]: stored }), cells([recordId])).finally(release)
   }
@@ -713,7 +713,7 @@ export class GridEditing {
       return
     }
     if (session.kind !== 'text') return
-    const long = session.field.type === 'longText'
+    const long = session.field.kind === 'longText'
     switch (event.key) {
       case 'Enter':
         if (long && (event.shiftKey || event.altKey)) return
@@ -884,7 +884,7 @@ export class GridEditing {
     const files = extractClipboardFiles(event.clipboardData)
     const active = this.grid?.active
     const at = files.length && active ? this.cellOf(active) : null
-    if (at && at.field.type === 'attachment' && writable(at.field) && this.data.upload) {
+    if (at && at.field.kind === 'attachment' && writable(at.field) && this.data.upload) {
       event.preventDefault()
       void this.addFiles(at.recordId, at.field, files)
       return
@@ -1048,7 +1048,7 @@ export class GridEditing {
     const active = grid.active
     if (hit.region !== 'cell' || !this.data.upload || !active || hit.row !== active.row || hit.col !== active.col || this.session) return null
     const at = this.cellOf(active)
-    if (!at || at.field.type !== 'attachment' || !writable(at.field)) return null
+    if (!at || at.field.kind !== 'attachment' || !writable(at.field)) return null
     const area = grid.cellScreenArea(active)
     return area && inside(addButtonArea(area), hit.x, hit.y) ? at : null
   }
@@ -1086,7 +1086,7 @@ export class GridEditing {
     if (hit.region !== 'cell') return null
     const at = this.cellOf({ row: hit.row, col: hit.col })
     if (!at) return null
-    const attaches = !this.options.readOnly && Boolean(this.data.upload) && at.field.type === 'attachment' && writable(at.field)
+    const attaches = !this.options.readOnly && Boolean(this.data.upload) && at.field.kind === 'attachment' && writable(at.field)
     return { ...at, attaches }
   }
 
@@ -1115,7 +1115,7 @@ export class GridEditing {
     const active = grid.active
     if (!active || !this.data.upload || this.session) return
     const at = this.cellOf(active)
-    if (!at || at.field.type !== 'attachment' || !writable(at.field)) return
+    if (!at || at.field.kind !== 'attachment' || !writable(at.field)) return
     const area = grid.cellScreenArea(active)
     if (!area) return
     const { ctx, dpr, style } = frame

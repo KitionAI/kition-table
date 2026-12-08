@@ -6,7 +6,7 @@ import type { AttachmentAIConfig, DataFieldAIImageUseCase } from '../../../types
 import { MAX_AI_IMAGE_VARIANTS, useCaseSchema } from '../../../types/aiConfigSchemas'
 import { SourceFieldPicker } from './sourceFieldPicker'
 
-type ImageCustomizationConfig = Extract<AttachmentAIConfig, { type: 'imageCustomization' }>
+type ImageCustomizationConfig = Extract<AttachmentAIConfig, { kind: 'imageCustomization' }>
 
 const ASPECTS = ['1:1', '16:9', '9:16', '4:3', '3:4', '21:9', '2:3', '3:2'] as const
 const RESOLUTIONS = ['1K', '2K', '4K'] as const

@@ -37,7 +37,7 @@ function makeField(overrides: Partial<DataField> = {}): DataField {
     tableId: 1,
     name: 'title',
     title: 'Title',
-    type: 'text',
+    kind: 'text',
     required: false,
     unique: false,
     readonly: false,
@@ -119,7 +119,7 @@ describe('TableColumnHeaderMenu', () => {
     await mount(
       createElement(TableColumnHeaderMenu, {
         menu: { x: 100, y: 80 },
-        field: makeField({ type: 'attachment' }),
+        field: makeField({ kind: 'attachment' }),
         busy: false,
         ...handlers,
       }),
@@ -134,7 +134,7 @@ describe('TableColumnHeaderMenu', () => {
         menu: { x: 100, y: 80 },
         field: makeField({
           aiConfig: {
-            type: 'customize',
+            kind: 'customize',
             enabled: true,
             autoUpdate: false,
             prompt: 'do something',

@@ -27,10 +27,10 @@ const TEXT_ACTIONS = [
 ] as const
 
 function isAttachmentField(field: DataField) {
-  return field.type === 'attachment'
+  return field.kind === 'attachment'
 }
 function isTextField(field: DataField) {
-  return field.type === 'text' || field.type === 'longText'
+  return field.kind === 'text' || field.kind === 'longText'
 }
 
 function defaultConfigFor(actionType: string, fields: DataField[], currentFieldId: number): AnyAIConfig | null {
@@ -38,21 +38,21 @@ function defaultConfigFor(actionType: string, fields: DataField[], currentFieldI
   const firstOtherId = firstOther?.id ?? 1
   switch (actionType) {
     case 'imageGeneration':
-      return { type: 'imageGeneration', enabled: true, autoUpdate: false, sourceFieldId: firstOtherId, n: 1, quality: 'medium', aspectRatio: '1:1', resolution: '1K', imageUseCase: 'inlineIllustration' }
+      return { kind: 'imageGeneration', enabled: true, autoUpdate: false, sourceFieldId: firstOtherId, n: 1, quality: 'medium', aspectRatio: '1:1', resolution: '1K', imageUseCase: 'inlineIllustration' }
     case 'imageCustomization':
-      return { type: 'imageCustomization', enabled: true, autoUpdate: false, prompt: '', n: 1, quality: 'medium', aspectRatio: '1:1', resolution: '1K', imageUseCase: 'inlineIllustration' }
+      return { kind: 'imageCustomization', enabled: true, autoUpdate: false, prompt: '', n: 1, quality: 'medium', aspectRatio: '1:1', resolution: '1K', imageUseCase: 'inlineIllustration' }
     case 'textGeneration':
-      return { type: 'textGeneration', enabled: true, autoUpdate: false, prompt: '' }
+      return { kind: 'textGeneration', enabled: true, autoUpdate: false, prompt: '' }
     case 'summarize':
-      return { type: 'summarize', enabled: true, autoUpdate: false, sourceFieldId: firstOtherId }
+      return { kind: 'summarize', enabled: true, autoUpdate: false, sourceFieldId: firstOtherId }
     case 'extract':
-      return { type: 'extract', enabled: true, autoUpdate: false, sourceFieldId: firstOtherId }
+      return { kind: 'extract', enabled: true, autoUpdate: false, sourceFieldId: firstOtherId }
     case 'translate':
-      return { type: 'translate', enabled: true, autoUpdate: false, sourceFieldId: firstOtherId, targetLanguage: 'en' }
+      return { kind: 'translate', enabled: true, autoUpdate: false, sourceFieldId: firstOtherId, targetLanguage: 'en' }
     case 'classify':
-      return { type: 'classify', enabled: true, autoUpdate: false, sourceFieldId: firstOtherId, categories: ['Category A', 'Category B'] }
+      return { kind: 'classify', enabled: true, autoUpdate: false, sourceFieldId: firstOtherId, categories: ['Category A', 'Category B'] }
     case 'customize':
-      return { type: 'customize', enabled: true, autoUpdate: false, prompt: '' }
+      return { kind: 'customize', enabled: true, autoUpdate: false, prompt: '' }
     default:
       return null
   }
@@ -88,9 +88,9 @@ export function AIConfigPanel({
   const sourceFieldId = value && 'sourceFieldId' in value ? (value as { sourceFieldId?: number }).sourceFieldId : undefined
   const sourceField = typeof sourceFieldId === 'number' ? fields.find((item) => item.id === sourceFieldId) : undefined
   const isTextActionWithAttachmentSource = !!value
-    && (value.type === 'summarize' || value.type === 'extract' || value.type === 'translate' || value.type === 'classify')
-    && sourceField?.type === 'attachment'
-  const modelCapability: 'image' | 'vision' | 'text' = value?.type === 'imageGeneration' || value?.type === 'imageCustomization'
+    && (value.kind === 'summarize' || value.kind === 'extract' || value.kind === 'translate' || value.kind === 'classify')
+    && sourceField?.kind === 'attachment'
+  const modelCapability: 'image' | 'vision' | 'text' = value?.kind === 'imageGeneration' || value?.kind === 'imageCustomization'
     ? 'image'
     : isTextActionWithAttachmentSource
       ? 'vision'
@@ -102,7 +102,7 @@ export function AIConfigPanel({
         <span>{t('aiConfig.action')}</span>
         <Select
           aria-label={t('aiConfig.action')}
-          value={value.type}
+          value={value.kind}
           onChange={(event) => {
             const next = defaultConfigFor(event.target.value, fields, field.id)
             if (next) onChange(next)
@@ -114,7 +114,7 @@ export function AIConfigPanel({
         </Select>
       </label>
 
-      {value.type === 'imageGeneration' && (
+      {value.kind === 'imageGeneration' && (
         <ImageGenerationForm
           fields={fields}
           currentFieldId={field.id}
@@ -122,7 +122,7 @@ export function AIConfigPanel({
           onChange={onChange as (v: AttachmentAIConfig) => void}
         />
       )}
-      {value.type === 'imageCustomization' && (
+      {value.kind === 'imageCustomization' && (
         <ImageCustomizationForm
           fields={fields}
           currentFieldId={field.id}
@@ -130,10 +130,10 @@ export function AIConfigPanel({
           onChange={onChange as (v: AttachmentAIConfig) => void}
         />
       )}
-      {value.type === 'textGeneration' && (
+      {value.kind === 'textGeneration' && (
         <TextGenerationForm value={value} onChange={onChange as (v: TextAIConfig) => void} />
       )}
-      {value.type === 'summarize' && (
+      {value.kind === 'summarize' && (
         <SummarizeForm
           fields={fields}
           currentFieldId={field.id}
@@ -141,7 +141,7 @@ export function AIConfigPanel({
           onChange={onChange as (v: TextAIConfig) => void}
         />
       )}
-      {value.type === 'extract' && (
+      {value.kind === 'extract' && (
         <ExtractForm
           fields={fields}
           currentFieldId={field.id}
@@ -149,7 +149,7 @@ export function AIConfigPanel({
           onChange={onChange as (v: TextAIConfig) => void}
         />
       )}
-      {value.type === 'translate' && (
+      {value.kind === 'translate' && (
         <TranslateForm
           fields={fields}
           currentFieldId={field.id}
@@ -157,7 +157,7 @@ export function AIConfigPanel({
           onChange={onChange as (v: TextAIConfig) => void}
         />
       )}
-      {value.type === 'classify' && (
+      {value.kind === 'classify' && (
         <ClassifyForm
           fields={fields}
           currentFieldId={field.id}
@@ -165,7 +165,7 @@ export function AIConfigPanel({
           onChange={onChange as (v: TextAIConfig) => void}
         />
       )}
-      {value.type === 'customize' && (
+      {value.kind === 'customize' && (
         <CustomizeForm value={value} onChange={onChange as (v: TextAIConfig) => void} />
       )}
 

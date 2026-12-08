@@ -85,7 +85,7 @@ try {
   await page.evaluate(installProbe)
   const columns = await page.evaluate(() => {
     const { view, data } = window.__ktableGrid
-    const types = view.currentAxes.columns.map((column) => (column.fieldId == null ? null : data.field(column.fieldId)?.type ?? null))
+    const types = view.currentAxes.columns.map((column) => (column.fieldId == null ? null : data.field(column.fieldId)?.kind ?? null))
     return { text: types.findIndex((type, index) => index > 0 && type === 'text'), number: types.indexOf('number') }
   })
   const box = await page.evaluate(() => window.__ktableGrid.view.scroller.getBoundingClientRect().toJSON())

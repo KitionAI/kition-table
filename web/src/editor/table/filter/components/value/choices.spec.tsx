@@ -11,10 +11,10 @@ import { ValueSingleSelect } from './ValueSingleSelect'
  * options as strings, and the filter read only `{ name }` objects, so a single- or multiple-choice
  * filter value listed "No options" for every real field.
  */
-function field(type: DataField['type'], options: DataFieldOptions | null): DataField {
+function field(type: DataField['kind'], options: DataFieldOptions | null): DataField {
   return {
     id: 7, userId: 1, documentId: 1, tableId: 1,
-    name: 'status', title: 'Status', type,
+    name: 'status', title: 'Status', kind: type,
     required: false, unique: false, readonly: false, isPrimary: false,
     order: 0,
     options, aiConfig: null,

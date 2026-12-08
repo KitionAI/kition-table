@@ -35,15 +35,15 @@ fn document() -> TableDocument {
         &mut doc,
         "table.add",
         json!({ "title": "Tasks", "name": "tasks", "fields": [
-            { "title": "Title", "name": "title", "type": "text", "primary": true },
-            { "title": "Done", "name": "done", "type": "checkbox" },
+            { "title": "Title", "name": "title", "kind": "text", "primary": true },
+            { "title": "Done", "name": "done", "kind": "checkbox" },
         ] }),
     );
     assert_eq!(tasks["id"], json!(2));
     for title in ["Book", "Pack", "Go"] {
         result(&mut doc, "record.add", json!({ "tableId": 2, "values": { "title": title } }));
     }
-    result(&mut doc, "tableView.add", json!({ "tableId": 2, "title": "Open", "type": "grid" }));
+    result(&mut doc, "tableView.add", json!({ "tableId": 2, "title": "Open", "kind": "grid" }));
     doc
 }
 

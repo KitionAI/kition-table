@@ -22,16 +22,16 @@ fn parses_and_validates_configs() {
         options.insert("aiConfig".into(), raw);
         parse_config(&options, "")
     };
-    assert!(config(json!({ "type": "summarize", "sourceFieldId": 1 })).is_ok());
-    assert!(config(json!({ "type": "summarize" })).is_err());
-    assert!(config(json!({ "type": "translate", "sourceFieldId": 1 })).is_err());
-    assert!(config(json!({ "type": "classify", "sourceFieldId": 1, "categories": ["a"] })).is_err());
-    let image = config(json!({ "type": "imageGeneration", "sourceFieldId": 1, "aspectRatio": "16:9" })).unwrap_or_default();
+    assert!(config(json!({ "kind": "summarize", "sourceFieldId": 1 })).is_ok());
+    assert!(config(json!({ "kind": "summarize" })).is_err());
+    assert!(config(json!({ "kind": "translate", "sourceFieldId": 1 })).is_err());
+    assert!(config(json!({ "kind": "classify", "sourceFieldId": 1, "categories": ["a"] })).is_err());
+    let image = config(json!({ "kind": "imageGeneration", "sourceFieldId": 1, "aspectRatio": "16:9" })).unwrap_or_default();
     assert_eq!((image.image_size.as_str(), image.image_count, image.image_quality.as_str()), ("1536x1024", 3, "low"));
-    assert!(config(json!({ "type": "summarize", "sourceFieldId": 1, "enabled": false })).is_err());
+    assert!(config(json!({ "kind": "summarize", "sourceFieldId": 1, "enabled": false })).is_err());
     let legacy = parse_config(&Map::new(), "Write a tagline").unwrap_or_default();
     assert_eq!(legacy.action, "customize");
-    let model = config(json!({ "type": "summarize", "sourceFieldId": 1, "runtimeModel": "writer" })).unwrap_or_default();
+    let model = config(json!({ "kind": "summarize", "sourceFieldId": 1, "runtimeModel": "writer" })).unwrap_or_default();
     assert_eq!(model.model, "writer");
 }
 
@@ -39,8 +39,8 @@ fn parses_and_validates_configs() {
 fn resolves_ai_and_source_fields() {
     let fields = vec![
         field(1, "body", json!({})),
-        field(2, "summary", json!({ "aiConfig": { "type": "summarize", "sourceFieldId": 1 } })),
-        field(3, "loop", json!({ "aiConfig": { "type": "summarize", "sourceFieldId": 3 } })),
+        field(2, "summary", json!({ "aiConfig": { "kind": "summarize", "sourceFieldId": 1 } })),
+        field(3, "loop", json!({ "aiConfig": { "kind": "summarize", "sourceFieldId": 3 } })),
     ];
     let (target, source, _) = resolve_field(&fields, 2).unwrap_or_else(|err| panic!("{err}"));
     assert_eq!((target.id, source.map(|s| s.id)), (2, Some(1)));
@@ -53,11 +53,11 @@ fn resolves_ai_and_source_fields() {
 #[test]
 fn applying_the_execution_config_keeps_the_stored_action() {
     let stored =
-        parse_config(&json!({ "aiConfig": { "type": "customize", "prompt": "Stored" } }).as_object().cloned().unwrap_or_default(), "").unwrap();
-    let raw = json!({ "type": "customize", "prompt": "For this record" }).as_object().cloned().unwrap_or_default();
+        parse_config(&json!({ "aiConfig": { "kind": "customize", "prompt": "Stored" } }).as_object().cloned().unwrap_or_default(), "").unwrap();
+    let raw = json!({ "kind": "customize", "prompt": "For this record" }).as_object().cloned().unwrap_or_default();
     assert_eq!(apply_execution(stored.clone(), "customize", &raw).unwrap().custom_prompt, "For this record");
     assert!(apply_execution(stored.clone(), "summarize", &raw).is_err());
-    let other = json!({ "type": "textGeneration", "prompt": "x" }).as_object().cloned().unwrap_or_default();
+    let other = json!({ "kind": "textGeneration", "prompt": "x" }).as_object().cloned().unwrap_or_default();
     assert!(apply_execution(stored, "", &other).is_err());
 }
 
@@ -103,7 +103,7 @@ impl Fixture {
 #[test]
 fn prepare_builds_text_prompts_and_skips_records_it_cannot_run() {
     let mut fx = fixture();
-    let summary = fx.ai_field("Summary", "text", json!({ "type": "summarize", "sourceFieldId": fx.body.id, "runtimeModel": "writer" }));
+    let summary = fx.ai_field("Summary", "text", json!({ "kind": "summarize", "sourceFieldId": fx.body.id, "runtimeModel": "writer" }));
     let full = fx.record(json!({ fx.body.name.clone(): "A long story about tables." }));
     let empty = fx.record(json!({}));
     let params =
@@ -144,7 +144,7 @@ fn prepare_names_assets_the_host_keeps_by_hash() {
     let poster = fx.ai_field(
         "Poster",
         "attachment",
-        json!({ "type": "imageCustomization", "prompt": "Make it a poster", "sourceFieldId": fx.photo.id, "aspectRatio": "16:9", "n": 2 }),
+        json!({ "kind": "imageCustomization", "prompt": "Make it a poster", "sourceFieldId": fx.photo.id, "aspectRatio": "16:9", "n": 2 }),
     );
     let record = fx.record(json!({ fx.photo.name.clone(): [cat, remote, pdf] }));
     let answer = prepare(&fx.file, &json!({ "tableId": fx.table, "fieldId": poster.id, "recordId": record.id })).unwrap();
@@ -199,7 +199,7 @@ fn apply_as_ai(file: &mut TableFile, doc: &DocRef, params: &Value) -> ApiResult<
 #[test]
 fn apply_writes_text_results_as_the_ai_field_origin() {
     let mut fx = fixture();
-    let summary = fx.ai_field("Summary", "text", json!({ "type": "summarize", "sourceFieldId": fx.body.id }));
+    let summary = fx.ai_field("Summary", "text", json!({ "kind": "summarize", "sourceFieldId": fx.body.id }));
     let first = fx.record(json!({ fx.body.name.clone(): "First" }));
     let second = fx.record(json!({ fx.body.name.clone(): "Second" }));
     let doc = DocRef { document_id: 1, user_id: 0 };
@@ -234,7 +234,7 @@ fn apply_writes_text_results_as_the_ai_field_origin() {
 #[test]
 fn apply_names_generated_images_the_host_keeps() {
     let mut fx = fixture();
-    let cover = fx.ai_field("Cover", "attachment", json!({ "type": "imageGeneration", "sourceFieldId": fx.body.id }));
+    let cover = fx.ai_field("Cover", "attachment", json!({ "kind": "imageGeneration", "sourceFieldId": fx.body.id }));
     let record = fx.record(json!({ fx.body.name.clone(): "A red fox" }));
     let doc = DocRef { document_id: 1, user_id: 0 };
     let hash = blob_hash(PNG);

@@ -136,20 +136,20 @@ export function createThumbnailGeneratorTemplate(
         {
           title: 'Key Message',
           name: 'key_message',
-          type: 'longText',
+          kind: 'longText',
           primary: true,
           options: { description: 'Describe the specific story the video delivers.' },
         },
         {
           title: 'Face Photo',
           name: 'face_photo',
-          type: 'attachment',
+          kind: 'attachment',
           options: { description: 'Upload one clear portrait. Generated images must preserve this identity.' },
         },
         {
           title: 'Content Type',
           name: 'content_type',
-          type: 'singleSelect',
+          kind: 'singleSelect',
           options: {
             choices: CONTENT_TYPES,
             description: 'Choose the category that best matches the video.',
@@ -158,7 +158,7 @@ export function createThumbnailGeneratorTemplate(
         {
           title: 'Core Emotion',
           name: 'core_emotion',
-          type: 'singleSelect',
+          kind: 'singleSelect',
           options: {
             choices: CORE_EMOTIONS,
             description: 'Choose the main emotion the image should communicate.',
@@ -167,10 +167,10 @@ export function createThumbnailGeneratorTemplate(
         {
           title: 'Thumbnail Title (16:9)',
           name: 'thumbnail_title_16_9',
-          type: 'longText',
+          kind: 'longText',
           options: { description: 'Short title generated for the landscape thumbnail.' },
           aiConfig: {
-            type: 'customize',
+            kind: 'customize',
             prompt: YOUTUBE_TITLE_PROMPT,
             enabled: true,
             autoUpdate: true,
@@ -179,10 +179,10 @@ export function createThumbnailGeneratorTemplate(
         {
           title: 'Thumbnail Title (9:16)',
           name: 'thumbnail_title_9_16',
-          type: 'longText',
+          kind: 'longText',
           options: { description: 'Compact title generated for the vertical cover.' },
           aiConfig: {
-            type: 'customize',
+            kind: 'customize',
             prompt: TIKTOK_TITLE_PROMPT,
             enabled: true,
             autoUpdate: true,
@@ -191,7 +191,7 @@ export function createThumbnailGeneratorTemplate(
         {
           title: 'Thumbnail Layout',
           name: 'thumbnail_layout',
-          type: 'singleSelect',
+          kind: 'singleSelect',
           options: {
             choices: THUMBNAIL_LAYOUTS,
             defaultValue: 'Auto',
@@ -202,7 +202,7 @@ export function createThumbnailGeneratorTemplate(
         {
           title: 'Hook Strength',
           name: 'hook_strength',
-          type: 'singleSelect',
+          kind: 'singleSelect',
           options: {
             choices: ['Auto', 'Off', 'Low', 'High'],
             defaultValue: 'Auto',
@@ -212,10 +212,10 @@ export function createThumbnailGeneratorTemplate(
         {
           title: 'Thumbnail (16:9)',
           name: 'thumbnail_16_9',
-          type: 'attachment',
+          kind: 'attachment',
           options: { description: 'Two landscape variants generated from the portrait and brief.' },
           aiConfig: {
-            type: 'imageCustomization',
+            kind: 'imageCustomization',
             sourceFieldTitle: 'Face Photo',
             prompt: YOUTUBE_IMAGE_PROMPT,
             enabled: true,
@@ -230,10 +230,10 @@ export function createThumbnailGeneratorTemplate(
         {
           title: 'Thumbnail (9:16)',
           name: 'thumbnail_9_16',
-          type: 'attachment',
+          kind: 'attachment',
           options: { description: 'Two vertical variants generated from the portrait and brief.' },
           aiConfig: {
-            type: 'imageCustomization',
+            kind: 'imageCustomization',
             sourceFieldTitle: 'Face Photo',
             prompt: TIKTOK_IMAGE_PROMPT,
             enabled: true,
@@ -249,7 +249,7 @@ export function createThumbnailGeneratorTemplate(
       views: [
         {
           title: 'Quick Start',
-          type: 'grid',
+          kind: 'grid',
           config: { rowHeight: 'extraTall', frozenColumnCount: 1 },
           hiddenFieldTitles: [
             'Thumbnail Title (16:9)',
@@ -261,7 +261,7 @@ export function createThumbnailGeneratorTemplate(
         },
         {
           title: 'Advanced',
-          type: 'grid',
+          kind: 'grid',
           config: { rowHeight: 'extraTall', frozenColumnCount: 1 },
           fieldLayouts: advancedLayouts,
         },

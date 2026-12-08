@@ -20,8 +20,8 @@ fn published_schemas_accept_stable_and_local_addresses() {
         ),
         (
             "field.add",
-            json!({"tableId":1,"name":"friends","type":"linkToRecord","options":{"targetTableId":1}}),
-            json!({"tableId":table,"name":"friends","type":"linkToRecord","options":{"targetTableId":table}}),
+            json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTableId":1}}),
+            json!({"tableId":table,"name":"friends","kind":"linkToRecord","options":{"targetTableId":table}}),
         ),
         (
             "edit.transact",

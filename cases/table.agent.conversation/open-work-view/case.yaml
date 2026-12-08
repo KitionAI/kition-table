@@ -43,7 +43,7 @@ expected:
       objects.1.fields.cells.01a169aa-ff23-7691-b372-5f1f53a79ace: Done
 solution:
   - tool: table_run
-    args: { path: tasks.ktable, steps: [{ command: tableView.add, params: { tableId: 1, title: Open work, type: grid } }] }
+    args: { path: tasks.ktable, steps: [{ command: tableView.add, params: { tableId: 1, title: Open work, kind: grid } }] }
   - tool: table_run
     args:
       path: tasks.ktable

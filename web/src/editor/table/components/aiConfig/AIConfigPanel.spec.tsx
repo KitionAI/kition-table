@@ -28,13 +28,13 @@ async function unmount() {
 }
 
 const baseField = (overrides: Partial<DataField>): DataField => ({
-  id: 1, name: 'self', title: 'Self', type: 'attachment',
+  id: 1, name: 'self', title: 'Self', kind: 'attachment',
   isPrimary: false, readonly: false, options: {}, ...overrides,
 }) as DataField
 
 const fields: DataField[] = [
-  baseField({ id: 1, type: 'attachment' }),
-  baseField({ id: 2, name: 'desc', title: 'Description', type: 'longText' }),
+  baseField({ id: 1, kind: 'attachment' }),
+  baseField({ id: 2, name: 'desc', title: 'Description', kind: 'longText' }),
 ]
 
 describe('AIConfigPanel', () => {
@@ -68,7 +68,7 @@ describe('AIConfigPanel', () => {
     })
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({
       enabled: true,
-      type: 'imageGeneration',
+      kind: 'imageGeneration',
     }))
   })
 
@@ -78,7 +78,7 @@ describe('AIConfigPanel', () => {
       field: fields[0],
       fields,
       value: {
-        type: 'imageGeneration',
+        kind: 'imageGeneration',
         enabled: true,
         autoUpdate: false,
         sourceFieldId: 2,
@@ -96,14 +96,14 @@ describe('AIConfigPanel', () => {
       select.dispatchEvent(new Event('change', { bubbles: true }))
     })
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({
-      type: 'imageCustomization',
+      kind: 'imageCustomization',
       enabled: true,
     }))
   })
 
   it('renders nothing for unsupported field type', async () => {
     await mount(createElement(AIConfigPanel, {
-      field: baseField({ id: 1, type: 'number' }),
+      field: baseField({ id: 1, kind: 'number' }),
       fields,
       value: undefined,
       onChange: () => {},

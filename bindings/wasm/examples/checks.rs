@@ -127,8 +127,8 @@ fn trip() -> Result<Vec<u8>, String> {
     let packing = id(&doc.call(
         "table.add",
         &json!({ "title": "Packing", "fields": [
-            { "name": "item", "title": "Item", "type": "text", "primary": true },
-            { "name": "packed", "title": "Packed", "type": "checkbox" },
+            { "name": "item", "title": "Item", "kind": "text", "primary": true },
+            { "name": "packed", "title": "Packed", "kind": "checkbox" },
         ] }),
     )?["result"])?;
     for item in ["Passport", "Charger", "Boots"] {
@@ -174,7 +174,7 @@ pub fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
             "check-broken-link.ktable",
             table("Links.ktable", |doc| {
                 let target = projects(doc)?;
-                field(doc, TASKS, json!({ "title": "Project", "type": "linkToRecord", "options": { "targetTableId": target } }))?;
+                field(doc, TASKS, json!({ "title": "Project", "kind": "linkToRecord", "options": { "targetTableId": target } }))?;
                 task(doc, json!({ "title": "Write the plan" }))?;
                 call(doc, "table.delete", json!({ "tableId": target })).map(|_| ())
             })?,
@@ -183,7 +183,7 @@ pub fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
             "check-broken-lookup.ktable",
             table("Lookups.ktable", |doc| {
                 let target = projects(doc)?;
-                let link = field(doc, TASKS, json!({ "title": "Project", "type": "linkToRecord", "options": { "targetTableId": target } }))?;
+                let link = field(doc, TASKS, json!({ "title": "Project", "kind": "linkToRecord", "options": { "targetTableId": target } }))?;
                 let target_title = call(doc, "field.list", json!({ "tableId": target }))?;
                 let read = target_title
                     .as_array()
@@ -191,7 +191,7 @@ pub fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
                     .and_then(|fields| fields.first())
                     .map(id)
                     .ok_or("no field in Projects")??;
-                field(doc, TASKS, json!({ "title": "Project name", "type": "lookup", "options": { "linkFieldId": link, "targetFieldId": read } }))?;
+                field(doc, TASKS, json!({ "title": "Project name", "kind": "lookup", "options": { "linkFieldId": link, "targetFieldId": read } }))?;
                 task(doc, json!({ "title": "Write the plan" }))?;
                 call(doc, "field.delete", json!({ "tableId": TASKS, "fieldId": link })).map(|_| ())
             })?,
@@ -211,21 +211,21 @@ pub fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
         (
             "check-formula-error.ktable",
             table("Formulas.ktable", |doc| {
-                field(doc, TASKS, json!({ "title": "Score", "type": "formula", "formula": "1 +" }))?;
+                field(doc, TASKS, json!({ "title": "Score", "kind": "formula", "formula": "1 +" }))?;
                 task(doc, json!({ "title": "Write the plan" })).map(|_| ())
             })?,
         ),
         (
             "check-formula-unknown-field.ktable",
             table("Formulas.ktable", |doc| {
-                field(doc, TASKS, json!({ "title": "Score", "type": "formula", "formula": "{effort} * 2" }))?;
+                field(doc, TASKS, json!({ "title": "Score", "kind": "formula", "formula": "{effort} * 2" }))?;
                 task(doc, json!({ "title": "Write the plan" })).map(|_| ())
             })?,
         ),
         (
             "check-field-type-mismatch.ktable",
             table("Types.ktable", |doc| {
-                field(doc, TASKS, json!({ "title": "Effort", "type": "number" }))?;
+                field(doc, TASKS, json!({ "title": "Effort", "kind": "number" }))?;
                 task(doc, json!({ "title": "Write the plan", "effort": "three" })).map(|_| ())
             })?,
         ),

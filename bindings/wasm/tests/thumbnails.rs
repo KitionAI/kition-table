@@ -81,8 +81,8 @@ fn the_picture_draws_attached_pictures_as_thumbnails() {
     let mut doc = TableDocument::create("Files.ktable", 0, 0).unwrap();
     call(&mut doc, "table.delete", json!({ "tableId": 1 }));
     let fields = [
-        json!({ "name": "title", "title": "Title", "type": "text", "primary": true }),
-        json!({ "name": "files", "title": "Files", "type": "attachment" }),
+        json!({ "name": "title", "title": "Title", "kind": "text", "primary": true }),
+        json!({ "name": "files", "title": "Files", "kind": "attachment" }),
     ];
     let table = call(&mut doc, "table.add", json!({ "title": "Files", "fields": fields }))["id"].as_i64().unwrap();
     let put = |doc: &mut TableDocument, bytes: &[u8], name: &str, mime: &str| {
@@ -117,8 +117,8 @@ fn gif_svg_and_heic_pictures_draw_in_the_grid_and_as_gallery_covers() {
     let mut doc = TableDocument::create("Pictures.ktable", 0, 0).unwrap();
     call(&mut doc, "table.delete", json!({ "tableId": 1 }));
     let fields = [
-        json!({ "name": "title", "title": "Title", "type": "text", "primary": true }),
-        json!({ "name": "files", "title": "Files", "type": "attachment" }),
+        json!({ "name": "title", "title": "Title", "kind": "text", "primary": true }),
+        json!({ "name": "files", "title": "Files", "kind": "attachment" }),
     ];
     let table = call(&mut doc, "table.add", json!({ "title": "Pictures", "fields": fields }))["id"].as_i64().unwrap();
     let put = |doc: &mut TableDocument, bytes: &[u8], name: &str, mime: &str| {
@@ -144,7 +144,7 @@ fn gif_svg_and_heic_pictures_draw_in_the_grid_and_as_gallery_covers() {
 
     // The gallery: each card's cover is its first picture, cover-cropped into a 216 x 122 box
     // with 12 px corners.
-    let gallery = call(&mut doc, "tableView.add", json!({ "tableId": table, "title": "Covers", "type": "gallery" }))["id"].clone();
+    let gallery = call(&mut doc, "tableView.add", json!({ "tableId": table, "title": "Covers", "kind": "gallery" }))["id"].clone();
     call(&mut doc, "preview.show", json!({ "tableId": table, "viewId": gallery }));
     let cover = 205 * 112..=216 * 122;
     let green = count(&doc, GREEN);

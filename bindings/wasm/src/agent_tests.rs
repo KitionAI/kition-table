@@ -204,17 +204,17 @@ fn real_answers_and_errors_of_every_command_match_their_schemas() {
     r.ok("table.list", json!({}));
 
     let other =
-        r.ok("table.add", json!({ "title": "People", "fields": [{ "title": "Name", "type": "text", "primary": true }] }))["id"].as_i64().unwrap();
+        r.ok("table.add", json!({ "title": "People", "fields": [{ "title": "Name", "kind": "text", "primary": true }] }))["id"].as_i64().unwrap();
     r.ok("table.set", json!({ "tableId": other, "title": "Persons", "description": "Who" }));
     r.ok("field.list", json!({ "tableId": table }));
-    let score = r.ok("field.add", json!({ "tableId": table, "title": "Score", "type": "number" }))["id"].as_i64().unwrap();
+    let score = r.ok("field.add", json!({ "tableId": table, "title": "Score", "kind": "number" }))["id"].as_i64().unwrap();
     r.ok("field.set", json!({ "tableId": table, "fieldId": score, "title": "Points" }));
     let copy = r.ok("field.duplicate", json!({ "tableId": table, "fieldId": score }))["id"].as_i64().unwrap();
     r.ok("field.delete", json!({ "tableId": table, "fieldId": copy }));
     let _ = r.run("field.linkCandidates", json!({ "tableId": table, "fieldId": primary, "q": "a", "limit": 5 }));
 
     r.ok("tableView.list", json!({ "tableId": table }));
-    let view = r.ok("tableView.add", json!({ "tableId": table, "title": "Board", "type": "grid" }))["id"].as_i64().unwrap();
+    let view = r.ok("tableView.add", json!({ "tableId": table, "title": "Board", "kind": "grid" }))["id"].as_i64().unwrap();
     r.ok("tableView.set", json!({ "tableId": table, "viewId": view, "title": "Main" }));
     r.ok("tableView.getFilterTree", json!({ "tableId": table, "viewId": view }));
     r.ok(
@@ -257,7 +257,7 @@ fn real_answers_and_errors_of_every_command_match_their_schemas() {
     r.ok("edit.undo", json!({}));
     r.ok("edit.redo", json!({}));
 
-    r.ok("dashboard.set", json!({ "dashboardId": "d1", "title": "Overview", "order": 1, "sourceTableId": table, "layout": [], "widgets": [{ "id": "w1", "type": "metric" }] }));
+    r.ok("dashboard.set", json!({ "dashboardId": "d1", "title": "Overview", "order": 1, "sourceTableId": table, "layout": [], "widgets": [{ "id": "w1", "kind": "metric" }] }));
     r.ok("dashboard.list", json!({}));
     r.ok("dashboard.delete", json!({ "dashboardId": "d1" }));
 
@@ -312,10 +312,10 @@ fn real_answers_and_errors_of_every_command_match_their_schemas() {
 #[test]
 fn link_ai_and_import_answers_match_their_schemas_key_by_key() {
     let mut r = Runner { doc: TableDocument::create("Tasks.ktable", 640, 420).unwrap(), ran: BTreeSet::new() };
-    let people = r.ok("table.add", json!({ "title": "People", "fields": [{ "title": "Name", "type": "text", "primary": true }] }));
+    let people = r.ok("table.add", json!({ "title": "People", "fields": [{ "title": "Name", "kind": "text", "primary": true }] }));
     let people_id = people["id"].as_i64().unwrap();
     let ada = r.ok("record.add", json!({ "tableId": people_id, "values": { "name": "Ada" } }))["rowKey"].as_str().unwrap().to_owned();
-    let owner = r.ok("field.add", json!({ "tableId": 1, "title": "Owner", "type": "linkToRecord", "options": { "targetTableId": people_id } }));
+    let owner = r.ok("field.add", json!({ "tableId": 1, "title": "Owner", "kind": "linkToRecord", "options": { "targetTableId": people_id } }));
     let owner_id = owner["id"].as_i64().unwrap();
     let task = r.ok("record.add", json!({ "tableId": 1, "values": { "title": "Plan" } }))["id"].as_i64().unwrap();
     r.ok("recordLink.replace", json!({ "tableId": 1, "recordId": task, "fieldId": owner_id, "targetRowKeys": [ada] }));
@@ -325,7 +325,7 @@ fn link_ai_and_import_answers_match_their_schemas_key_by_key() {
 
     let summary = r.ok(
         "field.add",
-        json!({ "tableId": 1, "title": "Summary", "type": "ai", "options": { "aiConfig": { "type": "summarize", "sourceFieldId": 1 } } }),
+        json!({ "tableId": 1, "title": "Summary", "kind": "ai", "options": { "aiConfig": { "kind": "summarize", "sourceFieldId": 1 } } }),
     )["id"]
         .as_i64()
         .unwrap();

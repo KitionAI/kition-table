@@ -10,7 +10,7 @@ import { useTableViewState, viewConfigOf, viewConfigUnchanged, viewSettingsOf } 
 ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 function view(config: DataView['config']): DataView {
-  return { id: 7, userId: 1, documentId: 1, tableId: 3, title: 'Grid', type: 'grid', order: 0, locked: false, config, createdAt: 0, updatedAt: 0 }
+  return { id: 7, userId: 1, documentId: 1, tableId: 3, title: 'Grid', kind: 'grid', order: 0, locked: false, config, createdAt: 0, updatedAt: 0 }
 }
 
 function documentWith(activeView: DataView): DataDocument {

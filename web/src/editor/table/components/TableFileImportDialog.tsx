@@ -14,7 +14,7 @@ import {
 import { importTitle } from '../lib/importFiles'
 import { Button, Modal, ModalBody, ModalCloseButton, ModalContent, ModalFooter, ModalHeader, ModalTitle, Select, TextInput } from '@kition/sdk/editor'
 
-const IMPORT_FIELD_TYPES: DataImportField['type'][] = [
+const IMPORT_FIELD_TYPES: DataImportField['kind'][] = [
   'text',
   'longText',
   'number',
@@ -51,7 +51,7 @@ export function TableFileImportDialog({
   const { t } = useTranslation('table')
   const { fileImport } = useTableHost()
   const [prepared, setPrepared] = useState<PreparedTableFileImport | null>(null)
-  const [fieldTypes, setFieldTypes] = useState<DataImportField['type'][]>([])
+  const [fieldTypes, setFieldTypes] = useState<DataImportField['kind'][]>([])
   const [writeMode, setWriteMode] = useState<DataImportWriteMode>('append')
   const [selectedSheet, setSelectedSheet] = useState('')
   const [tableTitle, setTableTitle] = useState('')
@@ -69,7 +69,7 @@ export function TableFileImportDialog({
       .then((next) => {
         if (!active) return
         setPrepared(next)
-        setFieldTypes(next.preview.fields.map((field) => field.type))
+        setFieldTypes(next.preview.fields.map((field) => field.kind))
         if (!selectedSheet && next.preview.selectedSheet) {
           setSelectedSheet(next.preview.selectedSheet)
         }
@@ -228,9 +228,9 @@ export function TableFileImportDialog({
                           <td className="px-3 py-2 font-medium">{field.title}</td>
                           <td className="px-3 py-2">
                             <Select
-                              value={fieldTypes[index] || field.type}
+                              value={fieldTypes[index] || field.kind}
                               onChange={(event) => setFieldTypes((current) => current.map((value, currentIndex) => (
-                                currentIndex === index ? event.target.value as DataImportField['type'] : value
+                                currentIndex === index ? event.target.value as DataImportField['kind'] : value
                               )))}
                               disabled={running}
                               aria-label={t('fileImport.fieldTypeFor', { field: field.title })}

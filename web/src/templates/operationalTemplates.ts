@@ -20,7 +20,7 @@ type OperationalTemplateInput = {
   views?: DataViewSeed[]
 }
 
-const gridView: DataViewSeed = { title: 'Grid', type: 'grid' }
+const gridView: DataViewSeed = { title: 'Grid', kind: 'grid' }
 
 function operationalTemplate(input: OperationalTemplateInput): TableTemplateDefinition {
   const resourceId = `${input.id}-table`
@@ -66,13 +66,13 @@ export function getOperationalTemplates(t: TFunction<'table'>): TableTemplateDef
       color: 'sky',
       tableTitle: 'Business Metrics',
       fields: [
-        { title: 'Period', type: 'text', primary: true },
-        { title: 'Revenue', type: 'number' },
-        { title: 'Cost', type: 'number' },
-        { title: 'Gross margin', type: 'number' },
-        { title: 'Cash collected', type: 'number' },
-        { title: 'Open receivables', type: 'number' },
-        { title: 'Owner', type: 'text' },
+        { title: 'Period', kind: 'text', primary: true },
+        { title: 'Revenue', kind: 'number' },
+        { title: 'Cost', kind: 'number' },
+        { title: 'Gross margin', kind: 'number' },
+        { title: 'Cash collected', kind: 'number' },
+        { title: 'Open receivables', kind: 'number' },
+        { title: 'Owner', kind: 'text' },
       ],
       records: [
         { Period: '2026 Q1', Revenue: 480000, Cost: 292000, 'Gross margin': 39.2, 'Cash collected': 451000, 'Open receivables': 29000, Owner: 'Finance' },
@@ -89,16 +89,16 @@ export function getOperationalTemplates(t: TFunction<'table'>): TableTemplateDef
       color: 'violet',
       tableTitle: 'Project Plan',
       fields: [
-        { title: 'Task', type: 'text', primary: true },
-        { title: 'Workstream', type: 'singleSelect', options: { choices: ['Design', 'Engineering', 'Launch', 'Research'] } },
-        { title: 'Owner', type: 'text' },
-        { title: 'Start date', type: 'date' },
-        { title: 'End date', type: 'date' },
-        { title: 'Progress', type: 'number' },
-        { title: 'Status', type: 'singleSelect', options: { choices: ['Not started', 'In progress', 'Blocked', 'Done'] } },
-        { title: 'Dependency', type: 'text' },
+        { title: 'Task', kind: 'text', primary: true },
+        { title: 'Workstream', kind: 'singleSelect', options: { choices: ['Design', 'Engineering', 'Launch', 'Research'] } },
+        { title: 'Owner', kind: 'text' },
+        { title: 'Start date', kind: 'date' },
+        { title: 'End date', kind: 'date' },
+        { title: 'Progress', kind: 'number' },
+        { title: 'Status', kind: 'singleSelect', options: { choices: ['Not started', 'In progress', 'Blocked', 'Done'] } },
+        { title: 'Dependency', kind: 'text' },
       ],
-      views: [gridView, { title: 'Timeline', type: 'calendar' }, { title: 'Status board', type: 'kanban' }],
+      views: [gridView, { title: 'Timeline', kind: 'calendar' }, { title: 'Status board', kind: 'kanban' }],
       records: [
         { Task: 'Customer research synthesis', Workstream: 'Research', Owner: 'Maya Chen', 'Start date': '2026-07-20', 'End date': '2026-07-29', Progress: 90, Status: 'In progress' },
         { Task: 'Interaction design', Workstream: 'Design', Owner: 'Sofia Rivera', 'Start date': '2026-07-27', 'End date': '2026-08-07', Progress: 35, Status: 'In progress', Dependency: 'Customer research synthesis' },

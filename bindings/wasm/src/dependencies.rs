@@ -99,7 +99,7 @@ impl Selection {
 /// link's, lookup's or rollup's options.
 fn definition(file: &TableFile, needs: &mut Needs, field: &Field) -> Option<String> {
     let id = resolve(file, "Field", &json!(field.id))?;
-    let mut fields = vec!["name".to_owned(), "type".to_owned()];
+    let mut fields = vec!["name".to_owned(), "kind".to_owned()];
     if field.field_type == "formula" {
         fields.push("formula".into());
     }
@@ -258,14 +258,14 @@ fn symmetric(file: &TableFile, field: &Field) -> Option<Field> {
 fn link_write(file: &TableFile, needs: &mut Needs, selected: &mut Selection, field: &Field, record: Option<&str>, targets: &[String]) {
     let Some(field_id) = resolve(file, "Field", &json!(field.id)) else { return };
     // A link is written by its field's type and options (target, single or multiple, partner).
-    needs.add(field_id.clone(), strings(&["options", "type"]));
+    needs.add(field_id.clone(), strings(&["options", "kind"]));
     selected.mirrors.insert(field_id.clone());
     if let Some(record) = record {
         selected.links.insert((record.to_owned(), field_id.clone()));
     }
     let Some(partner) = symmetric(file, field) else { return };
     let Some(partner_id) = resolve(file, "Field", &json!(partner.id)) else { return };
-    needs.add(partner_id.clone(), strings(&["options", "type"]));
+    needs.add(partner_id.clone(), strings(&["options", "kind"]));
     selected.owners.insert(partner_id.clone());
     let mut touched: BTreeSet<_> = targets.iter().cloned().collect();
     for link in file.replica().objects_of_type("Link") {
@@ -394,7 +394,7 @@ fn table_schema(file: &TableFile, needs: &mut Needs, selected: &mut Selection, t
         selected.name(table, &field.name);
         // A column finds its field by name or title, in field order; its text is converted by
         // the field's type (a link's by its options). The required check only refuses.
-        let read: &[&str] = if field.field_type == "linkToRecord" { &["name", "title", "type", "options"] } else { &["name", "title", "type"] };
+        let read: &[&str] = if field.field_type == "linkToRecord" { &["name", "title", "kind", "options"] } else { &["name", "title", "kind"] };
         if let Some(id) = resolve(file, "Field", &json!(field.id)) {
             needs.add(id, strings(read));
         }
@@ -406,7 +406,7 @@ fn table_schema(file: &TableFile, needs: &mut Needs, selected: &mut Selection, t
 fn stored_fields(file: &TableFile, needs: &mut Needs, table: i64) {
     for field in file.list_fields(table).unwrap_or_default() {
         if let Some(id) = resolve(file, "Field", &json!(field.id)) {
-            needs.add(id, strings(&["type"]));
+            needs.add(id, strings(&["kind"]));
         }
     }
 }
@@ -497,7 +497,7 @@ pub(crate) fn refine(file: &TableFile, method: &str, params: &Value, needs: &mut
                     needs,
                     &mut selected,
                     table,
-                    (field["type"] == "formula").then(|| field["formula"].as_str().unwrap_or_default()),
+                    (field["kind"] == "formula").then(|| field["formula"].as_str().unwrap_or_default()),
                     &field["options"],
                 );
             }
@@ -548,7 +548,7 @@ pub(crate) fn refine(file: &TableFile, method: &str, params: &Value, needs: &mut
             // What the call writes names (its options and formula); an update leaves the stored
             // ones as they are, and a duplicate copies its source whole (held whole).
             let existing = params["fieldId"].as_i64().and_then(|field| file.get_field(table, field).ok());
-            let ty = params["type"].as_str().or_else(|| existing.as_ref().map(|f| f.field_type.as_str())).unwrap_or("text");
+            let ty = params["kind"].as_str().or_else(|| existing.as_ref().map(|f| f.field_type.as_str())).unwrap_or("text");
             let formula = params["formula"].as_str();
             schema(file, needs, &mut selected, table, formula.filter(|_| ty == "formula"), &params["options"]);
         }
@@ -560,7 +560,7 @@ pub(crate) fn refine(file: &TableFile, method: &str, params: &Value, needs: &mut
             }
             if let Ok((field, source, _)) = kition_table_ai::resolve_field(&fields, field_id) {
                 if let Some(id) = resolve(file, "Field", &json!(field.id)) {
-                    needs.set(id, ["name", "title", "type", "options", "aiPrompt"].map(str::to_owned).to_vec(), Vec::new());
+                    needs.set(id, ["name", "title", "kind", "options", "aiPrompt"].map(str::to_owned).to_vec(), Vec::new());
                 }
                 for id in crate::params::values(params, "results[].recordId").into_iter().chain(params.get("recordId")) {
                     if let Some(record) = resolve(file, "Record", id) {

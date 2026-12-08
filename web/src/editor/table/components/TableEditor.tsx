@@ -528,7 +528,7 @@ function TableEditorBody({
 
   /** A document link cell opens its document in the host. */
   async function openLink(recordId: number, field: DataField) {
-    if (field.type !== 'documentLink' || !onOpenDocument) return
+    if (field.kind !== 'documentLink' || !onOpenDocument) return
     const record = await gridRecord(recordId)
     const path = record?.values?.[field.name]
     if (typeof path === 'string' && path) onOpenDocument(path)
@@ -580,7 +580,7 @@ function TableEditorBody({
     else if (command.kind === 'deleteSelected') void removeSelectedRecords()
   }
   const commandViews = useMemo(
-    () => tableViews.map((view) => ({ id: view.id, title: normalizeLegacyViewTitle(view, t) || t(getViewTypeLabelKey(view.type as DataInlineViewMode)), type: view.type as DataInlineViewMode })),
+    () => tableViews.map((view) => ({ id: view.id, title: normalizeLegacyViewTitle(view, t) || t(getViewTypeLabelKey(view.kind as DataInlineViewMode)), kind: view.kind as DataInlineViewMode })),
     [tableViews, t],
   )
   const shownTable = Boolean(document && activeTable)

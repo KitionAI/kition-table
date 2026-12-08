@@ -90,7 +90,7 @@ fn table_json(file: &TableFile, table: &Table, limit: usize) -> Result<(Value, u
 
 /// A field: its id, name (the key of its values), label, type, and the options that matter.
 fn field_json(file: &TableFile, field: &Field) -> Value {
-    let mut listed = json!({ "id": field.id, "name": field.name, "label": field.title, "type": field.field_type });
+    let mut listed = json!({ "id": field.id, "name": field.name, "label": field.title, "kind": field.field_type });
     crate::address::label(file, "Field", &mut listed);
     if field.is_primary {
         listed["primary"] = Value::Bool(true);
@@ -116,7 +116,7 @@ fn field_json(file: &TableFile, field: &Field) -> Value {
 
 /// A view: its id, label and type, and what it filters, sorts, groups by and hides, by field name.
 fn view_json(file: &TableFile, table: &Table, view: &View) -> Result<Value, String> {
-    let mut listed = json!({ "id": view.id, "label": view.title, "type": view.view_type });
+    let mut listed = json!({ "id": view.id, "label": view.title, "kind": view.view_type });
     crate::address::label(file, "View", &mut listed);
     let arrangement = Arrangement::of(file, &table.fields, Some(view))?;
     if let Some(tree) = &arrangement.filter

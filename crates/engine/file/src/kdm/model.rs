@@ -297,7 +297,7 @@ fn create_field_as(tx: &mut Tx<'_>, table: &ObjectId, spec: &FieldSpec, check_cy
     let mut values = registers(json!({
         "name": name,
         "title": title,
-        "type": words::stored_field_type(&field_type),
+        "kind": words::stored_field_type(&field_type),
         "required": spec.required,
         "readonly": readonly,
         "formula": spec.formula.trim(),
@@ -356,7 +356,7 @@ pub fn update_field_known(tx: &mut Tx<'_>, field: &ObjectId, patch: &FieldPatch,
     if let Some(requested) = patch.field_type.as_deref().map(str::trim).filter(|requested| !requested.is_empty()) {
         check_field_type(requested)?;
         new_type = requested.to_owned();
-        set_if_changed(tx, field, "type", json!(words::stored_field_type(requested)))?;
+        set_if_changed(tx, field, "kind", json!(words::stored_field_type(requested)))?;
     }
     let field_type = new_type;
     if let Some(required) = patch.required {
@@ -468,7 +468,7 @@ pub fn check_acyclic(tx: &Tx<'_>, field: &ObjectId) -> Result<()> {
                     table: table.clone(),
                     name: string(tx, id, "name")?,
                     ty: field_type(tx, id)?,
-                    options: words::from_stored(&tx.get(id, "options")?),
+                    options: tx.get(id, "options")?,
                     formula: string(tx, id, "formula")?,
                 });
             }
@@ -568,7 +568,7 @@ pub fn create_view(tx: &mut Tx<'_>, table: &ObjectId, spec: &ViewSpec) -> Result
         view_type = "grid".to_owned();
     }
     let values = registers(json!({
-        "type": view_type,
+        "kind": view_type,
         "title": fallback(&spec.title, "All"),
         "locked": false,
     }));
@@ -592,9 +592,9 @@ pub fn update_view(tx: &mut Tx<'_>, view: &ObjectId, patch: &ViewPatch) -> Resul
     }
     if let Some(requested) = patch.view_type.as_deref().map(str::trim).filter(|requested| !requested.is_empty()) {
         if !VIEW_TYPES.contains(&requested) {
-            return Err(TableFileError::invalid(format!("unsupported view type {requested:?}: `type` must be one of {}", VIEW_TYPES.join(", "))));
+            return Err(TableFileError::invalid(format!("unsupported view type {requested:?}: `kind` must be one of {}", VIEW_TYPES.join(", "))));
         }
-        set_if_changed(tx, view, "type", json!(requested))?;
+        set_if_changed(tx, view, "kind", json!(requested))?;
     }
     if let Some(config) = &patch.config {
         let config = decode_json(config)?;
@@ -954,7 +954,7 @@ fn replace_links_mirrored(tx: &mut Tx<'_>, field: &ObjectId, edits: &[(ObjectId,
 /// that links back to `field`'s table.
 fn symmetric_partner(tx: &Tx<'_>, field: &ObjectId) -> Result<Option<ObjectId>> {
     let option = |id: &ObjectId, key: &str| -> Result<Option<ObjectId>> {
-        Ok(words::from_stored(&tx.get(id, "options")?).get(key).and_then(Value::as_str).filter(|value| !value.is_empty()).map(ObjectId::from_string))
+        Ok(tx.get(id, "options")?.get(key).and_then(Value::as_str).filter(|value| !value.is_empty()).map(ObjectId::from_string))
     };
     let is_link = |id: &ObjectId| -> Result<bool> { Ok(is_a(tx, id, FIELD) && field_type(tx, id)? == "linkToRecord") };
     let declared = match option(field, "symmetricField")? {
@@ -1058,7 +1058,7 @@ pub(crate) fn all_links(tx: &Tx<'_>) -> Result<Vec<LinkEnds>> {
 
 /// Whether a link field takes one target (`options.allowMultiple: false`).
 pub(crate) fn is_single_target(tx: &Tx<'_>, field: &ObjectId) -> Result<bool> {
-    Ok(words::from_stored(&tx.get(field, "options")?).get("allowMultiple") == Some(&Value::Bool(false)))
+    Ok(tx.get(field, "options")?.get("allowMultiple") == Some(&Value::Bool(false)))
 }
 
 // ---------------------------------------------------------------------------
@@ -1183,7 +1183,7 @@ pub(crate) fn string(tx: &Tx<'_>, id: &ObjectId, field: &str) -> Result<String> 
 
 /// A field's type ([`words::field_type_of`]).
 pub(crate) fn field_type(tx: &Tx<'_>, field: &ObjectId) -> Result<String> {
-    Ok(words::field_type_of(&tx.get(field, "type")?))
+    Ok(words::field_type_of(&tx.get(field, "kind")?))
 }
 
 /// `base`, or `base_2`, `base_3`, ... : the first that is not taken.
@@ -1294,14 +1294,14 @@ fn check_field_type(field_type: &str) -> Result<()> {
     if FIELD_TYPES.contains(&field_type) {
         Ok(())
     } else {
-        Err(TableFileError::invalid(format!("unsupported field type {field_type:?}: `type` must be one of {}", FIELD_TYPES.join(", "))))
+        Err(TableFileError::invalid(format!("unsupported field type {field_type:?}: `kind` must be one of {}", FIELD_TYPES.join(", "))))
     }
 }
 
 /// The `aiConfig` key that holds the instruction of an AI action, which the document keeps as
 /// the field's `aiPrompt` text (so it merges per character), not in the options.
 pub(crate) fn instruction_key(ai_config: &Value) -> Option<&'static str> {
-    let action = ai_config.get("type").or_else(|| ai_config.get("actionType")).and_then(Value::as_str)?;
+    let action = ai_config.get("kind").and_then(Value::as_str)?;
     match action.trim() {
         "customize" | "textGeneration" | "imageGeneration" | "imageCustomization" => Some("prompt"),
         "extract" => Some("extractInstruction"),

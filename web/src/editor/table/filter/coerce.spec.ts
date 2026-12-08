@@ -3,10 +3,10 @@ import type { DataField } from '../../types/dataDocument'
 import { coerceConditionOnChange } from './coerce'
 import type { FilterCondition } from './types'
 
-function field(name: string, type: DataField['type']): DataField {
+function field(name: string, type: DataField['kind']): DataField {
   return {
     id: 1, userId: 1, documentId: 1, tableId: 1,
-    name, title: name, type,
+    name, title: name, kind: type,
     required: false, unique: false, readonly: false, isPrimary: false,
     order: 0,
     options: null, aiConfig: null,

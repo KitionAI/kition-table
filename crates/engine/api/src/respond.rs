@@ -9,7 +9,7 @@ use crate::DocRef;
 pub fn field(doc: &DocRef, field: &Field) -> Value {
     json!({
         "id": field.id, "userId": doc.user_id, "documentId": doc.document_id, "tableId": field.table_id,
-        "name": field.name, "title": field.title, "type": field.field_type, "required": field.required,
+        "name": field.name, "title": field.title, "kind": field.field_type, "required": field.required,
         "unique": field.unique, "readonly": field.readonly, "isPrimary": field.is_primary, "order": field.order,
         "options": field.options, "formula": field.formula, "aiPrompt": field.ai_prompt,
         "meta": field.meta, "createdAt": field.created_at, "updatedAt": field.updated_at,
@@ -19,7 +19,7 @@ pub fn field(doc: &DocRef, field: &Field) -> Value {
 pub fn view(doc: &DocRef, view: &View) -> Value {
     json!({
         "id": view.id, "userId": doc.user_id, "documentId": doc.document_id, "tableId": view.table_id,
-        "title": view.title, "type": view.view_type, "order": view.order, "locked": view.locked,
+        "title": view.title, "kind": view.view_type, "order": view.order, "locked": view.locked,
         "config": view.config, "createdAt": view.created_at, "updatedAt": view.updated_at,
     })
 }

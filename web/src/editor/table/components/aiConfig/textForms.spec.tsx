@@ -33,8 +33,8 @@ async function unmount() {
 }
 
 const fields = [
-  { id: 1, name: 'self', title: 'Self', type: 'text', isPrimary: false, readonly: false, options: {} },
-  { id: 2, name: 'src', title: 'Source', type: 'longText', isPrimary: false, readonly: false, options: {} },
+  { id: 1, name: 'self', title: 'Self', kind: 'text', isPrimary: false, readonly: false, options: {} },
+  { id: 2, name: 'src', title: 'Source', kind: 'longText', isPrimary: false, readonly: false, options: {} },
 ] as any
 
 describe('text action forms', () => {
@@ -44,7 +44,7 @@ describe('text action forms', () => {
 
   it('TextGenerationForm updates prompt', async () => {
     const onChange = vi.fn()
-    const value: TextAIConfig = { type: 'textGeneration', enabled: true, autoUpdate: false, prompt: '' }
+    const value: TextAIConfig = { kind: 'textGeneration', enabled: true, autoUpdate: false, prompt: '' }
     await mount(createElement(TextGenerationForm, { value, onChange }))
     const textarea = container.querySelector('textarea[aria-label="Prompt"]') as HTMLTextAreaElement
     expect(textarea).not.toBeNull()
@@ -58,7 +58,7 @@ describe('text action forms', () => {
 
   it('SummarizeForm updates maxWords', async () => {
     const onChange = vi.fn()
-    const value: TextAIConfig = { type: 'summarize', enabled: true, autoUpdate: false, sourceFieldId: 2 }
+    const value: TextAIConfig = { kind: 'summarize', enabled: true, autoUpdate: false, sourceFieldId: 2 }
     await mount(createElement(SummarizeForm, { fields, currentFieldId: 1, value, onChange }))
     const input = container.querySelector('input[aria-label="Max words"]') as HTMLInputElement
     expect(input).not.toBeNull()
@@ -72,7 +72,7 @@ describe('text action forms', () => {
 
   it('ExtractForm updates schema', async () => {
     const onChange = vi.fn()
-    const value: TextAIConfig = { type: 'extract', enabled: true, autoUpdate: false, sourceFieldId: 2 }
+    const value: TextAIConfig = { kind: 'extract', enabled: true, autoUpdate: false, sourceFieldId: 2 }
     await mount(createElement(ExtractForm, { fields, currentFieldId: 1, value, onChange }))
     const textarea = container.querySelector('textarea[aria-label="Schema"]') as HTMLTextAreaElement
     expect(textarea).not.toBeNull()
@@ -86,7 +86,7 @@ describe('text action forms', () => {
 
   it('TranslateForm updates targetLanguage', async () => {
     const onChange = vi.fn()
-    const value: TextAIConfig = { type: 'translate', enabled: true, autoUpdate: false, sourceFieldId: 2, targetLanguage: 'en' }
+    const value: TextAIConfig = { kind: 'translate', enabled: true, autoUpdate: false, sourceFieldId: 2, targetLanguage: 'en' }
     await mount(createElement(TranslateForm, { fields, currentFieldId: 1, value, onChange }))
     const select = container.querySelector('select[aria-label="Target language"]') as HTMLSelectElement
     expect(select).not.toBeNull()
@@ -99,7 +99,7 @@ describe('text action forms', () => {
 
   it('ClassifyForm parses categories from textarea', async () => {
     const onChange = vi.fn()
-    const value: TextAIConfig = { type: 'classify', enabled: true, autoUpdate: false, sourceFieldId: 2, categories: ['a', 'b'] }
+    const value: TextAIConfig = { kind: 'classify', enabled: true, autoUpdate: false, sourceFieldId: 2, categories: ['a', 'b'] }
     await mount(createElement(ClassifyForm, { fields, currentFieldId: 1, value, onChange }))
     const textarea = container.querySelector('textarea[aria-label="Categories"]') as HTMLTextAreaElement
     expect(textarea).not.toBeNull()
@@ -113,7 +113,7 @@ describe('text action forms', () => {
 
   it('CustomizeForm updates prompt', async () => {
     const onChange = vi.fn()
-    const value: TextAIConfig = { type: 'customize', enabled: true, autoUpdate: false, prompt: '' }
+    const value: TextAIConfig = { kind: 'customize', enabled: true, autoUpdate: false, prompt: '' }
     await mount(createElement(CustomizeForm, { value, onChange }))
     const textarea = container.querySelector('textarea[aria-label="Prompt"]') as HTMLTextAreaElement
     expect(textarea).not.toBeNull()

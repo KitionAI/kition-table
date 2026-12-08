@@ -29,7 +29,7 @@ async function fixture() {
   const primary = table.fields.find((field) => field.isPrimary)
   for (const field of table.fields.filter((field) => !field.isPrimary)) call('field.delete', { tableId, fieldId: field.id })
   const field = (title, type, options) => {
-    const made = call('field.add', { tableId, title, type, ...(options ? { options } : {}) })
+    const made = call('field.add', { tableId, title, kind: type, ...(options ? { options } : {}) })
     return made.field ?? made
   }
   const notes = field('Notes', 'text')
@@ -45,7 +45,7 @@ async function fixture() {
   }))
   call('edit.transact', { ops: [{ op: 'records.create', tableId, at: null, records }] })
   call('tableView.setConfig', { tableId, viewId: grid, frozenColumnCount: 1 })
-  const grouped = call('tableView.add', { tableId, title: 'Grouped', type: 'grid' })
+  const grouped = call('tableView.add', { tableId, title: 'Grouped', kind: 'grid' })
   const groupedId = grouped.id ?? grouped.view.id
   call('tableView.setGroups', { tableId, viewId: groupedId, items: [{ fieldId: status.id, direction: 'asc' }] })
   doc.markSaved()

@@ -54,7 +54,7 @@ pub struct FieldOverride {
     pub index: i64,
     #[serde(default, deserialize_with = "nullable")]
     pub title: String,
-    #[serde(default, rename = "type", deserialize_with = "nullable")]
+    #[serde(default, rename = "kind", deserialize_with = "nullable")]
     pub field_type: String,
     #[serde(default)]
     pub options: Option<Map<String, Value>>,

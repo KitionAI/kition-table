@@ -141,7 +141,7 @@ export function RecordDetailDrawer({
                   onPreviewAttachments={onPreviewAttachments}
                   onOpenDocument={onOpenDocument}
                 />
-              ) : field.type === 'linkToRecord' && onReplaceLinks ? (
+              ) : field.kind === 'linkToRecord' && onReplaceLinks ? (
                 <LinkFieldEditor
                   field={field}
                   value={record.values?.[field.name] ?? null}

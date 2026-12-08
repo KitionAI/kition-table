@@ -29,7 +29,7 @@ fn contacts(name: &str) -> (Headless<TableDocument>, String, HostFolder) {
     kit.set_host(folder.host());
     let file = folder.file(&format!("{name}.ktable")).unwrap();
     let id = kit.open(OpenRequest { file: &file, read_only: false, create: Some(("ktable", None)) }).unwrap().id;
-    let fields = json!([{ "title": "Primary channel", "type": "text", "primary": true }, { "title": "Email", "type": "text" }]);
+    let fields = json!([{ "title": "Primary channel", "kind": "text", "primary": true }, { "title": "Email", "kind": "text" }]);
     let table = run(&mut kit, &id, "table.add", json!({ "title": "Contacts", "fields": fields }));
     assert_eq!(table["result"]["id"], 2);
     let names: Vec<&str> = table["result"]["fields"].as_array().unwrap().iter().map(|field| field["name"].as_str().unwrap()).collect();
@@ -135,7 +135,7 @@ fn transact_refuses_a_key_that_names_no_field_in_any_op_and_writes_nothing() {
 #[test]
 fn the_in_page_engine_refuses_with_the_same_errors() {
     let mut doc = TableDocument::create("Table.ktable", 0, 0).unwrap();
-    let fields = json!([{ "title": "Primary channel", "type": "text", "primary": true }]);
+    let fields = json!([{ "title": "Primary channel", "kind": "text", "primary": true }]);
     doc.execute("table.add", json!({ "title": "Contacts", "fields": fields })).unwrap();
     let revision = doc.revision();
     let error = doc.execute("record.add", json!({ "tableId": 2, "values": { "Primary channel": "Email" } })).unwrap_err();

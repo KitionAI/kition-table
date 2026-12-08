@@ -114,24 +114,24 @@ const fieldToneByType: Partial<Record<DataFieldType, string>> = {
   documentLink: 'blue',
 }
 
-export const viewTypeOptions: Array<{ type: DataInlineViewMode; label: string; labelKey: string }> = [
-  { type: 'grid', label: 'Grid view', labelKey: 'viewTypes.grid' },
-  { type: 'gallery', label: 'Gallery view', labelKey: 'viewTypes.gallery' },
-  { type: 'kanban', label: 'Kanban view', labelKey: 'viewTypes.kanban' },
-  { type: 'calendar', label: 'Calendar view', labelKey: 'viewTypes.calendar' },
+export const viewTypeOptions: Array<{ kind: DataInlineViewMode; label: string; labelKey: string }> = [
+  { kind: 'grid', label: 'Grid view', labelKey: 'viewTypes.grid' },
+  { kind: 'gallery', label: 'Gallery view', labelKey: 'viewTypes.gallery' },
+  { kind: 'kanban', label: 'Kanban view', labelKey: 'viewTypes.kanban' },
+  { kind: 'calendar', label: 'Calendar view', labelKey: 'viewTypes.calendar' },
 ]
 
 export function getViewTypeLabelKey(type: DataInlineViewMode) {
-  return viewTypeOptions.find((item) => item.type === type)?.labelKey || 'viewTypes.fallback'
+  return viewTypeOptions.find((item) => item.kind === type)?.labelKey || 'viewTypes.fallback'
 }
 
 /**
  * A view's title to show: its own, or for the legacy default titles of a grid ("All tasks", "All
  * messages") the grid view's name, in the editor's language when `translate` is given.
  */
-export function normalizeLegacyViewTitle(view: Pick<DataView, 'title' | 'type'>, translate?: (key: string) => string) {
+export function normalizeLegacyViewTitle(view: Pick<DataView, 'title' | 'kind'>, translate?: (key: string) => string) {
   const title = (view.title || '').trim()
-  if (view.type === 'grid' && ['all tasks', 'all messages'].includes(title.toLowerCase())) {
+  if (view.kind === 'grid' && ['all tasks', 'all messages'].includes(title.toLowerCase())) {
     return translate ? translate('viewTypes.gridView') : 'Grid view'
   }
   return title
@@ -142,7 +142,7 @@ export function getFieldTypeLabelKey(type: DataFieldType) {
 }
 
 export function getViewTypeLabel(type: DataInlineViewMode) {
-  return viewTypeOptions.find((item) => item.type === type)?.label || 'View'
+  return viewTypeOptions.find((item) => item.kind === type)?.label || 'View'
 }
 
 /** A view type's icon, for a component that draws it (a menu row). */
@@ -161,7 +161,7 @@ export function getViewIcon(type: DataInlineViewMode, className = 'size-4') {
 /** A new view's title: its type's name (`label`, the editor's language; English by default), numbered after the first. */
 export function nextViewTitle(type: DataInlineViewMode, views: DataView[], label = getViewTypeLabel(type)) {
   const baseTitle = label
-  const sameTypeCount = views.filter((view) => view.type === type).length
+  const sameTypeCount = views.filter((view) => view.kind === type).length
   return sameTypeCount > 0 ? `${baseTitle} ${sameTypeCount + 1}` : baseTitle
 }
 
@@ -295,14 +295,14 @@ export function extractClipboardFiles(clipboardData: DataTransfer | null) {
 }
 
 export function coerceValue(field: DataField, raw: DataRecordValue): DataRecordValue {
-  if (field.type === 'checkbox') return Boolean(raw)
-  if (field.type === 'attachment') return normalizeAttachmentValue(raw)
-  if (field.type === 'number') {
+  if (field.kind === 'checkbox') return Boolean(raw)
+  if (field.kind === 'attachment') return normalizeAttachmentValue(raw)
+  if (field.kind === 'number') {
     if (typeof raw !== 'string' || !raw.trim()) return null
     const value = Number(raw)
     return Number.isFinite(value) ? value : null
   }
-  if (field.type === 'multiSelect') {
+  if (field.kind === 'multiSelect') {
     return typeof raw === 'string' ? raw.split(',').map((item) => item.trim()).filter(Boolean) : []
   }
   return typeof raw === 'boolean' ? String(raw) : raw
@@ -315,15 +315,15 @@ export function emptyRecordValues(fields: DataField[]) {
 
 /** A field type's icon, for a component that draws it (a menu row); text types draw "Aa". */
 export function fieldIconComponent(field: DataField): IconComponent {
-  if (field.type === 'number' || field.type === 'autoNumber') return Hash
-  if (field.type === 'date' || field.type === 'datetime' || field.type === 'createdTime' || field.type === 'lastModifiedTime') return CalendarDays
-  if (field.type === 'url' || field.type === 'documentLink' || field.type === 'linkToRecord') return Link2
-  if (field.type === 'checkbox') return Check
-  if (field.type === 'longText') return FileText
-  if (field.type === 'rating') return Star
-  if (field.type === 'user' || field.type === 'createdBy' || field.type === 'lastModifiedBy') return User
-  if (field.type === 'button') return CircleDot
-  if (field.type === 'lookup' || field.type === 'rollup') return Workflow
+  if (field.kind === 'number' || field.kind === 'autoNumber') return Hash
+  if (field.kind === 'date' || field.kind === 'datetime' || field.kind === 'createdTime' || field.kind === 'lastModifiedTime') return CalendarDays
+  if (field.kind === 'url' || field.kind === 'documentLink' || field.kind === 'linkToRecord') return Link2
+  if (field.kind === 'checkbox') return Check
+  if (field.kind === 'longText') return FileText
+  if (field.kind === 'rating') return Star
+  if (field.kind === 'user' || field.kind === 'createdBy' || field.kind === 'lastModifiedBy') return User
+  if (field.kind === 'button') return CircleDot
+  if (field.kind === 'lookup' || field.kind === 'rollup') return Workflow
   return CaseSensitive
 }
 
@@ -430,7 +430,7 @@ export function getSelectChoiceTone(field: DataField, value: string) {
 export function getFieldTone(field: DataField) {
   const optionTone = typeof field.options?.columnTone === 'string' ? field.options.columnTone : ''
   if (fieldColorTones.some((item) => item.value === optionTone)) return optionTone
-  return fieldToneByType[field.type] || 'slate'
+  return fieldToneByType[field.kind] || 'slate'
 }
 
 export function parsePastedTable(text: string) {
@@ -490,14 +490,14 @@ export function readViewConfig(view?: DataView | null): DataInlineViewConfig {
 }
 
 export function kanbanGroupToValue(field: DataField, group: string): string | boolean {
-  if (field.type === 'checkbox') return group === 'true'
+  if (field.kind === 'checkbox') return group === 'true'
   if (group === 'Empty') return ''
   return group
 }
 
 export type FieldSaveUpdates = {
   title?: string
-  type?: DataFieldType
+  kind?: DataFieldType
   readonly?: boolean
   options?: DataFieldOptions | null
   formula?: string

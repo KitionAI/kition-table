@@ -14,8 +14,8 @@ fn schema_words_match_the_tables_domain() {
     for ty in ["Table", "Field"] {
         assert_eq!(schema["types"][ty]["fields"]["name"]["sample"], false);
     }
-    assert_eq!(schema["types"]["Field"]["fields"]["type"]["values"], json!(kition_table_file::kdm::words::stored_field_types()));
-    assert_eq!(schema["types"]["View"]["fields"]["type"]["values"], json!(kition_table_file::VIEW_TYPES));
+    assert_eq!(schema["types"]["Field"]["fields"]["kind"]["values"], json!(kition_table_file::kdm::words::stored_field_types()));
+    assert_eq!(schema["types"]["View"]["fields"]["kind"]["values"], json!(kition_table_file::VIEW_TYPES));
     assert_eq!(schema["types"]["Record"]["fields"]["createdAt"]["readOnly"], true);
     assert_eq!(schema["types"]["Record"]["fields"]["createdAt"], json!({"kind":"string","readOnly":true,"optional":true}));
     assert_eq!(schema["types"]["View"]["fields"]["config"]["members"]["frozenColumnCount"]["minimum"], 0);

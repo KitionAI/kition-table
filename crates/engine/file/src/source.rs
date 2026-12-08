@@ -134,7 +134,7 @@ pub struct Field {
     pub table_id: i64,
     pub name: String,
     pub title: String,
-    #[serde(rename = "type")]
+    #[serde(rename = "kind")]
     pub field_type: String,
     pub required: bool,
     pub unique: bool,
@@ -156,7 +156,7 @@ pub struct View {
     pub document_id: String,
     pub table_id: i64,
     pub title: String,
-    #[serde(rename = "type")]
+    #[serde(rename = "kind")]
     pub view_type: String,
     pub order: i64,
     pub locked: bool,

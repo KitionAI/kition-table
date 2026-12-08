@@ -16,11 +16,11 @@ import {
 
 /** A blank table's fields and view; the engine gives it its empty records (`blank`). */
 export const BLANK_TABLE_FIELDS: DataFieldSeed[] = [
-  { title: 'Title', type: 'text', primary: true, required: false },
-  { title: 'Status', type: 'singleSelect', required: false, options: { choices: ['Not started', 'In progress', 'Done'] } },
-  { title: 'Notes', type: 'longText', required: false },
+  { title: 'Title', kind: 'text', primary: true, required: false },
+  { title: 'Status', kind: 'singleSelect', required: false, options: { choices: ['Not started', 'In progress', 'Done'] } },
+  { title: 'Notes', kind: 'longText', required: false },
 ]
-export const BLANK_TABLE_VIEWS: DataViewSeed[] = [{ title: 'Grid view', type: 'grid' }]
+export const BLANK_TABLE_VIEWS: DataViewSeed[] = [{ title: 'Grid view', kind: 'grid' }]
 
 /** `title`, or `title 2`, `title 3`… when the document already has a table of that title. */
 function unusedTitle(title: string, taken: Set<string>) {

@@ -28,7 +28,7 @@ import { Button, Modal, ModalContent, ModalDescription, ModalFooter, ModalHeader
 interface Draft {
   title: string
   description: string
-  type: DataFieldType
+  kind: DataFieldType
   readonly: boolean
   choices: string[]
   choiceTones: Record<string, string>
@@ -46,7 +46,7 @@ function draftFromField(field: DataField): Draft {
   return {
     title: field.title,
     description: typeof field.options?.description === 'string' ? field.options.description : '',
-    type: field.type,
+    kind: field.kind,
     readonly: field.readonly,
     choices: normalizeChoiceList(field),
     choiceTones: getChoiceToneMap(field),
@@ -97,18 +97,18 @@ export function FieldConfigPanel({
     setDraft((current) => ({ ...current, ...partial }))
   }
 
-  const supportsAI = draft.type === 'attachment' || draft.type === 'text' || draft.type === 'longText'
-  const isSelectType = draft.type === 'singleSelect' || draft.type === 'multiSelect'
-  const isFormulaType = draft.type === 'formula'
-  const isLongText = draft.type === 'longText'
-  const isDateType = draft.type === 'date' || draft.type === 'datetime'
+  const supportsAI = draft.kind === 'attachment' || draft.kind === 'text' || draft.kind === 'longText'
+  const isSelectType = draft.kind === 'singleSelect' || draft.kind === 'multiSelect'
+  const isFormulaType = draft.kind === 'formula'
+  const isLongText = draft.kind === 'longText'
+  const isDateType = draft.kind === 'date' || draft.kind === 'datetime'
 
   function handleTypeChange(next: DataFieldType) {
-    const currentIsDateType = draft.type === 'date' || draft.type === 'datetime'
+    const currentIsDateType = draft.kind === 'date' || draft.kind === 'datetime'
     patch({
-      type: next,
+      kind: next,
       ...(!currentIsDateType && (next === 'date' || next === 'datetime')
-        ? { dateFormat: getTableDateFormat({ type: next }) }
+        ? { dateFormat: getTableDateFormat({ kind: next }) }
         : {}),
     })
   }
@@ -121,7 +121,7 @@ export function FieldConfigPanel({
     }, {})
     return {
       title: draft.title.trim() || field.title,
-      type: draft.type,
+      kind: draft.kind,
       readonly: draft.readonly || isFormulaType,
       options: {
         ...(field.options || {}),
@@ -193,7 +193,7 @@ export function FieldConfigPanel({
             onColumnToneChange={(next) => patch({ columnTone: next })}
           />
           <FieldTypeSection
-            type={draft.type}
+            type={draft.kind}
             onChange={handleTypeChange}
           />
           {isDateType ? (
@@ -234,7 +234,7 @@ export function FieldConfigPanel({
             <>
               <hr className="border-border" />
               <FieldAIConfigCard
-                field={{ ...field, type: draft.type }}
+                field={{ ...field, kind: draft.kind }}
                 fields={fields}
                 value={draft.aiConfig}
                 onChange={(next) => patch({ aiConfig: next })}

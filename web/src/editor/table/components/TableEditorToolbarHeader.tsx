@@ -42,7 +42,7 @@ export function TableEditorToolbarHeader({
   const { t } = useTranslation('table')
   // The view whose name is being edited in place of the drop-down (from its menu or F2).
   const [renaming, setRenaming] = useState<number | null>(null)
-  const titleOf = (view: DataView) => normalizeLegacyViewTitle(view, t) || t(getViewTypeLabelKey(view.type))
+  const titleOf = (view: DataView) => normalizeLegacyViewTitle(view, t) || t(getViewTypeLabelKey(view.kind))
   const active = tableViews.find((view) => view.id === activeViewId) ?? tableViews[0] ?? null
   const label = active ? titleOf(active) : ''
   const canRename = (view: DataView | null): view is DataView => Boolean(view) && !readOnly && !busy && !view?.locked
@@ -84,7 +84,7 @@ export function TableEditorToolbarHeader({
               }}
               data-testid="ktable-view-switcher"
             >
-              {getViewIcon(active.type)}
+              {getViewIcon(active.kind)}
               <span className="data-inline-view-switcher-label">{label}</span>
               <ChevronDown className="data-inline-view-switcher-chevron size-3.5" aria-hidden />
             </Button>
@@ -93,7 +93,7 @@ export function TableEditorToolbarHeader({
           {tableViews.map((view) => (
             <MenuItem
               key={view.id}
-              icon={viewIconComponent(view.type)}
+              icon={viewIconComponent(view.kind)}
               label={titleOf(view)}
               checked={view.id === active.id}
               onSelect={() => onSelectView(view.id)}
@@ -143,7 +143,7 @@ export function TableEditorToolbarHeader({
           )}
         >
           {viewTypeOptions.map((item) => (
-            <MenuItem key={item.type} icon={viewIconComponent(item.type)} label={t(item.labelKey)} onSelect={() => onCreateView(item.type)} />
+            <MenuItem key={item.kind} icon={viewIconComponent(item.kind)} label={t(item.labelKey)} onSelect={() => onCreateView(item.kind)} />
           ))}
         </MenuButton>
       </div>}

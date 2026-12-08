@@ -29,7 +29,7 @@ fn a_table_opens_from_its_exported_replica_with_its_attachments() {
     std::fs::create_dir_all(&root).unwrap();
     let root = std::fs::canonicalize(root).unwrap();
     let mut doc = TableDocument::create("Tasks.ktable", 0, 0).unwrap();
-    doc.execute("field.add", json!({ "tableId": 1, "name": "files", "title": "Files", "type": "attachment" })).unwrap();
+    doc.execute("field.add", json!({ "tableId": 1, "name": "files", "title": "Files", "kind": "attachment" })).unwrap();
     let bytes = b"a picture's bytes".to_vec();
     let data = base64::engine::general_purpose::STANDARD.encode(&bytes);
     let attachment =

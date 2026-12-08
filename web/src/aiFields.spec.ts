@@ -43,10 +43,10 @@ describe('AI fields over the engine and host/generate', () => {
       { text: 'A summary' },
     )
 
-    const result = await ai.runCell({ documentId: 1, tableId: 2, recordId: 7, fieldId: 3, action: 'text', config: { type: 'text' } as never, force: true })
+    const result = await ai.runCell({ documentId: 1, tableId: 2, recordId: 7, fieldId: 3, action: 'text', config: { kind: 'text' } as never, force: true })
 
     expect(result.record).toBe(record)
-    expect(command).toHaveBeenNthCalledWith(1, 'ai.prepare', { tableId: 2, fieldId: 3, recordIds: [7], action: 'text', config: { type: 'text' } })
+    expect(command).toHaveBeenNthCalledWith(1, 'ai.prepare', { tableId: 2, fieldId: 3, recordIds: [7], action: 'text', config: { kind: 'text' } })
     expect(read).toHaveBeenCalledWith({ documentId: 0, hash: 'abc' })
     expect(generate).toHaveBeenCalledWith({
       purpose: 'ai-field',

@@ -32,7 +32,7 @@ const baseField = (overrides: Partial<DataField>): DataField => ({
   id: 1,
   name: 'col',
   title: 'Col',
-  type: 'text',
+  kind: 'text',
   isPrimary: false,
   readonly: false,
   options: {},
@@ -40,8 +40,8 @@ const baseField = (overrides: Partial<DataField>): DataField => ({
 }) as DataField
 
 const fields: DataField[] = [
-  baseField({ id: 1, name: 'self', title: 'Self', type: 'attachment' }),
-  baseField({ id: 2, name: 'desc', title: 'Description', type: 'longText' }),
+  baseField({ id: 1, name: 'self', title: 'Self', kind: 'attachment' }),
+  baseField({ id: 2, name: 'desc', title: 'Description', kind: 'longText' }),
 ]
 
 describe('ImageGenerationForm', () => {
@@ -52,7 +52,7 @@ describe('ImageGenerationForm', () => {
   it('renders current values and propagates onChange', async () => {
     const onChange = vi.fn()
     const config: AttachmentAIConfig = {
-      type: 'imageGeneration',
+      kind: 'imageGeneration',
       enabled: true,
       autoUpdate: false,
       sourceFieldId: 2,
@@ -85,7 +85,7 @@ describe('ImageGenerationForm', () => {
   it('updates sourceFieldId via picker', async () => {
     const onChange = vi.fn()
     const config: AttachmentAIConfig = {
-      type: 'imageGeneration',
+      kind: 'imageGeneration',
       enabled: true,
       autoUpdate: false,
       sourceFieldId: 2,
@@ -115,7 +115,7 @@ describe('ImageGenerationForm', () => {
   it('caps image variants at five', async () => {
     const onChange = vi.fn()
     const config: AttachmentAIConfig = {
-      type: 'imageGeneration',
+      kind: 'imageGeneration',
       enabled: true,
       autoUpdate: false,
       sourceFieldId: 2,
@@ -145,7 +145,7 @@ describe('ImageGenerationForm', () => {
   it('renders all 6 use case options', async () => {
     const onChange = vi.fn()
     const config: AttachmentAIConfig = {
-      type: 'imageGeneration',
+      kind: 'imageGeneration',
       enabled: true,
       autoUpdate: false,
       sourceFieldId: 2,
@@ -179,7 +179,7 @@ describe('ImageGenerationForm', () => {
   it('reflects config.imageUseCase as the selected value', async () => {
     const onChange = vi.fn()
     const config: AttachmentAIConfig = {
-      type: 'imageGeneration',
+      kind: 'imageGeneration',
       enabled: true,
       autoUpdate: false,
       sourceFieldId: 2,
@@ -205,7 +205,7 @@ describe('ImageGenerationForm', () => {
   it('calls onChange with updated imageUseCase when selection changes', async () => {
     const onChange = vi.fn()
     const config: AttachmentAIConfig = {
-      type: 'imageGeneration',
+      kind: 'imageGeneration',
       enabled: true,
       autoUpdate: false,
       sourceFieldId: 2,

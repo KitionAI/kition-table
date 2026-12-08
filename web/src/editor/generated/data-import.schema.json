@@ -53,11 +53,11 @@
     "field": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["index", "title", "type", "nullable", "sampleValues"],
+      "required": ["index", "title", "kind", "nullable", "sampleValues"],
       "properties": {
         "index": { "type": "integer", "minimum": 0 },
         "title": { "type": "string", "minLength": 1 },
-        "type": { "$ref": "#/$defs/field_type" },
+        "kind": { "$ref": "#/$defs/field_type" },
         "nullable": { "type": "boolean" },
         "options": {
           "type": "object",
@@ -165,11 +165,11 @@
     "field_override": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["index", "title", "type"],
+      "required": ["index", "title", "kind"],
       "properties": {
         "index": { "type": "integer", "minimum": 0 },
         "title": { "type": "string", "minLength": 1 },
-        "type": { "$ref": "#/$defs/field_type" },
+        "kind": { "$ref": "#/$defs/field_type" },
         "options": { "type": "object", "additionalProperties": true }
       }
     },

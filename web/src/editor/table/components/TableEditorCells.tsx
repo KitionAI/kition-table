@@ -247,8 +247,8 @@ function RatingControl({
 }
 
 function editableDraftValue(field: DataField, value: DataRecordValue): string {
-  if (field.type === 'date') return toDateInputValue('date', value)
-  if (field.type === 'datetime') return toDateInputValue('datetime-local', value)
+  if (field.kind === 'date') return toDateInputValue('date', value)
+  if (field.kind === 'datetime') return toDateInputValue('datetime-local', value)
   return displayValue(value)
 }
 
@@ -284,7 +284,7 @@ export function DataInlineCell({
   const editing = useRef<{original: string; granted: boolean; finish: (write?: Promise<unknown>) => void} | null>(null)
   useEffect(() => {
     if (!editing.current) setDraft(editableDraftValue(field, value))
-  }, [field.type, value])
+  }, [field.kind, value])
   useEffect(() => () => { editing.current?.finish(); editing.current = null }, [recordId, field.id])
 
   function begin(event: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) {
@@ -292,7 +292,7 @@ export function DataInlineCell({
     const input = event.currentTarget
     let finish: () => void
     const completed = new Promise<void>(resolve => { finish = resolve })
-    const state = {original:input.value, granted:field.type === 'longText', finish:(write?: Promise<unknown>) => {
+    const state = {original:input.value, granted:field.kind === 'longText', finish:(write?: Promise<unknown>) => {
       if (write) void write.then(finish, finish)
       else finish()
     }}
@@ -318,7 +318,7 @@ export function DataInlineCell({
     editing.current = null
     if (!state) { onCommit(next); return }
     if (!state.granted || draft === state.original) { state.finish(); return }
-    state.finish(Promise.resolve(onCommit(next, field.type === 'longText' ? state.original : undefined)))
+    state.finish(Promise.resolve(onCommit(next, field.kind === 'longText' ? state.original : undefined)))
   }
 
   async function appendFiles(files: File[]) {
@@ -352,11 +352,11 @@ export function DataInlineCell({
     )
   }
 
-  if (field.type === 'checkbox') {
+  if (field.kind === 'checkbox') {
     return <input type="checkbox" checked={Boolean(value)} disabled={field.readonly} onChange={(event) => onCommit(event.target.checked)} />
   }
 
-  if (field.type === 'attachment') {
+  if (field.kind === 'attachment') {
     const attachments = normalizeAttachmentValue(value)
     return (
       <div
@@ -443,7 +443,7 @@ export function DataInlineCell({
     )
   }
 
-  if (field.type === 'singleSelect') {
+  if (field.kind === 'singleSelect') {
     const choices = normalizeChoiceList(field)
     return (
       <Select value={draft} disabled={field.readonly} onChange={(event) => {
@@ -460,7 +460,7 @@ export function DataInlineCell({
     )
   }
 
-  if (field.type === 'multiSelect') {
+  if (field.kind === 'multiSelect') {
     const values = Array.isArray(value) ? value.map(String) : displayValue(value).split(',').map((item) => item.trim()).filter(Boolean)
     return (
       <input
@@ -474,7 +474,7 @@ export function DataInlineCell({
     )
   }
 
-  if (field.type === 'url') {
+  if (field.kind === 'url') {
     const parsed = parseUrlValue(draft)
     return (
       <div className="data-inline-url-cell">
@@ -509,7 +509,7 @@ export function DataInlineCell({
     )
   }
 
-  if (field.type === 'documentLink') {
+  if (field.kind === 'documentLink') {
     return (
       <div className="data-inline-url-cell">
         <input
@@ -541,19 +541,19 @@ export function DataInlineCell({
     )
   }
 
-  if (field.type === 'rating') {
+  if (field.kind === 'rating') {
     return <RatingControl field={field} value={value} readonly={Boolean(field.readonly)} onCommit={onCommit} />
   }
 
-  if (field.type === 'linkToRecord') {
+  if (field.kind === 'linkToRecord') {
     return <LinkChips value={value} placeholder={t('cell.noLinksExpand')} />
   }
 
-  if (field.type === 'user') {
+  if (field.kind === 'user') {
     return <UserChips value={value} placeholder={t('cell.noUsersExpand')} />
   }
 
-  if (field.type === 'button') {
+  if (field.kind === 'button') {
     const { label, action } = buttonConfig(field, t('cell.runButton'))
     // A workflow runs in the app: without `runWorkflow` (or a workflow), the button only names it.
     const runWorkflow = host.runWorkflow
@@ -580,13 +580,13 @@ export function DataInlineCell({
   }
 
   if (
-    field.type === 'autoNumber' ||
-    field.type === 'createdTime' ||
-    field.type === 'lastModifiedTime' ||
-    field.type === 'createdBy' ||
-    field.type === 'lastModifiedBy' ||
-    field.type === 'lookup' ||
-    field.type === 'rollup'
+    field.kind === 'autoNumber' ||
+    field.kind === 'createdTime' ||
+    field.kind === 'lastModifiedTime' ||
+    field.kind === 'createdBy' ||
+    field.kind === 'lastModifiedBy' ||
+    field.kind === 'lookup' ||
+    field.kind === 'rollup'
   ) {
     const text = formatTableFieldValue(field, value)
     return (
@@ -596,7 +596,7 @@ export function DataInlineCell({
     )
   }
 
-  if (field.type === 'longText') {
+  if (field.kind === 'longText') {
     return (
       <textarea
         className="data-inline-longtext-cell"
@@ -612,16 +612,16 @@ export function DataInlineCell({
   return (
     <input
       className="data-inline-cell-input"
-      inputMode={field.type === 'number' ? 'decimal' : undefined}
-      type={field.type === 'date' ? 'date' : field.type === 'datetime' ? 'datetime-local' : 'text'}
-      step={field.type === 'datetime' ? 1 : undefined}
+      inputMode={field.kind === 'number' ? 'decimal' : undefined}
+      type={field.kind === 'date' ? 'date' : field.kind === 'datetime' ? 'datetime-local' : 'text'}
+      step={field.kind === 'datetime' ? 1 : undefined}
       value={draft}
       readOnly={field.readonly}
       onChange={(event) => setDraft(event.target.value)}
       onFocus={begin} onBlur={() => commitDraft(
-        field.type === 'date'
+        field.kind === 'date'
           ? fromDateInputValue('date', draft)
-          : field.type === 'datetime'
+          : field.kind === 'datetime'
             ? fromDateInputValue('datetime-local', draft)
             : draft,
       )}
@@ -666,7 +666,7 @@ export function DataCellDisplay({
       />
     )
   }
-  if (field.type === 'attachment') {
+  if (field.kind === 'attachment') {
     const attachments = normalizeAttachmentValue(value)
     if (!attachments.length) return <span className="text-muted-foreground">{t('cell.empty')}</span>
     return (
@@ -676,7 +676,7 @@ export function DataCellDisplay({
       />
     )
   }
-  if (field.type === 'documentLink') {
+  if (field.kind === 'documentLink') {
     const path = displayValue(value)
     return path && onOpenDocument ? (
       <button
@@ -695,19 +695,19 @@ export function DataCellDisplay({
     ) : path ? <span>{path}</span> : <span className="text-muted-foreground">{t('cell.empty')}</span>
   }
   if (
-    field.type === 'date'
-    || field.type === 'datetime'
-    || field.type === 'createdTime'
-    || field.type === 'lastModifiedTime'
+    field.kind === 'date'
+    || field.kind === 'datetime'
+    || field.kind === 'createdTime'
+    || field.kind === 'lastModifiedTime'
   ) {
     const text = formatTableFieldValue(field, value)
     return text ? <span>{text}</span> : <span className="text-muted-foreground">{t('cell.empty')}</span>
   }
-  if (field.type === 'singleSelect') {
+  if (field.kind === 'singleSelect') {
     const text = displayValue(value)
     return text ? <span className={cn('data-inline-select-pill', `tone-${getSelectChoiceTone(field, text)}`)}>{text}</span> : <span className="text-muted-foreground">{t('cell.empty')}</span>
   }
-  if (field.type === 'multiSelect') {
+  if (field.kind === 'multiSelect') {
     const values = Array.isArray(value) ? value.map(String) : displayValue(value).split(',').map((item) => item.trim()).filter(Boolean)
     return (
       <span className="data-inline-multi-pills">
@@ -715,32 +715,32 @@ export function DataCellDisplay({
       </span>
     )
   }
-  if (field.type === 'checkbox') {
+  if (field.kind === 'checkbox') {
     if (readOnly) return <span>{t(value ? 'filter.checked' : 'filter.unchecked')}</span>
     return value ? <Check className="size-4" /> : <span className="text-muted-foreground">{t('cell.empty')}</span>
   }
-  if (field.type === 'rating') {
+  if (field.kind === 'rating') {
     return readOnly ? <span>{Number(value ?? 0)} / {ratingMax(field)}</span> : <RatingControl field={field} value={value} readonly />
   }
-  if (field.type === 'linkToRecord') {
+  if (field.kind === 'linkToRecord') {
     return <LinkChips value={value} placeholder={t('cell.empty')} />
   }
-  if (field.type === 'user') {
+  if (field.kind === 'user') {
     return <UserChips value={value} placeholder={t('cell.empty')} />
   }
-  if (field.type === 'button') {
+  if (field.kind === 'button') {
     const { label } = buttonConfig(field, t('cell.runButton'))
     return <span className="data-inline-readonly-cell">{label}</span>
   }
   if (
-    field.type === 'autoNumber' ||
-    field.type === 'lookup' ||
-    field.type === 'rollup'
+    field.kind === 'autoNumber' ||
+    field.kind === 'lookup' ||
+    field.kind === 'rollup'
   ) {
     const text = displayValue(value)
     return text ? <span className="data-inline-readonly-cell">{text}</span> : <span className="text-muted-foreground">{t('cell.empty')}</span>
   }
-  if (field.type === 'createdBy' || field.type === 'lastModifiedBy') {
+  if (field.kind === 'createdBy' || field.kind === 'lastModifiedBy') {
     const text = displayValue(value)
     return (
       <span className="data-inline-user-chip">
@@ -749,7 +749,7 @@ export function DataCellDisplay({
       </span>
     )
   }
-  if (field.type === 'url') {
+  if (field.kind === 'url') {
     const parsed = parseUrlValue(value)
     if (!parsed) {
       const text = displayValue(value)

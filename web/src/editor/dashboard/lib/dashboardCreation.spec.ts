@@ -7,7 +7,7 @@ function field(
   id: number,
   name: string,
   title: string,
-  type: DataField['type'],
+  kind: DataField['kind'],
   order: number,
   options?: DataField['options'],
 ): DataField {
@@ -18,7 +18,7 @@ function field(
     tableId: 11,
     name,
     title,
-    type,
+    kind,
     required: false,
     unique: false,
     readonly: false,
@@ -59,20 +59,20 @@ describe('dashboard creation', () => {
       sourceTableId: 11,
     })
     expect(dashboard.widgets).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: 'total-records', type: 'metric' }),
+      expect.objectContaining({ id: 'total-records', kind: 'metric' }),
       expect.objectContaining({
         id: 'checked-important',
         query: { aggregation: 'countTrue', fieldName: 'important' },
       }),
       expect.objectContaining({
         id: 'status-distribution',
-        type: 'pie',
+        kind: 'pie',
         config: { categoryOrder: ['Open', 'Won'] },
       }),
-      expect.objectContaining({ id: 'created-timeline', type: 'line' }),
+      expect.objectContaining({ id: 'created-timeline', kind: 'line' }),
       expect.objectContaining({
         id: 'records',
-        type: 'table',
+        kind: 'table',
         query: {
           aggregation: 'count',
           columns: ['name', 'status', 'important', 'created'],

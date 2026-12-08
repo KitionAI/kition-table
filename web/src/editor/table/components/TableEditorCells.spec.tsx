@@ -35,12 +35,12 @@ const attachmentField = {
   id: 9,
   name: 'image',
   title: 'Image',
-  type: 'attachment',
+  kind: 'attachment',
   required: false,
   readonly: false,
   options: {},
   aiConfig: {
-    type: 'imageGeneration',
+    kind: 'imageGeneration',
     enabled: true,
     autoUpdate: false,
     sourceFieldId: 1,
@@ -138,7 +138,7 @@ describe('DataCellDisplay document links', () => {
   it('opens a workspace Markdown path instead of an external URL', async () => {
     const onOpenDocument = vi.fn()
     await mount(createElement(DataCellDisplay, {
-      field: { ...attachmentField, type: 'documentLink', name: 'document', aiConfig: null },
+      field: { ...attachmentField, kind: 'documentLink', name: 'document', aiConfig: null },
       value: 'Mail/Messages/project-update.md',
       onOpenDocument,
     } as any))
@@ -183,7 +183,7 @@ describe('DataInlineCell with an AI field', () => {
   it('keeps the value editable without a model in the app', async () => {
     await mount(
       createElement(DataInlineCell, {
-        field: { ...attachmentField, type: 'text', aiConfig: { type: 'textGeneration', enabled: true, autoUpdate: false, prompt: 'Write.' } } as any,
+        field: { ...attachmentField, kind: 'text', aiConfig: { kind: 'textGeneration', enabled: true, autoUpdate: false, prompt: 'Write.' } } as any,
         value: 'A summary',
         documentId: 1,
         tableId: 1,

@@ -264,7 +264,7 @@ pub fn answer(widget: &Value, fields: &[Field], records: &[Record]) -> Answer {
             })
         })
         .collect();
-    let kind = widget.get("type").and_then(Value::as_str).unwrap_or_default();
+    let kind = widget.get("kind").and_then(Value::as_str).unwrap_or_default();
     if kind == "table" {
         let wanted = strings(query.get("columns"));
         let columns = fields.iter().filter(|field| wanted.contains(&field.name)).map(|field| (field.name.clone(), field.title.clone())).collect();

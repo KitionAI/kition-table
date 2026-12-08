@@ -36,7 +36,7 @@ fn large() -> (TableDocument, i64) {
     let mut doc = TableDocument::create("Large.ktable", 0, 0).unwrap();
     call(&mut doc, "table.delete", json!({ "tableId": 1 }));
     let fields: Vec<Value> = (0..FIELDS)
-        .map(|index| json!({ "name": format!("f{index}"), "title": format!("Field {index}"), "type": "text", "primary": index == 0 }))
+        .map(|index| json!({ "name": format!("f{index}"), "title": format!("Field {index}"), "kind": "text", "primary": index == 0 }))
         .collect();
     let table = call(&mut doc, "table.add", json!({ "title": "Rows", "fields": fields }));
     let table_id = table["id"].as_i64().unwrap();

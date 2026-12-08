@@ -221,7 +221,7 @@ pub fn output_schema(error_spec: Value) -> Value {
 
 /// `preview.show`: `{ tableId?, viewId?, dashboardId? }` makes the picture show a table (its
 /// first view without `viewId`), a view (of its table), or a dashboard; `{}` shows what the editor
-/// opens. Answers what is shown: `{ tableId, table, viewId, view, viewType, dashboardId,
+/// opens. Answers what is shown: `{ tableId, table, viewId, view, viewKind, dashboardId,
 /// records }` (`dashboard` instead of the table's keys for a dashboard).
 pub fn show(file: &TableFile, params: &Value) -> Result<(Shown, Value), String> {
     let id = |key: &str| -> Result<Option<i64>, String> {

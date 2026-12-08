@@ -50,8 +50,8 @@ struct TableUpdate {
 #[serde(rename_all = "camelCase")]
 struct FieldUpdate {
     title: Option<String>,
-    /// The field type, such as `text`, `longText`, `number`, `singleSelect`, `date`.
-    #[serde(rename = "type")]
+    /// The field's kind, such as `text`, `longText`, `number`, `singleSelect`, `date`.
+    #[serde(rename = "kind")]
     field_type: Option<String>,
     required: Option<bool>,
     readonly: Option<bool>,
@@ -69,8 +69,8 @@ struct FieldUpdate {
 #[serde(rename_all = "camelCase")]
 struct ViewUpdate {
     title: Option<String>,
-    /// The view type: `grid`, `kanban`, `gallery`, or `calendar`.
-    #[serde(rename = "type")]
+    /// The view's kind: `grid`, `kanban`, `gallery`, or `calendar`.
+    #[serde(rename = "kind")]
     view_type: Option<String>,
     /// The view's configuration object.
     config: Option<Value>,
@@ -307,7 +307,7 @@ fn raw_input_schema(command: &str) -> Option<Value> {
     Some(Value::Object(params))
 }
 
-/// What each field type ([`FIELD_TYPES`]) holds, one line each, for the `type` of a new or
+/// What each field kind ([`FIELD_TYPES`]) holds, one line each, for the `kind` of a new or
 /// changed field.
 const FIELD_TYPE_NOTES: &[(&str, &str)] = &[
     ("text", "One line of text (a string)."),
@@ -347,7 +347,7 @@ const VIEW_TYPE_NOTES: &[(&str, &str)] = &[
     ("gallery", "Cards with a cover picture (config coverFieldName, else the first attachment or url field)."),
 ];
 
-/// A `type` parameter: an enum of `ids`, described one line per id from `notes`.
+/// A `kind` parameter: an enum of `ids`, described one line per id from `notes`.
 fn type_enum(heading: &str, ids: &[&str], notes: &[(&str, &str)]) -> Value {
     let lines: Vec<String> =
         ids.iter().map(|id| format!("{id}: {}", notes.iter().find(|(name, _)| name == id).map_or("", |(_, note)| *note))).collect();
@@ -356,14 +356,14 @@ fn type_enum(heading: &str, ids: &[&str], notes: &[(&str, &str)]) -> Value {
 
 fn field_type_spec() -> Value {
     type_enum(
-        "The field's type (default text). There is no email or phone type: use text, or url for a link to open.",
+        "The field's kind (default text). There is no email or phone kind: use text, or url for a link to open.",
         &FIELD_TYPES,
         FIELD_TYPE_NOTES,
     )
 }
 
 fn view_type_spec() -> Value {
-    type_enum("The view's type (default grid).", &VIEW_TYPES, VIEW_TYPE_NOTES)
+    type_enum("The view's kind (default grid).", &VIEW_TYPES, VIEW_TYPE_NOTES)
 }
 
 /// The options the field types read: each says which types read it. Other keys
@@ -416,7 +416,7 @@ fn field_options_spec() -> Value {
                 "additionalProperties": true,
                 "description": "ai (and text, longText or attachment fields the host's model fills): what the model does, checked when the field runs. Also summaryInstruction, extractInstruction or schema, improveInstruction, maxWords, enabled, and image settings.",
                 "properties": {
-                    "type": {
+                    "kind": {
                         "type": "string",
                         "enum": ["summarize", "translate", "extract", "improve", "customize", "classify", "textGeneration", "imageGeneration", "imageCustomization"],
                         "description": "The action.",
@@ -431,11 +431,11 @@ fn field_options_spec() -> Value {
     })
 }
 
-/// The field and view `type` of the commands that take one, as enums of the engine's identifiers,
+/// The field and view `kind` of the commands that take one, as enums of the engine's identifiers,
 /// and the field `options` the types read.
 fn with_types(method: &str, params: &mut Map<String, Value>) {
     let field = |params: &mut Map<String, Value>| {
-        params.insert("type".to_owned(), field_type_spec());
+        params.insert("kind".to_owned(), field_type_spec());
         params.insert("options".to_owned(), field_options_spec());
     };
     let named = |params: &mut Map<String, Value>, of: &str| {
@@ -453,7 +453,7 @@ fn with_types(method: &str, params: &mut Map<String, Value>) {
                         field(&mut properties);
                         named(&mut properties, "field");
                     } else {
-                        properties.insert("type".to_owned(), view_type_spec());
+                        properties.insert("kind".to_owned(), view_type_spec());
                     }
                     params[list]["items"]["properties"] = Value::Object(properties);
                 }
@@ -465,7 +465,7 @@ fn with_types(method: &str, params: &mut Map<String, Value>) {
         }
         "field.set" => field(params),
         "tableView.add" | "tableView.set" => {
-            params.insert("type".to_owned(), view_type_spec());
+            params.insert("kind".to_owned(), view_type_spec());
         }
         _ => {}
     }
@@ -696,7 +696,7 @@ fn field_shape() -> Value {
             "tableId": int("The table's id."),
             "name": text("The key of its values in a record's `values`."),
             "title": text("The title people see."),
-            "type": { "type": "string", "enum": type_ids, "description": "The field type." },
+            "kind": { "type": "string", "enum": type_ids, "description": "The field's kind." },
             "required": flag("A record needs a value."),
             "unique": flag("Values must differ between records."),
             "readonly": flag("Values are not written by hand (formula and AI fields)."),
@@ -719,7 +719,7 @@ fn view_shape() -> Value {
             "toolId": text("The stable UUID accepted by viewId and used by receipts and conflicts."),
             "tableId": int("The table's id."),
             "title": text("The view's title."),
-            "type": { "type": "string", "enum": type_ids, "description": "The view type." },
+            "kind": { "type": "string", "enum": type_ids, "description": "The view's kind." },
             "order": int("Its position among the table's views, from 1."),
             "locked": flag("The view is locked against changes in the editor."),
             "config": map("Its filters, sorts, groups and display settings."),
@@ -859,7 +859,7 @@ fn import_preview() -> Value {
             "fields": list(shape("A column and the field it would become.", json!({
                 "index": int("The column, from 0."),
                 "title": text("Its header."),
-                "type": text("The field type detected."),
+                "kind": text("The field kind detected."),
                 "nullable": flag("Some rows leave it empty."),
                 "options": map("The detected options (a select's choices)."),
                 "sampleValues": list(any("A value of the first rows.")),
@@ -1116,7 +1116,7 @@ fn result_spec(method: &str) -> Value {
                 "table": text("The table's title."),
                 "viewId": or_null(int("The view shown.")),
                 "view": text("The view's title."),
-                "viewType": text("The view's type: grid, kanban, calendar or gallery."),
+                "viewKind": text("The view's kind: grid, kanban, calendar or gallery."),
                 "dashboardId": or_null(text("The dashboard shown; null for a table.")),
                 "dashboard": text("The dashboard's title."),
                 "records": int("How many records the view shows."),

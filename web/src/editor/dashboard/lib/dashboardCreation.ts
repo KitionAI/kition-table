@@ -39,13 +39,13 @@ export function createStarterDataDashboard(
   const title = createUniqueTitle(say('title', { table: sourceTitle }), existingDashboards)
   const id = createUniqueId(slugify(title) || 'dashboard', existingDashboards)
   const fields = [...(table.fields || [])].sort((left, right) => left.order - right.order)
-  const checkboxField = fields.find((field) => field.type === 'checkbox')
-  const selectField = fields.find((field) => field.type === 'singleSelect')
+  const checkboxField = fields.find((field) => field.kind === 'checkbox')
+  const selectField = fields.find((field) => field.kind === 'singleSelect')
   const dateField = fields.find((field) => (
-    field.type === 'date'
-    || field.type === 'datetime'
-    || field.type === 'createdTime'
-    || field.type === 'lastModifiedTime'
+    field.kind === 'date'
+    || field.kind === 'datetime'
+    || field.kind === 'createdTime'
+    || field.kind === 'lastModifiedTime'
   ))
   const widgets: DataDashboardWidget[] = []
   const layout: DashboardLayoutItem[] = []
@@ -55,7 +55,7 @@ export function createStarterDataDashboard(
       id: 'total-records',
       title: say('totalRecords'),
       description: say('allRecordsIn', { table: sourceTitle }),
-      type: 'metric',
+      kind: 'metric',
       query: { aggregation: 'count' },
       config: { valueLabel: say('records') },
     },
@@ -68,7 +68,7 @@ export function createStarterDataDashboard(
         id: `checked-${slugify(checkboxField.name) || 'field'}`,
         title: checkboxField.title,
         description: say('checkedRecords', { field: checkboxField.title }),
-        type: 'metric',
+        kind: 'metric',
         query: { aggregation: 'countTrue', fieldName: checkboxField.name },
         config: { valueLabel: say('records') },
       },
@@ -82,7 +82,7 @@ export function createStarterDataDashboard(
         id: `${slugify(selectField.name) || 'field'}-distribution`,
         title: say('distribution', { field: selectField.title }),
         description: say('countBy', { field: selectField.title }),
-        type: 'pie',
+        kind: 'pie',
         query: { aggregation: 'count', groupByFieldName: selectField.name },
         config: {
           categoryOrder: Array.isArray(selectField.options?.choices)
@@ -100,7 +100,7 @@ export function createStarterDataDashboard(
         id: `${slugify(dateField.name) || 'field'}-timeline`,
         title: say('timeline', { field: dateField.title }),
         description: say('countBy', { field: dateField.title }),
-        type: 'line',
+        kind: 'line',
         query: { aggregation: 'count', groupByFieldName: dateField.name },
       },
       layout: {
@@ -120,7 +120,7 @@ export function createStarterDataDashboard(
       id: 'records',
       title: say('recordList'),
       description: say('liveRecords', { table: sourceTitle }),
-      type: 'table',
+      kind: 'table',
       query: { aggregation: 'count', columns, limit: 10 },
     },
     layout: {

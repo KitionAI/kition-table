@@ -108,11 +108,11 @@ function DashboardWidgetContent({
   }
 
   const color = widget.config?.color || '#5645d4'
-  if (widget.type === 'pie') {
+  if (widget.kind === 'pie') {
     return <PieChart label={widget.title} data={result.points} labelField="label" valueField="value" innerRadius={0.64} colors={chartColors} height="fill" />
   }
 
-  if (widget.type === 'line') {
+  if (widget.kind === 'line') {
     return <LineChart label={widget.title} data={result.points} xField="label" yField="value" color={color} dots integers height="fill" />
   }
 

@@ -101,7 +101,7 @@ fn compose(file: &TableFile, shown: &Shown, focus: Option<Focus>, measure: bool)
                 "table": table.table.title,
                 "viewId": table.view.as_ref().map(|view| view.id),
                 "view": table.view.as_ref().map(|view| view.title.clone()),
-                "viewType": table.view.as_ref().map(|view| view.view_type.clone()),
+                "viewKind": table.view.as_ref().map(|view| view.view_type.clone()),
                 "dashboardId": null,
                 "records": table.shown,
             });

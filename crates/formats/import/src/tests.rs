@@ -28,7 +28,7 @@ fn preview_answers_the_contracts_preview_response() {
     assert_eq!(answer["encoding"], "utf-8");
     assert_eq!(answer["delimiter"], ",");
     assert_eq!((answer["rowCount"].as_i64(), answer["fieldCount"].as_i64()), (Some(2), Some(3)));
-    let types: Vec<&str> = answer["fields"].as_array().unwrap().iter().map(|field| field["type"].as_str().unwrap()).collect();
+    let types: Vec<&str> = answer["fields"].as_array().unwrap().iter().map(|field| field["kind"].as_str().unwrap()).collect();
     assert_eq!(types, ["text", "number", "date"]);
     assert_eq!(answer["sampleRows"][1], json!(["Grace", 7.5, "2024-02-03"]));
     assert_eq!(answer["warnings"], json!([]));
@@ -228,7 +228,7 @@ fn preview_reads_every_workbook_format() {
         let answer = preview(&json!({ "fileName": name, "content": content })).unwrap_or_else(|error| panic!("{name}: {error}"));
         assert_eq!(answer["format"], name.rsplit_once('.').unwrap().1, "{name}");
         assert_eq!((answer["rowCount"].as_i64(), answer["fieldCount"].as_i64()), (Some(2), Some(3)), "{name}");
-        let types: Vec<&str> = answer["fields"].as_array().unwrap().iter().map(|field| field["type"].as_str().unwrap()).collect();
+        let types: Vec<&str> = answer["fields"].as_array().unwrap().iter().map(|field| field["kind"].as_str().unwrap()).collect();
         assert_eq!(types, ["text", "number", "date"], "{name}");
         assert_eq!(answer["sampleRows"][0], json!(["Alpha", 12.5, "2026-01-15"]), "{name}");
         assert_eq!(answer["sheets"].as_array().map(Vec::len), Some(1), "{name}");

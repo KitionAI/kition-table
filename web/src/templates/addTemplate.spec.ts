@@ -55,7 +55,7 @@ describe('Add table, Blank table', () => {
     const source = sourceOf(doc)
     const template = {
       id: 'leads',
-      tables: [{ title: 'Leads', fields: [{ title: 'Name', type: 'text', primary: true }], views: [{ title: 'Grid', type: 'grid' }], records: [{ Name: 'Ada' }] }],
+      tables: [{ title: 'Leads', fields: [{ title: 'Name', kind: 'text', primary: true }], views: [{ title: 'Grid', kind: 'grid' }], records: [{ Name: 'Ada' }] }],
       snapshot: { includeData: true },
     } as unknown as TableTemplateDefinition
     const tableId = await addTemplateToDocument(source, await source.documents.get({ documentId: 0 }), template)

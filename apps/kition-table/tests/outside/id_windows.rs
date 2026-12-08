@@ -48,7 +48,7 @@ async fn nested_uuid_addresses_do_not_hold_numeric_windows() {
         f.colleague("dashboard.set", json!({"dashboardId":"review","title":"Review"}));
         let basis = f.basis().await;
         f.colleague("field.add", json!({"tableId":1,"name":"before","order":1}));
-        let answer = f.write(basis,"dashboard.set",json!({"dashboardId":"review","title":"Review","sourceTableId":stable_table,"widgets":[{"id":"w","type":"metric","config":{"tableId":stable_table,"fieldId":field}}]})).await;
+        let answer = f.write(basis,"dashboard.set",json!({"dashboardId":"review","title":"Review","sourceTableId":stable_table,"widgets":[{"id":"w","kind":"metric","config":{"tableId":stable_table,"fieldId":field}}]})).await;
         if numeric {
             conflict(answer, "relocated");
         } else {

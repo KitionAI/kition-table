@@ -1,7 +1,7 @@
 //! A host builds a table's schema from the published material alone: the field
 //! and view types are enums of the engine's identifiers in the parameter schemas, each with a
 //! one-line description, beside the shape of the options the types read; an unknown type is
-//! refused naming `type` and the valid values; and the starter table a new document holds is
+//! refused naming `kind` and the valid values; and the starter table a new document holds is
 //! documented, and a host that builds its own schema removes it in one step outside the
 //! person's undo.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
@@ -23,15 +23,15 @@ fn object(value: Value) -> Map<String, Value> {
     value.as_object().cloned().unwrap_or_default()
 }
 
-/// The `type` node of each command that takes a field type, and of each that takes a view type.
+/// The `kind` node of each command that takes a field type, and of each that takes a view type.
 fn type_nodes() -> Vec<(&'static str, Value, &'static [&'static str])> {
     vec![
-        ("table.add fields[].type", schema("table.add")["fields"]["items"]["properties"]["type"].clone(), &FIELD_TYPES),
-        ("field.add type", schema("field.add")["type"].clone(), &FIELD_TYPES),
-        ("field.set type", schema("field.set")["type"].clone(), &FIELD_TYPES),
-        ("table.add views[].type", schema("table.add")["views"]["items"]["properties"]["type"].clone(), &VIEW_TYPES),
-        ("tableView.add type", schema("tableView.add")["type"].clone(), &VIEW_TYPES),
-        ("tableView.set type", schema("tableView.set")["type"].clone(), &VIEW_TYPES),
+        ("table.add fields[].kind", schema("table.add")["fields"]["items"]["properties"]["kind"].clone(), &FIELD_TYPES),
+        ("field.add kind", schema("field.add")["kind"].clone(), &FIELD_TYPES),
+        ("field.set kind", schema("field.set")["kind"].clone(), &FIELD_TYPES),
+        ("table.add views[].kind", schema("table.add")["views"]["items"]["properties"]["kind"].clone(), &VIEW_TYPES),
+        ("tableView.add kind", schema("tableView.add")["kind"].clone(), &VIEW_TYPES),
+        ("tableView.set kind", schema("tableView.set")["kind"].clone(), &VIEW_TYPES),
     ]
 }
 
@@ -45,7 +45,7 @@ fn field_and_view_types_are_enums_of_the_engine_identifiers_each_described() {
             let line = description.lines().find(|line| line.trim_start().starts_with(&format!("{id}:")));
             assert!(line.is_some_and(|line| line.len() > id.len() + 8), "{at}: no line describes {id}:\n{description}");
         }
-        kition_kit::schema::validate(&json!({ "type": node })).unwrap_or_else(|error| panic!("{at}: {error}"));
+        kition_kit::schema::validate(&json!({ "kind": node })).unwrap_or_else(|error| panic!("{at}: {error}"));
     }
 }
 
@@ -78,29 +78,29 @@ fn the_options_a_type_reads_are_in_the_schema() {
 #[test]
 fn an_unknown_field_type_is_refused_naming_type_and_the_valid_ones() {
     // The schema check the headless host runs before the engine (KHP A5, A18).
-    let refused = kition_kit::schema::check_params(&schema("field.add"), &object(json!({ "tableId": 1, "title": "Email", "type": "no-such-type" })))
+    let refused = kition_kit::schema::check_params(&schema("field.add"), &object(json!({ "tableId": 1, "title": "Email", "kind": "no-such-type" })))
         .unwrap_err();
-    assert!(refused.contains("`type`") && refused.contains("\"singleSelect\"") && refused.contains("\"url\""), "{refused}");
+    assert!(refused.contains("`kind`") && refused.contains("\"singleSelect\"") && refused.contains("\"url\""), "{refused}");
     let nested = kition_kit::schema::check_params(
         &schema("table.add"),
-        &object(json!({ "title": "Contacts", "fields": [{ "title": "Name", "type": "text" }, { "title": "Email", "type": "email" }] })),
+        &object(json!({ "title": "Contacts", "fields": [{ "title": "Name", "kind": "text" }, { "title": "Email", "kind": "email" }] })),
     )
     .unwrap_err();
-    assert!(nested.contains("`fields[1].type`") && nested.contains("\"longText\""), "{nested}");
-    let view = kition_kit::schema::check_params(&schema("tableView.add"), &object(json!({ "tableId": 1, "type": "form" }))).unwrap_err();
-    assert!(view.contains("`type`") && view.contains("\"kanban\""), "{view}");
+    assert!(nested.contains("`fields[1].kind`") && nested.contains("\"longText\""), "{nested}");
+    let view = kition_kit::schema::check_params(&schema("tableView.add"), &object(json!({ "tableId": 1, "kind": "form" }))).unwrap_err();
+    assert!(view.contains("`kind`") && view.contains("\"kanban\""), "{view}");
 
     // The engine itself, as the in-page editor reaches it: the same refusal, the file unchanged.
     let mut doc = TableDocument::create("Contacts.ktable", 0, 0).unwrap();
     let before = doc.saved_bytes().unwrap();
     for (command, params) in [
-        ("field.add", json!({ "tableId": 1, "title": "Email", "type": "no-such-type" })),
-        ("table.add", json!({ "title": "Contacts", "fields": [{ "title": "Email", "type": "no-such-type" }] })),
-        ("field.set", json!({ "tableId": 1, "fieldId": 3, "type": "no-such-type" })),
+        ("field.add", json!({ "tableId": 1, "title": "Email", "kind": "no-such-type" })),
+        ("table.add", json!({ "title": "Contacts", "fields": [{ "title": "Email", "kind": "no-such-type" }] })),
+        ("field.set", json!({ "tableId": 1, "fieldId": 3, "kind": "no-such-type" })),
     ] {
         let message = doc.execute(command, params).unwrap_err();
         assert!(
-            message.contains("no-such-type") && message.contains("`type`") && FIELD_TYPES.iter().all(|id| message.contains(id)),
+            message.contains("no-such-type") && message.contains("`kind`") && FIELD_TYPES.iter().all(|id| message.contains(id)),
             "{command}: {message}"
         );
         assert_eq!(doc.saved_bytes().unwrap(), before, "{command} failed and changed the file");
@@ -115,10 +115,10 @@ fn a_new_document_holds_the_documented_starter_table_and_a_host_removes_it() {
     let starter = &tables["items"][0];
     assert_eq!((starter["id"].as_i64(), starter["title"].as_str(), starter["name"].as_str()), (Some(1), Some("Table"), Some("table")));
     let fields: Vec<(&str, &str)> =
-        starter["fields"].as_array().unwrap().iter().map(|field| (field["name"].as_str().unwrap(), field["type"].as_str().unwrap())).collect();
+        starter["fields"].as_array().unwrap().iter().map(|field| (field["name"].as_str().unwrap(), field["kind"].as_str().unwrap())).collect();
     assert_eq!(fields, [("title", "text"), ("status", "singleSelect"), ("notes", "longText")]);
     let views: Vec<(&str, &str)> =
-        starter["views"].as_array().unwrap().iter().map(|view| (view["title"].as_str().unwrap(), view["type"].as_str().unwrap())).collect();
+        starter["views"].as_array().unwrap().iter().map(|view| (view["title"].as_str().unwrap(), view["kind"].as_str().unwrap())).collect();
     assert_eq!(views, [("All", "grid")]);
     for documented in ["starter table", "`title` (text, primary)", "`status` (singleSelect", "`notes` (longText)"] {
         assert!(GUIDE.contains(documented), "agent/guide.md describes the starter table: {documented}");
@@ -138,7 +138,7 @@ fn a_new_document_holds_the_documented_starter_table_and_a_host_removes_it() {
     let created = doc
         .execute(
             "table.add",
-            json!({ "title": "Contacts", "fields": [{ "title": "Name", "type": "text", "primary": true }, { "title": "Email", "type": "url" }] }),
+            json!({ "title": "Contacts", "fields": [{ "title": "Name", "kind": "text", "primary": true }, { "title": "Email", "kind": "url" }] }),
         )
         .unwrap();
     assert_eq!(created["result"]["id"], 2, "ids are never reused");

@@ -122,7 +122,7 @@ async function fixture() {
   const primary = table.fields.find((field) => field.isPrimary)
   for (const field of table.fields.filter((field) => !field.isPrimary)) call('field.delete', { tableId, fieldId: field.id })
   const field = (title, type, options) => {
-    const made = call('field.add', { tableId, title, type, ...(options ? { options } : {}) })
+    const made = call('field.add', { tableId, title, kind: type, ...(options ? { options } : {}) })
     return made.field ?? made
   }
   const amount = field('Amount', 'number')
@@ -133,7 +133,7 @@ async function fixture() {
   const score = field('Score', 'rating', { max: 5 })
   const due = field('Due', 'datetime')
   const files = field('Files', 'attachment')
-  const summary = field('Summary', 'ai', { aiConfig: { type: 'summarize', sourceFieldId: notes.id, enabled: true } })
+  const summary = field('Summary', 'ai', { aiConfig: { kind: 'summarize', sourceFieldId: notes.id, enabled: true } })
   const picture = call('attachment.add', { tableId, name: 'red.png', mimeType: 'image/png', data: png(8, 4, [220, 20, 30]).toString('base64') })
   const held = (name, mimeType, bytes) => call('attachment.add', { tableId, name, mimeType, data: bytes.toString('base64') })
   const drawn = held('drawn.svg', 'image/svg+xml', svg(GREEN))

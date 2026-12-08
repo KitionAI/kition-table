@@ -650,7 +650,7 @@ fn import_dashboards_moves_legacy_dashboards_in_as_one_transaction() {
             "legacy-a".into(),
             "Legacy A".into(),
             json!({ "sourceTableId": table.id, "order": 0 }),
-            values(json!({ "w1": { "id": "w1", "type": "metric" } })),
+            values(json!({ "w1": { "id": "w1", "kind": "metric" } })),
         ),
         ("legacy-b".into(), "Legacy B".into(), json!({ "sourceTableId": table.id, "order": 1 }), Map::new()),
     ]));

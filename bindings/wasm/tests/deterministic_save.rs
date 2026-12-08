@@ -25,9 +25,9 @@ fn build() -> Vec<u8> {
         .call(
             "table.add",
             &json!({ "title": "Deals", "fields": [
-                { "name": "deal", "title": "Deal", "type": "text", "primary": true },
-                { "name": "stage", "title": "Stage", "type": "singleSelect", "options": { "choices": ["Lead", "Won"] } },
-                { "name": "value", "title": "Value", "type": "number" },
+                { "name": "deal", "title": "Deal", "kind": "text", "primary": true },
+                { "name": "stage", "title": "Stage", "kind": "singleSelect", "options": { "choices": ["Lead", "Won"] } },
+                { "name": "value", "title": "Value", "kind": "number" },
             ] }),
         )
         .unwrap()["result"]
@@ -42,7 +42,7 @@ fn build() -> Vec<u8> {
         ] }] }),
     )
     .unwrap();
-    let view = doc.call("tableView.add", &json!({ "tableId": table_id, "title": "Open", "type": "grid" })).unwrap()["result"]["id"].as_i64().unwrap();
+    let view = doc.call("tableView.add", &json!({ "tableId": table_id, "title": "Open", "kind": "grid" })).unwrap()["result"]["id"].as_i64().unwrap();
     doc.call(
         "tableView.setFilterTree",
         &json!({ "tableId": table_id, "viewId": view, "tree": { "conjunction": "and", "children": [{ "condition": { "fieldId": stage, "operator": "neq", "value": "Won" } }] } }),

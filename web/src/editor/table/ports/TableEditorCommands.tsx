@@ -20,7 +20,7 @@ export type TableEditorCommand =
 export type TableEditorCommands = {
   readOnly: boolean
   viewMode: DataInlineViewMode
-  views: ReadonlyArray<{ id: number; title: string; type: DataInlineViewMode }>
+  views: ReadonlyArray<{ id: number; title: string; kind: DataInlineViewMode }>
   activeViewId: number | null
   rowHeight: GridRowHeightKey
   selectedCount: number

@@ -21,7 +21,7 @@ export function FieldDateFormatSection({
   const options = useMemo(() => TABLE_DATE_FORMATS.map((format) => ({
     format,
     label: formatTableFieldValue({
-      type: 'datetime',
+      kind: 'datetime',
       options: { dateFormat: format },
     }, SAMPLE_DATE),
   })), [])

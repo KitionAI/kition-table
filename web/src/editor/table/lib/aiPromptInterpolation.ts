@@ -21,7 +21,7 @@ function describeObjectValue(value: Record<string, unknown>) {
 }
 
 function describePromptValue(field: DataField, value: unknown) {
-  if (field.type === 'attachment') return describeAttachmentValue(value)
+  if (field.kind === 'attachment') return describeAttachmentValue(value)
   if (value === null || value === undefined || value === '') return 'not provided'
   if (Array.isArray(value)) {
     const rendered = value

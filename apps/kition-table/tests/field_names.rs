@@ -62,7 +62,7 @@ fn tables_create_refuses_names_it_would_rewrite_and_writes_nothing() {
     let before = table_count(&mut kit, &id);
     // The issue's request: two explicit names the engine rewrote to `x` and `name_2`.
     let fields = json!([
-        { "title": "Name", "name": "name", "type": "text", "primary": true },
+        { "title": "Name", "name": "name", "kind": "text", "primary": true },
         { "title": "电话" },
         { "title": "Ünïcode Field-2" },
         { "title": "Phone", "name": "电话x" },
@@ -91,7 +91,7 @@ fn tables_create_refuses_names_it_would_rewrite_and_writes_nothing() {
 
     // Explicit names in form are kept; names derived from titles are as before.
     let fields = json!([
-        { "title": "Name", "name": "name", "type": "text", "primary": true },
+        { "title": "Name", "name": "name", "kind": "text", "primary": true },
         { "title": "电话" },
         { "title": "Ünïcode Field-2" },
         { "title": "Phone", "name": "phone_number" },

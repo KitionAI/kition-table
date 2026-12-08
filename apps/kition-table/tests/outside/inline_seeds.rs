@@ -15,7 +15,7 @@ async fn inline_link_seed_holds_target_schema_and_local_address_window() {
             let target = if numeric { json!(1) } else { table };
             let basis = f.basis().await;
             match change {
-                "primary_type" => f.colleague("field.set", json!({"tableId":1,"fieldId":1,"type":"longText"})),
+                "primary_type" => f.colleague("field.set", json!({"tableId":1,"fieldId":1,"kind":"longText"})),
                 "primary_switch" => f.colleague("table.set", json!({"tableId":1,"primaryFieldId":3})),
                 "table_reorder" => f.colleague_model(json!([{"op":"list.move","target":base,"field":"tables","from":0,"to":2}])),
                 _ => f.colleague("record.set", json!({"tableId":1,"recordId":1,"values":{"notes":"Unrelated"}})),
@@ -31,7 +31,7 @@ async fn inline_link_seed_holds_target_schema_and_local_address_window() {
                 .write(
                     basis,
                     "table.add",
-                    json!({"title":"Linked","fields":[{"name":"friends","type":"linkToRecord","options":{"targetTableId":target}}]}),
+                    json!({"title":"Linked","fields":[{"name":"friends","kind":"linkToRecord","options":{"targetTableId":target}}]}),
                 )
                 .await;
             let got = super::write_addresses::outcome(&answer);

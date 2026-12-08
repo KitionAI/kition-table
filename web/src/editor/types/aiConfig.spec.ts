@@ -13,7 +13,7 @@ import {
 describe('attachmentAIConfigSchema', () => {
   it('accepts a valid imageGeneration config', () => {
     const result = attachmentAIConfigSchema.safeParse({
-      type: 'imageGeneration',
+      kind: 'imageGeneration',
       enabled: true,
       autoUpdate: false,
       sourceFieldId: 12,
@@ -27,7 +27,7 @@ describe('attachmentAIConfigSchema', () => {
 
   it('rejects imageGeneration missing sourceFieldId', () => {
     const result = attachmentAIConfigSchema.safeParse({
-      type: 'imageGeneration',
+      kind: 'imageGeneration',
       enabled: true,
       autoUpdate: false,
     })
@@ -36,7 +36,7 @@ describe('attachmentAIConfigSchema', () => {
 
   it('rejects imageGeneration with negative sourceFieldId', () => {
     const result = attachmentAIConfigSchema.safeParse({
-      type: 'imageGeneration',
+      kind: 'imageGeneration',
       enabled: true,
       autoUpdate: false,
       sourceFieldId: -1,
@@ -46,7 +46,7 @@ describe('attachmentAIConfigSchema', () => {
 
   it('accepts a valid imageCustomization config', () => {
     const result = attachmentAIConfigSchema.safeParse({
-      type: 'imageCustomization',
+      kind: 'imageCustomization',
       enabled: true,
       autoUpdate: false,
       prompt: 'Make it look like a watercolor',
@@ -56,14 +56,14 @@ describe('attachmentAIConfigSchema', () => {
 
   it('limits image variants to five', () => {
     const valid = attachmentAIConfigSchema.safeParse({
-      type: 'imageCustomization',
+      kind: 'imageCustomization',
       enabled: true,
       autoUpdate: false,
       prompt: 'Create five variants',
       n: 5,
     })
     const invalid = attachmentAIConfigSchema.safeParse({
-      type: 'imageCustomization',
+      kind: 'imageCustomization',
       enabled: true,
       autoUpdate: false,
       prompt: 'Create six variants',
@@ -75,7 +75,7 @@ describe('attachmentAIConfigSchema', () => {
 
   it('rejects imageCustomization with empty prompt', () => {
     const result = attachmentAIConfigSchema.safeParse({
-      type: 'imageCustomization',
+      kind: 'imageCustomization',
       enabled: true,
       autoUpdate: false,
       prompt: '',
@@ -87,7 +87,7 @@ describe('attachmentAIConfigSchema', () => {
 describe('normalizeAIConfig', () => {
   it('strips a legacy size from image customization configs', () => {
     const config = {
-      type: 'imageCustomization',
+      kind: 'imageCustomization',
       enabled: true,
       autoUpdate: false,
       prompt: 'Create a thumbnail',
@@ -98,7 +98,7 @@ describe('normalizeAIConfig', () => {
 
   it('strips a legacy size from image generation configs so aspect ratio wins', () => {
     const config = {
-      type: 'imageGeneration',
+      kind: 'imageGeneration',
       enabled: true,
       autoUpdate: false,
       sourceFieldId: 1,
@@ -123,14 +123,14 @@ describe('normalizeAIConfig', () => {
 
 describe('useCaseSchema / imageUseCase', () => {
   const baseGeneration = {
-    type: 'imageGeneration' as const,
+    kind: 'imageGeneration' as const,
     enabled: true,
     autoUpdate: false,
     sourceFieldId: 1,
   }
 
   const baseCustomization = {
-    type: 'imageCustomization' as const,
+    kind: 'imageCustomization' as const,
     enabled: true,
     autoUpdate: false,
     prompt: 'Make it pop',
@@ -178,7 +178,7 @@ describe('useCaseSchema / imageUseCase', () => {
 describe('textAIConfigSchema', () => {
   it('accepts textGeneration with prompt', () => {
     const result = textAIConfigSchema.safeParse({
-      type: 'textGeneration',
+      kind: 'textGeneration',
       enabled: true,
       autoUpdate: false,
       prompt: 'Write a summary of {{description}}',
@@ -188,7 +188,7 @@ describe('textAIConfigSchema', () => {
 
   it('accepts summarize with sourceFieldId', () => {
     expect(textAIConfigSchema.safeParse({
-      type: 'summarize',
+      kind: 'summarize',
       enabled: true,
       autoUpdate: false,
       sourceFieldId: 7,
@@ -197,7 +197,7 @@ describe('textAIConfigSchema', () => {
 
   it('accepts translate with targetLanguage', () => {
     expect(textAIConfigSchema.safeParse({
-      type: 'translate',
+      kind: 'translate',
       enabled: true,
       autoUpdate: false,
       sourceFieldId: 7,
@@ -207,7 +207,7 @@ describe('textAIConfigSchema', () => {
 
   it('rejects classify with fewer than 2 categories', () => {
     expect(textAIConfigSchema.safeParse({
-      type: 'classify',
+      kind: 'classify',
       enabled: true,
       autoUpdate: false,
       sourceFieldId: 7,
@@ -217,7 +217,7 @@ describe('textAIConfigSchema', () => {
 
   it('accepts extract with sourceFieldId', () => {
     expect(textAIConfigSchema.safeParse({
-      type: 'extract',
+      kind: 'extract',
       enabled: true,
       autoUpdate: false,
       sourceFieldId: 7,
@@ -226,7 +226,7 @@ describe('textAIConfigSchema', () => {
 
   it('accepts customize with prompt', () => {
     expect(textAIConfigSchema.safeParse({
-      type: 'customize',
+      kind: 'customize',
       enabled: true,
       autoUpdate: false,
       prompt: 'Add an emoji to {{title}}',
@@ -237,7 +237,7 @@ describe('textAIConfigSchema', () => {
 describe('type guards', () => {
   it('isAttachmentAIConfig returns true for imageGeneration and imageCustomization', () => {
     expect(isAttachmentAIConfig({
-      type: 'imageGeneration',
+      kind: 'imageGeneration',
       enabled: true,
       autoUpdate: false,
       sourceFieldId: 1,
@@ -248,7 +248,7 @@ describe('type guards', () => {
       imageUseCase: 'inlineIllustration',
     })).toBe(true)
     expect(isAttachmentAIConfig({
-      type: 'imageCustomization',
+      kind: 'imageCustomization',
       enabled: true,
       autoUpdate: false,
       prompt: 'x',
@@ -263,7 +263,7 @@ describe('type guards', () => {
   it('isAttachmentAIConfig returns false for text configs and undefined', () => {
     expect(isAttachmentAIConfig(undefined)).toBe(false)
     expect(isAttachmentAIConfig({
-      type: 'textGeneration',
+      kind: 'textGeneration',
       enabled: true,
       autoUpdate: false,
       prompt: 'x',
@@ -289,7 +289,7 @@ describe('type guards', () => {
   it('isTextAIConfig returns false for attachment configs and undefined', () => {
     expect(isTextAIConfig(undefined)).toBe(false)
     expect(isTextAIConfig({
-      type: 'imageGeneration',
+      kind: 'imageGeneration',
       enabled: true,
       autoUpdate: false,
       sourceFieldId: 1,

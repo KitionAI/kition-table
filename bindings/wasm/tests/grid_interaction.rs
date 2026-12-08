@@ -39,14 +39,14 @@ fn document() -> (TableDocument, i64, i64, i64) {
     let made = call(
         &mut doc,
         "field.add",
-        json!({ "tableId": table_id, "title": "Status", "type": "singleSelect", "options": { "choices": ["To do", "Done"] } }),
+        json!({ "tableId": table_id, "title": "Status", "kind": "singleSelect", "options": { "choices": ["To do", "Done"] } }),
     );
     let status = if made["field"].is_object() { made["field"].clone() } else { made };
     let records: Vec<Value> = (0..9)
         .map(|i| json!({ primary.clone(): format!("Record {i}"), status["name"].as_str().unwrap(): if i % 3 == 0 { "Done" } else { "To do" } }))
         .collect();
     call(&mut doc, "edit.transact", json!({ "ops": [{ "op": "records.create", "tableId": table_id, "at": null, "records": records }] }));
-    let grouped = call(&mut doc, "tableView.add", json!({ "tableId": table_id, "title": "Grouped", "type": "grid" }));
+    let grouped = call(&mut doc, "tableView.add", json!({ "tableId": table_id, "title": "Grouped", "kind": "grid" }));
     let grouped = grouped["id"].as_i64().or_else(|| grouped["view"]["id"].as_i64()).unwrap();
     call(
         &mut doc,
@@ -251,7 +251,7 @@ fn viewer_grid_controls() {
         ("Unset", "button", json!({})),
         ("Website", "button", json!({"action":{"kind":"openUrl","url":"https://example.org/"}})),
     ] {
-        call(&mut doc, "field.add", json!({ "tableId": table_id, "title": name, "type": kind, "options": options }));
+        call(&mut doc, "field.add", json!({ "tableId": table_id, "title": name, "kind": kind, "options": options }));
     }
     for view in [grid, grouped] {
         let (axis, axes) = open(&mut doc, table_id, view, json!({ "readOnly": true }));

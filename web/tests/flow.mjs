@@ -27,8 +27,8 @@ function fixture(name, count) {
   call('table.set', { tableId: table.id, title: 'Tasks' })
   call('tableView.set', { tableId: table.id, viewId: table.views[0].id, title: 'All tasks' })
   for (const field of table.fields.filter((field) => !field.isPrimary)) call('field.delete', { tableId: table.id, fieldId: field.id })
-  call('field.add', { tableId: table.id, title: 'Score', type: 'rating', options: { max: 5, icon: 'star' } })
-  call('field.add', { tableId: table.id, title: 'Received At', type: 'datetime' })
+  call('field.add', { tableId: table.id, title: 'Score', kind: 'rating', options: { max: 5, icon: 'star' } })
+  call('field.add', { tableId: table.id, title: 'Received At', kind: 'datetime' })
   call('record.add', { tableId: table.id, values: { title: 'Phase 2 wrap', score: 4, received_at: '2026-07-23T04:14:47Z' } })
   call('record.add', { tableId: table.id, values: { title: 'Phase 3 deferred', score: 0, received_at: '2026-07-24T05:15:48Z' } })
   for (let index = 2; index < count; index += 1) call('record.add', { tableId: table.id, values: { title: `Message ${String(index + 1).padStart(4, '0')}`, score: index % 6 } })
@@ -69,8 +69,8 @@ function coversFixture() {
     return answer.result
   }
   const table = call('file.get').tables[0]
-  call('tableView.set', { tableId: table.id, viewId: table.views[0].id, title: 'Covers', type: 'gallery' })
-  const files = call('field.add', { tableId: table.id, title: 'Files', type: 'attachment' })
+  call('tableView.set', { tableId: table.id, viewId: table.views[0].id, title: 'Covers', kind: 'gallery' })
+  const files = call('field.add', { tableId: table.id, title: 'Files', kind: 'attachment' })
   const picture = (name, mimeType, bytes) => ({ name, mimeType, buffer: Buffer.from(bytes) })
   const svg = "<svg xmlns='http://www.w3.org/2000/svg' width='40' height='20'><rect width='40' height='20' fill='rgb(40,170,60)'/></svg>"
   // An 8 x 4 GIF of two frames over a 4-color table; its LZW data sends a clear code (4) before

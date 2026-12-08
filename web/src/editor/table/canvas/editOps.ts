@@ -31,7 +31,7 @@ const COMPUTED = new Set<string>([
 
 /** Whether a person can write `field`'s cells (edit, paste, fill, clear). */
 export function writable(field: DataField | undefined): field is DataField {
-  return field != null && !field.readonly && !COMPUTED.has(field.type)
+  return field != null && !field.readonly && !COMPUTED.has(field.kind)
 }
 
 /** The records (in display order) and shown columns a selection covers. */

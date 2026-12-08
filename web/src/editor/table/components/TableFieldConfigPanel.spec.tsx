@@ -19,7 +19,7 @@ const baseField: DataField = {
   name: 'title',
   title: 'Title',
   description: '',
-  type: 'text',
+  kind: 'text',
   required: false,
   readonly: false,
   isPrimary: true,
@@ -29,13 +29,13 @@ const baseField: DataField = {
   order: 0,
 } as unknown as DataField
 
-const secondField: DataField = { ...baseField, id: 2, name: 'desc', title: 'Desc', type: 'longText', isPrimary: false }
+const secondField: DataField = { ...baseField, id: 2, name: 'desc', title: 'Desc', kind: 'longText', isPrimary: false }
 const dateField: DataField = {
   ...baseField,
   id: 3,
   name: 'received_at',
   title: 'Received At',
-  type: 'datetime',
+  kind: 'datetime',
   isPrimary: false,
   options: { dateFormat: 'yearMonthDayTimeSlash' },
 }
@@ -249,10 +249,10 @@ describe('FieldConfigPanel', () => {
       id: 4,
       name: 'thumbnail',
       title: 'Thumbnail',
-      type: 'attachment',
+      kind: 'attachment',
       isPrimary: false,
       aiConfig: {
-        type: 'imageCustomization',
+        kind: 'imageCustomization',
         enabled: true,
         autoUpdate: true,
         sourceFieldId: secondField.id,

@@ -31,7 +31,7 @@ const baseField = (overrides: Partial<DataField>): DataField => ({
   id: 1,
   name: 'col',
   title: 'Col',
-  type: 'text',
+  kind: 'text',
   isPrimary: false,
   readonly: false,
   options: {},
@@ -45,9 +45,9 @@ describe('SourceFieldPicker', () => {
 
   it('lists fields excluding the current field', async () => {
     const fields: DataField[] = [
-      baseField({ id: 1, name: 'self', title: 'Self', type: 'text' }),
-      baseField({ id: 2, name: 'desc', title: 'Description', type: 'longText' }),
-      baseField({ id: 3, name: 'img', title: 'Image', type: 'attachment' }),
+      baseField({ id: 1, name: 'self', title: 'Self', kind: 'text' }),
+      baseField({ id: 2, name: 'desc', title: 'Description', kind: 'longText' }),
+      baseField({ id: 3, name: 'img', title: 'Image', kind: 'attachment' }),
     ]
     await mount(
       createElement(SourceFieldPicker, {
@@ -66,8 +66,8 @@ describe('SourceFieldPicker', () => {
   it('calls onChange with field id on selection', async () => {
     const onChange = vi.fn()
     const fields: DataField[] = [
-      baseField({ id: 1, name: 'self', title: 'Self', type: 'text' }),
-      baseField({ id: 2, name: 'desc', title: 'Description', type: 'longText' }),
+      baseField({ id: 1, name: 'self', title: 'Self', kind: 'text' }),
+      baseField({ id: 2, name: 'desc', title: 'Description', kind: 'longText' }),
     ]
     await mount(
       createElement(SourceFieldPicker, {

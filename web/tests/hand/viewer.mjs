@@ -18,10 +18,10 @@ const tableId = table.id
 for (const field of table.fields.filter(f => !f.isPrimary)) call('field.delete', { tableId, fieldId: field.id })
 call('tableView.set', { tableId, viewId: table.views[0].id, title: 'Register' })
 for (const [title, type] of [['Files', 'attachment'], ['Done', 'checkbox'], ['Stars', 'rating'], ['Stage', 'singleSelect']]) {
-  call('field.add', { tableId, title, type, ...(type === 'singleSelect' ? { options: { choices: ['Ready'] } } : {}) })
+  call('field.add', { tableId, title, kind: type, ...(type === 'singleSelect' ? { options: { choices: ['Ready'] } } : {}) })
 }
-call('field.add', { tableId, title: 'Website', type: 'button', options: { label: 'Visit', action: { kind: 'openUrl', url: 'https://example.org/' } } })
-for (const type of ['kanban', 'calendar', 'gallery']) call('tableView.add', { tableId, type, title: type })
+call('field.add', { tableId, title: 'Website', kind: 'button', options: { label: 'Visit', action: { kind: 'openUrl', url: 'https://example.org/' } } })
+for (const type of ['kanban', 'calendar', 'gallery']) call('tableView.add', { tableId, kind: type, title: type })
 // A picture is an asset the host keeps: the cell names it by the hash of its bytes (this host keeps
 // none, so the preview below shows its name and the controls the permissions allow).
 const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16"/></svg>')

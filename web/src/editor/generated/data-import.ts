@@ -27,7 +27,7 @@ export type DataImportWarning = {
 export type DataImportField = {
   index: number
   title: string
-  type: DataImportFieldType
+  kind: DataImportFieldType
   nullable: boolean
   options?: Record<string, unknown>
   sampleValues: Array<string | number | boolean | null>
@@ -80,7 +80,7 @@ export type DataImportTarget = {
 export type DataImportFieldOverride = {
   index: number
   title: string
-  type: DataImportFieldType
+  kind: DataImportFieldType
   options?: Record<string, unknown>
 }
 

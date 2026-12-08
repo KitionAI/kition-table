@@ -10,7 +10,7 @@ import type { GridInteraction } from './interaction'
 import { GridRows, RowKind } from './rows'
 import type { CellRef } from './selection'
 
-const TITLE = { id: 1, name: 'title', title: 'Title', type: 'text', readonly: false, isPrimary: true, order: 0, required: false, unique: false, userId: 0, documentId: 0, tableId: 1, createdAt: '', updatedAt: '' } as DataField
+const TITLE = { id: 1, name: 'title', title: 'Title', kind: 'text', readonly: false, isPrimary: true, order: 0, required: false, unique: false, userId: 0, documentId: 0, tableId: 1, createdAt: '', updatedAt: '' } as DataField
 const CELL: CellRef = { row: 0, col: 0 }
 
 /** An editing over one record (id 12) whose title is `Record 2`; its reads answer when `answer` is called. */

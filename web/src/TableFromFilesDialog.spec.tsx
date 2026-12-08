@@ -114,7 +114,7 @@ describe('the New table from files dialog', () => {
   it("shows a failure in the person's language, by its code", async () => {
     let refused: unknown
     try {
-      planFromAnswer('{"fields":[{"name":"Scan","type":"attachment","isAIField":true,"aiPrompt":"Read it"}]}')
+      planFromAnswer('{"fields":[{"name":"Scan","kind":"attachment","isAIField":true,"aiPrompt":"Read it"}]}')
     } catch (error) {
       refused = error
     }

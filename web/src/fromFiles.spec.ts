@@ -17,7 +17,7 @@ describe('the design of a table from files', () => {
   it('completes the plain design', () => {
     const plan = planFromAnswer(PLAIN_PLAN)
     expect(plan.tableName).toBe('Files')
-    expect(plan.fields.map((field) => [field.name, field.type, field.isPrimary, field.isAIField])).toEqual([
+    expect(plan.fields.map((field) => [field.name, field.kind, field.isPrimary, field.isAIField])).toEqual([
       ['File Name', 'text', true, false],
       ['Attachment', 'attachment', false, false],
       ['Summary', 'text', false, true],
@@ -29,9 +29,9 @@ describe('the design of a table from files', () => {
   })
 
   it('adds the file name, the attachment field and a view, and reads an answer in a code fence', () => {
-    const plan = planFromAnswer('```json\n{"tableName":" Receipts ","fields":[{"name":"Merchant","type":"ai","aiPrompt":"Who sold it?","isPrimary":true}]}\n```')
+    const plan = planFromAnswer('```json\n{"tableName":" Receipts ","fields":[{"name":"Merchant","kind":"ai","aiPrompt":"Who sold it?","isPrimary":true}]}\n```')
     expect(plan.tableName).toBe('Receipts')
-    expect(plan.fields.map((field) => [field.name, field.type, field.isPrimary])).toEqual([
+    expect(plan.fields.map((field) => [field.name, field.kind, field.isPrimary])).toEqual([
       ['File Name', 'text', true],
       ['Attachment', 'attachment', false],
       ['Merchant', 'ai', false],
@@ -44,10 +44,10 @@ describe('the design of a table from files', () => {
   it('refuses a design it cannot build, saying what is wrong', () => {
     expect(() => planFromAnswer('a table, please')).toThrow('The design is not JSON')
     expect(() => planFromAnswer('[]')).toThrow('not a JSON object')
-    expect(() => planFromAnswer('{"fields":[{"name":"Total","type":"money"}]}')).toThrow('Field "Total" has unknown type "money"')
-    expect(() => planFromAnswer('{"fields":[{"name":"","type":"text"}]}')).toThrow('A field has an empty name')
-    expect(() => planFromAnswer('{"fields":[{"name":"Total","type":"number","isAIField":true}]}')).toThrow('AI field "Total" has an empty aiPrompt')
-    expect(() => planFromAnswer('{"fields":[{"name":"Total","type":"number","isAIField":true,"aiPrompt":"Read it","aiSource":"Scan"}]}')).toThrow('reads "Scan", which is not a field')
+    expect(() => planFromAnswer('{"fields":[{"name":"Total","kind":"money"}]}')).toThrow('Field "Total" has unknown kind "money"')
+    expect(() => planFromAnswer('{"fields":[{"name":"","kind":"text"}]}')).toThrow('A field has an empty name')
+    expect(() => planFromAnswer('{"fields":[{"name":"Total","kind":"number","isAIField":true}]}')).toThrow('AI field "Total" has an empty aiPrompt')
+    expect(() => planFromAnswer('{"fields":[{"name":"Total","kind":"number","isAIField":true,"aiPrompt":"Read it","aiSource":"Scan"}]}')).toThrow('reads "Scan", which is not a field')
     expect(() => planFromAnswer('{"views":[{"name":"","kind":"grid"}]}')).toThrow('A view has an empty name or kind')
   })
 
@@ -55,27 +55,27 @@ describe('the design of a table from files', () => {
     const plan = planFromAnswer(
       JSON.stringify({
         fields: [
-          { name: 'Total (USD)', type: 'number' },
-          { name: 'total usd', type: 'text' },
-          { name: '2nd scan', type: 'attachment' },
-          { name: 'Merchant', type: 'text', isAIField: true, aiPrompt: 'Who sold it?', aiSource: '2nd scan', options: { width: 2 } },
+          { name: 'Total (USD)', kind: 'number' },
+          { name: 'total usd', kind: 'text' },
+          { name: '2nd scan', kind: 'attachment' },
+          { name: 'Merchant', kind: 'text', isAIField: true, aiPrompt: 'Who sold it?', aiSource: '2nd scan', options: { width: 2 } },
         ],
         views: [{ name: 'By day', kind: 'calendar', config: { startField: 'Date' } }, { name: 'Board', kind: 'board' }],
       }),
     )
     const seeds = fieldSeeds(plan)
     expect(seeds.map((seed) => seed.name)).toEqual(['fileName', 'total_usd', 'total_usd_2', 'f_2nd_scan', 'merchant'])
-    expect(seeds[0]).toMatchObject({ title: 'File Name', type: 'text', primary: true, required: true, readonly: false })
+    expect(seeds[0]).toMatchObject({ title: 'File Name', kind: 'text', primary: true, required: true, readonly: false })
     expect(seeds[4]).toMatchObject({
       title: 'Merchant',
-      type: 'longText',
+      kind: 'longText',
       readonly: true,
-      options: { width: 2, aiConfig: { enabled: true, type: 'extract', sourceFieldName: 'f_2nd_scan', extractInstruction: 'Who sold it?', outputFormat: 'text' } },
+      options: { width: 2, aiConfig: { enabled: true, kind: 'extract', sourceFieldName: 'f_2nd_scan', extractInstruction: 'Who sold it?', outputFormat: 'text' } },
     })
     // No date field: the calendar is left out; a kind the engine has no view for is a grid.
-    expect(viewSeeds(plan)).toEqual([{ title: 'Board', type: 'grid', config: null }])
-    plan.fields.push({ name: 'Date', type: 'date', isAIField: false, aiSource: '', aiPrompt: '', isPrimary: false })
-    expect(viewSeeds(plan)[0]).toEqual({ title: 'By day', type: 'calendar', config: { startField: 'Date' } })
+    expect(viewSeeds(plan)).toEqual([{ title: 'Board', kind: 'grid', config: null }])
+    plan.fields.push({ name: 'Date', kind: 'date', isAIField: false, aiSource: '', aiPrompt: '', isPrimary: false })
+    expect(viewSeeds(plan)[0]).toEqual({ title: 'By day', kind: 'calendar', config: { startField: 'Date' } })
   })
 })
 
@@ -108,10 +108,10 @@ const receipt = (name: string, merchant: string, total: string) => new File([`me
 const RECEIPT_DESIGN = JSON.stringify({
   tableName: 'Receipt Archive',
   fields: [
-    { name: 'File Name', type: 'text', isPrimary: true },
-    { name: 'Receipt', type: 'attachment' },
-    { name: 'Merchant', type: 'text', isAIField: true, aiPrompt: 'Extract the merchant.' },
-    { name: 'Total', type: 'text', isAIField: true, aiPrompt: 'Extract the total.' },
+    { name: 'File Name', kind: 'text', isPrimary: true },
+    { name: 'Receipt', kind: 'attachment' },
+    { name: 'Merchant', kind: 'text', isAIField: true, aiPrompt: 'Extract the merchant.' },
+    { name: 'Total', kind: 'text', isAIField: true, aiPrompt: 'Extract the total.' },
   ],
   views: [{ name: 'Overall', kind: 'grid' }],
 })

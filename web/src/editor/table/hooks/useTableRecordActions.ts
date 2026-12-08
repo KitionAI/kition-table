@@ -66,7 +66,7 @@ async function mapWithConcurrency<Input, Output>(
 
 function isClearableField(field: DataField) {
   if (field.readonly) return false
-  return !NON_CLEARABLE_FIELD_TYPES.has(field.type)
+  return !NON_CLEARABLE_FIELD_TYPES.has(field.kind)
 }
 
 type UseTableRecordActionsArgs = {
@@ -296,7 +296,7 @@ export function useTableRecordActions({
     const controller = new AbortController()
     const cellKey = buildCellKey(activeTable.id, record.id, field.id)
     aiCellStore.cancel(cellKey)
-    aiCellStore.start(cellKey, config.type, controller)
+    aiCellStore.start(cellKey, config.kind, controller)
     try {
       const runtimeModel = await ai.resolveRuntimeModel(config)
       const executionConfig = materializeAIFieldPrompt(config, record, fields)
@@ -306,7 +306,7 @@ export function useTableRecordActions({
           tableId: activeTable.id,
           recordId: record.id,
           fieldId: field.id,
-          action: executionConfig.type,
+          action: executionConfig.kind,
           config: executionConfig,
           force: true,
           runtimeModel: runtimeModel,
@@ -354,7 +354,7 @@ export function useTableRecordActions({
     for (const id of ids) {
       const key = buildCellKey(activeTable.id, id, field.id)
       aiCellStore.cancel(key)
-      aiCellStore.start(key, config.type, controller)
+      aiCellStore.start(key, config.kind, controller)
     }
     setStatus(`${field.title}: generating ${ids.length} record${ids.length === 1 ? '' : 's'}…`)
     try {
@@ -372,7 +372,7 @@ export function useTableRecordActions({
                 tableId: activeTable.id,
                 recordId: record.id,
                 fieldId: field.id,
-                action: executionConfig.type,
+                action: executionConfig.kind,
                 config: executionConfig,
                 force: true,
                 runtimeModel: runtimeModel,
@@ -419,7 +419,7 @@ export function useTableRecordActions({
           documentId: document.id,
           tableId: activeTable.id,
           fieldId: field.id,
-          action: config.type,
+          action: config.kind,
           config,
           recordIds: ids,
           scope,

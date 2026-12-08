@@ -22,7 +22,7 @@
 //! Rows marked `pinned` state a fact in the declaration's own spelling: a candidate name's
 //! membership for every field's `name`; the links of a record or field; the select label's
 //! membership; `~owner` of an object addressed by id; the column's rows added since; a written
-//! field's `type` (computed values are dropped); the AI source's `title` in the prompt;
+//! field's `kind` (computed values are dropped); the AI source's `title` in the prompt;
 //! file.importCsv's first field in order whose name or title matches; and the integer windows of
 //! `tableId` inside `transact` ops and of `@` ids given in the rows.
 //!
@@ -77,24 +77,24 @@ fn fixture() -> (TableDocument, Vec<Role>) {
     std::fs::write(lent.join("Imported.csv"), "title,notes\nA,B\n").unwrap();
     kition_kit::host::set_root(Some(lent));
     let mut doc = TableDocument::create("Read.ktable", 0, 0).unwrap();
-    let p = run(&mut doc, "table.add", json!({"title":"People","fields":[{"title":"Name","type":"text","primary":true}]}));
+    let p = run(&mut doc, "table.add", json!({"title":"People","fields":[{"title":"Name","kind":"text","primary":true}]}));
     let pid = int(&p);
-    let owner = run(&mut doc, "field.add", json!({"tableId":1,"title":"Owner","type":"linkToRecord","options":{"targetTableId":pid}}));
+    let owner = run(&mut doc, "field.add", json!({"tableId":1,"title":"Owner","kind":"linkToRecord","options":{"targetTableId":pid}}));
     let ptasks = run(
         &mut doc,
         "field.add",
-        json!({"tableId":pid,"title":"Tasks","type":"linkToRecord","options":{"targetTableId":1,"symmetricFieldId":int(&owner)}}),
+        json!({"tableId":pid,"title":"Tasks","kind":"linkToRecord","options":{"targetTableId":1,"symmetricFieldId":int(&owner)}}),
     );
-    let est = run(&mut doc, "field.add", json!({"tableId":1,"title":"Est","type":"number"}));
-    let tags = run(&mut doc, "field.add", json!({"tableId":1,"title":"Tags","type":"multiSelect","options":{"choices":["a","b"]}}));
+    let est = run(&mut doc, "field.add", json!({"tableId":1,"title":"Est","kind":"number"}));
+    let tags = run(&mut doc, "field.add", json!({"tableId":1,"title":"Tags","kind":"multiSelect","options":{"choices":["a","b"]}}));
     let look = run(
         &mut doc,
         "field.add",
-        json!({"tableId":1,"title":"Look","type":"lookup","options":{"linkFieldId":int(&owner),"targetFieldId":p["fields"][0]["id"]}}),
+        json!({"tableId":1,"title":"Look","kind":"lookup","options":{"linkFieldId":int(&owner),"targetFieldId":p["fields"][0]["id"]}}),
     );
-    let calc = run(&mut doc, "field.add", json!({"tableId":1,"title":"Calc","type":"formula","formula":"{est} * 2"}));
+    let calc = run(&mut doc, "field.add", json!({"tableId":1,"title":"Calc","kind":"formula","formula":"{est} * 2"}));
     let summary =
-        run(&mut doc, "field.add", json!({"tableId":1,"title":"Summary","type":"ai","options":{"aiConfig":{"type":"summarize","sourceFieldId":3}}}));
+        run(&mut doc, "field.add", json!({"tableId":1,"title":"Summary","kind":"ai","options":{"aiConfig":{"kind":"summarize","sourceFieldId":3}}}));
     let p1 = run(&mut doc, "record.add", json!({"tableId":pid,"values":{"name":"Ada"}}));
     let p2 = run(&mut doc, "record.add", json!({"tableId":pid,"values":{"name":"Grace"}}));
     let r1 = run(
@@ -104,7 +104,7 @@ fn fixture() -> (TableDocument, Vec<Role>) {
     );
     let r2 = run(&mut doc, "record.add", json!({"tableId":1,"values":{"title":"Two","status":"Done","notes":"N2","est":2,"owner":[tool(&p2)]}}));
     let r3 = run(&mut doc, "record.add", json!({"tableId":1,"values":{"title":"Three"}}));
-    let k = run(&mut doc, "tableView.add", json!({"tableId":1,"title":"Board","type":"kanban"}));
+    let k = run(&mut doc, "tableView.add", json!({"tableId":1,"title":"Board","kind":"kanban"}));
     run(&mut doc, "tableView.setGroups", json!({"tableId":1,"viewId":int(&k),"items":[{"fieldId":2,"direction":"asc"}]}));
     run(&mut doc, "tableView.setSorts", json!({"tableId":1,"viewId":1,"items":[{"fieldId":int(&est),"direction":"desc"}]}));
     run(
@@ -115,7 +115,7 @@ fn fixture() -> (TableDocument, Vec<Role>) {
     run(
         &mut doc,
         "dashboard.set",
-        json!({"dashboardId":"d1","title":"Overview","order":1,"sourceTableId":1,"layout":[],"widgets":[{"id":"w1","type":"metric"}]}),
+        json!({"dashboardId":"d1","title":"Overview","order":1,"sourceTableId":1,"layout":[],"widgets":[{"id":"w1","kind":"metric"}]}),
     );
     let bytes = doc.saved_bytes().unwrap();
     let doc = TableDocument::open("Read.ktable", &bytes).unwrap();
@@ -381,7 +381,7 @@ const ROWS: &[Row] = &[
     // pinned (spelling and the integer rule): as above; `@P` is a local address, its window.
     rw(
         "table.add",
-        r#"{"title":"Plan","fields":[{"title":"Who","type":"linkToRecord","options":{"targetTableId":"@P"}}]}"#,
+        r#"{"title":"Plan","fields":[{"title":"Who","kind":"linkToRecord","options":{"targetTableId":"@P"}}]}"#,
         &[("$Base", "~tableNames:plan", "-"), ("$P", "-", "-")],
         &["$Base.tables[1..2]"],
     ),
@@ -411,28 +411,28 @@ const ROWS: &[Row] = &[
     // field names; `order` is a place in `Table.fields`; options name objects by id (existence;
     // the cycle check only refuses).
     // pinned (spelling): name membership `~names:score` for every field's `name`.
-    r("field.add", r#"{"tableId":"$T","title":"Score","type":"number"}"#, &[("$T", "~names:score", "-")]),
-    rw("field.add", r#"{"tableId":"$T","title":"Score","type":"number","order":2}"#, &[("$T", "~names:score", "-")], &["$T.fields[1..1]"]),
+    r("field.add", r#"{"tableId":"$T","title":"Score","kind":"number"}"#, &[("$T", "~names:score", "-")]),
+    rw("field.add", r#"{"tableId":"$T","title":"Score","kind":"number","order":2}"#, &[("$T", "~names:score", "-")], &["$T.fields[1..1]"]),
     r(
         "field.add",
-        r#"{"tableId":"$T","title":"Who","type":"linkToRecord","options":{"targetTableId":"$P"}}"#,
+        r#"{"tableId":"$T","title":"Who","kind":"linkToRecord","options":{"targetTableId":"$P"}}"#,
         &[("$T", "~names:who", "-"), ("$P", "-", "-")],
     ),
     // pinned: `~owner` of a field an option names by id (where it is: which table), as for
     // every field, view and record a parameter names.
     r(
         "field.add",
-        r#"{"tableId":"$T","title":"Who","type":"lookup","options":{"linkFieldId":"$Owner","targetFieldId":"$Name"}}"#,
+        r#"{"tableId":"$T","title":"Who","kind":"lookup","options":{"linkFieldId":"$Owner","targetFieldId":"$Name"}}"#,
         &[("$T", "~names:who", "-"), ("$Owner", "~owner", "-"), ("$Name", "~owner", "-")],
     ),
     // field.set: each supplied property is replaced (readonly is re-derived from the values at
-    // write time). A type change writes `type` and stores the cells again in the new type's shape
+    // write time). A type change writes `kind` and stores the cells again in the new type's shape
     // from what they hold when it runs, so a cell written meanwhile is not lost. New options name
     // the choices: each choice is kept, renamed or left out by its name. A formula names fields
     // by name. `isPrimary` replaces the table's primaryField. pinned: `~owner` of the addressed
     // field.
     r("field.set", r#"{"tableId":"$T","fieldId":"$Notes","title":"Remarks"}"#, &[("$T", "-", "-"), ("$Notes", "title,~owner", "-")]),
-    r("field.set", r#"{"tableId":"$T","fieldId":"$Est","type":"text"}"#, &[("$T", "-", "-"), ("$Est", "type,~owner", "-")]),
+    r("field.set", r#"{"tableId":"$T","fieldId":"$Est","kind":"text"}"#, &[("$T", "-", "-"), ("$Est", "type,~owner", "-")]),
     r(
         "field.set",
         r#"{"tableId":"$T","fieldId":"$Status","options":{"choices":["To do","Done","Later"]}}"#,
@@ -477,16 +477,16 @@ const ROWS: &[Row] = &[
     r("field.duplicate", r#"{"tableId":"$T","fieldId":"$Est"}"#, &[("$T", "~names:est_copy", "-"), ("$Est", "*", "*")]),
     // tableView.add: appended to the table's views; config stored as given (a field it names by
     // id: existence and owner).
-    r("tableView.add", r#"{"tableId":"$T","title":"Mine","type":"grid"}"#, &[("$T", "-", "-")]),
+    r("tableView.add", r#"{"tableId":"$T","title":"Mine","kind":"grid"}"#, &[("$T", "-", "-")]),
     r(
         "tableView.add",
-        r#"{"tableId":"$T","title":"Mine","type":"grid","config":{"sorts":[{"fieldId":"$Est","direction":"asc"}]}}"#,
+        r#"{"tableId":"$T","title":"Mine","kind":"grid","config":{"sorts":[{"fieldId":"$Est","direction":"asc"}]}}"#,
         &[("$T", "-", "-"), ("$Est", "~owner", "-")],
     ),
     // tableView.set: title and type replaced; a config replaces the whole config (sorts and groups
     // are carried from the value at write time). pinned: `~owner`.
     r("tableView.set", r#"{"tableId":"$T","viewId":"$V","title":"Mine"}"#, &[("$T", "-", "-"), ("$V", "title,~owner", "-")]),
-    r("tableView.set", r#"{"tableId":"$T","viewId":"$V","type":"gallery"}"#, &[("$T", "-", "-"), ("$V", "type,~owner", "-")]),
+    r("tableView.set", r#"{"tableId":"$T","viewId":"$V","kind":"gallery"}"#, &[("$T", "-", "-"), ("$V", "type,~owner", "-")]),
     r("tableView.set", r#"{"tableId":"$T","viewId":"$V","config":{"rowHeight":"tall"}}"#, &[("$T", "-", "-"), ("$V", "config,~owner", "-")]),
     // tableView.delete: the view goes, wherever it is.
     r("tableView.delete", r#"{"tableId":"$T","viewId":"$K"}"#, &[("$T", "-", "-"), ("$K", "*", "-")]),
@@ -539,7 +539,7 @@ const ROWS: &[Row] = &[
     // field's type and options, mirrored by its partner (its options and type, the target's
     // links in it). Required flags only refuse; readonly is not read.
     // pinned (spelling): `~names:*`, the label's choice (`$Done`), `~mirrors`, `~linkCells`,
-    // `~owner`; the field's `type` (computed values are dropped).
+    // `~owner`; the field's `kind` (computed values are dropped).
     r("record.add", r#"{"tableId":"$T","values":{"title":"Four"}}"#, &[("$T", "~names:title", "-"), ("$Title", "name,type", "-")]),
     r(
         "record.add",
@@ -598,12 +598,12 @@ const ROWS: &[Row] = &[
     r(
         "record.bulkCopy",
         r#"{"tableId":"$T","rowKeys":["$R1"]}"#,
-        &[("$T", "-", "-"), ("$R1", "cells,~owner", "-"), ("$N1", "text", "-"), ("fields($T)", "type", "-")],
+        &[("$T", "-", "-"), ("$R1", "cells,~owner", "-"), ("$N1", "text", "-"), ("fields($T)", "kind", "-")],
     ),
     rw(
         "record.bulkCopy",
         r#"{"tableId":"$T","rowKeys":["$R1"],"targetPosition":1}"#,
-        &[("$T", "-", "-"), ("$R1", "cells,~owner", "-"), ("$N1", "text", "-"), ("fields($T)", "type", "-")],
+        &[("$T", "-", "-"), ("$R1", "cells,~owner", "-"), ("$N1", "text", "-"), ("fields($T)", "kind", "-")],
         &["$T.records[0..0]"],
     ),
     // recordLink.replace / recordLink.delete: the record's links of the field replaced; the field's type
@@ -766,12 +766,12 @@ const ROWS: &[Row] = &[
     // only be there, and one it names by name is the table's name.
     r(
         "dashboard.set",
-        r#"{"dashboardId":"$D","title":"O2","order":1,"sourceTableId":"$T","layout":[],"widgets":[{"id":"w","type":"metric","query":{"fieldId":"$Est"}}]}"#,
+        r#"{"dashboardId":"$D","title":"O2","order":1,"sourceTableId":"$T","layout":[],"widgets":[{"id":"w","kind":"metric","query":{"fieldId":"$Est"}}]}"#,
         &[("$D", "*", "-"), ("$T", "-", "-"), ("$Est", "~owner", "-")],
     ),
     r(
         "dashboard.set",
-        r#"{"dashboardId":"$D","title":"O2","order":1,"sourceTableId":"$T","layout":[],"widgets":[{"id":"w","type":"metric","query":{"fieldName":"est"}}]}"#,
+        r#"{"dashboardId":"$D","title":"O2","order":1,"sourceTableId":"$T","layout":[],"widgets":[{"id":"w","kind":"metric","query":{"fieldName":"est"}}]}"#,
         &[("$D", "*", "-"), ("$T", "~names:est", "-"), ("$Est", "-", "-")],
     ),
 ];
@@ -927,7 +927,7 @@ fn every_write_rests_on_what_its_handler_reads() {
 
 /// The raw cell write's premise contract (`model.cell`, `batchOps` of `Record` in
 /// `model/schema.json`): `map.set` of `$R1`'s `cells` under `$Notes`' id writes that one cell,
-/// is projected only while the field exists, and its value is read through the field's `type`
+/// is projected only while the field exists, and its value is read through the field's `kind`
 /// and `options`, so it rests on that cell and on those two facts of
 /// `$Notes`: no position, no other cell, not the field's name or title. The cell holds a long
 /// text's `CellText` (`$N1`), whose characters the write replaces: it rests on its `text` too. A
@@ -943,7 +943,7 @@ fn the_raw_cell_contract_rests_on_its_cell_and_its_field() {
         under.premises.iter().map(|p| (p.id.as_str().unwrap().to_owned(), (p.fields.clone(), p.positions.clone()))).collect();
     let expected = BTreeMap::from([
         (record.clone(), (Some(vec![format!("cells.{field}")]), Some(vec![]))),
-        (field.clone(), (Some(vec!["options".to_owned(), "type".to_owned()]), Some(vec![]))),
+        (field.clone(), (Some(vec!["options".to_owned(), "kind".to_owned()]), Some(vec![]))),
         (tool("$N1"), (Some(vec!["text".to_owned()]), Some(vec![]))),
     ]);
     assert_eq!(holds, expected);

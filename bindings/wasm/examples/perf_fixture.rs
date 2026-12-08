@@ -112,7 +112,7 @@ fn main() -> Result<(), String> {
     // (name, type, id)
     let mut made: Vec<(String, &str, i64)> = vec![(primary.clone(), "text", 0)];
     let mut make = |doc: &mut Doc, title: String, kind: &'static str, options: Value| -> Result<(), String> {
-        let mut params = json!({ "tableId": table_id, "title": title, "type": kind });
+        let mut params = json!({ "tableId": table_id, "title": title, "kind": kind });
         if !options.is_null() {
             params["options"] = options;
         }
@@ -227,12 +227,12 @@ fn main() -> Result<(), String> {
     let status = made.iter().find(|(_, kind, _)| *kind == "singleSelect").map(|field| field.2).ok_or("no status field")?;
     let number = made.iter().find(|(_, kind, _)| *kind == "number").map(|field| field.2).ok_or("no number field")?;
     doc.call("tableView.setConfig", json!({ "tableId": table_id, "viewId": first_view, "frozenColumnCount": 1 }))?;
-    let grouped = doc.call("tableView.add", json!({ "tableId": table_id, "title": "Grouped", "type": "grid" }))?;
+    let grouped = doc.call("tableView.add", json!({ "tableId": table_id, "title": "Grouped", "kind": "grid" }))?;
     let grouped = grouped["id"].as_i64().or_else(|| grouped["view"]["id"].as_i64()).ok_or("no grouped view")?;
     doc.call("tableView.setGroups", json!({ "tableId": table_id, "viewId": grouped, "items": [{ "fieldId": status, "direction": "asc" }] }))?;
     doc.call("tableView.setSorts", json!({ "tableId": table_id, "viewId": grouped, "items": [{ "fieldId": number, "direction": "asc" }] }))?;
     doc.call("tableView.setConfig", json!({ "tableId": table_id, "viewId": grouped, "frozenColumnCount": 1 }))?;
-    let tall = doc.call("tableView.add", json!({ "tableId": table_id, "title": "Tall", "type": "grid" }))?;
+    let tall = doc.call("tableView.add", json!({ "tableId": table_id, "title": "Tall", "kind": "grid" }))?;
     let tall = tall["id"].as_i64().or_else(|| tall["view"]["id"].as_i64()).ok_or("no tall view")?;
     doc.call("tableView.setConfig", json!({ "tableId": table_id, "viewId": tall, "rowHeight": "extraTall", "frozenColumnCount": 1 }))?;
 

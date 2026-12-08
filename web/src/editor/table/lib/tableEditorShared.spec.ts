@@ -13,13 +13,13 @@ import {
 
 describe('normalizeLegacyViewTitle', () => {
   it('maps the included task table legacy grid title to Grid view', () => {
-    expect(normalizeLegacyViewTitle({ title: 'All tasks', type: 'grid' })).toBe('Grid view')
-    expect(normalizeLegacyViewTitle({ title: 'All messages', type: 'grid' })).toBe('Grid view')
+    expect(normalizeLegacyViewTitle({ title: 'All tasks', kind: 'grid' })).toBe('Grid view')
+    expect(normalizeLegacyViewTitle({ title: 'All messages', kind: 'grid' })).toBe('Grid view')
   })
 
   it('preserves user-defined view titles', () => {
-    expect(normalizeLegacyViewTitle({ title: 'My tasks', type: 'grid' })).toBe('My tasks')
-    expect(normalizeLegacyViewTitle({ title: 'All tasks', type: 'kanban' })).toBe('All tasks')
+    expect(normalizeLegacyViewTitle({ title: 'My tasks', kind: 'grid' })).toBe('My tasks')
+    expect(normalizeLegacyViewTitle({ title: 'All tasks', kind: 'kanban' })).toBe('All tasks')
   })
 })
 

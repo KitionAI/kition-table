@@ -216,11 +216,11 @@ fn field_names(doc: &mut TableDocument) -> Vec<String> {
 fn a_draft_s_preview_runs_the_repair_that_merging_it_runs() {
     let mut doc = document();
     let (mut draft, base) = draft(&doc);
-    run(&mut draft, "field.add", json!({ "tableId": 1, "title": "Reviewer", "type": "text" }));
+    run(&mut draft, "field.add", json!({ "tableId": 1, "title": "Reviewer", "kind": "text" }));
     let changes = draft.export_changes(&base).unwrap();
     // Meanwhile the document gets a field of the same name: after the merge the repair renames
     // the one with the higher id (`reviewer_2`).
-    run(&mut doc, "field.add", json!({ "tableId": 1, "title": "Reviewer", "type": "text" }));
+    run(&mut doc, "field.add", json!({ "tableId": 1, "title": "Reviewer", "kind": "text" }));
     let unrepaired = doc.file().replica().merged_state(&changes).unwrap();
     let previewed = doc.file().merged_replica_state(&changes).unwrap();
     assert_ne!(previewed, unrepaired, "the merge leaves two fields named `reviewer`, which the repair renames");
@@ -269,7 +269,7 @@ fn a_draft_the_repair_cancels_records_nothing_and_undo_takes_back_the_person_s_s
     run(
         &mut doc,
         "field.add",
-        json!({ "tableId": 1, "name": "related", "title": "Related", "type": "linkToRecord", "options": { "targetTableId": 1, "allowMultiple": true } }),
+        json!({ "tableId": 1, "name": "related", "title": "Related", "kind": "linkToRecord", "options": { "targetTableId": 1, "allowMultiple": true } }),
     );
     add(&mut doc, "Target");
     let (kept, _) = record_titled(&mut doc, "Kept");
@@ -326,10 +326,10 @@ fn timeless_view(doc: &mut TableDocument) -> Value {
 fn a_merge_and_its_repair_undo_as_one_step_to_the_exact_state_before() {
     let mut doc = document();
     let (mut draft, base) = draft(&doc);
-    run(&mut draft, "field.add", json!({ "tableId": 1, "title": "Reviewer", "type": "text" }));
+    run(&mut draft, "field.add", json!({ "tableId": 1, "title": "Reviewer", "kind": "text" }));
     let changes = draft.export_changes(&base).unwrap();
     // Meanwhile the document gets a field of the same name: the repair renames one `reviewer_2`.
-    run(&mut doc, "field.add", json!({ "tableId": 1, "title": "Reviewer", "type": "text" }));
+    run(&mut doc, "field.add", json!({ "tableId": 1, "title": "Reviewer", "kind": "text" }));
     let (before, before_view, before_names) = (state_hash(&doc), timeless_view(&mut doc), field_names(&mut doc));
     assert!(!before_names.iter().any(|name| name == "reviewer_2"), "{before_names:?}");
     let depth = doc.file().replica().undo_depth(UndoScope::Person);

@@ -56,7 +56,7 @@ table has ordered lists of `Field`s, `View`s and `Record`s; a field has its sele
 Every reference between objects is an object id, never a number: the numeric ids the commands
 take (`tableId: 1`) are the engine's, given when the file opens.
 
-A **field's type** (`Field.type`) is one of 24 words: `text`, `longText`, `number`, `date`,
+A **field's kind** (`Field.kind`) is one of 24 words: `text`, `longText`, `number`, `date`,
 `datetime`, `singleSelect`, `multiSelect`, `checkbox`, `url`, `attachment`, `documentLink`,
 `formula`, `ai`, `rating`, `user`, `linkToRecord`, `lookup`, `rollup`, `button`, `createdTime`,
 `lastModifiedTime`, `createdBy`, `lastModifiedBy`, `autoNumber`. Its **options** hold what the
@@ -100,12 +100,12 @@ column, keyed by the field's object id (`"widths": { "<field id>": 120 }`). A co
 `isBefore`, `isEmpty`, …) and its `value` what it compares with.
 
 A **dashboard** keeps its place among the dashboards and the table it reads in `config`, and its
-widgets as `Widget` objects, each with its id as `key`, its `title`, `type` (`metric`, `bar`,
+widgets as `Widget` objects, each with its id as `key`, its `title`, `kind` (`metric`, `bar`,
 `line`, `pie`, `table`), `query`, the rest of what was written as `settings`, and its place on the
 dashboard's grid as `layout`:
 
 ```json
-{ "$type": "Widget", "key": "w1", "title": "Done", "type": "metric",
+{ "$type": "Widget", "key": "w1", "title": "Done", "kind": "metric",
   "query": { "aggregation": "countTrue", "field": "<field id>" },
   "settings": { "id": "w1", "valueLabel": "Done" },
   "layout": { "x": 0, "y": 0, "width": 4, "height": 2 } }

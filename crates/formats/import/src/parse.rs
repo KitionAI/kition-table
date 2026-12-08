@@ -42,7 +42,7 @@ pub(crate) fn is_zero(value: &i64) -> bool {
 pub struct ImportField {
     pub index: usize,
     pub title: String,
-    #[serde(rename = "type")]
+    #[serde(rename = "kind")]
     pub field_type: String,
     pub nullable: bool,
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -47,7 +47,7 @@ export function TableColumnHeaderMenu({
   if (!menu || !field) return null
 
   const aiEnabled = Boolean(field.aiConfig?.enabled)
-  const isAttachment = field.type === 'attachment'
+  const isAttachment = field.kind === 'attachment'
   const isPrimary = Boolean(field.isPrimary)
 
   // A choice closes the menu (MenuItem), then runs; Escape, a press outside, a wheel outside, a

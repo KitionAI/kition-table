@@ -1,7 +1,7 @@
 //! What a host that turns the kit's commands into tools reads from `commands.list` (KHP A1, A5):
 //! every command carries the kit's description and an output schema whose
 //! `result` is typed, the answer nests the route's answer in `result` beside `change` as that
-//! schema says, and an unknown field type is `invalid_params` naming `type` and the valid values.
+//! schema says, and an unknown field type is `invalid_params` naming `kind` and the valid values.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
 
 use kition_headless::{Headless, HostFolder, KitInfo};
@@ -87,8 +87,8 @@ fn the_answer_nests_the_routes_answer_in_result_as_the_output_says() {
 fn an_unknown_field_type_is_invalid_params_naming_type_and_the_valid_values() {
     let (mut kit, id, _folder) = new_document("types");
     for (command, call, at) in [
-        ("field.add", json!({ "tableId": 1, "title": "Email", "type": "no-such-type" }), "`type`"),
-        ("table.add", json!({ "title": "Contacts", "fields": [{ "title": "Email", "type": "email" }] }), "`fields[0].type`"),
+        ("field.add", json!({ "tableId": 1, "title": "Email", "kind": "no-such-type" }), "`kind`"),
+        ("table.add", json!({ "title": "Contacts", "fields": [{ "title": "Email", "kind": "email" }] }), "`fields[0].kind`"),
     ] {
         let error = kit.execute(&id, command, params(call), Origin::System).unwrap_err();
         assert_eq!(error.reason(), Some(ErrorReason::InvalidParams), "{command}: {error:?}");

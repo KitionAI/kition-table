@@ -52,7 +52,7 @@ export function engineFileImport(source: EngineTableDataSource): NonNullable<Tab
         fieldOverrides: preview.fields.map((field, index) => ({
           index: field.index,
           title: field.title,
-          type: fieldTypes[index] || field.type,
+          kind: fieldTypes[index] || field.kind,
           options: field.options,
         })),
       }

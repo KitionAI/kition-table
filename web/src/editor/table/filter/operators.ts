@@ -31,7 +31,7 @@ const OPERATORS_BY_TYPE: Partial<Record<DataFieldType, FilterOperator[]>> = {
 }
 
 export function getOperatorsForField(field: DataField): FilterOperator[] {
-  return OPERATORS_BY_TYPE[field.type] ?? []
+  return OPERATORS_BY_TYPE[field.kind] ?? []
 }
 
 export function isFieldFilterable(field: DataField): boolean {

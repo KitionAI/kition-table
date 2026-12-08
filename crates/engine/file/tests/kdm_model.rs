@@ -245,7 +245,7 @@ fn template_shapes_round_trip() {
     let base = base_in(&mut replica);
     let companies = simple_table(&mut replica, &base, "Companies");
     let ai_config = json!({
-        "type": "imageCustomization",
+        "kind": "imageCustomization",
         "sourceFieldTitle": "Face Photo",
         "prompt": "Make a cover",
         "enabled": true,
@@ -671,8 +671,8 @@ fn dashboards_upsert_and_delete() {
     let mut replica = new_replica();
     let base = base_in(&mut replica);
     let widgets = object(json!({
-        "w1": { "id": "w1", "title": "Count", "type": "metric", "query": { "aggregation": "count" } },
-        "w2": { "id": "w2", "title": "By stage", "type": "bar", "query": { "aggregation": "count", "groupByFieldName": "stage" } },
+        "w1": { "id": "w1", "title": "Count", "kind": "metric", "query": { "aggregation": "count" } },
+        "w2": { "id": "w2", "title": "By stage", "kind": "bar", "query": { "aggregation": "count", "groupByFieldName": "stage" } },
     }));
     let config =
         json!({ "title": "Sales", "order": 1, "sourceTable": "t", "layout": [{ "widgetId": "w1", "x": 0, "y": 0, "width": 3, "height": 2 }] });
@@ -681,7 +681,7 @@ fn dashboards_upsert_and_delete() {
     write(&mut replica, |tx| model::upsert_dashboard(tx, &base, Some(&chosen), "Ops", Value::Null, &Map::new()));
     let mut next = widgets.clone();
     next.remove("w2");
-    next.insert("w3".into(), json!({ "id": "w3", "type": "pie" }));
+    next.insert("w3".into(), json!({ "id": "w3", "kind": "pie" }));
     write(&mut replica, |tx| model::upsert_dashboard(tx, &base, Some(&id), "Sales 2", config.clone(), &next));
     let read = ModelView::new(&replica);
     let dashboards = ok(read.dashboards());
@@ -753,7 +753,7 @@ fn repair_fixes_lists_primary_fields_and_links() {
         tx.create("Link", ends)?;
         let field = tx.create(
             "Field",
-            object(json!({ "name": "x", "title": "X", "type": "text", "required": false,
+            object(json!({ "name": "x", "title": "X", "kind": "text", "required": false,
                 "readonly": false, "formula": "" })),
         )?;
         let table = tx.create("Table", object(json!({ "name": "lost", "title": "Lost", "description": "" })))?;
@@ -843,7 +843,7 @@ fn options_convert_between_relational_and_object_ids() {
         "linkFieldId": "7",
         "targetFieldId": 0,
         "allowMultiple": false,
-        "aiConfig": { "type": "summarize", "sourceFieldId": 7 },
+        "aiConfig": { "kind": "summarize", "sourceFieldId": 7 },
     });
     let kdm = ok(options_to_kdm(&relational, resolve));
     assert_eq!(
@@ -854,7 +854,7 @@ fn options_convert_between_relational_and_object_ids() {
             "linkField": "field-b",
             "targetField": null,
             "allowMultiple": false,
-            "aiConfig": { "type": "summarize", "sourceField": "field-b" },
+            "aiConfig": { "kind": "summarize", "sourceField": "field-b" },
         })
     );
     let local = |id: &ObjectId| match id.as_str() {
@@ -870,7 +870,7 @@ fn options_convert_between_relational_and_object_ids() {
             "linkFieldId": 7,
             "targetFieldId": null,
             "allowMultiple": false,
-            "aiConfig": { "type": "summarize", "sourceFieldId": 7 },
+            "aiConfig": { "kind": "summarize", "sourceFieldId": 7 },
         })
     );
     let dashboard = ok(options_to_kdm(&json!({ "sourceTableId": 3, "order": 1 }), resolve));

@@ -120,13 +120,13 @@ export function createReceiptOcrTemplate(t: TFunction<'table'>): TableTemplateSe
       title: 'Receipts',
       description: 'Receipt images with vision-based extraction for vendor details, categories, JSON, and plain text.',
       fields: [
-        { title: 'File Name', type: 'text', primary: true },
-        { title: 'Receipt Image', type: 'attachment' },
+        { title: 'File Name', kind: 'text', primary: true },
+        { title: 'Receipt Image', kind: 'attachment' },
         {
           title: 'Vendor Name',
-          type: 'text',
+          kind: 'text',
           aiConfig: {
-            type: 'extract',
+            kind: 'extract',
             sourceFieldTitle: 'Receipt Image',
             schema: VENDOR_SCHEMA,
             enabled: true,
@@ -135,9 +135,9 @@ export function createReceiptOcrTemplate(t: TFunction<'table'>): TableTemplateSe
         },
         {
           title: 'Address',
-          type: 'text',
+          kind: 'text',
           aiConfig: {
-            type: 'extract',
+            kind: 'extract',
             sourceFieldTitle: 'Receipt Image',
             schema: ADDRESS_SCHEMA,
             enabled: true,
@@ -146,9 +146,9 @@ export function createReceiptOcrTemplate(t: TFunction<'table'>): TableTemplateSe
         },
         {
           title: 'Category',
-          type: 'text',
+          kind: 'text',
           aiConfig: {
-            type: 'classify',
+            kind: 'classify',
             sourceFieldTitle: 'Receipt Image',
             categories: ['Food', 'Fuel', 'Software', 'Travel', 'Office supplies', 'Healthcare', 'Others'],
             enabled: true,
@@ -157,9 +157,9 @@ export function createReceiptOcrTemplate(t: TFunction<'table'>): TableTemplateSe
         },
         {
           title: 'Structured Data',
-          type: 'longText',
+          kind: 'longText',
           aiConfig: {
-            type: 'extract',
+            kind: 'extract',
             sourceFieldTitle: 'Receipt Image',
             schema: STRUCTURED_RECEIPT_SCHEMA,
             enabled: true,
@@ -168,9 +168,9 @@ export function createReceiptOcrTemplate(t: TFunction<'table'>): TableTemplateSe
         },
         {
           title: 'Plain Text',
-          type: 'longText',
+          kind: 'longText',
           aiConfig: {
-            type: 'extract',
+            kind: 'extract',
             sourceFieldTitle: 'Receipt Image',
             schema: PLAIN_TEXT_SCHEMA,
             enabled: true,
@@ -180,7 +180,7 @@ export function createReceiptOcrTemplate(t: TFunction<'table'>): TableTemplateSe
       ],
       views: [{
         title: 'Overall',
-        type: 'grid',
+        kind: 'grid',
         config: { rowHeight: 'tall', frozenColumnCount: 1 },
         fieldLayouts: [
           { fieldTitle: 'File Name', position: 0, width: 220, frozen: true },

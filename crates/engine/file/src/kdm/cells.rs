@@ -504,7 +504,7 @@ pub(crate) fn prepare_live_texts(tx: &mut Tx<'_>, record: &ObjectId, values: &Ma
             continue;
         }
         let field = ObjectId::from_string(key);
-        if super::words::field_type_of(&tx.get(&field, "type")?) != "longText" {
+        if super::words::field_type_of(&tx.get(&field, "kind")?) != "longText" {
             continue;
         }
         let current = tx.map_get(record, "cells", key)?;

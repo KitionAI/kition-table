@@ -60,16 +60,16 @@ describe('getBuiltinTableTemplates', () => {
     expect(aiFields).toHaveLength(5)
     expect(aiFields.every((field) => field.aiConfig?.sourceFieldTitle === 'Receipt Image')).toBe(true)
     expect(table?.fields.find((field) => field.title === 'Category')?.aiConfig).toMatchObject({
-      type: 'classify',
+      kind: 'classify',
       categories: ['Food', 'Fuel', 'Software', 'Travel', 'Office supplies', 'Healthcare', 'Others'],
       autoUpdate: true,
     })
     expect(table?.fields.find((field) => field.title === 'Structured Data')?.aiConfig).toMatchObject({
-      type: 'extract',
+      kind: 'extract',
       autoUpdate: true,
     })
     expect(table?.fields.find((field) => field.title === 'Plain Text')?.aiConfig).toMatchObject({
-      type: 'extract',
+      kind: 'extract',
       autoUpdate: true,
     })
     expect(table?.views[0]).toMatchObject({
@@ -98,7 +98,7 @@ describe('getBuiltinTableTemplates', () => {
     })
     expect(template?.snapshot.version).toBe(2)
     expect(template?.snapshot.resources.map((resource) => resource.kind)).toEqual(['table', 'table'])
-    expect(table?.views.map((view) => view.type)).toEqual(['grid', 'calendar', 'kanban'])
+    expect(table?.views.map((view) => view.kind)).toEqual(['grid', 'calendar', 'kanban'])
     expect(table?.fields.map((field) => field.title)).toEqual(expect.arrayContaining(['Email', 'Phone']))
     expect(reservations?.records[0]).toMatchObject({
       Guest: 'Aisha Morgan',
@@ -204,14 +204,14 @@ describe('getBuiltinTableTemplates', () => {
     ])
     expect(table?.fields.find((field) => field.title === 'Core Emotion')?.options?.choices).toHaveLength(11)
     expect(landscapeTitle?.aiConfig).toMatchObject({
-      type: 'customize',
+      kind: 'customize',
       autoUpdate: true,
     })
     expect(landscapeTitle?.aiConfig && 'prompt' in landscapeTitle.aiConfig
       ? landscapeTitle.aiConfig.prompt
       : '').toContain('{{Key Message}}')
     expect(landscape?.aiConfig).toMatchObject({
-      type: 'imageCustomization',
+      kind: 'imageCustomization',
       sourceFieldTitle: 'Face Photo',
       aspectRatio: '16:9',
       resolution: '1K',
@@ -289,7 +289,7 @@ describe('getBuiltinTableTemplates', () => {
       'Twitter copy',
     ])
     expect(designs?.aiConfig).toMatchObject({
-      type: 'imageGeneration',
+      kind: 'imageGeneration',
       sourceFieldTitle: 'Concept description',
       aspectRatio: '4:3',
       resolution: '1K',
@@ -298,13 +298,13 @@ describe('getBuiltinTableTemplates', () => {
       autoUpdate: true,
     })
     expect(orthographicViews?.aiConfig).toMatchObject({
-      type: 'imageCustomization',
+      kind: 'imageCustomization',
       sourceFieldTitle: 'Designs',
       aspectRatio: '16:9',
       imageUseCase: 'productShowcase',
     })
     expect(linkedInCopy?.aiConfig).toMatchObject({
-      type: 'customize',
+      kind: 'customize',
       autoUpdate: true,
     })
     expect(table?.views).toEqual([

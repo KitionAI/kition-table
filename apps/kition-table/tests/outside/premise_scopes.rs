@@ -4,7 +4,7 @@ use super::*;
 async fn ai_source_names_are_scoped_to_the_target_table() {
     for related in [true, false] {
         let f = Fixture::new(Guard::Premise);
-        f.colleague("table.add", json!({"title":"Other","fields":[{"name":"title","title":"Title","type":"text"}]}));
+        f.colleague("table.add", json!({"title":"Other","fields":[{"name":"title","title":"Title","kind":"text"}]}));
         let table = f.disk().inspect().unwrap()["tables"][0]["toolId"].clone();
         let basis = f.basis().await;
         let target = f.disk().inspect().unwrap()["tables"][if related { 0 } else { 1 }]["fields"][0]["toolId"].clone();
@@ -13,7 +13,7 @@ async fn ai_source_names_are_scoped_to_the_target_table() {
             .write(
                 basis,
                 "field.add",
-                json!({"tableId":table,"name":"summary","type":"ai","options":{"aiConfig":{"type":"summarize","sourceFieldName":"title"}}}),
+                json!({"tableId":table,"name":"summary","kind":"ai","options":{"aiConfig":{"kind":"summarize","sourceFieldName":"title"}}}),
             )
             .await;
         if related {
@@ -50,7 +50,7 @@ async fn layout_paths_are_independent_when_null_becomes_an_object() {
 async fn link_target_content_is_an_existence_premise_only() {
     for related in [true, false] {
         let f = Fixture::new(Guard::Premise);
-        f.colleague("field.add", json!({"tableId":1,"name":"friends","type":"linkToRecord","options":{"targetTableId":1}}));
+        f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTableId":1}}));
         let doc = f.disk();
         let table = doc.inspect().unwrap()["tables"][0]["toolId"].clone();
         let record = doc.file().get_record(1, 1).unwrap().row_key;

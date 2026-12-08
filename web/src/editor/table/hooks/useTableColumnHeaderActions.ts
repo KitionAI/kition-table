@@ -92,7 +92,7 @@ export function useTableColumnHeaderActions({
         documentId: document.id,
         tableId: activeTable.id,
         title: 'New field',
-        type: 'text',
+        kind: 'text',
         required: false,
         order: insertOrder,
       })

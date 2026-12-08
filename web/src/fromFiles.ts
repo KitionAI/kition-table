@@ -186,7 +186,7 @@ function fieldOptions(type: string, raw: unknown): Record<string, unknown> | und
 
 type FieldPlan = {
   name: string
-  type: string
+  kind: string
   options?: Record<string, unknown>
   isAIField: boolean
   aiSource: string
@@ -203,10 +203,10 @@ export function plainPlan(titles: FromFilesTitles = EN_TITLES) {
   return JSON.stringify({
     tableName: titles.plainTable,
     fields: [
-      { name: titles.fileName, type: 'text', isPrimary: true },
-      { name: titles.attachment, type: 'attachment' },
-      { name: titles.summary, type: 'text', isAIField: true, aiPrompt: titles.summaryPrompt },
-      { name: titles.detectedDate, type: 'date', isAIField: true, aiPrompt: titles.detectedDatePrompt },
+      { name: titles.fileName, kind: 'text', isPrimary: true },
+      { name: titles.attachment, kind: 'attachment' },
+      { name: titles.summary, kind: 'text', isAIField: true, aiPrompt: titles.summaryPrompt },
+      { name: titles.detectedDate, kind: 'date', isAIField: true, aiPrompt: titles.detectedDatePrompt },
     ],
     views: [{ name: titles.view, kind: 'grid' }],
   })
@@ -227,7 +227,7 @@ Every name is at most ${MAX_NAME_LENGTH} characters, and no two fields share a n
 
 Each field object has:
   name      (string, required)
-  type      (string, required, one of: ${FIELD_TYPES.join(', ')})
+  kind      (string, required, one of: ${FIELD_TYPES.join(', ')})
   options   (object, optional: {"choices": [string, ...]} for singleSelect and multiSelect)
   isAIField (boolean, optional, true if the value must be extracted by an AI vision model from an
             attachment column; an attachment field is never an AI field)
@@ -304,11 +304,11 @@ export function planFromAnswer(answer: string, titles: FromFilesTitles = EN_TITL
   if (rawViews.length > MAX_VIEWS) throw new FromFilesError('tooManyViews', `The design has more than ${MAX_VIEWS} views`, { max: MAX_VIEWS })
   const fields: FieldPlan[] = rawFields.map((value) => {
     const item = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>
-    const type = text(item.type)
-    const options = fieldOptions(type, item.options)
+    const kind = text(item.kind)
+    const options = fieldOptions(kind, item.options)
     return {
       name: text(item.name),
-      type,
+      kind,
       ...(options ? { options } : {}),
       isAIField: item.isAIField === true,
       aiSource: text(item.aiSource),
@@ -317,29 +317,29 @@ export function planFromAnswer(answer: string, titles: FromFilesTitles = EN_TITL
     }
   })
   for (const field of fields) {
-    if (!FIELD_TYPES.includes(field.type)) {
-      throw new FromFilesError('unknownFieldType', `Field ${JSON.stringify(field.name)} has unknown type ${JSON.stringify(field.type)}`, { name: field.name, type: field.type })
+    if (!FIELD_TYPES.includes(field.kind)) {
+      throw new FromFilesError('unknownFieldType', `Field ${JSON.stringify(field.name)} has unknown kind ${JSON.stringify(field.kind)}`, { name: field.name, kind: field.kind })
     }
     if (!field.name) throw new FromFilesError('emptyFieldName', 'A field has an empty name')
     checkLength(field.name)
-    if (field.type === 'attachment' && (field.isAIField || field.aiPrompt || field.aiSource)) {
+    if (field.kind === 'attachment' && (field.isAIField || field.aiPrompt || field.aiSource)) {
       throw new FromFilesError('attachmentIsAI', `Attachment field ${JSON.stringify(field.name)} is made an AI field`, { name: field.name })
     }
   }
-  const fileName: FieldPlan = { name: titles.fileName, type: 'text', isAIField: false, aiSource: '', aiPrompt: '', isPrimary: true, key: FILE_NAME_KEY }
+  const fileName: FieldPlan = { name: titles.fileName, kind: 'text', isAIField: false, aiSource: '', aiPrompt: '', isPrimary: true, key: FILE_NAME_KEY }
   if (fields[0]?.name === titles.fileName) fields[0] = fileName
   else fields.unshift(fileName)
   for (const field of fields.slice(1)) field.isPrimary = false
-  if (!fields.some((field) => field.type === 'attachment')) {
-    fields.splice(1, 0, { name: titles.attachment, type: 'attachment', isAIField: false, aiSource: '', aiPrompt: '', isPrimary: false, key: ATTACHMENT_KEY })
+  if (!fields.some((field) => field.kind === 'attachment')) {
+    fields.splice(1, 0, { name: titles.attachment, kind: 'attachment', isAIField: false, aiSource: '', aiPrompt: '', isPrimary: false, key: ATTACHMENT_KEY })
   }
   // An AI field's source is read by the titles the design gave, before any is renamed.
   const byTitle = new Map<string, FieldPlan>()
   for (const field of fields) if (!byTitle.has(field.name)) byTitle.set(field.name, field)
-  const attached = fields.find((field) => field.type === 'attachment')!
+  const attached = fields.find((field) => field.kind === 'attachment')!
   const sources = new Map<FieldPlan, FieldPlan>()
   for (const field of fields) {
-    if (!field.isAIField && field.type !== 'ai') continue
+    if (!field.isAIField && field.kind !== 'ai') continue
     field.isAIField = true
     if (!field.aiPrompt) throw new FromFilesError('aiFieldNoPrompt', `AI field ${JSON.stringify(field.name)} has an empty aiPrompt`, { name: field.name })
     if (field.aiPrompt.length > MAX_PROMPT_LENGTH) {
@@ -349,7 +349,7 @@ export function planFromAnswer(answer: string, titles: FromFilesTitles = EN_TITL
     if (!source) {
       throw new FromFilesError('aiSourceMissing', `AI field ${JSON.stringify(field.name)} reads ${JSON.stringify(field.aiSource)}, which is not a field`, { name: field.name, source: field.aiSource })
     }
-    if (source.type !== 'attachment') {
+    if (source.kind !== 'attachment') {
       throw new FromFilesError('aiSourceNotAttachment', `AI field ${JSON.stringify(field.name)} reads ${JSON.stringify(field.aiSource)}, which is not an attachment field`, {
         name: field.name,
         source: field.aiSource,
@@ -410,12 +410,12 @@ export function fieldSeeds(plan: TablePlan) {
     const options: Record<string, unknown> = { ...(field.options ?? {}) }
     delete options.aiConfig
     if (field.isAIField) {
-      options.aiConfig = { enabled: true, type: 'extract', sourceFieldName: nameOf(field.aiSource), extractInstruction: field.aiPrompt, outputFormat: 'text' }
+      options.aiConfig = { enabled: true, kind: 'extract', sourceFieldName: nameOf(field.aiSource), extractInstruction: field.aiPrompt, outputFormat: 'text' }
     }
     return {
       name: names[index],
       title: field.name,
-      type: field.isAIField ? 'longText' : field.type,
+      kind: field.isAIField ? 'longText' : field.kind,
       primary: field.isPrimary,
       required: field.isPrimary,
       readonly: field.isAIField,
@@ -436,10 +436,10 @@ export function fieldSeeds(plan: TablePlan) {
 export function viewSeeds(plan: TablePlan) {
   const names = engineNames(plan)
   const fieldNamed = (title: unknown, types: string[]) => {
-    const index = plan.fields.findIndex((field) => field.name === text(title) && !field.isAIField && types.includes(field.type))
+    const index = plan.fields.findIndex((field) => field.name === text(title) && !field.isAIField && types.includes(field.kind))
     return index < 0 ? undefined : names[index]
   }
-  const hasDate = plan.fields.some((field) => field.type === 'date')
+  const hasDate = plan.fields.some((field) => field.kind === 'date')
   return plan.views
     .filter((view) => view.kind !== 'calendar' || hasDate)
     .map((view) => {
@@ -462,7 +462,7 @@ export function viewSeeds(plan: TablePlan) {
         if (cover) kept.coverFieldName = cover
         config = Object.keys(kept).length ? kept : null
       }
-      return { title: view.name, type, config }
+      return { title: view.name, kind: type, config }
     })
 }
 
@@ -473,7 +473,7 @@ export type FromFilesProgress =
   | { stage: 'records'; done: number; total: number }
   | { stage: 'ai'; field: string; done: number; total: number }
 
-type CreatedField = { id: number; name: string; title?: string; type: string; isPrimary?: boolean; options?: { aiConfig?: unknown } | null; aiConfig?: unknown }
+type CreatedField = { id: number; name: string; title?: string; kind: string; isPrimary?: boolean; options?: { aiConfig?: unknown } | null; aiConfig?: unknown }
 type CreatedTable = { id: number; title: string; primaryFieldId?: number | null; fields: CreatedField[] }
 
 /** Runs an AI field on records (`engineAIRun` of `aiFields.ts`). */
@@ -631,7 +631,7 @@ export async function tableFromFiles(options: FromFilesOptions): Promise<FromFil
   try {
     onProgress?.({ stage: 'table', tableId: table.id, title: table.title })
     const primary = table.fields.find((field) => field.isPrimary || field.id === table.primaryFieldId)?.name
-    const attachmentField = table.fields.find((field) => field.type === 'attachment')?.name
+    const attachmentField = table.fields.find((field) => field.kind === 'attachment')?.name
     const recordIds: number[] = []
     for (const [index, file] of files.entries()) {
       canceled(signal)

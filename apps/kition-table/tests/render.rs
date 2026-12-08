@@ -139,7 +139,7 @@ fn scale_size_and_parts() {
     assert_eq!(k.render(json!({ "target": { "path": "tables/1" } })).rgba, whole.rgba);
 
     // A view: the records it keeps (one of the two is not done).
-    let view = k.run("tableView.add", json!({ "tableId": 1, "title": "Open", "type": "grid" })).unwrap()["result"]["id"].clone();
+    let view = k.run("tableView.add", json!({ "tableId": 1, "title": "Open", "kind": "grid" })).unwrap()["result"]["id"].clone();
     k.run(
         "tableView.setFilterTree",
         json!({ "tableId": 1, "viewId": view, "tree": { "conjunction": "and", "children": [{ "condition": { "fieldId": 2, "operator": "neq", "value": "Done" } }] } }),

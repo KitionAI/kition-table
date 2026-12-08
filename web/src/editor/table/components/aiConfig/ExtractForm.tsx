@@ -4,7 +4,7 @@ import type { DataField } from '../../../types/dataDocument'
 import type { TextAIConfig } from '../../../types/aiConfig'
 import { SourceFieldPicker } from './sourceFieldPicker'
 
-type ExtractConfig = Extract<TextAIConfig, { type: 'extract' }>
+type ExtractConfig = Extract<TextAIConfig, { kind: 'extract' }>
 
 export function ExtractForm({
   fields,

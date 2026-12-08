@@ -476,7 +476,7 @@ export function TableEditorMultiSortControl({
       <div className="data-inline-sort-list">
         {sortItems.map((item, index) => {
           const currentField = fieldByName.get(item.fieldName)
-          const directionLabelKeys = getSortDirectionLabelKeys(currentField?.type ?? 'text')
+          const directionLabelKeys = getSortDirectionLabelKeys(currentField?.kind ?? 'text')
           return (
             <div
               key={item.id}
@@ -602,7 +602,7 @@ export function TableEditorMultiGroupControl({
       <div className="data-inline-sort-list">
         {groupItems.map((item, index) => {
           const currentField = fieldByName.get(item.fieldName)
-          const directionLabelKeys = getSortDirectionLabelKeys(currentField?.type ?? 'text')
+          const directionLabelKeys = getSortDirectionLabelKeys(currentField?.kind ?? 'text')
           return (
             <div
               key={item.id}

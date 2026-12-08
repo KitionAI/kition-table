@@ -134,9 +134,9 @@ check finds nothing wrong.
 
 ```json
 {"tool": "table_run", "arguments": {"path": "crm.ktable", "steps": [
-  {"command": "field.add", "params": {"tableId": 1, "name": "priority", "title": "Priority", "type": "number"}},
+  {"command": "field.add", "params": {"tableId": 1, "name": "priority", "title": "Priority", "kind": "number"}},
   {"command": "record.set", "params": {"tableId": 1, "recordId": 2, "values": {"priority": 2}}},
-  {"command": "tableView.add", "params": {"tableId": 1, "title": "Open work", "type": "grid"}}
+  {"command": "tableView.add", "params": {"tableId": 1, "title": "Open work", "kind": "grid"}}
 ]}}
 ```
 

@@ -343,7 +343,7 @@ fn unbase64(text: &Value) -> Vec<u8> {
 /// Adds an attachment field "Files" to the first table; answers the table id and its name.
 fn files_field(doc: &mut TableDocument) -> (i64, String) {
     let (table_id, _) = first_table(doc);
-    let field = doc.call("field.add", &json!({ "tableId": table_id, "title": "Files", "type": "attachment" })).unwrap();
+    let field = doc.call("field.add", &json!({ "tableId": table_id, "title": "Files", "kind": "attachment" })).unwrap();
     (table_id, field["result"]["name"].as_str().unwrap().to_owned())
 }
 

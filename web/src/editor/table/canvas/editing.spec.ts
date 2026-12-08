@@ -12,8 +12,8 @@ import { aiButtonArea, editText } from './gridEditing'
 import { GridRows, RowKind } from './rows'
 import { cellSelection } from './selection'
 
-const field = (id: number, name: string, type: DataField['type'], extra: Partial<DataField> = {}): DataField =>
-  ({ id, name, title: name, type, readonly: false, isPrimary: false, order: id, required: false, unique: false, userId: 0, documentId: 0, tableId: 1, createdAt: '', updatedAt: '', ...extra }) as DataField
+const field = (id: number, name: string, type: DataField['kind'], extra: Partial<DataField> = {}): DataField =>
+  ({ id, name, title: name, kind: type, readonly: false, isPrimary: false, order: id, required: false, unique: false, userId: 0, documentId: 0, tableId: 1, createdAt: '', updatedAt: '', ...extra }) as DataField
 
 const TITLE = field(1, 'title', 'text', { isPrimary: true })
 const AMOUNT = field(2, 'amount', 'number')

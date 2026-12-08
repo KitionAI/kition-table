@@ -77,14 +77,14 @@ mod tests {
             id: "d1".into(),
             name: "Overview".into(),
             config: json!({ "order": 2, "sourceTableId": 7, "layout": [{ "widgetId": "w1" }] }),
-            widgets: Map::from_iter([("w1".to_owned(), json!({ "id": "w1", "title": "Count", "type": "metric" }))]),
+            widgets: Map::from_iter([("w1".to_owned(), json!({ "id": "w1", "title": "Count", "kind": "metric" }))]),
         };
         let json = dashboard_json(&dashboard);
         assert_eq!(json["id"], "d1");
         assert_eq!(json["title"], "Overview");
         assert_eq!(json["order"], 2);
         assert_eq!(json["sourceTableId"], 7);
-        assert_eq!(json["widgets"], json!([{ "id": "w1", "title": "Count", "type": "metric" }]));
+        assert_eq!(json["widgets"], json!([{ "id": "w1", "title": "Count", "kind": "metric" }]));
 
         let body = json.as_object().cloned().unwrap_or_default();
         let (title, config, widgets) = dashboard_from_request(&body);

@@ -60,11 +60,11 @@ export function TableRecordContextMenu({
   }
 
   const aiFields = fields.filter((field) => field.aiConfig?.enabled)
-  const attachmentField = fields.find((field) => field.type === 'attachment')
+  const attachmentField = fields.find((field) => field.kind === 'attachment')
   const selectedField = selectedFieldName
     ? fields.find((field) => field.name === selectedFieldName)
     : null
-  const selectedImage = selectedField?.type === 'attachment'
+  const selectedImage = selectedField?.kind === 'attachment'
     ? normalizeAttachmentValue(record.values?.[selectedField.name] ?? null)
       .map((attachment) => findImageLikeString(attachment))
       .find(Boolean) || ''

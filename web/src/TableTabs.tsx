@@ -452,7 +452,7 @@ export function TableMenus({ children }: { children: (tabs: readonly FrameTab[])
       (shownEditor?.views ?? []).map((view) => ({
         label: view.title,
         // The open view shows a check in place of its type's icon.
-        icon: view.id === shownEditor?.activeViewId ? Check : viewIconComponent(view.type),
+        icon: view.id === shownEditor?.activeViewId ? Check : viewIconComponent(view.kind),
         onSelect: () => commands.get()?.run({ kind: 'selectView', viewId: view.id }),
         testId: `table-view-row-${view.id}`,
       })),

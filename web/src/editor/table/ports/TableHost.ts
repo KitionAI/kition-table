@@ -39,7 +39,7 @@ export type PreparedTableFileImport = {
 type TableFileImporter = {
   prepare(file: File, options?: { sheet?: string }): Promise<PreparedTableFileImport>
   execute(options: {
-    fieldTypes: DataImportField['type'][]
+    fieldTypes: DataImportField['kind'][]
     prepared: PreparedTableFileImport
     target: TableFileImportTarget
     writeMode: DataImportWriteMode

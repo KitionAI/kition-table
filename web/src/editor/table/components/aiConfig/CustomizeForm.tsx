@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Checkbox, Textarea } from '@kition/sdk/editor'
 import type { TextAIConfig } from '../../../types/aiConfig'
 
-type CustomizeConfig = Extract<TextAIConfig, { type: 'customize' }>
+type CustomizeConfig = Extract<TextAIConfig, { kind: 'customize' }>
 
 export function CustomizeForm({
   value,

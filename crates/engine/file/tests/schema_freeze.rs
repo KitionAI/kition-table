@@ -378,7 +378,7 @@ fn columns_hidden_and_placed_on_both_sides_are_all_kept() {
 fn widgets_added_and_edited_on_both_sides_are_both_kept_and_name_fields_by_id() {
     let mut c = copies();
     let widget =
-        |id: &str, title: &str| json!({ "id": id, "title": title, "type": "bar", "query": { "aggregation": "count", "groupByFieldName": "status" } });
+        |id: &str, title: &str| json!({ "id": id, "title": title, "kind": "bar", "query": { "aggregation": "count", "groupByFieldName": "status" } });
     let dashboard = |widgets: Vec<Value>, layout: Value| -> (Value, Map<String, Value>) {
         let config = json!({ "order": 1, "sourceTableId": 0, "layout": layout });
         (config, widgets.into_iter().map(|w| (w["id"].as_str().unwrap_or_default().to_owned(), w)).collect())
@@ -423,13 +423,13 @@ fn an_ai_instruction_edited_in_two_places_keeps_both() {
     let mut c = copies();
     let field = ok(c.here.create_field(
         c.table,
-        &FieldSpec { options: json!({ "aiConfig": { "type": "customize", "enabled": true, "prompt": "Write a summary" } }), ..field("Brief", "ai") },
+        &FieldSpec { options: json!({ "aiConfig": { "kind": "customize", "enabled": true, "prompt": "Write a summary" } }), ..field("Brief", "ai") },
     ))
     .id;
     let start = ok(c.here.export_replica_changes(&c.there.replica_version()));
     ok(c.there.import_replica_changes(&start));
     let options = |prompt: &str| FieldPatch {
-        options: Some(json!({ "aiConfig": { "type": "customize", "enabled": true, "prompt": prompt } })),
+        options: Some(json!({ "aiConfig": { "kind": "customize", "enabled": true, "prompt": prompt } })),
         ..FieldPatch::default()
     };
     ok(c.here.update_field(c.table, field, &options("Write a short summary")));

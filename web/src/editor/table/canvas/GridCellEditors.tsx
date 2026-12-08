@@ -52,7 +52,7 @@ export function storedDate(inputType: InputType, date: Date): string {
 
 function DateCellEditor({ popup, locale, style }: { popup: CellPopup; locale: string; style: CSSProperties }) {
   const { t } = useTranslation('table')
-  const inputType: InputType = popup.field.type === 'date' ? 'date' : 'datetime-local'
+  const inputType: InputType = popup.field.kind === 'date' ? 'date' : 'datetime-local'
   const value = toDateInputValue(inputType, popup.value)
   const selected = useMemo(() => parseEditorDate(value), [value])
   const today = useMemo(() => new Date(), [])
@@ -246,7 +246,7 @@ function chosen(value: DataRecordValue): string[] {
 
 function ChoiceCellEditor({ popup, style }: { popup: CellPopup; style: CSSProperties }) {
   const { t } = useTranslation('table')
-  const multiple = popup.field.type === 'multiSelect'
+  const multiple = popup.field.kind === 'multiSelect'
   const choices = useMemo(() => normalizeChoiceList(popup.field), [popup.field])
   const [picked, setPicked] = useState(() => chosen(popup.value))
   const [query, setQuery] = useState(popup.text ?? '')

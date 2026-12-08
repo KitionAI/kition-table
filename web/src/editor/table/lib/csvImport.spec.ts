@@ -17,7 +17,7 @@ describe('analyzeCsvImport', () => {
       ['alice', 'Done', '2.5'],
       ['bob', 'Open', '1.0'],
     ])
-    expect(result.fields.map((field) => field.type)).toEqual(['text', 'text', 'number'])
+    expect(result.fields.map((field) => field.kind)).toEqual(['text', 'text', 'number'])
     expect(result.normalizedContent).toBe('Owner,Status,Hours\nalice,Done,2.5\nbob,Open,1.0\n')
   })
 
@@ -44,12 +44,12 @@ describe('analyzeCsvImport', () => {
     const result = analyzeCsvImport(['Status,Description,Due,Enabled,Link,Score', ...rows].join('\n'))
 
     expect(result.fields).toEqual([
-      { title: 'Status', type: 'singleSelect', options: { choices: ['Done', 'Open'] } },
-      { title: 'Description', type: 'longText' },
-      { title: 'Due', type: 'date' },
-      { title: 'Enabled', type: 'checkbox' },
-      { title: 'Link', type: 'url' },
-      { title: 'Score', type: 'number' },
+      { title: 'Status', kind: 'singleSelect', options: { choices: ['Done', 'Open'] } },
+      { title: 'Description', kind: 'longText' },
+      { title: 'Due', kind: 'date' },
+      { title: 'Enabled', kind: 'checkbox' },
+      { title: 'Link', kind: 'url' },
+      { title: 'Score', kind: 'number' },
     ])
   })
 
@@ -63,13 +63,13 @@ describe('analyzeCsvImport', () => {
   it('applies reviewed field types and derives select choices', () => {
     const analysis = analyzeCsvImport('Status,Hours\nOpen,1\nDone,2\nOpen,3\n')
     const reviewed = applyCsvFieldTypeOverrides(analysis, [
-      { index: 0, type: 'singleSelect' },
-      { index: 1, type: 'text' },
+      { index: 0, kind: 'singleSelect' },
+      { index: 1, kind: 'text' },
     ])
 
     expect(reviewed.fields).toEqual([
-      { title: 'Status', type: 'singleSelect', options: { choices: ['Open', 'Done'] } },
-      { title: 'Hours', type: 'text' },
+      { title: 'Status', kind: 'singleSelect', options: { choices: ['Open', 'Done'] } },
+      { title: 'Hours', kind: 'text' },
     ])
   })
 })

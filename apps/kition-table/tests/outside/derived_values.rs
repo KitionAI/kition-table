@@ -28,12 +28,12 @@ async fn derived_value_matrix() {
             let f = Fixture::new(Guard::Premise);
             f.colleague(
                 "table.add",
-                json!({"title":"Sources","fields":[{"name":"title","type":"text","primary":true},{"name":"notes","type":"text"}]}),
+                json!({"title":"Sources","fields":[{"name":"title","kind":"text","primary":true},{"name":"notes","kind":"text"}]}),
             );
             for title in ["Linked one", "Linked two"] {
                 f.colleague("record.add", json!({"tableId":2,"values":{"title":title,"notes":"N"}}));
             }
-            f.colleague("field.add", json!({"tableId":1,"name":"friends","type":"linkToRecord","options":{"targetTableId":2}}));
+            f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTableId":2}}));
             let doc = f.disk();
             let targets = doc.file().list_records(2).unwrap();
             f.colleague("recordLink.replace", json!({"tableId":1,"recordId":1,"fieldId":6,"targetRowKeys":[targets[0].row_key]}));
@@ -47,10 +47,10 @@ async fn derived_value_matrix() {
                 };
                 f.colleague(
                     "field.add",
-                    json!({"tableId":1,"name":"input","type":if kind == "count" {"rollup"} else {kind},"formula":"{notes}","options":options}),
+                    json!({"tableId":1,"name":"input","kind":if kind == "count" {"rollup"} else {kind},"formula":"{notes}","options":options}),
                 );
             }
-            f.colleague("field.add", json!({"tableId":1,"name":"summary","type":"ai","options":{"aiConfig":{"type":"summarize","sourceFieldName":if kind == "link display" {"friends"} else {"input"}}}}));
+            f.colleague("field.add", json!({"tableId":1,"name":"summary","kind":"ai","options":{"aiConfig":{"kind":"summarize","sourceFieldName":if kind == "link display" {"friends"} else {"input"}}}}));
             let (table, record, output) = (table(&f), row(&f, 1), field(&f, "summary"));
             let basis = f.basis().await;
             match column {
@@ -112,7 +112,7 @@ async fn copy_and_type_matrix() {
         let expected_row = if kind == "type update" { "AAAAA" } else { "CAAAA" };
         for (column, expected) in expected_row.chars().enumerate() {
             let f = Fixture::new(Guard::Premise);
-            f.colleague("field.add", json!({"tableId":1,"name":"computed","type":"formula","formula":"{notes}"}));
+            f.colleague("field.add", json!({"tableId":1,"name":"computed","kind":"formula","formula":"{notes}"}));
             let (table, record, notes) = (table(&f), row(&f, 1), field(&f, "notes"));
             let basis = f.basis().await;
             match column {
@@ -127,7 +127,7 @@ async fn copy_and_type_matrix() {
             let (command, params) = if kind == "duplicate record" {
                 ("record.bulkCopy", json!({"tableId":table,"rowKeys":[record]}))
             } else {
-                ("field.set", json!({"tableId":table,"fieldId":notes,"type":"text"}))
+                ("field.set", json!({"tableId":table,"fieldId":notes,"kind":"text"}))
             };
             let answer = f.write(basis, command, params).await;
             let got = super::write_addresses::outcome(&answer);

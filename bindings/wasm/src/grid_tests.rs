@@ -25,7 +25,7 @@ fn table() -> Table {
         .as_str()
         .unwrap()
         .to_owned();
-    let score = doc.call("field.add", &json!({ "tableId": table, "title": "Score", "type": "number" })).unwrap()["result"]["name"]
+    let score = doc.call("field.add", &json!({ "tableId": table, "title": "Score", "kind": "number" })).unwrap()["result"]["name"]
         .as_str()
         .unwrap()
         .to_owned();

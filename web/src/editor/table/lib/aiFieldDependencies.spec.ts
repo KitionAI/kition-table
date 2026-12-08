@@ -19,7 +19,7 @@ function field(
     tableId: 1,
     name,
     title: name,
-    type: 'longText',
+    kind: 'longText',
     required: false,
     unique: false,
     readonly: false,
@@ -33,12 +33,12 @@ function field(
 
 const fields: DataField[] = [
   field(1, 'key_message', { required: true }),
-  field(2, 'face_photo', { type: 'attachment', required: true }),
-  field(3, 'content_type', { type: 'singleSelect', required: true }),
-  field(4, 'core_emotion', { type: 'singleSelect', required: true }),
+  field(2, 'face_photo', { kind: 'attachment', required: true }),
+  field(3, 'content_type', { kind: 'singleSelect', required: true }),
+  field(4, 'core_emotion', { kind: 'singleSelect', required: true }),
   field(5, 'thumbnail_title_16_9', {
     aiConfig: {
-      type: 'customize',
+      kind: 'customize',
       enabled: true,
       autoUpdate: true,
       prompt: '{{key_message}} {{content_type}} {{core_emotion}}',
@@ -46,18 +46,18 @@ const fields: DataField[] = [
   }),
   field(6, 'thumbnail_title_9_16', {
     aiConfig: {
-      type: 'customize',
+      kind: 'customize',
       enabled: true,
       autoUpdate: true,
       prompt: '{{key_message}} {{content_type}} {{core_emotion}}',
     },
   }),
-  field(7, 'thumbnail_layout', { type: 'singleSelect' }),
-  field(8, 'hook_strength', { type: 'singleSelect' }),
+  field(7, 'thumbnail_layout', { kind: 'singleSelect' }),
+  field(8, 'hook_strength', { kind: 'singleSelect' }),
   field(9, 'thumbnail_16_9', {
-    type: 'attachment',
+    kind: 'attachment',
     aiConfig: {
-      type: 'imageCustomization',
+      kind: 'imageCustomization',
       enabled: true,
       autoUpdate: true,
       sourceFieldId: 2,
@@ -70,9 +70,9 @@ const fields: DataField[] = [
     },
   }),
   field(10, 'thumbnail_9_16', {
-    type: 'attachment',
+    kind: 'attachment',
     aiConfig: {
-      type: 'imageCustomization',
+      kind: 'imageCustomization',
       enabled: true,
       autoUpdate: true,
       sourceFieldId: 2,
@@ -127,9 +127,9 @@ describe('AI field dependencies', () => {
     const productFields = [
       field(1, 'concept_description'),
       field(2, 'designs', {
-        type: 'attachment',
+        kind: 'attachment',
         aiConfig: {
-          type: 'imageGeneration',
+          kind: 'imageGeneration',
           enabled: true,
           autoUpdate: true,
           sourceFieldId: 1,
@@ -141,9 +141,9 @@ describe('AI field dependencies', () => {
         },
       }),
       field(3, 'orthographic_views', {
-        type: 'attachment',
+        kind: 'attachment',
         aiConfig: {
-          type: 'imageCustomization',
+          kind: 'imageCustomization',
           enabled: true,
           autoUpdate: true,
           sourceFieldId: 2,
@@ -178,7 +178,7 @@ describe('AI field dependencies', () => {
       field(1, 'key_message'),
       field(2, 'title_a', {
         aiConfig: {
-          type: 'customize',
+          kind: 'customize',
           enabled: true,
           autoUpdate: true,
           prompt: '{{key_message}} {{title_b}}',
@@ -186,7 +186,7 @@ describe('AI field dependencies', () => {
       }),
       field(3, 'title_b', {
         aiConfig: {
-          type: 'customize',
+          kind: 'customize',
           enabled: true,
           autoUpdate: true,
           prompt: '{{title_a}}',

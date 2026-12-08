@@ -9,8 +9,8 @@ const preview = {
   rowCount: 2,
   fieldCount: 2,
   fields: [
-    { index: 0, title: 'Title', type: 'text', nullable: false, sampleValues: ['A'] },
-    { index: 1, title: 'Points', type: 'number', nullable: true, sampleValues: [3] },
+    { index: 0, title: 'Title', kind: 'text', nullable: false, sampleValues: ['A'] },
+    { index: 1, title: 'Points', kind: 'number', nullable: true, sampleValues: [3] },
   ],
   sampleRows: [['A', 3]],
   warnings: [],
@@ -45,8 +45,8 @@ describe('file import through the engine', () => {
       writeMode: 'append',
       schemaMode: 'auto',
       fieldOverrides: [
-        { index: 0, title: 'Title', type: 'longText', options: undefined },
-        { index: 1, title: 'Points', type: 'number', options: undefined },
+        { index: 0, title: 'Title', kind: 'longText', options: undefined },
+        { index: 1, title: 'Points', kind: 'number', options: undefined },
       ],
       fileName: 'issues.csv',
       content: btoa('Title,Points\nA,3\n'),

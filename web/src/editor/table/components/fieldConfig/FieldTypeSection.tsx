@@ -40,6 +40,6 @@ export function FieldTypeSection({
 }
 
 function TypeIcon({ type }: { type: DataFieldType }) {
-  const Icon = fieldIconComponent({ type } as Parameters<typeof fieldIconComponent>[0])
+  const Icon = fieldIconComponent({ kind: type } as Parameters<typeof fieldIconComponent>[0])
   return <Icon className="size-4" />
 }

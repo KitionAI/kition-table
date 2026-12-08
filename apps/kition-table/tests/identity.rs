@@ -52,7 +52,7 @@ fn hash(attachment: &Value) -> String {
 /// holds no change row, no deleted row, no record history and not the deleted record's blob.
 fn table() -> (Vec<u8>, String, String) {
     let mut doc = TableDocument::create("Plan.ktable", 0, 0).unwrap();
-    doc.execute("field.add", json!({ "tableId": 1, "name": "files", "title": "Files", "type": "attachment" })).unwrap();
+    doc.execute("field.add", json!({ "tableId": 1, "name": "files", "title": "Files", "kind": "attachment" })).unwrap();
     let kept = put(&mut doc, "kept.txt", b"an attachment a record keeps");
     let gone = put(&mut doc, "gone.txt", b"an attachment only the deleted record named");
     doc.execute("record.add", json!({ "tableId": 1, "values": { "title": "Kept", "files": [kept] } })).unwrap();

@@ -199,7 +199,7 @@ impl Builder<'_> {
                     continue;
                 }
                 let text = |field: &str| -> Result<String> { Ok(replica.get(view, field)?.as_str().unwrap_or_default().to_owned()) };
-                let (title, view_type) = (text("title")?, text("type")?);
+                let (title, view_type) = (text("title")?, text("kind")?);
                 let locked = replica.get(view, "locked")? == Value::Bool(true);
                 let times = times::of(replica, view)?;
                 let id = self.index.view_ids.assign(view);

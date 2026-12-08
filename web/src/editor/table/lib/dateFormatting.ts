@@ -46,15 +46,15 @@ function defaultDateFormat(type: DataFieldType): DataDateFormat {
   return type === 'date' ? 'yearMonthDaySlash' : 'yearMonthDayTimeSlash'
 }
 
-export function getTableDateFormat(field: Pick<DataField, 'type' | 'options'>): DataDateFormat {
+export function getTableDateFormat(field: Pick<DataField, 'kind' | 'options'>): DataDateFormat {
   const configured = field.options?.dateFormat
   return typeof configured === 'string' && DATE_FORMAT_SET.has(configured as DataDateFormat)
     ? configured as DataDateFormat
-    : defaultDateFormat(field.type)
+    : defaultDateFormat(field.kind)
 }
 
-function parseFieldDate(field: Pick<DataField, 'type'>, value: string): Date | null {
-  if (field.type === 'date' && DATE_ONLY_PATTERN.test(value)) {
+function parseFieldDate(field: Pick<DataField, 'kind'>, value: string): Date | null {
+  if (field.kind === 'date' && DATE_ONLY_PATTERN.test(value)) {
     return parseCalendarDate(value)
   }
 
@@ -101,16 +101,16 @@ function formatWithPattern(date: Date, format: DataDateFormat): string {
 }
 
 export function formatTableFieldValue(
-  field: Pick<DataField, 'type' | 'options'>,
+  field: Pick<DataField, 'kind' | 'options'>,
   value: unknown,
 ): string {
   const text = displayValue(value)
   if (!text) return ''
 
-  const isDateField = field.type === 'date'
-    || field.type === 'datetime'
-    || field.type === 'createdTime'
-    || field.type === 'lastModifiedTime'
+  const isDateField = field.kind === 'date'
+    || field.kind === 'datetime'
+    || field.kind === 'createdTime'
+    || field.kind === 'lastModifiedTime'
   if (!isDateField) return text
 
   const date = parseFieldDate(field, text)

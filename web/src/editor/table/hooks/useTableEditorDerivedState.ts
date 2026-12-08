@@ -34,12 +34,12 @@ export function useTableEditorDerivedState({
 }: UseTableEditorDerivedStateArgs) {
   const visibleFields = useMemo(() => fields.filter((field) => !hiddenFieldNames.has(field.name)), [fields, hiddenFieldNames])
   const primaryField = useMemo(() => fields.find((field) => field.isPrimary) || fields[0] || null, [fields])
-  const dateField = useMemo(() => fields.find((field) => field.type === 'date' || field.type === 'datetime') || null, [fields])
+  const dateField = useMemo(() => fields.find((field) => field.kind === 'date' || field.kind === 'datetime') || null, [fields])
   const groupableFields = useMemo(() => {
-    return fields.filter((field) => field.type === 'singleSelect' || field.type === 'checkbox' || field.type === 'text')
+    return fields.filter((field) => field.kind === 'singleSelect' || field.kind === 'checkbox' || field.kind === 'text')
   }, [fields])
   const coverFields = useMemo(() => {
-    return fields.filter((field) => field.type === 'attachment' || field.type === 'url' || field.type === 'text')
+    return fields.filter((field) => field.kind === 'attachment' || field.kind === 'url' || field.kind === 'text')
   }, [fields])
   const effectiveSortItems = useMemo<DataInlineSortItem[]>(
     () => (sortItems ?? []).filter((item) => fields.some((field) => field.name === item.fieldName)),
@@ -53,12 +53,12 @@ export function useTableEditorDerivedState({
   const groupField = useMemo(() => {
     return (
       fields.find((field) => field.name === primaryGroupFieldName) ||
-      fields.find((field) => field.type === 'singleSelect') ||
+      fields.find((field) => field.kind === 'singleSelect') ||
       primaryField
     )
   }, [fields, primaryGroupFieldName, primaryField])
   const coverField = useMemo(() => {
-    return fields.find((field) => field.name === coverFieldName) || fields.find((field) => field.type === 'attachment') || fields.find((field) => field.type === 'url') || null
+    return fields.find((field) => field.name === coverFieldName) || fields.find((field) => field.kind === 'attachment') || fields.find((field) => field.kind === 'url') || null
   }, [coverFieldName, fields])
   // The view's records in its order: the engine filters, sorts, groups and searches them
   // (kition-table-arrange); the editor keeps the records' contents (the kanban, calendar and
@@ -77,10 +77,10 @@ export function useTableEditorDerivedState({
   const shownCount = axis?.ids.length ?? 0
   const groupedRecords = useMemo(() => {
     const groups = new Map<string, DataRecord[]>()
-    if (groupField?.type === 'singleSelect') {
+    if (groupField?.kind === 'singleSelect') {
       normalizeChoiceList(groupField).forEach((choice) => groups.set(choice, []))
     }
-    if (groupField?.type === 'checkbox') {
+    if (groupField?.kind === 'checkbox') {
       groups.set('true', [])
       groups.set('false', [])
     }

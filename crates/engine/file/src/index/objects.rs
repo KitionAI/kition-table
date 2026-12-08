@@ -112,7 +112,7 @@ pub(crate) fn read_view(replica: &Replica, id: &ObjectId) -> Result<ViewData> {
     let text = |field: &str| -> Result<String> { Ok(replica.get(id, field)?.as_str().unwrap_or_default().to_owned()) };
     Ok(ViewData {
         title: text("title")?,
-        view_type: text("type")?,
+        view_type: text("kind")?,
         locked: replica.get(id, "locked")? == Value::Bool(true),
         config: view_store::assemble(replica, id)?,
         widths: replica.map_entries(id, "widths")?.into_iter().filter_map(|(key, value)| Some((key, value.as_i64()?))).collect(),

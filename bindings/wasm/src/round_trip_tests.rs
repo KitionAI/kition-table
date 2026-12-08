@@ -119,17 +119,17 @@ fn field_tool_ids(doc: &TableDocument, read: Value) -> Value {
 fn tables_and_fields_survive_save_and_reopen() {
     let mut doc = new_document();
     let (table, _, title) = first_table(&mut doc);
-    let people = run(&mut doc, "table.add", json!({ "title": "People", "fields": [{ "title": "Name", "type": "text", "primary": true }] }))["id"]
+    let people = run(&mut doc, "table.add", json!({ "title": "People", "fields": [{ "title": "Name", "kind": "text", "primary": true }] }))["id"]
         .as_i64()
         .unwrap();
     run(&mut doc, "table.set", json!({ "tableId": people, "title": "Persons", "description": "Who works on what" }));
-    let created = run(&mut doc, "field.add", json!({ "tableId": table, "title": "Score", "type": "number" }));
+    let created = run(&mut doc, "field.add", json!({ "tableId": table, "title": "Score", "kind": "number" }));
     let (score, score_name) = (created["id"].as_i64().unwrap(), created["name"].as_str().unwrap().to_owned());
     run(&mut doc, "field.set", json!({ "tableId": table, "fieldId": score, "title": "Points" }));
     let copy = run(&mut doc, "field.duplicate", json!({ "tableId": table, "fieldId": score }))["id"].as_i64().unwrap();
     run(&mut doc, "field.delete", json!({ "tableId": table, "fieldId": copy }));
-    run(&mut doc, "field.add", json!({ "tableId": table, "title": "Due", "type": "date" }));
-    run(&mut doc, "field.add", json!({ "tableId": table, "title": "Done", "type": "checkbox" }));
+    run(&mut doc, "field.add", json!({ "tableId": table, "title": "Due", "kind": "date" }));
+    run(&mut doc, "field.add", json!({ "tableId": table, "title": "Done", "kind": "checkbox" }));
     run(&mut doc, "record.add", json!({ "tableId": table, "values": { title: "Write the plan 中文 🚀", score_name: 3 } }));
     let edited = view(&mut doc);
     let names: Vec<_> =
@@ -143,12 +143,12 @@ fn tables_and_fields_survive_save_and_reopen() {
 fn views_with_filters_sorts_groups_and_columns_survive_save_and_reopen() {
     let mut doc = new_document();
     let (table, primary, title) = first_table(&mut doc);
-    let created = run(&mut doc, "field.add", json!({ "tableId": table, "title": "Score", "type": "number" }));
+    let created = run(&mut doc, "field.add", json!({ "tableId": table, "title": "Score", "kind": "number" }));
     let (score, score_name) = (created["id"].as_i64().unwrap(), created["name"].as_str().unwrap().to_owned());
     for (name, points) in [("Ada", 3), ("Grace", 5), ("Linus", 1)] {
         run(&mut doc, "record.add", json!({ "tableId": table, "values": { title.clone(): name, score_name.clone(): points } }));
     }
-    let view_id = run(&mut doc, "tableView.add", json!({ "tableId": table, "title": "Board", "type": "grid" }))["id"].as_i64().unwrap();
+    let view_id = run(&mut doc, "tableView.add", json!({ "tableId": table, "title": "Board", "kind": "grid" }))["id"].as_i64().unwrap();
     run(&mut doc, "tableView.set", json!({ "tableId": table, "viewId": view_id, "title": "Top scores" }));
     run(
         &mut doc,
@@ -170,7 +170,7 @@ fn views_with_filters_sorts_groups_and_columns_survive_save_and_reopen() {
 fn record_links_survive_save_and_reopen() {
     let mut doc = new_document();
     let (table, _, title) = first_table(&mut doc);
-    let people = run(&mut doc, "table.add", json!({ "title": "People", "fields": [{ "title": "Name", "type": "text", "primary": true }] }))["id"]
+    let people = run(&mut doc, "table.add", json!({ "title": "People", "fields": [{ "title": "Name", "kind": "text", "primary": true }] }))["id"]
         .as_i64()
         .unwrap();
     let name = primary_name(&mut doc, people);
@@ -179,7 +179,7 @@ fn record_links_survive_save_and_reopen() {
     let owner = run(
         &mut doc,
         "field.add",
-        json!({ "tableId": table, "title": "Owner", "type": "linkToRecord", "options": { "targetTableId": people } }),
+        json!({ "tableId": table, "title": "Owner", "kind": "linkToRecord", "options": { "targetTableId": people } }),
     )["id"]
         .as_i64()
         .unwrap();
@@ -198,7 +198,7 @@ fn csv_imports_survive_save_and_reopen() {
     let mut doc = new_document();
     let (table, _, title) = first_table(&mut doc);
     run(&mut doc, "file.importCsv", json!({ "tableId": table, "content": format!("{title}\nFrom CSV\n\"Quoted, with a comma\"\n中文\n") }));
-    let people = run(&mut doc, "table.add", json!({ "title": "People", "fields": [{ "title": "Name", "type": "text", "primary": true }] }))["id"]
+    let people = run(&mut doc, "table.add", json!({ "title": "People", "fields": [{ "title": "Name", "kind": "text", "primary": true }] }))["id"]
         .as_i64()
         .unwrap();
     let csv = base64::engine::general_purpose::STANDARD.encode("Name,Age\nAda,36\nGrace,45\n");
@@ -228,7 +228,7 @@ fn dashboards_survive_save_and_reopen() {
     run(
         &mut doc,
         "dashboard.set",
-        json!({ "dashboardId": "d1", "title": "Overview", "order": 1, "sourceTableId": table, "layout": [], "widgets": [{ "id": "w1", "type": "metric" }] }),
+        json!({ "dashboardId": "d1", "title": "Overview", "order": 1, "sourceTableId": table, "layout": [], "widgets": [{ "id": "w1", "kind": "metric" }] }),
     );
     run(&mut doc, "dashboard.set", json!({ "dashboardId": "d2", "title": "Spare", "order": 2, "sourceTableId": table, "layout": [], "widgets": [] }));
     run(&mut doc, "dashboard.delete", json!({ "dashboardId": "d2" }));
@@ -242,7 +242,7 @@ fn dashboards_survive_save_and_reopen() {
 fn attachments_survive_save_and_reopen() {
     let mut doc = new_document();
     let (table, _, _) = first_table(&mut doc);
-    run(&mut doc, "field.add", json!({ "tableId": table, "name": "files", "title": "Files", "type": "attachment" }));
+    run(&mut doc, "field.add", json!({ "tableId": table, "name": "files", "title": "Files", "kind": "attachment" }));
     let data = base64::engine::general_purpose::STANDARD.encode(b"hello attachment");
     let attachment = run(&mut doc, "attachment.add", json!({ "tableId": table, "name": "note.txt", "mimeType": "text/plain", "data": data }));
     let hash = attachment["url"].as_str().unwrap().trim_start_matches("kition-blob:").to_owned();

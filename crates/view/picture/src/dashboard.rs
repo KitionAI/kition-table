@@ -90,7 +90,7 @@ fn widget_card(scene: &mut Scene, widget: &Value, fields: &[Field], answer: &Ans
     }
     scene.hline(area.x0, area.x1, area.y0 + head, BORDER);
     let content = Rect::new(area.x0 + 16.0, area.y0 + head + 16.0, area.x1 - 16.0, area.y1 - 16.0);
-    let kind = widget.get("type").and_then(Value::as_str).unwrap_or_default();
+    let kind = widget.get("kind").and_then(Value::as_str).unwrap_or_default();
     match answer {
         Answer::Metric(value) => {
             let label = widget.get("config").and_then(|config| config.get("valueLabel")).and_then(Value::as_str).unwrap_or("items");

@@ -179,7 +179,7 @@ fn a_file_with_a_new_link_is_taken_in_by_its_state() {
     run(
         &mut elsewhere,
         "field.add",
-        json!({ "tableId": 1, "name": "related", "title": "Related", "type": "linkToRecord", "options": { "targetTableId": 1, "allowMultiple": true } }),
+        json!({ "tableId": 1, "name": "related", "title": "Related", "kind": "linkToRecord", "options": { "targetTableId": 1, "allowMultiple": true } }),
     );
     let key = elsewhere.file().get_record(1, kept).unwrap().row_key;
     run(&mut elsewhere, "record.add", json!({ "tableId": 1, "values": { "title": "Linking", "related": [key] } }));

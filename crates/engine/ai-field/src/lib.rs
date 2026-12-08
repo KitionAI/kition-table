@@ -142,7 +142,7 @@ pub fn parse_config(options: &Map<String, Value>, ai_prompt: &str) -> Result<Con
         image_size = text(&raw, &["size", "imageSize"]);
     }
     let mut config = Config {
-        action: text(&raw, &["type", "actionType"]),
+        action: text(&raw, &["kind"]),
         source_field_id: int(&raw, &["sourceFieldId"]),
         source_field_name: text(&raw, &["sourceFieldName"]),
         target_language: text(&raw, &["targetLanguage"]),
@@ -174,7 +174,9 @@ pub fn parse_config(options: &Map<String, Value>, ai_prompt: &str) -> Result<Con
         config.custom_prompt = ai_prompt.trim().to_owned();
     }
     if config.action.is_empty() {
-        return Err("AI field has no action type configured".into());
+        return Err(format!(
+            "AI field has no action: options.aiConfig.kind must be one of summarize, translate, extract, improve, customize, classify, textGeneration, imageGeneration, imageCustomization"
+        ));
     }
     if is_false(raw.get("enabled")) {
         return Err("AI field configuration is disabled".into());
@@ -185,7 +187,11 @@ pub fn parse_config(options: &Map<String, Value>, ai_prompt: &str) -> Result<Con
     match config.action.as_str() {
         "summarize" | "translate" | "extract" | "improve" | "customize" | "imageGeneration" | "imageCustomization" | "textGeneration"
         | "classify" => {}
-        _ => return Err("Unsupported AI action type".into()),
+        other => {
+            return Err(format!(
+                "options.aiConfig.kind got {other:?}: it must be one of summarize, translate, extract, improve, customize, classify, textGeneration, imageGeneration, imageCustomization"
+            ));
+        }
     }
     if config.action == "translate" && config.target_language.is_empty() {
         return Err("Translation action requires a target language".into());

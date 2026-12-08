@@ -48,10 +48,10 @@ struct Address {
 
 impl Address {
     fn new(f: &Fixture) -> Self {
-        f.colleague("field.add", json!({"tableId":1,"name":"rank","type":"number"}));
+        f.colleague("field.add", json!({"tableId":1,"name":"rank","kind":"number"}));
         f.colleague("table.add", json!({"title":"Linked"}));
         f.colleague("record.add", json!({"tableId":2,"values":{"title":"Target"}}));
-        f.colleague("field.add", json!({"tableId":1,"name":"friends","type":"linkToRecord","options":{"targetTableId":2}}));
+        f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTableId":2}}));
         let doc = f.disk();
         let table = doc.file().get_table(1).unwrap();
         let field = |name| table.fields.iter().find(|field| field.name == name).unwrap().id;
@@ -89,7 +89,7 @@ impl Address {
                 let id = doc.inspect().unwrap()["tables"][0]["fields"][(field - 1) as usize]["toolId"].clone();
                 f.colleague_model(json!([{"op":"set","target":id,"field":"name","value":"renamed"}]));
             }
-            8 => f.colleague("field.set", json!({"tableId":1,"fieldId":field,"type":"text"})),
+            8 => f.colleague("field.set", json!({"tableId":1,"fieldId":field,"kind":"text"})),
             9 => f.colleague("field.delete", json!({"tableId":1,"fieldId":field})),
             10 => f.colleague("tableView.setFilterTree", json!({"tableId":1,"viewId":1,"tree":null})),
             11 => f.colleague("tableView.setSorts", json!({"tableId":1,"viewId":1,"items":[]})),
@@ -132,7 +132,7 @@ async fn select_labels_hold_membership_without_holding_other_choices_or_order() 
         ] {
             let f = Fixture::new(Guard::Premise);
             if multi {
-                f.colleague("field.set", json!({"tableId":1,"fieldId":2,"type":"multiSelect"}));
+                f.colleague("field.set", json!({"tableId":1,"fieldId":2,"kind":"multiSelect"}));
             }
             let doc = f.disk();
             let table = doc.inspect().unwrap()["tables"][0]["toolId"].clone();
@@ -287,11 +287,11 @@ async fn a_raw_cell_rests_on_its_fields_type_and_options() {
         let field = json!(status_field(&f).to_string());
         let basis = f.basis().await;
         match change {
-            "type" => f.colleague("field.set", json!({"tableId":1,"fieldId":2,"type":"text"})),
+            "type" => f.colleague("field.set", json!({"tableId":1,"fieldId":2,"kind":"text"})),
             "rename option" => f.colleague("field.set", json!({"tableId":1,"fieldId":2,"options":{"choices":["Renamed","In progress","Done"]}})),
             "delete option" => f.colleague("field.set", json!({"tableId":1,"fieldId":2,"options":{"choices":["In progress","Done"]}})),
             "rename field" => f.colleague_model(json!([{"op":"set","target":field,"field":"name","value":"renamed"}])),
-            _ => f.colleague("field.set", json!({"tableId":1,"fieldId":3,"type":"text"})),
+            _ => f.colleague("field.set", json!({"tableId":1,"fieldId":3,"kind":"text"})),
         }
         let before = f.bytes();
         let answer = f
@@ -315,7 +315,7 @@ async fn a_raw_cell_rests_on_its_fields_type_and_options() {
 #[tokio::test]
 async fn unavailable_write_addresses_are_rejected_without_saving() {
     let f = Fixture::new(Guard::Premise);
-    f.colleague("field.add", json!({"tableId":1,"name":"friends","type":"linkToRecord","options":{"targetTableId":1}}));
+    f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTableId":1}}));
     for (name, command, params) in [
         ("view row", "record.set", json!({"tableId":1,"viewId":1,"row":2,"values":{"notes":"Mine"}})),
         ("primary value", "record.set", json!({"tableId":1,"recordId":"Two","values":{"notes":"Mine"}})),

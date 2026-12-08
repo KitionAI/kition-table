@@ -310,7 +310,7 @@ fn live(replica: &Replica, id: &ObjectId, field: &str) -> Vec<ObjectId> {
 /// `view`'s settings in the document's form: what [`store`] wrote (the `config` register with
 /// the collections put back under their keys). `null` for a view with neither.
 pub fn assemble(replica: &Replica, view: &ObjectId) -> Result<Value> {
-    let register = super::words::from_stored(&replica.get(view, "config")?);
+    let register = replica.get(view, "config")?;
     let mut out = register.as_object().cloned().unwrap_or_default();
     let mut any = register.is_object();
     for (key, field, _) in LISTS {

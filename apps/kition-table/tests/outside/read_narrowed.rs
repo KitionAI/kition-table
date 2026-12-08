@@ -77,7 +77,7 @@ async fn a_cell_write_does_not_rest_on_validation_flags() {
         match change {
             "readonly" => f.colleague("field.set", json!({"tableId":1,"fieldId":3,"readonly":true})),
             "required elsewhere" => f.colleague("field.set", json!({"tableId":1,"fieldId":2,"required":true})),
-            _ => f.colleague("field.set", json!({"tableId":1,"fieldId":3,"type":"formula","formula":"{title}"})),
+            _ => f.colleague("field.set", json!({"tableId":1,"fieldId":3,"kind":"formula","formula":"{title}"})),
         }
         let answer = f.write(basis, "record.set", json!({"tableId":table,"recordId":one,"values":{"notes":"Mine"}})).await;
         if change == "type" {
@@ -98,11 +98,11 @@ async fn a_type_change_does_not_rest_on_the_column_cells() {
         let (table, notes, _) = ids(&f, "notes", 1);
         let basis = f.basis().await;
         if necessary {
-            f.colleague("field.set", json!({"tableId":1,"fieldId":3,"type":"url"}));
-            conflict(f.write(basis, "field.set", json!({"tableId":table,"fieldId":notes,"type":"text"})).await, "changed");
+            f.colleague("field.set", json!({"tableId":1,"fieldId":3,"kind":"url"}));
+            conflict(f.write(basis, "field.set", json!({"tableId":table,"fieldId":notes,"kind":"text"})).await, "changed");
         } else {
             f.colleague("record.set", json!({"tableId":1,"recordId":1,"values":{"notes":"Theirs"}}));
-            f.write(basis, "field.set", json!({"tableId":table,"fieldId":notes,"type":"text"})).await.unwrap();
+            f.write(basis, "field.set", json!({"tableId":table,"fieldId":notes,"kind":"text"})).await.unwrap();
             assert_eq!(f.disk().file().get_record(1, 1).unwrap().values["notes"], "Theirs");
         }
         f.kits.shutdown().await;
@@ -124,8 +124,8 @@ async fn a_check_that_only_refuses_runs_again_on_the_current_file() {
             f.colleague("field.set", json!({"tableId":1,"fieldId":2,"required":true}));
             ("record.set", json!({"tableId":table,"recordId":one,"values":{"notes":"Mine"}}))
         } else {
-            f.colleague("field.set", json!({"tableId":1,"fieldId":3,"type":"formula","formula":"{loop}"}));
-            ("field.add", json!({"tableId":table,"name":"loop","type":"formula","formula":"{notes}"}))
+            f.colleague("field.set", json!({"tableId":1,"fieldId":3,"kind":"formula","formula":"{loop}"}));
+            ("field.add", json!({"tableId":table,"name":"loop","kind":"formula","formula":"{notes}"}))
         };
         let before = f.bytes();
         let error = f.write(basis, command, params).await.unwrap_err();

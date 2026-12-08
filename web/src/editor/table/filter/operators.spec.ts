@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import type { DataField } from '../../types/dataDocument'
 import { getOperatorLabel, getOperatorsForField, isFieldFilterable } from './operators'
 
-function field(type: DataField['type']): DataField {
+function field(type: DataField['kind']): DataField {
   return {
     id: 1, userId: 1, documentId: 1, tableId: 1,
-    name: 'f', title: 'F', type,
+    name: 'f', title: 'F', kind: type,
     required: false, unique: false, readonly: false, isPrimary: false,
     order: 0,
     options: null, aiConfig: null,

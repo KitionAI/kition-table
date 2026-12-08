@@ -59,15 +59,15 @@ draft.
 - [`record.list`](/kits/table/commands/record.list/) pages with `offset` (the number
   of records to skip, counted from **0**) and `limit`; it answers `total`.
 - Leave `asOrigin` out of every call: it is for host features, not agents.
-- **Field types** are the identifiers `text`, `longText`, `number`, `date`, `datetime`,
+- **Field kinds** are the identifiers `text`, `longText`, `number`, `date`, `datetime`,
   `singleSelect`, `multiSelect`, `checkbox`, `url`, `attachment`, `documentLink`, `formula`,
   `ai`, `rating`, `user`, `linkToRecord`, `lookup`, `rollup`, `button`, `createdTime`,
-  `lastModifiedTime`, `createdBy`, `lastModifiedBy` and `autoNumber`; view types are `grid`,
-  `kanban`, `calendar` and `gallery`. The `type` and `options` of
+  `lastModifiedTime`, `createdBy`, `lastModifiedBy` and `autoNumber`; view kinds are `grid`,
+  `kanban`, `calendar` and `gallery`. The `kind` and `options` of
   [`field.add`](/kits/table/commands/field.add/) and
-  [`table.add`](/kits/table/commands/table.add/) describe each type and the
+  [`table.add`](/kits/table/commands/table.add/) describe each kind and the
   options it reads (a select's `choices`, a link's `targetTableId`, …). There is no email or
-  phone type: use `text`, or `url` for a link to open. Any other `type` is refused, naming the
+  phone kind: use `text`, or `url` for a link to open. Any other `kind` is refused, naming the
   valid ones.
 - **Answers:** every command answers `{"result": …, "change": …}`: `result` is the request's own
   answer (for [`table.list`](/kits/table/commands/table.list/),
@@ -147,8 +147,8 @@ dependency safe. Their direct tests are `places`, `outside`, and `saved`.
 | `field.duplicate` | The source field's settings and position, and the names occupying generated-name candidates. It creates an empty column; it does not copy source cells. |
 | `table.add`, `field.add`, new-table `file.runImport` | Name membership through the first free generated suffix; unrelated names and display titles are independent, also for `table.add {}` with no place parameter. |
 | Field delete | Every stored property of the field, not where it is; all current cell values in that field, row membership and affected links. |
-| Field type update | The field's `type` only. A type update changes the schema and computed projection; it does not convert stored cell values, so a cell written meanwhile stays under the new type. |
-| `record.bulkCopy` | Stored source cells, every field's type (which are stored), and an explicit destination gap. It omits computed and link values. Bulk delete and transaction deletion hold selected records and affected links, not where the records are. |
+| Field kind update | The field's `kind` only. A kind update changes the schema and computed projection; it does not convert stored cell values, so a cell written meanwhile stays under the new kind. |
+| `record.bulkCopy` | Stored source cells, every field's kind (which are stored), and an explicit destination gap. It omits computed and link values. Bulk delete and transaction deletion hold selected records and affected links, not where the records are. |
 | `file.runImport`, `file.importCsv` | Every field's name, title and type (a link's options) and their order, and name membership; replacement holds rows and their membership; upsert also holds key values and cells it can replace. Append does not hold unrelated existing cell values. |
 | Dashboards and view references | The replaced dashboard (not where it is), nested table/view existence and ownership, field definitions and table-scoped field names. View settings hold only the setting replaced; a filter, sort or group holds its field's name (written beside its id) and table; a view config holds only that the fields it names are there. |
 | Table/record/view deletion | Every stored property of the object being deleted (a record: its every cell), not where it is; table deletion also holds all its fields, views, records, object lists and link cleanup. Replacement imports hold removed records and their links. |
@@ -167,9 +167,9 @@ Raw model batches (`table_batch`) run under the premise contracts the model decl
 fields they write, their references and the insertion window of an index, so `create`,
 `list.insert` and `list.move` refuse when an outside change moved or removed what was before
 their index. A raw cell write (`map.set` or `map.remove` of `Record.cells` under a field's id)
-holds that one cell and, of the field, that it is there, its `type`, `options` and `choices`, and
+holds that one cell and, of the field, that it is there, its `kind`, `options` and `choices`, and
 every choice's `name` (the written value is read through them): a deleted column refuses
-`deleted`, a changed type or option set refuses `changed`, while a rename of the field, the
+`deleted`, a changed kind or option set refuses `changed`, while a rename of the field, the
 record's place and its other cells are independent.
 
 What the document holds, for raw writes: a select's options are `Choice` objects (`name`,
@@ -184,7 +184,7 @@ editor and `tableView.setSorts`/`tableView.setGroups` write alike); its hidden c
 are the maps `View.hiddenFields` (the config's `hiddenFieldNames`, which `tableView.setField`'s
 visibility writes too) and `View.layout`; `View.config` keeps the rest, which changes as a unit
 (row height, frozen columns, `coverField`). A dashboard's widgets are `Widget`
-objects in `Dashboard.widgets` (`key`, `title`, `type`, `query` naming fields by object id,
+objects in `Dashboard.widgets` (`key`, `title`, `kind`, `query` naming fields by object id,
 `settings`, `layout`). An AI action's instruction is the field's `aiPrompt` text, not a key of
 `options.aiConfig`. The commands take and answer plain values (option
 names, the text, fields by name) and store them in that shape.
@@ -223,10 +223,10 @@ creation, inspect `required` fields and supply their values, for example
 `table_inspect` answers every table with:
 
 - `id`, `toolId`, `name`, `label` (the title people see, which `title` params set), `recordCount`;
-- `fields`: each field's `id`, `name` (the key of its values), `label`, `type`, `primary`, and the
+- `fields`: each field's `id`, `name` (the key of its values), `label`, `kind`, `primary`, and the
   `options` that matter for values: a select's `choices`, a link's `targetTableId`, a lookup's or
   rollup's `linkFieldId` and `targetFieldId`;
-- `views`: each view's `id`, `label`, `type`, and what it does by field name: `filter`
+- `views`: each view's `id`, `label`, `kind`, and what it does by field name: `filter`
   (`status neq "Done"`), `sorts` and `groups` (`title asc`), `hidden`;
 - `records`: its first records as `{columns, rows, from, to, total, next?}`. `columns` are the field
   names, and each row is `{id, toolId, cells}`, one cell per column (`null` when empty). A link's cell lists
@@ -259,9 +259,9 @@ bring it back; ids are never reused, so its first own table is table 2:
 ```json
 {"command": "table.delete", "params": {"tableId": 1, "asOrigin": "system:setup"}}
 {"command": "table.add", "params": {"title": "Contacts", "fields": [
-  {"title": "Name", "type": "text", "primary": true},
-  {"title": "Email", "type": "text"},
-  {"title": "Stage", "type": "singleSelect", "options": {"choices": ["Lead", "Customer"]}}
+  {"title": "Name", "kind": "text", "primary": true},
+  {"title": "Email", "kind": "text"},
+  {"title": "Stage", "kind": "singleSelect", "options": {"choices": ["Lead", "Customer"]}}
 ]}}
 ```
 
@@ -303,9 +303,9 @@ check finds nothing wrong.
 
 ```json
 table_run {"path": "crm.ktable", "steps": [
-  {"command": "field.add", "params": {"tableId": 1, "name": "priority", "title": "Priority", "type": "number"}},
+  {"command": "field.add", "params": {"tableId": 1, "name": "priority", "title": "Priority", "kind": "number"}},
   {"command": "record.set", "params": {"tableId": 1, "recordId": 2, "values": {"priority": 2}}},
-  {"command": "tableView.add", "params": {"tableId": 1, "title": "Open work", "type": "grid"}}
+  {"command": "tableView.add", "params": {"tableId": 1, "title": "Open work", "kind": "grid"}}
 ]}
 ```
 

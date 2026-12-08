@@ -65,9 +65,9 @@ const RECEIPTS = [receipt('cafe.png', 'merchant=Blue Cafe;total=12.50'), receipt
 const DESIGN = JSON.stringify({
   tableName: 'Receipt Archive',
   fields: [
-    { name: 'Receipt', type: 'attachment' },
-    { name: 'Merchant', type: 'text', isAIField: true, aiPrompt: 'Extract the merchant.' },
-    { name: 'Total', type: 'text', isAIField: true, aiPrompt: 'Extract the total.' },
+    { name: 'Receipt', kind: 'attachment' },
+    { name: 'Merchant', kind: 'text', isAIField: true, aiPrompt: 'Extract the merchant.' },
+    { name: 'Total', kind: 'text', isAIField: true, aiPrompt: 'Extract the total.' },
   ],
 })
 

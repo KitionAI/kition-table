@@ -34,7 +34,7 @@ fn shape(doc: &mut TableDocument, table: i64) -> Vec<(String, String, bool)> {
     let fields = call(doc, "field.list", json!({ "tableId": table }))["items"].as_array().unwrap().clone();
     fields
         .iter()
-        .map(|field| (field["title"].as_str().unwrap().to_owned(), field["type"].as_str().unwrap().to_owned(), field["required"].as_bool().unwrap()))
+        .map(|field| (field["title"].as_str().unwrap().to_owned(), field["kind"].as_str().unwrap().to_owned(), field["required"].as_bool().unwrap()))
         .collect()
 }
 
@@ -42,9 +42,9 @@ fn shape(doc: &mut TableDocument, table: i64) -> Vec<(String, String, bool)> {
 /// web/src/templates/addTemplate.ts).
 fn editor_blank_fields() -> Value {
     json!([
-        { "title": "Title", "type": "text", "primary": true, "required": false },
-        { "title": "Status", "type": "singleSelect", "required": false, "options": { "choices": ["Not started", "In progress", "Done"] } },
-        { "title": "Notes", "type": "longText", "required": false },
+        { "title": "Title", "kind": "text", "primary": true, "required": false },
+        { "title": "Status", "kind": "singleSelect", "required": false, "options": { "choices": ["Not started", "In progress", "Done"] } },
+        { "title": "Notes", "kind": "longText", "required": false },
     ])
 }
 
@@ -88,7 +88,7 @@ fn a_table_made_by_command_starts_with_no_records() {
     let mut doc = TableDocument::create("Table.ktable", 0, 0).unwrap();
     let plain = call(&mut doc, "table.add", json!({ "title": "People" }))["id"].as_i64().unwrap();
     assert!(records(&mut doc, plain).is_empty());
-    let shaped = call(&mut doc, "table.add", json!({ "title": "Tasks", "fields": [{ "title": "Name", "type": "text", "primary": true }] }))["id"]
+    let shaped = call(&mut doc, "table.add", json!({ "title": "Tasks", "fields": [{ "title": "Name", "kind": "text", "primary": true }] }))["id"]
         .as_i64()
         .unwrap();
     assert!(records(&mut doc, shaped).is_empty());
@@ -98,7 +98,7 @@ fn a_table_made_by_command_starts_with_no_records() {
 fn a_blank_table_from_the_editor_starts_with_ten_empty_records_in_one_step() {
     let mut doc = TableDocument::create("Table.ktable", 0, 0).unwrap();
     let before = tables(&mut doc);
-    let params = json!({ "title": "Table 2", "fields": editor_blank_fields(), "views": [{ "title": "Grid view", "type": "grid" }], "blank": true });
+    let params = json!({ "title": "Table 2", "fields": editor_blank_fields(), "views": [{ "title": "Grid view", "kind": "grid" }], "blank": true });
     let blank = call(&mut doc, "table.add", params)["id"].as_i64().unwrap();
     let rows = records(&mut doc, blank);
     assert_eq!(rows.len(), BLANK_TABLE_RECORDS);

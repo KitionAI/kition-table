@@ -19,7 +19,7 @@ export function useGridSummary(axis: GridAxis | null, fields: DataField[]): Nume
   const grid = useTableDataSource().grid
   const [summaries, setSummaries] = useState<NumericSummary[]>(NONE)
   const [changes, setChanges] = useState(0)
-  const numbers = fields.filter((field) => field.type === 'number')
+  const numbers = fields.filter((field) => field.kind === 'number')
   const key = numbers.map((field) => `${field.id}:${field.name}`).join(',')
 
   useEffect(() => grid.subscribe(() => setChanges((count) => count + 1)), [grid])

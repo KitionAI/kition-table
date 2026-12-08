@@ -34,7 +34,7 @@ fn fixture() -> TableDocument {
     let people = result(
         &mut doc,
         "table.add",
-        json!({ "title": "People", "name": "people", "fields": [{ "title": "Name", "name": "name", "type": "text", "primary": true }] }),
+        json!({ "title": "People", "name": "people", "fields": [{ "title": "Name", "name": "name", "kind": "text", "primary": true }] }),
     );
     let people_id = people["id"].as_i64().unwrap();
     for name in ["Ada", "Grace", "Linus"] {
@@ -44,9 +44,9 @@ fn fixture() -> TableDocument {
         &mut doc,
         "table.add",
         json!({ "title": "Projects", "name": "projects", "fields": [
-            { "title": "Title", "name": "title", "type": "text", "primary": true },
-            { "title": "Status", "name": "status", "type": "singleSelect", "options": { "choices": ["Open", "Done"] } },
-            { "title": "Lead", "name": "lead", "type": "linkToRecord", "options": { "targetTableId": people_id } },
+            { "title": "Title", "name": "title", "kind": "text", "primary": true },
+            { "title": "Status", "name": "status", "kind": "singleSelect", "options": { "choices": ["Open", "Done"] } },
+            { "title": "Lead", "name": "lead", "kind": "linkToRecord", "options": { "targetTableId": people_id } },
         ] }),
     );
     let projects_id = projects["id"].as_i64().unwrap();
@@ -59,7 +59,7 @@ fn fixture() -> TableDocument {
             json!({ "tableId": projects_id, "values": { "title": format!("Project {n:02}"), "status": status, "lead": [ada] } }),
         );
     }
-    let view = result(&mut doc, "tableView.add", json!({ "tableId": projects_id, "title": "Open work", "type": "grid" }));
+    let view = result(&mut doc, "tableView.add", json!({ "tableId": projects_id, "title": "Open work", "kind": "grid" }));
     let status = projects["fields"].as_array().unwrap().iter().find(|field| field["name"] == "status").unwrap()["id"].clone();
     let title = projects["fields"].as_array().unwrap().iter().find(|field| field["name"] == "title").unwrap()["id"].clone();
     let view_id = view["id"].clone();
@@ -145,12 +145,12 @@ fn inspect_answers_tables_fields_views_and_records_with_the_ids_the_commands_tak
     assert_eq!(projects["recordCount"], 30);
     assert_eq!(field(projects, "title")["label"], "Title");
     assert_eq!(field(projects, "title")["primary"], true);
-    assert_eq!(field(projects, "status")["type"], "singleSelect");
+    assert_eq!(field(projects, "status")["kind"], "singleSelect");
     assert_eq!(field(projects, "status")["options"]["choices"], json!(["Open", "Done"]));
-    assert_eq!(field(projects, "lead")["type"], "linkToRecord");
+    assert_eq!(field(projects, "lead")["kind"], "linkToRecord");
     assert_eq!(field(projects, "lead")["options"]["targetTableId"], people["id"]);
     let view = &projects["views"].as_array().unwrap().iter().find(|view| view["label"] == "Open work").unwrap_or_else(|| panic!("{projects}"));
-    assert_eq!(view["type"], "grid");
+    assert_eq!(view["kind"], "grid");
     assert_eq!(view["filter"], "status neq \"Done\"");
     assert_eq!(view["sorts"], json!(["title desc"]));
 

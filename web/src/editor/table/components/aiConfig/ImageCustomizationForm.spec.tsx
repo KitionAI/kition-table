@@ -28,8 +28,8 @@ async function unmount() {
 }
 
 const fields = [
-  { id: 1, name: 'self', title: 'Self', type: 'attachment', isPrimary: false, readonly: false, options: {} },
-  { id: 2, name: 'src', title: 'Source image', type: 'attachment', isPrimary: false, readonly: false, options: {} },
+  { id: 1, name: 'self', title: 'Self', kind: 'attachment', isPrimary: false, readonly: false, options: {} },
+  { id: 2, name: 'src', title: 'Source image', kind: 'attachment', isPrimary: false, readonly: false, options: {} },
 ] as any
 
 describe('ImageCustomizationForm', () => {
@@ -40,7 +40,7 @@ describe('ImageCustomizationForm', () => {
   it('updates prompt', async () => {
     const onChange = vi.fn()
     const config: AttachmentAIConfig = {
-      type: 'imageCustomization',
+      kind: 'imageCustomization',
       enabled: true,
       autoUpdate: false,
       prompt: 'Make it watercolor',
@@ -71,7 +71,7 @@ describe('ImageCustomizationForm', () => {
   it('renders all 6 use case options', async () => {
     const onChange = vi.fn()
     const config: AttachmentAIConfig = {
-      type: 'imageCustomization',
+      kind: 'imageCustomization',
       enabled: true,
       autoUpdate: false,
       prompt: 'Make it watercolor',
@@ -105,7 +105,7 @@ describe('ImageCustomizationForm', () => {
   it('reflects config.imageUseCase as the selected value', async () => {
     const onChange = vi.fn()
     const config: AttachmentAIConfig = {
-      type: 'imageCustomization',
+      kind: 'imageCustomization',
       enabled: true,
       autoUpdate: false,
       prompt: 'Make it watercolor',
@@ -131,7 +131,7 @@ describe('ImageCustomizationForm', () => {
   it('calls onChange with updated imageUseCase when selection changes', async () => {
     const onChange = vi.fn()
     const config: AttachmentAIConfig = {
-      type: 'imageCustomization',
+      kind: 'imageCustomization',
       enabled: true,
       autoUpdate: false,
       prompt: 'Make it watercolor',

@@ -53,18 +53,18 @@ fn every_value() -> (TableDocument, Value) {
     let people = id(&run(
         &mut doc,
         "table.add",
-        json!({ "title": "People", "fields": [{ "name": "name", "title": "Name", "type": "text", "primary": true }, { "name": "age", "title": "Age", "type": "number" }] }),
+        json!({ "title": "People", "fields": [{ "name": "name", "title": "Name", "kind": "text", "primary": true }, { "name": "age", "title": "Age", "kind": "number" }] }),
     ));
     let tasks = id(&run(
         &mut doc,
         "table.add",
-        json!({ "title": "Tasks", "fields": [{ "name": "title", "title": "Title", "type": "text", "primary": true }] }),
+        json!({ "title": "Tasks", "fields": [{ "name": "title", "title": "Title", "kind": "text", "primary": true }] }),
     ));
     let (name, age, title) = (field_id(&mut doc, people, "name"), field_id(&mut doc, people, "age"), field_id(&mut doc, tasks, "title"));
     let owner = id(&run(
         &mut doc,
         "field.add",
-        json!({ "tableId": tasks, "name": "owner", "title": "Owner", "type": "linkToRecord", "options": { "targetTableId": people, "allowMultiple": false } }),
+        json!({ "tableId": tasks, "name": "owner", "title": "Owner", "kind": "linkToRecord", "options": { "targetTableId": people, "allowMultiple": false } }),
     ));
     for (field, ty, options) in [
         ("notes", "longText", json!({ "showAs": "markdown" })),
@@ -77,7 +77,7 @@ fn every_value() -> (TableDocument, Value) {
         ("site", "url", json!({})),
         ("files", "attachment", json!({})),
         ("brief", "documentLink", json!({})),
-        ("summary", "ai", json!({ "aiConfig": { "type": "summarize", "sourceFieldId": title, "maxWords": 40 } })),
+        ("summary", "ai", json!({ "aiConfig": { "kind": "summarize", "sourceFieldId": title, "maxWords": 40 } })),
         ("stars", "rating", json!({ "max": 5, "icon": "heart" })),
         ("assignee", "user", json!({})),
         ("owner_name", "lookup", json!({ "linkFieldId": owner, "targetFieldId": name, "multiValueMode": "concat" })),
@@ -89,9 +89,9 @@ fn every_value() -> (TableDocument, Value) {
         ("changer", "lastModifiedBy", json!({})),
         ("number", "autoNumber", json!({})),
     ] {
-        run(&mut doc, "field.add", json!({ "tableId": tasks, "name": field, "title": field, "type": ty, "options": options }));
+        run(&mut doc, "field.add", json!({ "tableId": tasks, "name": field, "title": field, "kind": ty, "options": options }));
     }
-    run(&mut doc, "field.add", json!({ "tableId": tasks, "name": "score", "title": "Score", "type": "formula", "formula": "{points} * 2" }));
+    run(&mut doc, "field.add", json!({ "tableId": tasks, "name": "score", "title": "Score", "kind": "formula", "formula": "{points} * 2" }));
     let ada = run(&mut doc, "record.add", json!({ "tableId": people, "values": { "name": "Ada", "age": 36 } }));
     let data = base64::engine::general_purpose::STANDARD.encode(b"a picture's bytes");
     let held = run(&mut doc, "attachment.add", json!({ "tableId": tasks, "name": "held.png", "mimeType": "image/png", "data": data }));
@@ -109,7 +109,7 @@ fn every_value() -> (TableDocument, Value) {
     run(&mut doc, "recordLink.replace", json!({ "tableId": tasks, "recordId": task, "fieldId": owner, "targetRowKeys": keys }));
     let points = field_id(&mut doc, tasks, "points");
     let stage = field_id(&mut doc, tasks, "stage");
-    let view = id(&run(&mut doc, "tableView.add", json!({ "tableId": tasks, "title": "Board", "type": "kanban" })));
+    let view = id(&run(&mut doc, "tableView.add", json!({ "tableId": tasks, "title": "Board", "kind": "kanban" })));
     let at = |more: Value| {
         let mut params = json!({ "tableId": tasks, "viewId": view });
         params.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
@@ -131,7 +131,7 @@ fn every_value() -> (TableDocument, Value) {
     run(
         &mut doc,
         "field.add",
-        json!({ "tableId": tasks, "name": "effort", "title": "Effort", "type": "number", "options": { "columnTone": "blue", "description": "Days of work" } }),
+        json!({ "tableId": tasks, "name": "effort", "title": "Effort", "kind": "number", "options": { "columnTone": "blue", "description": "Days of work" } }),
     );
     run(
         &mut doc,
@@ -139,7 +139,7 @@ fn every_value() -> (TableDocument, Value) {
         json!({ "dashboardId": "d2", "title": "Lists", "order": 2, "sourceTableId": tasks,
             "layout": [{ "widgetId": "w3", "x": 0, "y": 0, "width": 12, "height": 4 }],
             "widgets": [
-                { "id": "w3", "title": "Open tasks", "type": "table", "description": "What is left",
+                { "id": "w3", "title": "Open tasks", "kind": "table", "description": "What is left",
                     "query": { "aggregation": "count", "columns": ["title", "points"], "limit": 5,
                         "filters": [{ "fieldName": "done", "operator": "falsy" }, { "fieldName": "stage", "operator": "equals", "value": "Open" }] },
                     "config": { "valueLabel": "Open", "color": "purple", "categoryOrder": ["Open"] } },
@@ -151,8 +151,8 @@ fn every_value() -> (TableDocument, Value) {
         json!({ "dashboardId": "d1", "title": "Overview", "order": 1, "sourceTableId": tasks,
             "layout": [{ "widgetId": "w1", "x": 0, "y": 0, "width": 4, "height": 2, "minWidth": 2, "minHeight": 1 }],
             "widgets": [
-                { "id": "w1", "title": "Done", "type": "metric", "query": { "aggregation": "countTrue", "fieldName": "done" }, "valueLabel": "Done" },
-                { "id": "w2", "title": "By stage", "type": "bar", "query": { "aggregation": "count", "groupByFieldName": "stage", "categoryOrder": ["Open", "Done"] } },
+                { "id": "w1", "title": "Done", "kind": "metric", "query": { "aggregation": "countTrue", "fieldName": "done" }, "valueLabel": "Done" },
+                { "id": "w2", "title": "By stage", "kind": "bar", "query": { "aggregation": "count", "groupByFieldName": "stage", "categoryOrder": ["Open", "Done"] } },
             ] }),
     );
     (doc, held)
@@ -190,7 +190,7 @@ fn a_document_using_every_value_stores_them_by_the_stored_value_rules() {
     breaks(&content, "content", &mut found);
     assert!(found.is_empty(), "{found:#?}");
 
-    let types: Vec<&str> = of_type("Field").filter_map(|field| field["type"].as_str()).collect();
+    let types: Vec<&str> = of_type("Field").filter_map(|field| field["kind"].as_str()).collect();
     for word in kition_table_file::kdm::words::stored_field_types() {
         assert!(types.contains(&word), "a field of type {word}: {types:?}");
     }
@@ -313,8 +313,8 @@ fn every_committed_file_stores_its_values_by_the_stored_value_rules() {
             found.push(format!("{}: does not conform to the schema (KitModel M31):\n{report}", path.display()));
         }
         for object in content["objects"].as_object().unwrap().values() {
-            if object["$type"] == "Field" && !object["type"].as_str().is_some_and(|word| stored_types.contains(&word)) {
-                found.push(format!("{name}: a field of type {}", object["type"]));
+            if object["$type"] == "Field" && !object["kind"].as_str().is_some_and(|word| stored_types.contains(&word)) {
+                found.push(format!("{name}: a field of kind {}", object["kind"]));
             }
             if object["$type"] == "Record" && object.get("createdAt").is_some_and(|created| !created.is_string()) {
                 found.push(format!("{name}: a record created at {}", object["createdAt"]));

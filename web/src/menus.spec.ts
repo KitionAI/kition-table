@@ -7,7 +7,7 @@ import zh from '../locales/zh-CN/table.json'
 const editor = (patch: Partial<TableEditorCommands> = {}): TableEditorCommands => ({
   readOnly: false,
   viewMode: 'grid',
-  views: [{ id: 1, title: 'Grid view', type: 'grid' }],
+  views: [{ id: 1, title: 'Grid view', kind: 'grid' }],
   activeViewId: 1,
   rowHeight: 'short',
   selectedCount: 0,

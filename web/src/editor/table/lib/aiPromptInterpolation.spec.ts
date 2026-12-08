@@ -8,10 +8,10 @@ import {
 } from './aiPromptInterpolation'
 
 const fields = [
-  { id: 1, name: 'key_message', title: 'Key Message', type: 'longText' },
-  { id: 2, name: 'face_photo', title: 'Face Photo', type: 'attachment' },
-  { id: 3, name: 'thumbnail_title', title: 'Thumbnail Title', type: 'longText' },
-  { id: 4, name: 'featured', title: 'Featured', type: 'checkbox' },
+  { id: 1, name: 'key_message', title: 'Key Message', kind: 'longText' },
+  { id: 2, name: 'face_photo', title: 'Face Photo', kind: 'attachment' },
+  { id: 3, name: 'thumbnail_title', title: 'Thumbnail Title', kind: 'longText' },
+  { id: 4, name: 'featured', title: 'Featured', kind: 'checkbox' },
 ] as DataField[]
 
 const record = {
@@ -25,7 +25,7 @@ const record = {
 
 function config(prompt: string): AnyAIConfig {
   return {
-    type: 'imageCustomization',
+    kind: 'imageCustomization',
     enabled: true,
     autoUpdate: false,
     prompt,

@@ -107,7 +107,7 @@ export function useTableViewState({
   /** Views a save answered with while the settings had moved on: they do not reset the settings. */
   const keepSettingsForRef = useRef(new WeakSet<DataView>())
 
-  const viewMode: DataInlineViewMode = activeView?.type || 'grid'
+  const viewMode: DataInlineViewMode = activeView?.kind || 'grid'
 
   useEffect(() => {
     setActiveViewId((current) => current && tableViews.some((view) => view.id === current) ? current : tableViews[0]?.id ?? null)

@@ -39,8 +39,8 @@ async fn creation_receipts_replay_with_required_defaults() {
     let mut failures = Vec::new();
     for (ty, place, fields) in [
         ("Table", "root.tables".to_owned(), json!({"name":"review","title":"Review","description":""})),
-        ("Field", format!("{table}.fields"), json!({"name":"review","title":"Review","type":"text","required":false,"readonly":false,"formula":""})),
-        ("View", format!("{table}.views"), json!({"title":"Review","type":"grid","locked":false})),
+        ("Field", format!("{table}.fields"), json!({"name":"review","title":"Review","kind":"text","required":false,"readonly":false,"formula":""})),
+        ("View", format!("{table}.views"), json!({"title":"Review","kind":"grid","locked":false})),
         ("Record", format!("{table}.records"), json!({})),
         ("Dashboard", "root.dashboards".to_owned(), json!({"name":"Review"})),
     ] {

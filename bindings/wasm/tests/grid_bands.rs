@@ -46,7 +46,7 @@ fn document() -> (TableDocument, i64, i64, i64) {
         call(&mut doc, "field.delete", json!({ "tableId": table_id, "fieldId": field["id"] }));
     }
     let mut field = |title: &str, kind: &str, options: Value| {
-        let made = call(&mut doc, "field.add", json!({ "tableId": table_id, "title": title, "type": kind, "options": options }));
+        let made = call(&mut doc, "field.add", json!({ "tableId": table_id, "title": title, "kind": kind, "options": options }));
         if made["field"].is_object() { made["field"].clone() } else { made }
     };
     let status = field("Status", "singleSelect", json!({ "choices": ["To do", "Done"] }));
@@ -67,7 +67,7 @@ fn document() -> (TableDocument, i64, i64, i64) {
         })
         .collect();
     call(&mut doc, "edit.transact", json!({ "ops": [{ "op": "records.create", "tableId": table_id, "at": null, "records": records }] }));
-    let grouped = call(&mut doc, "tableView.add", json!({ "tableId": table_id, "title": "Grouped", "type": "grid" }));
+    let grouped = call(&mut doc, "tableView.add", json!({ "tableId": table_id, "title": "Grouped", "kind": "grid" }));
     let grouped = grouped["id"].as_i64().or_else(|| grouped["view"]["id"].as_i64()).unwrap();
     call(
         &mut doc,
@@ -172,7 +172,7 @@ fn the_bands_read_dates_in_the_page_s_zone() {
     let mut doc = TableDocument::create("Dates.ktable", 0, 0).unwrap();
     let table = call(&mut doc, "file.get", json!({}))["tables"][0].clone();
     let (table_id, view) = (table["id"].as_i64().unwrap(), table["views"][0]["id"].as_i64().unwrap());
-    let due = call(&mut doc, "field.add", json!({ "tableId": table_id, "title": "Due", "type": "datetime" }));
+    let due = call(&mut doc, "field.add", json!({ "tableId": table_id, "title": "Due", "kind": "datetime" }));
     let due = if due["field"].is_object() { due["field"].clone() } else { due };
     let title = table["fields"].as_array().unwrap().iter().find(|field| field["isPrimary"] == true).unwrap()["name"].as_str().unwrap().to_owned();
     call(
@@ -307,7 +307,7 @@ fn png(width: u32, height: u32, rgba: [u8; 4]) -> Vec<u8> {
 fn pictures_have_their_proportions_and_the_page_gets_their_urls_and_sizes() {
     use base64::Engine as _;
     let (mut doc, table_id, grid, _) = document();
-    let files = call(&mut doc, "field.add", json!({ "tableId": table_id, "title": "Files", "type": "attachment" }));
+    let files = call(&mut doc, "field.add", json!({ "tableId": table_id, "title": "Files", "kind": "attachment" }));
     let files = if files["field"].is_object() { files["field"].clone() } else { files };
     let data = base64::engine::general_purpose::STANDARD.encode(png(40, 20, [200, 30, 30, 255]));
     let put = call(&mut doc, "attachment.add", json!({ "tableId": table_id, "name": "wide.png", "mimeType": "image/png", "data": data }));

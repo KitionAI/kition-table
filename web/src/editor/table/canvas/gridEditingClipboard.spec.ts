@@ -10,7 +10,7 @@ import type { GridInteraction } from './interaction'
 import { GridRows, RowKind } from './rows'
 import { cellSelection, type CellRef, type GridSelection } from './selection'
 
-const TITLE = { id: 1, name: 'title', title: 'Title', type: 'text', readonly: false, isPrimary: true, order: 0, required: false, unique: false, userId: 0, documentId: 0, tableId: 1, createdAt: '', updatedAt: '' } as DataField
+const TITLE = { id: 1, name: 'title', title: 'Title', kind: 'text', readonly: false, isPrimary: true, order: 0, required: false, unique: false, userId: 0, documentId: 0, tableId: 1, createdAt: '', updatedAt: '' } as DataField
 const CELL: CellRef = { row: 0, col: 0 }
 
 let writeText: ReturnType<typeof vi.fn>

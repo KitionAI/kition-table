@@ -75,7 +75,7 @@ export function useTableStructureActions({
     return {
       title: field.title,
       name: field.name,
-      type: field.type,
+      kind: field.kind,
       primary: field.isPrimary,
       required: false,
       readonly: field.readonly,
@@ -87,7 +87,7 @@ export function useTableStructureActions({
   function makeDuplicateViewSeed(view: DataView): DataViewSeed {
     return {
       title: view.title,
-      type: view.type,
+      kind: view.kind,
       config: view.config,
     }
   }
@@ -201,7 +201,7 @@ export function useTableStructureActions({
         documentId: document.id,
         tableId: activeTable.id,
         title: nextViewTitle(type, tableViews, t(`viewTypes.${type}View`)),
-        type,
+        kind: type,
       })
       setDocument((current) => current ? {
         ...current,
@@ -249,7 +249,7 @@ export function useTableStructureActions({
     if (!document || !activeTable) return
     const view = tableViews.find((item) => item.id === viewId)
     if (!view) return
-    const sourceTitle = normalizeLegacyViewTitle(view, t) || t(getViewTypeLabelKey(view.type))
+    const sourceTitle = normalizeLegacyViewTitle(view, t) || t(getViewTypeLabelKey(view.kind))
     const baseTitle = t('viewMenu.copyTitle', { title: sourceTitle })
     const existingTitles = new Set(tableViews.map((item) => item.title.trim().toLowerCase()))
     let nextTitle = baseTitle
@@ -266,7 +266,7 @@ export function useTableStructureActions({
         documentId: document.id,
         tableId: activeTable.id,
         title: nextTitle,
-        type: view.type,
+        kind: view.kind,
         config: view.config ? structuredClone(view.config) : view.config,
       })
       await Promise.allSettled(sourceFields.items.map((field) => dataSource.views.patchField({
@@ -305,7 +305,7 @@ export function useTableStructureActions({
     const viewIndex = tableViews.findIndex((item) => item.id === viewId)
     const view = tableViews[viewIndex]
     if (!view || view.locked) return
-    const viewTitle = normalizeLegacyViewTitle(view, t) || t(getViewTypeLabelKey(view.type))
+    const viewTitle = normalizeLegacyViewTitle(view, t) || t(getViewTypeLabelKey(view.kind))
     if (!(await confirm({
       message: t('viewMenu.deleteConfirm', { title: viewTitle }),
       variant: 'danger',
@@ -350,7 +350,7 @@ export function useTableStructureActions({
         documentId: document.id,
         tableId: activeTable.id,
         title,
-        type: 'text',
+        kind: 'text',
         required: false,
       })
       await refreshDocument(activeTable.id)
@@ -364,7 +364,7 @@ export function useTableStructureActions({
 
   async function saveField(field: DataField, updates: {
     title?: string
-    type?: DataFieldType
+    kind?: DataFieldType
     readonly?: boolean
     options?: DataFieldOptions | null
     formula?: string

@@ -8,12 +8,12 @@ import {
 
 describe('formatTableFieldValue', () => {
   it('formats date-only values without changing the calendar day', () => {
-    expect(formatTableFieldValue({ type: 'date' }, '2026-07-23')).toBe('2026/07/23')
+    expect(formatTableFieldValue({ kind: 'date' }, '2026-07-23')).toBe('2026/07/23')
   })
 
   it('formats ISO timestamps as 24-hour date and time values', () => {
     const value = '2026-07-23T04:14:47Z'
-    const formatted = formatTableFieldValue({ type: 'datetime' }, value)
+    const formatted = formatTableFieldValue({ kind: 'datetime' }, value)
 
     expect(formatted).not.toBe(value)
     expect(formatted).toMatch(/^2026\/\d{2}\/\d{2} \d{2}:\d{2}$/)
@@ -23,22 +23,22 @@ describe('formatTableFieldValue', () => {
     const value = '2026-07-23T04:14:47Z'
 
     expect(formatTableFieldValue({
-      type: 'datetime',
+      kind: 'datetime',
       options: { dateFormat: 'yearMonthDayTimeZoneDash' },
     }, value)).toMatch(/^2026-\d{2}-\d{2} \d{2}:\d{2} \(GMT[+-]\d{1,2}(?::\d{2})?\)$/)
     expect(formatTableFieldValue({
-      type: 'datetime',
+      kind: 'datetime',
       options: { dateFormat: 'dayMonthYearSlash' },
     }, value)).toMatch(/^\d{2}\/\d{2}\/2026$/)
   })
 
   it('keeps invalid date values visible instead of normalizing them', () => {
-    expect(formatTableFieldValue({ type: 'date' }, '2026-02-30')).toBe('2026-02-30')
-    expect(formatTableFieldValue({ type: 'datetime' }, 'not-a-date')).toBe('not-a-date')
+    expect(formatTableFieldValue({ kind: 'date' }, '2026-02-30')).toBe('2026-02-30')
+    expect(formatTableFieldValue({ kind: 'datetime' }, 'not-a-date')).toBe('not-a-date')
   })
 
   it('leaves non-date field values unchanged', () => {
-    expect(formatTableFieldValue({ type: 'text' }, '2026-07-23T04:14:47Z')).toBe(
+    expect(formatTableFieldValue({ kind: 'text' }, '2026-07-23T04:14:47Z')).toBe(
       '2026-07-23T04:14:47Z',
     )
   })

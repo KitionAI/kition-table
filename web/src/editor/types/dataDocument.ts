@@ -122,7 +122,7 @@ export type DataField = {
   tableId: number
   name: string
   title: string
-  type: DataFieldType
+  kind: DataFieldType
   required: boolean
   unique: boolean
   readonly: boolean
@@ -145,7 +145,7 @@ export type DataView = {
   documentId: number
   tableId: number
   title: string
-  type: DataViewType
+  kind: DataViewType
   order: number
   locked: boolean
   config?: DataViewConfig | null
@@ -200,7 +200,7 @@ export type DataDashboardWidget = {
   id: string
   title: string
   description?: string
-  type: DashboardWidgetType
+  kind: DashboardWidgetType
   query: DashboardQuery
   config?: {
     valueLabel?: string
@@ -287,7 +287,7 @@ export type DataListResponse<T> = {
 export type DataFieldSeed = {
   title: string
   name?: string
-  type: DataFieldType
+  kind: DataFieldType
   primary?: boolean
   required?: boolean
   readonly?: boolean
@@ -297,7 +297,7 @@ export type DataFieldSeed = {
 
 export type DataViewSeed = {
   title: string
-  type: DataViewType
+  kind: DataViewType
   config?: Record<string, unknown> | null
 }
 
@@ -327,7 +327,7 @@ export type CreateDataTablePayload = DataTableSeed
 export type CreateDataFieldPayload = {
   title: string
   name?: string
-  type: DataFieldType
+  kind: DataFieldType
   required?: boolean
   readonly?: boolean
   isPrimary?: boolean
@@ -375,7 +375,7 @@ export type UpsertRecordLinksPayload = {
 
 export type CreateDataViewPayload = {
   title: string
-  type: DataViewType
+  kind: DataViewType
   config?: Record<string, unknown> | null
 }
 

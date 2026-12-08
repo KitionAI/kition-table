@@ -5,7 +5,7 @@ import type { DataField } from '../../../types/dataDocument'
 import type { TextAIConfig } from '../../../types/aiConfig'
 import { SourceFieldPicker } from './sourceFieldPicker'
 
-type SummarizeConfig = Extract<TextAIConfig, { type: 'summarize' }>
+type SummarizeConfig = Extract<TextAIConfig, { kind: 'summarize' }>
 
 export function SummarizeForm({
   fields,

@@ -48,10 +48,10 @@
       "fields": {
         "name": { "kind": "string", "sample": false },
         "title": { "kind": "string" },
-        "type": { "kind": "enum", "values": ["text", "longText", "number", "date", "datetime", "singleSelect", "multiSelect", "checkbox", "url", "attachment", "documentLink", "formula", "ai", "rating", "user", "linkToRecord", "lookup", "rollup", "button", "createdTime", "lastModifiedTime", "createdBy", "lastModifiedBy", "autoNumber"] },
+        "kind": { "kind": "enum", "values": ["text", "longText", "number", "date", "datetime", "singleSelect", "multiSelect", "checkbox", "url", "attachment", "documentLink", "formula", "ai", "rating", "user", "linkToRecord", "lookup", "rollup", "button", "createdTime", "lastModifiedTime", "createdBy", "lastModifiedBy", "autoNumber"] },
         "required": { "kind": "boolean", "label": "required" },
         "readonly": { "kind": "boolean", "label": "read only" },
-        "options": { "kind": "json", "optional": true, "type": "FieldOptions", "description": "The settings the field's type reads. A select's choices are not here: they are the field's `choices`." },
+        "options": { "kind": "json", "optional": true, "type": "FieldOptions", "description": "The settings the field's kind reads. A select's choices are not here: they are the field's `choices`." },
         "formula": { "kind": "string", "optional": true },
         "aiPrompt": { "kind": "text" },
         "choices": { "kind": "list", "of": "Choice" },
@@ -81,7 +81,7 @@
         "groups": { "description": "effective groups setting, null when absent" }
       },
       "fields": {
-        "type": { "kind": "enum", "values": ["grid", "kanban", "calendar", "gallery"] },
+        "kind": { "kind": "enum", "values": ["grid", "kanban", "calendar", "gallery"] },
         "title": { "kind": "string" },
         "locked": { "kind": "boolean", "label": "locked" },
         "config": {
@@ -200,7 +200,7 @@
       "fields": {
         "key": { "kind": "string" },
         "title": { "kind": "string", "optional": true },
-        "type": { "kind": "string", "optional": true },
+        "kind": { "kind": "string", "optional": true },
         "query": { "kind": "json", "optional": true, "type": "WidgetQuery" },
         "settings": { "kind": "json", "optional": true, "type": "WidgetSettings" },
         "layout": { "kind": "json", "optional": true, "type": "WidgetPlace" }
@@ -322,7 +322,7 @@
       }
     },
     "WidgetSettings": {
-      "description": "The rest of a widget as it was written, beside its `title`, `type` and `query`.",
+      "description": "The rest of a widget as it was written, beside its `title`, `kind` and `query`.",
       "members": {
         "id": { "kind": "string", "optional": true, "description": "The widget's id as it was written (its `key`)." },
         "description": { "kind": "string", "optional": true, "description": "What the widget shows, in words." },

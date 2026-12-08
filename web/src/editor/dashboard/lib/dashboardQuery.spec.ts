@@ -20,7 +20,7 @@ describe('executeDashboardWidgetQuery', () => {
     const completed: DataDashboardWidget = {
       id: 'completed',
       title: 'Completed',
-      type: 'metric',
+      kind: 'metric',
       query: {
         aggregation: 'count',
         filters: [{ fieldName: 'progress', operator: 'equals', value: 'Completed' }],
@@ -29,7 +29,7 @@ describe('executeDashboardWidgetQuery', () => {
     const important: DataDashboardWidget = {
       id: 'important',
       title: 'Important',
-      type: 'metric',
+      kind: 'metric',
       query: { aggregation: 'countTrue', fieldName: 'important' },
     }
 
@@ -47,7 +47,7 @@ describe('executeDashboardWidgetQuery', () => {
     const widget: DataDashboardWidget = {
       id: 'progress',
       title: 'Progress',
-      type: 'pie',
+      kind: 'pie',
       query: { aggregation: 'count', groupByFieldName: 'progress' },
       config: { categoryOrder: ['Completed', 'In Progress', 'Not Started'] },
     }
@@ -65,7 +65,7 @@ describe('executeDashboardWidgetQuery', () => {
     const widget: DataDashboardWidget = {
       id: 'important-table',
       title: 'Important tasks',
-      type: 'table',
+      kind: 'table',
       query: {
         aggregation: 'count',
         filters: [{ fieldName: 'important', operator: 'truthy' }],

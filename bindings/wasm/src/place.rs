@@ -21,7 +21,7 @@ pub fn resolve(file: &TableFile, ty: &str, value: &Value) -> Option<String> {
 
 /// The premise contract of a raw cell write, `map.set` or `map.remove` of a record's `cells`
 /// (`batchOps` in `model/schema.json`; the write itself runs as the raw operation): the one cell
-/// it assigns, and the field its key names: that it is still there, and its `type` and `options`
+/// it assigns, and the field its key names: that it is still there, and its `kind` and `options`
 /// (a select's `choices` too, with every choice's `name`), through which the written value is
 /// read. Neither the record's place nor its other cells, nor the field's name, title or place.
 pub const RAW_CELL: &str = "model.cell";
@@ -33,7 +33,7 @@ pub fn raw_cell(file: &TableFile, params: &Value) -> Result<Under, String> {
     let field = ObjectId::from_string(key);
     if file.replica().object_type(&field).is_ok_and(|ty| ty == "Field") {
         let select = is_select(file, &field);
-        let read: &[&str] = if select { &["choices", "options", "type"] } else { &["options", "type"] };
+        let read: &[&str] = if select { &["choices", "options", "kind"] } else { &["options", "kind"] };
         premises.push(Premise::on(json!(key)).fields(read.iter().map(|name| (*name).to_owned())).positions(Vec::<String>::new()));
         if select {
             for choice in kition_table_file::kdm::cells::all_choices(file.replica(), &field) {
@@ -73,7 +73,7 @@ fn with_texts(file: &TableFile, mut premises: Vec<Premise>) -> Vec<Premise> {
 /// Whether a field is a select, whose values name its choices.
 fn is_select(file: &TableFile, field: &ObjectId) -> bool {
     file.replica()
-        .get(field, "type")
+        .get(field, "kind")
         .ok()
         .map(|ty| kition_table_file::kdm::words::field_type_of(&ty))
         .is_some_and(|ty| ty == "singleSelect" || ty == "multiSelect")
@@ -211,9 +211,9 @@ fn cells(file: &TableFile, needs: &mut Needs, table: i64, record: Option<String>
         // held.
         let select = matches!(field.field_type.as_str(), "singleSelect" | "multiSelect");
         let read: &[&str] = match field.field_type.as_str() {
-            "linkToRecord" => &["name", "type", "options"],
-            "singleSelect" | "multiSelect" => &["choices", "name", "type"],
-            _ => &["name", "type"],
+            "linkToRecord" => &["name", "kind", "options"],
+            "singleSelect" | "multiSelect" => &["choices", "name", "kind"],
+            _ => &["name", "kind"],
         };
         needs.add(id.clone(), strings(read));
         if select {
@@ -292,7 +292,7 @@ pub fn under(file: &TableFile, command: &KitCommand, params: &Value) -> Result<O
                         params,
                         &[
                             ("title", "title"),
-                            ("type", "type"),
+                            ("kind", "kind"),
                             ("required", "required"),
                             ("readonly", "readonly"),
                             ("options", "options"),
@@ -325,7 +325,7 @@ pub fn under(file: &TableFile, command: &KitCommand, params: &Value) -> Result<O
         }
         "tableView.set" => {
             if let Some(view) = view {
-                needs.set(view, patches(params, &[("title", "title"), ("type", "type"), ("config", "config")]), Vec::new());
+                needs.set(view, patches(params, &[("title", "title"), ("kind", "kind"), ("config", "config")]), Vec::new());
             }
         }
         "tableView.setConfig" => {

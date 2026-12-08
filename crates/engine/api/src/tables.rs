@@ -37,7 +37,7 @@ pub struct FieldSeed {
     pub title: String,
     #[serde(default, deserialize_with = "nullable")]
     pub name: String,
-    #[serde(default, rename = "type", deserialize_with = "nullable")]
+    #[serde(default, rename = "kind", deserialize_with = "nullable")]
     pub field_type: String,
     #[serde(default, deserialize_with = "nullable")]
     pub primary: bool,
@@ -58,7 +58,7 @@ pub struct FieldSeed {
 pub struct ViewSeed {
     #[serde(default, deserialize_with = "nullable")]
     pub title: String,
-    #[serde(default, rename = "type", deserialize_with = "nullable")]
+    #[serde(default, rename = "kind", deserialize_with = "nullable")]
     pub view_type: String,
     #[serde(default)]
     pub config: Value,
@@ -138,7 +138,7 @@ pub struct CreateFieldRequest {
     pub title: Option<String>,
     #[serde(default)]
     pub name: Option<String>,
-    #[serde(default, rename = "type")]
+    #[serde(default, rename = "kind")]
     pub field_type: Option<String>,
     #[serde(default)]
     pub required: Option<bool>,
@@ -238,7 +238,7 @@ pub fn update_field(file: &mut TableFile, doc: &DocRef, table_id: i64, field_id:
     let flag = |key: &str| request.get(key).map(as_bool);
     let patch = FieldPatch {
         title: text("title"),
-        field_type: text("type"),
+        field_type: text("kind"),
         required: flag("required"),
         readonly: flag("readonly"),
         is_primary: flag("isPrimary"),
@@ -281,7 +281,7 @@ pub fn create_view(file: &mut TableFile, doc: &DocRef, table_id: i64, request: V
 pub fn update_view(file: &mut TableFile, doc: &DocRef, table_id: i64, view_id: i64, request: &Map<String, Value>) -> ApiResult<Value> {
     let patch = ViewPatch {
         title: request.get("title").map(|v| as_str(v).to_owned()),
-        view_type: request.get("type").map(|v| as_str(v).to_owned()),
+        view_type: request.get("kind").map(|v| as_str(v).to_owned()),
         config: request.get("config").cloned(),
     };
     let view = file.update_view(table_id, view_id, &patch).map_err(bad)?;

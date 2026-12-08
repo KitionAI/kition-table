@@ -1,9 +1,9 @@
 //! A dashboard's widgets in the document.
 //!
 //! Writers give a dashboard as one config (`order`, `sourceTable`, `layout`: a list of
-//! `{widgetId, x, y, w, h, ...}`) and a map of widgets by widget id. The document keeps the
+//! `{widgetId, x, y, width, height, ...}`) and a map of widgets by widget id. The document keeps the
 //! widgets as `Widget` objects in `Dashboard.widgets`, each with its key (the widget id), `title`,
-//! `type`, `query`, the rest of its settings (`settings`) and its place on the dashboard
+//! `kind`, `query`, the rest of its settings (`settings`) and its place on the dashboard
 //! (`layout`, which changes as a unit), so two people adding or changing different widgets at once
 //! both keep their change. What stays in `Dashboard.config` (`order`, `sourceTable`) changes as a
 //! unit. A widget's query names its fields by object id ([`query_to_kdm`]); the dashboard's own
@@ -16,12 +16,12 @@ use kition_kdm::{ObjectId, Replica, Tx};
 use serde_json::{Map, Value, json};
 
 use super::model::{Listing, place_items};
-use super::words::{from_stored, to_stored};
+use super::words::to_stored;
 use crate::Result;
 
 /// The widget keys with registers of their own; every other key (its `id` too, as written) is in
 /// `settings`.
-const OWN: [&str; 3] = ["title", "type", "query"];
+const OWN: [&str; 3] = ["title", "kind", "query"];
 
 /// A widget's query with its fields by object id: `fieldName` becomes `field`,
 /// `groupByFieldName` `groupByField`, each filter's `fieldName` its `field`, and `columns`
@@ -88,7 +88,7 @@ pub fn query_from_kdm(query: &Value, name_of: &dyn Fn(&ObjectId) -> Option<Strin
 fn registers(key: &str, widget: &Value, layout: &Value) -> Map<String, Value> {
     let mut values = Map::new();
     values.insert("key".into(), json!(key));
-    for name in ["title", "type"] {
+    for name in ["title", "kind"] {
         if let Some(value) = widget.get(name).filter(|value| !value.is_null()) {
             values.insert(name.into(), value.clone());
         }
@@ -169,7 +169,7 @@ pub fn store(tx: &mut Tx<'_>, dashboard: &ObjectId, widgets: &Map<String, Value>
         let wanted = registers(key, widget, &layout);
         let id = match by_key.get(key) {
             Some(id) => {
-                for name in ["title", "type", "query", "settings", "layout"] {
+                for name in ["title", "kind", "query", "settings", "layout"] {
                     let value = wanted.get(name).cloned().unwrap_or(Value::Null);
                     if !crate::json::equal(&tx.get(id, name)?, &value) {
                         tx.set(id, name, value)?;
@@ -209,7 +209,7 @@ pub fn store(tx: &mut Tx<'_>, dashboard: &ObjectId, widgets: &Map<String, Value>
 /// object id): the config with its `layout` (the widgets' places, in the list's order) and the
 /// widgets by key.
 pub fn assemble(replica: &Replica, dashboard: &ObjectId) -> Result<(Value, Map<String, Value>)> {
-    let mut config = from_stored(&replica.get(dashboard, "config")?);
+    let mut config = replica.get(dashboard, "config")?;
     let mut seen = std::collections::HashSet::new();
     let mut layout = Vec::new();
     let mut widgets = Map::new();
@@ -222,16 +222,16 @@ pub fn assemble(replica: &Replica, dashboard: &ObjectId) -> Result<(Value, Map<S
             continue;
         }
         let mut widget = Map::new();
-        for name in ["title", "type", "query"] {
+        for name in ["title", "kind", "query"] {
             let value = replica.get(&id, name)?;
             if !value.is_null() {
-                widget.insert(name.into(), from_stored(&value));
+                widget.insert(name.into(), value);
             }
         }
-        if let Value::Object(settings) = from_stored(&replica.get(&id, "settings")?) {
+        if let Value::Object(settings) = replica.get(&id, "settings")? {
             widget.extend(settings);
         }
-        if let Value::Object(place) = from_stored(&replica.get(&id, "layout")?) {
+        if let Value::Object(place) = replica.get(&id, "layout")? {
             let mut item = Map::new();
             item.insert("widgetId".into(), json!(key));
             item.extend(place);

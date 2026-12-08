@@ -26,7 +26,7 @@ describe('TableEditorToolbarHeader', () => {
     act(() => {
       root = createRoot(container)
       root.render(createElement(TableEditorToolbarHeader, {
-        tableViews: [{ id: 31, title: 'All messages', type: 'grid' }],
+        tableViews: [{ id: 31, title: 'All messages', kind: 'grid' }],
         activeViewId: 31,
         onSelectView: vi.fn(),
         viewCreateOpen: false,
@@ -78,8 +78,8 @@ describe('TableEditorToolbarHeader', () => {
       root = createRoot(container)
       root.render(createElement(TableEditorToolbarHeader, {
         tableViews: [
-          { id: 31, title: 'Grid view', type: 'grid' },
-          { id: 32, title: 'Gallery view', type: 'gallery' },
+          { id: 31, title: 'Grid view', kind: 'grid' },
+          { id: 32, title: 'Gallery view', kind: 'gallery' },
         ],
         activeViewId: 31,
         onSelectView: vi.fn(),
@@ -119,7 +119,7 @@ describe('TableEditorToolbarHeader', () => {
     act(() => {
       root = createRoot(container)
       root.render(createElement(TableEditorToolbarHeader, {
-        tableViews: [{ id: 31, title: 'Grid view', type: 'grid' }],
+        tableViews: [{ id: 31, title: 'Grid view', kind: 'grid' }],
         activeViewId: 31,
         onSelectView: vi.fn(),
         viewCreateOpen: false,
@@ -147,8 +147,8 @@ describe('TableEditorToolbarHeader', () => {
       root = createRoot(container)
       root.render(createElement(TableEditorToolbarHeader, {
         tableViews: [
-          { id: 31, title: 'Grid view', type: 'grid' },
-          { id: 32, title: 'Gallery view', type: 'gallery' },
+          { id: 31, title: 'Grid view', kind: 'grid' },
+          { id: 32, title: 'Gallery view', kind: 'gallery' },
         ],
         activeViewId: 31,
         onSelectView,
@@ -180,8 +180,8 @@ describe('TableEditorToolbarHeader', () => {
       root.render(createElement(TableEditorToolbarHeader, {
         readOnly: true,
         tableViews: [
-          { id: 31, title: 'Grid view', type: 'grid' },
-          { id: 32, title: 'Gallery view', type: 'gallery' },
+          { id: 31, title: 'Grid view', kind: 'grid' },
+          { id: 32, title: 'Gallery view', kind: 'gallery' },
         ],
         activeViewId: 31,
         onSelectView: vi.fn(),

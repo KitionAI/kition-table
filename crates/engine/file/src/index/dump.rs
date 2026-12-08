@@ -136,7 +136,7 @@ fn field_line(out: &mut String, f: &FieldLine<'_>) {
     let [created, updated] = f.times;
     let _ = writeln!(
         out,
-        "field {} object={} table={} name={:?} title={:?} type={} required={required} unique={unique} readonly={readonly} primary={primary} \
+        "field {} object={} table={} name={:?} title={:?} kind={} required={required} unique={unique} readonly={readonly} primary={primary} \
          position={} options={} formula={:?} aiPrompt={:?} meta={} createdAt={created} updatedAt={updated}",
         f.id, f.object, f.table, f.name, f.title, f.field_type, f.position, f.options, f.formula, f.ai_prompt, f.meta
     );
@@ -156,7 +156,7 @@ fn view_line(
 ) {
     let _ = writeln!(
         out,
-        "view {id} object={object} table={table} title={title:?} type={view_type} locked={locked} position={position} createdAt={created} \
+        "view {id} object={object} table={table} title={title:?} kind={view_type} locked={locked} position={position} createdAt={created} \
          updatedAt={updated}"
     );
 }

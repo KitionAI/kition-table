@@ -74,20 +74,20 @@ export function createBatchProductDesignerTemplate(
         {
           title: 'Concept',
           name: 'concept',
-          type: 'longText',
+          kind: 'longText',
           primary: true,
         },
         {
           title: 'Concept description',
           name: 'concept_description',
-          type: 'longText',
+          kind: 'longText',
         },
         {
           title: 'Designs',
           name: 'designs',
-          type: 'attachment',
+          kind: 'attachment',
           aiConfig: {
-            type: 'imageGeneration',
+            kind: 'imageGeneration',
             sourceFieldTitle: 'Concept description',
             enabled: true,
             autoUpdate: true,
@@ -101,9 +101,9 @@ export function createBatchProductDesignerTemplate(
         {
           title: 'Orthographic views',
           name: 'orthographic_views',
-          type: 'attachment',
+          kind: 'attachment',
           aiConfig: {
-            type: 'imageCustomization',
+            kind: 'imageCustomization',
             sourceFieldTitle: 'Designs',
             prompt: ORTHOGRAPHIC_VIEWS_PROMPT,
             enabled: true,
@@ -118,9 +118,9 @@ export function createBatchProductDesignerTemplate(
         {
           title: 'Feature image',
           name: 'feature_image',
-          type: 'attachment',
+          kind: 'attachment',
           aiConfig: {
-            type: 'imageCustomization',
+            kind: 'imageCustomization',
             sourceFieldTitle: 'Designs',
             prompt: FEATURE_IMAGE_PROMPT,
             enabled: true,
@@ -135,9 +135,9 @@ export function createBatchProductDesignerTemplate(
         {
           title: 'Lifestyle shot',
           name: 'lifestyle_shot',
-          type: 'attachment',
+          kind: 'attachment',
           aiConfig: {
-            type: 'imageCustomization',
+            kind: 'imageCustomization',
             sourceFieldTitle: 'Designs',
             prompt: LIFESTYLE_SHOT_PROMPT,
             enabled: true,
@@ -152,9 +152,9 @@ export function createBatchProductDesignerTemplate(
         {
           title: 'Style board',
           name: 'style_board',
-          type: 'attachment',
+          kind: 'attachment',
           aiConfig: {
-            type: 'imageCustomization',
+            kind: 'imageCustomization',
             sourceFieldTitle: 'Designs',
             prompt: STYLE_BOARD_PROMPT,
             enabled: true,
@@ -169,9 +169,9 @@ export function createBatchProductDesignerTemplate(
         {
           title: 'LinkedIn copy',
           name: 'linkedin_copy',
-          type: 'longText',
+          kind: 'longText',
           aiConfig: {
-            type: 'customize',
+            kind: 'customize',
             prompt: LINKEDIN_COPY_PROMPT,
             enabled: true,
             autoUpdate: true,
@@ -180,9 +180,9 @@ export function createBatchProductDesignerTemplate(
         {
           title: 'Twitter copy',
           name: 'twitter_copy',
-          type: 'longText',
+          kind: 'longText',
           aiConfig: {
-            type: 'customize',
+            kind: 'customize',
             prompt: TWITTER_COPY_PROMPT,
             enabled: true,
             autoUpdate: true,
@@ -191,7 +191,7 @@ export function createBatchProductDesignerTemplate(
       ],
       views: [{
         title: 'Grid View',
-        type: 'grid',
+        kind: 'grid',
         config: { rowHeight: 'extraTall', frozenColumnCount: 1 },
         fieldLayouts: gridLayouts,
       }],

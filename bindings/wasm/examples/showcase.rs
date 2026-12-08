@@ -5,8 +5,8 @@
 //! ```json
 //! { "create": { "name": "x.ktable", "width": 1200, "height": 800 },
 //!   "fonts": ["/abs/DroidSansFallbackFull.ttf"],
-//!   "steps": [{ "command": "table.add", "params": { "title": "People", "fields": [{ "title": "Name", "type": "text", "primary": true }] }, "as": "people" },
-//!             { "command": "field.add", "params": { "tableId": "$people.result.id", "title": "Age", "type": "number" } }],
+//!   "steps": [{ "command": "table.add", "params": { "title": "People", "fields": [{ "title": "Name", "kind": "text", "primary": true }] }, "as": "people" },
+//!             { "command": "field.add", "params": { "tableId": "$people.result.id", "title": "Age", "kind": "number" } }],
 //!   "save": "/abs/out/x.ktable",
 //!   "renders": [{ "file": "/abs/out/thumb.png", "max": 640, "area": null,
 //!                 "steps": [] }],

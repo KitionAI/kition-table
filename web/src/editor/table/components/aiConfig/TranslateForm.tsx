@@ -4,7 +4,7 @@ import type { DataField } from '../../../types/dataDocument'
 import type { TextAIConfig } from '../../../types/aiConfig'
 import { SourceFieldPicker } from './sourceFieldPicker'
 
-type TranslateConfig = Extract<TextAIConfig, { type: 'translate' }>
+type TranslateConfig = Extract<TextAIConfig, { kind: 'translate' }>
 
 const LANGUAGES = [
   { code: 'zh', labelKey: 'aiConfig.languages.zh' },

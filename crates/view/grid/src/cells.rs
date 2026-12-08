@@ -172,7 +172,7 @@ fn names(value: Option<&Value>) -> Vec<String> {
 
 /// Whether an attachment item is a picture (its MIME type, else its name's extension).
 pub fn is_picture(item: &Value) -> bool {
-    let mime = ["mimeType", "mimeType", "type"].iter().find_map(|key| item.get(key).and_then(Value::as_str)).unwrap_or_default();
+    let mime = item.get("mimeType").and_then(Value::as_str).unwrap_or_default();
     if !mime.is_empty() {
         return mime.starts_with("image/");
     }

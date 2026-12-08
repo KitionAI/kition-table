@@ -99,7 +99,7 @@ test('attachments are put into the file, read back, and synced to a copy beside 
   const doc = TableDocument.create('Photos.ktable', 0, 0)
   add(doc, 'Beach')
   const table = firstTable(doc)
-  const files = call(doc, 'field.add', { tableId: table.id, title: 'Files', type: 'attachment' }).result.name
+  const files = call(doc, 'field.add', { tableId: table.id, title: 'Files', kind: 'attachment' }).result.name
   const bytes = doc.save()
   const left = TableDocument.open('Photos.ktable', bytes)
   const right = TableDocument.open('Photos.ktable', bytes)
@@ -248,7 +248,7 @@ test('gridClear clears many records from their ids in one undo step', () => {
   const doc = TableDocument.create('Tasks.ktable', 0, 0)
   const table = firstTable(doc)
   const primary = table.fields.find((field) => field.id === table.primaryFieldId).name
-  const amount = call(doc, 'field.add', { tableId: table.id, title: 'Amount', type: 'number' }).result
+  const amount = call(doc, 'field.add', { tableId: table.id, title: 'Amount', kind: 'number' }).result
   const name = (amount.field ?? amount).name
   const records = Array.from({ length: 1500 }, (_, index) => ({ [primary]: `Row ${index}`, [name]: index }))
   call(doc, 'edit.transact', { ops: [{ op: 'records.create', tableId: table.id, at: null, records }] })
@@ -359,7 +359,7 @@ test('ordered writers keep separate cells, undo a multi-record change and join a
 test('ordered checkpoint preserves referenced attachments and ignores a local unused upload', () => {
   const a = TableDocument.create('Files.ktable', 0, 0)
   const row = add(a, 'Photo').result
-  const field = call(a, 'field.add', {tableId: 1, title: 'Files', type: 'attachment'}).result
+  const field = call(a, 'field.add', {tableId: 1, title: 'Files', kind: 'attachment'}).result
   const b = TableDocument.openWithReplica('Files.ktable', a.save(), a.snapshot(), a.blobs())
   try {
     a.startLive(0n)
@@ -396,9 +396,9 @@ test('live history resolves field choices, view rules and dashboard widgets to t
   try {
     const table = firstTable(doc)
     const view = table.views[0]
-    const status = table.fields.find(field => field.type === 'singleSelect')
+    const status = table.fields.find(field => field.kind === 'singleSelect')
     call(doc, 'tableView.setSorts', {tableId:table.id, viewId:view.id, items:[{fieldId:status.id,direction:'asc'}]})
-    call(doc, 'dashboard.set', {dashboardId:'summary', title:'Summary', sourceTableId:table.id, layout:[], widgets:[{id:'total',type:'metric',title:'Total'}]})
+    call(doc, 'dashboard.set', {dashboardId:'summary', title:'Summary', sourceTableId:table.id, layout:[], widgets:[{id:'total',kind:'metric',title:'Total'}]})
     const {objects} = JSON.parse(new TextDecoder().decode(doc.snapshot()))
     const byType = kind => Object.keys(objects).find(id => objects[id].$type === kind)
     const ids = ['Base','Choice','Sort','Dashboard','Widget'].map(byType)

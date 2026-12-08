@@ -65,7 +65,7 @@ Answer: `DataImportPreviewResponse`:
   "source": { "kind": "upload", "uploadName": "people.csv" },
   "filename": "people.csv", "format": "csv", "encoding": "utf-8", "delimiter": ",",
   "rowCount": 2, "fieldCount": 2,
-  "fields": [{ "index": 0, "title": "Name", "type": "text", "nullable": false, "sampleValues": ["Ada", "Grace"] }],
+  "fields": [{ "index": 0, "title": "Name", "kind": "text", "nullable": false, "sampleValues": ["Ada", "Grace"] }],
   "sampleRows": [["Ada", 10]], "warnings": [], "sheets": []
 }
 ```
@@ -82,7 +82,7 @@ Params: `DataImportExecuteRequest` with the file again:
   "fileName": "people.csv", "content": "<base64>", "sheet": "<the preview's selectedSheet>",
   "target": { "kind": "existingTable", "tableId": 3 },
   "writeMode": "append", "schemaMode": "auto",
-  "uniqueBy": ["Name"], "fieldOverrides": [{ "index": 1, "title": "Points", "type": "number" }],
+  "uniqueBy": ["Name"], "fieldOverrides": [{ "index": 1, "title": "Points", "kind": "number" }],
   "importToken": "sha256:…"
 }
 ```
@@ -112,7 +112,7 @@ Params: the `.../ai/run` routes' body with their path ids:
 
 ```json
 { "tableId": 1, "fieldId": 4, "recordId": 7 }
-{ "tableId": 1, "fieldId": 4, "recordIds": [7, 8], "limit": 100, "action": "customize", "config": { "type": "customize", "prompt": "…" } }
+{ "tableId": 1, "fieldId": 4, "recordIds": [7, 8], "limit": 100, "action": "customize", "config": { "kind": "customize", "prompt": "…" } }
 ```
 
 `recordId` runs one cell; otherwise `recordIds` (or `recordIds`) are the batch: distinct positive
@@ -256,7 +256,7 @@ Picks what the document's picture shows: `{ "tableId"?, "viewId"?, "dashboardId"
 its first view, a view (its table is shown), or a dashboard; `{}` shows what the editor opens (the
 first table's first view). It changes no data and is not saved.
 
-Answer: `{ "tableId", "table", "viewId", "view", "viewType", "dashboardId", "records" }` (for a
+Answer: `{ "tableId", "table", "viewId", "view", "viewKind", "dashboardId", "records" }` (for a
 dashboard, `dashboardId` and `dashboard`). An unknown table, view or dashboard is a `not found`
 error.
 

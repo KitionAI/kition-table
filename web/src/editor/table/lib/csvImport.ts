@@ -6,7 +6,7 @@ const MIN_SINGLE_SELECT_ROWS = 8
 
 export type CsvFieldInference = {
   title: string
-  type: DataFieldType
+  kind: DataFieldType
   options?: DataFieldOptions
 }
 
@@ -20,7 +20,7 @@ export type CsvImportAnalysis = {
 
 export type CsvFieldTypeOverride = {
   index: number
-  type: CsvFieldInference['type']
+  kind: CsvFieldInference['kind']
 }
 
 function parseDelimitedRows(content: string, delimiter: string) {
@@ -159,18 +159,18 @@ function isUrlColumn(values: string[]) {
 
 function inferField(values: string[]): Omit<CsvFieldInference, 'title'> {
   const populated = values.filter(Boolean)
-  if (!populated.length) return { type: 'text' }
-  if (isCheckboxColumn(populated)) return { type: 'checkbox' }
-  if (isNumberColumn(populated)) return { type: 'number' }
-  if (isDateTimeColumn(populated)) return { type: 'datetime' }
-  if (isDateColumn(populated)) return { type: 'date' }
-  if (isUrlColumn(populated)) return { type: 'url' }
+  if (!populated.length) return { kind: 'text' }
+  if (isCheckboxColumn(populated)) return { kind: 'checkbox' }
+  if (isNumberColumn(populated)) return { kind: 'number' }
+  if (isDateTimeColumn(populated)) return { kind: 'datetime' }
+  if (isDateColumn(populated)) return { kind: 'date' }
+  if (isUrlColumn(populated)) return { kind: 'url' }
 
   const uniqueValues = [...new Set(populated)]
   const maxLength = Math.max(...populated.map((value) => Array.from(value).length))
   const averageLength = populated.reduce((total, value) => total + Array.from(value).length, 0) / populated.length
   if (maxLength > 120 || averageLength > 80 || populated.some((value) => value.includes('\n'))) {
-    return { type: 'longText' }
+    return { kind: 'longText' }
   }
   if (
     populated.length >= MIN_SINGLE_SELECT_ROWS
@@ -179,11 +179,11 @@ function inferField(values: string[]): Omit<CsvFieldInference, 'title'> {
     && maxLength <= 80
   ) {
     return {
-      type: 'singleSelect',
+      kind: 'singleSelect',
       options: { choices: uniqueValues },
     }
   }
-  return { type: 'text' }
+  return { kind: 'text' }
 }
 
 function serializeCsvCell(value: string) {
@@ -236,15 +236,15 @@ export function applyCsvFieldTypeOverrides(
   analysis: CsvImportAnalysis,
   overrides: CsvFieldTypeOverride[],
 ): CsvImportAnalysis {
-  const overrideByIndex = new Map(overrides.map((override) => [override.index, override.type]))
+  const overrideByIndex = new Map(overrides.map((override) => [override.index, override.kind]))
   const fields = analysis.fields.map((field, index) => {
     const type = overrideByIndex.get(index)
-    if (!type || type === field.type) return field
+    if (!type || type === field.kind) return field
     if (type === 'singleSelect' || type === 'multiSelect') {
       const choices = [...new Set(analysis.rows.map((row) => row[index]).filter(Boolean))].slice(0, MAX_SINGLE_SELECT_CHOICES)
-      return { ...field, type, options: { choices } }
+      return { ...field, kind: type, options: { choices } }
     }
-    return { title: field.title, type }
+    return { title: field.title, kind: type }
   })
   return { ...analysis, fields }
 }

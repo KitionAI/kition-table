@@ -54,7 +54,7 @@ const fieldA: DataField = {
   tableId: 1,
   name: 'summary',
   title: 'Summary',
-  type: 'longText',
+  kind: 'longText',
   order: 1,
   isPrimary: false,
   readonly: true,

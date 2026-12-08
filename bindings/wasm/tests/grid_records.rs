@@ -18,7 +18,7 @@ fn grid_records_answers_the_records_asked_for_in_order_with_their_row_keys() {
     let table = call(&mut doc, "file.get", json!({}))["tables"][0].clone();
     let table_id = table["id"].as_i64().unwrap();
     let title = table["fields"].as_array().unwrap().iter().find(|field| field["isPrimary"] == true).unwrap()["name"].as_str().unwrap().to_owned();
-    let made = call(&mut doc, "field.add", json!({ "tableId": table_id, "title": "Amount", "type": "number" }));
+    let made = call(&mut doc, "field.add", json!({ "tableId": table_id, "title": "Amount", "kind": "number" }));
     let amount = if made["field"].is_object() { made["field"]["name"].clone() } else { made["name"].clone() };
     let amount = amount.as_str().unwrap().to_owned();
     let records: Vec<Value> = (1..=3).map(|i| json!({ title.clone(): format!("Record {i}"), amount.clone(): i * 10 })).collect();
@@ -65,7 +65,7 @@ fn grid_records_of_many_ids_answers_what_a_few_at_a_time_answer() {
     let table = call(&mut doc, "file.get", json!({}))["tables"][0].clone();
     let table_id = table["id"].as_i64().unwrap();
     let title = table["fields"].as_array().unwrap().iter().find(|field| field["isPrimary"] == true).unwrap()["name"].as_str().unwrap().to_owned();
-    let made = call(&mut doc, "field.add", json!({ "tableId": table_id, "title": "Amount", "type": "number" }));
+    let made = call(&mut doc, "field.add", json!({ "tableId": table_id, "title": "Amount", "kind": "number" }));
     let amount = if made["field"].is_object() { made["field"]["name"].clone() } else { made["name"].clone() };
     let amount = amount.as_str().unwrap().to_owned();
     let records: Vec<Value> = (0..700)

@@ -24,8 +24,8 @@ fn grid_clear_empties_the_cells_of_the_ids_in_one_undo_step() {
     let table = call(&mut doc, "file.get", json!({}))["tables"][0].clone();
     let table_id = table["id"].as_i64().unwrap();
     let title = table["fields"].as_array().unwrap().iter().find(|field| field["isPrimary"] == true).unwrap()["name"].as_str().unwrap().to_owned();
-    let amount = field_name(&call(&mut doc, "field.add", json!({ "tableId": table_id, "title": "Amount", "type": "number" })));
-    let notes = field_name(&call(&mut doc, "field.add", json!({ "tableId": table_id, "title": "Notes", "type": "text" })));
+    let amount = field_name(&call(&mut doc, "field.add", json!({ "tableId": table_id, "title": "Amount", "kind": "number" })));
+    let notes = field_name(&call(&mut doc, "field.add", json!({ "tableId": table_id, "title": "Notes", "kind": "text" })));
     let records: Vec<Value> =
         (1..=5).map(|i| json!({ title.clone(): format!("Record {i}"), amount.clone(): i * 10, notes.clone(): format!("Note {i}") })).collect();
     call(&mut doc, "edit.transact", json!({ "ops": [{ "op": "records.create", "tableId": table_id, "at": null, "records": records }] }));

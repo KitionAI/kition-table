@@ -60,7 +60,7 @@ export function executeDashboardWidgetQuery(
     })
   ))
 
-  if (widget.type === 'table') {
+  if (widget.kind === 'table') {
     const requestedColumns = new Set(widget.query.columns || [])
     const columns = fields
       .filter((field) => requestedColumns.has(field.name))
@@ -94,7 +94,7 @@ export function executeDashboardWidgetQuery(
         if (leftIndex != null || rightIndex != null) {
           return (leftIndex ?? Number.MAX_SAFE_INTEGER) - (rightIndex ?? Number.MAX_SAFE_INTEGER)
         }
-        if (widget.type === 'line') {
+        if (widget.kind === 'line') {
           return left.label.localeCompare(right.label, undefined, { numeric: true })
         }
         return right.value - left.value || left.label.localeCompare(right.label)

@@ -23,8 +23,8 @@ export function FilterValueEditor({
 }) {
   if (!field) return null
   if (EMPTY_OPERATORS.includes(operator)) return null
-  if (field.type === 'attachment') return null
-  switch (field.type) {
+  if (field.kind === 'attachment') return null
+  switch (field.kind) {
     case 'text':
     case 'longText':
     case 'url':

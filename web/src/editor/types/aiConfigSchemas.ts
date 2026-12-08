@@ -28,7 +28,7 @@ export const useCaseSchema = z.enum([
 export type DataFieldAIImageUseCase = z.infer<typeof useCaseSchema>
 
 const imageGenerationConfig = aiConfigBase.extend({
-  type: z.literal('imageGeneration'),
+  kind: z.literal('imageGeneration'),
   sourceFieldId: z.number().int().positive(),
   n: z.number().int().min(1).max(MAX_AI_IMAGE_VARIANTS).default(1),
   quality: qualitySchema.default('medium'),
@@ -38,7 +38,7 @@ const imageGenerationConfig = aiConfigBase.extend({
 })
 
 const imageCustomizationConfig = aiConfigBase.extend({
-  type: z.literal('imageCustomization'),
+  kind: z.literal('imageCustomization'),
   prompt: z.string().min(1),
   sourceFieldId: z.number().int().positive().optional(),
   n: z.number().int().min(1).max(MAX_AI_IMAGE_VARIANTS).default(1),
@@ -48,47 +48,47 @@ const imageCustomizationConfig = aiConfigBase.extend({
   imageUseCase: useCaseSchema.default('inlineIllustration'),
 })
 
-export const attachmentAIConfigSchema = z.discriminatedUnion('type', [
+export const attachmentAIConfigSchema = z.discriminatedUnion('kind', [
   imageGenerationConfig,
   imageCustomizationConfig,
 ])
 export type AttachmentAIConfig = z.infer<typeof attachmentAIConfigSchema>
 
 const textGenerationConfig = aiConfigBase.extend({
-  type: z.literal('textGeneration'),
+  kind: z.literal('textGeneration'),
   prompt: z.string().min(1),
 })
 
 const summarizeConfig = aiConfigBase.extend({
-  type: z.literal('summarize'),
+  kind: z.literal('summarize'),
   sourceFieldId: z.number().int().positive(),
   maxWords: z.number().int().positive().optional(),
 })
 
 const extractConfig = aiConfigBase.extend({
-  type: z.literal('extract'),
+  kind: z.literal('extract'),
   sourceFieldId: z.number().int().positive(),
   schema: z.string().optional(),
 })
 
 const translateConfig = aiConfigBase.extend({
-  type: z.literal('translate'),
+  kind: z.literal('translate'),
   sourceFieldId: z.number().int().positive(),
   targetLanguage: z.string().min(2),
 })
 
 const classifyConfig = aiConfigBase.extend({
-  type: z.literal('classify'),
+  kind: z.literal('classify'),
   sourceFieldId: z.number().int().positive(),
   categories: z.array(z.string()).min(2),
 })
 
 const customizeConfig = aiConfigBase.extend({
-  type: z.literal('customize'),
+  kind: z.literal('customize'),
   prompt: z.string().min(1),
 })
 
-export const textAIConfigSchema = z.discriminatedUnion('type', [
+export const textAIConfigSchema = z.discriminatedUnion('kind', [
   textGenerationConfig,
   summarizeConfig,
   extractConfig,

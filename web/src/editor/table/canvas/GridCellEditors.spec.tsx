@@ -21,9 +21,9 @@ afterEach(async () => {
   container = null
 })
 
-const field = (type: DataField['type'], options: DataField['options'] = null) => ({ id: 7, name: 'f', title: 'F', type, options }) as DataField
+const field = (type: DataField['kind'], options: DataField['options'] = null) => ({ id: 7, name: 'f', title: 'F', kind: type, options }) as DataField
 
-function popup(type: DataField['type'], value: DataRecordValue, options: DataField['options'] = null) {
+function popup(type: DataField['kind'], value: DataRecordValue, options: DataField['options'] = null) {
   const calls = { commits: [] as DataRecordValue[], drafts: [] as DataRecordValue[], cancels: 0 }
   const made: CellPopup = {
     kind: type === 'date' || type === 'datetime' ? 'date' : 'select',

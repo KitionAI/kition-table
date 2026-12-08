@@ -29,28 +29,28 @@ fn teams() -> Teams {
     let people = call(
         &mut doc,
         "table.add",
-        json!({ "title": "People", "fields": [{ "name": "name", "title": "Name", "type": "text", "primary": true }] }),
+        json!({ "title": "People", "fields": [{ "name": "name", "title": "Name", "kind": "text", "primary": true }] }),
     )["id"]
         .as_i64()
         .unwrap();
     let teams = call(
         &mut doc,
         "table.add",
-        json!({ "title": "Teams", "fields": [{ "name": "team", "title": "Team", "type": "text", "primary": true }] }),
+        json!({ "title": "Teams", "fields": [{ "name": "team", "title": "Team", "kind": "text", "primary": true }] }),
     )["id"]
         .as_i64()
         .unwrap();
     let person_teams = call(
         &mut doc,
         "field.add",
-        json!({ "tableId": people, "name": "teams", "title": "Teams", "type": "linkToRecord", "options": { "targetTableId": teams, "allowMultiple": true } }),
+        json!({ "tableId": people, "name": "teams", "title": "Teams", "kind": "linkToRecord", "options": { "targetTableId": teams, "allowMultiple": true } }),
     )["id"]
         .as_i64()
         .unwrap();
     call(
         &mut doc,
         "field.add",
-        json!({ "tableId": teams, "name": "members", "title": "Members", "type": "linkToRecord",
+        json!({ "tableId": teams, "name": "members", "title": "Members", "kind": "linkToRecord",
                 "options": { "targetTableId": people, "allowMultiple": true, "symmetricFieldId": person_teams } }),
     );
     let created = call(
