@@ -227,7 +227,7 @@ fn real_answers_and_errors_of_every_command_match_their_schemas() {
     r.ok("tableView.setGroups", json!({ "tableId": table, "viewId": view, "items": [{ "fieldId": primary, "direction": "desc" }] }));
     r.ok("tableView.setConfig", json!({ "tableId": table, "viewId": view, "rowHeight": "short", "frozenColumnCount": 1 }));
     r.ok("tableView.listFields", json!({ "tableId": table, "viewId": view }));
-    r.ok("tableView.setField", json!({ "tableId": table, "viewId": view, "fieldId": score, "visible": false, "width": 120 }));
+    r.ok("tableView.setField", json!({ "tableId": table, "viewId": view, "fieldId": score, "hidden": true, "width": 120 }));
 
     let record = r.ok("record.add", json!({ "tableId": table, "values": { title.clone(): "Write the plan" } }));
     let (record_id, row_key) = (record["id"].as_i64().unwrap(), record["rowKey"].as_str().unwrap().to_owned());

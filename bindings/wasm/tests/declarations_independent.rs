@@ -525,7 +525,7 @@ const ROWS: &[Row] = &[
     ),
     r(
         "tableView.setField",
-        r#"{"tableId":"$T","viewId":"$V","fieldId":"$Est","visible":false}"#,
+        r#"{"tableId":"$T","viewId":"$V","fieldId":"$Est","hidden":true}"#,
         &[("$T", "-", "-"), ("$V", "hidden.$Est,~owner", "-"), ("$Est", "~owner", "-")],
     ),
     r(

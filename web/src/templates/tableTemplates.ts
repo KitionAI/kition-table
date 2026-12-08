@@ -42,7 +42,7 @@ export type TableTemplateRecordValue = DataRecordValue | TableTemplateAssetRefer
 
 export type TableTemplateViewFieldLayout = {
   fieldTitle: string
-  visible?: boolean
+  hidden?: boolean
   width?: number
   position?: number
   frozen?: boolean

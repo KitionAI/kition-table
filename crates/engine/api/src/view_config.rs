@@ -118,7 +118,7 @@ pub struct ConfigPatch {
 #[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
 pub struct ViewFieldRequest {
     #[serde(default)]
-    pub visible: Option<bool>,
+    pub hidden: Option<bool>,
     #[serde(default)]
     pub width: Option<i64>,
     #[serde(default)]
@@ -222,7 +222,8 @@ pub fn list_view_fields(file: &TableFile, view_id: i64) -> ApiResult<Value> {
 
 /// `PATCH /views/{viewId}/view-fields/{fieldId}`.
 pub fn patch_view_field(file: &mut TableFile, view_id: i64, field_id: i64, request: ViewFieldRequest) -> ApiResult<Value> {
-    let patch = ViewFieldPatch { visible: request.visible, width: request.width, position: request.position, frozen: request.frozen };
+    let patch =
+        ViewFieldPatch { visible: request.hidden.map(|hidden| !hidden), width: request.width, position: request.position, frozen: request.frozen };
     let field = file.upsert_view_field(view_id, field_id, &patch).map_err(view_config_error("view field"))?;
     Ok(serde_json::to_value(field)?)
 }

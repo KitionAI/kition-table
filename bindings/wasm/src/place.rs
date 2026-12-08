@@ -350,7 +350,7 @@ pub fn under(file: &TableFile, command: &KitCommand, params: &Value) -> Result<O
                 if params.get("width").is_some() {
                     held.push(format!("widths.{field}"));
                 }
-                if params.get("visible").is_some() {
+                if params.get("hidden").is_some() {
                     held.push(format!("hidden.{field}"));
                 }
                 // Its place and freezing are one entry of the view's layout map.
@@ -553,7 +553,7 @@ pub fn places(command: &str) -> &'static [&'static str] {
         "record.add" => &["values"],
         "field.add" => &["order"],
         "record.bulkCopy" => &["targetPosition"],
-        "tableView.setField" => &["position", "frozen", "width", "visible"],
+        "tableView.setField" => &["position", "frozen", "width", "hidden"],
         "edit.transact" => &["ops"],
         _ => &[],
     }

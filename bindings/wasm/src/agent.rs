@@ -807,7 +807,7 @@ fn view_field_shape() -> Value {
         json!({
             "viewId": int("The view's id."),
             "fieldId": int("The field's id."),
-            "visible": flag("Shown in the view."),
+            "hidden": flag("Hidden in the view."),
             "width": int("Its column width in pixels, 40 to 1200."),
             "position": int("Its position in the view."),
             "frozen": flag("Kept in view while scrolling sideways."),

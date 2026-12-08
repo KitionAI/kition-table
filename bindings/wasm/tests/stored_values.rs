@@ -126,7 +126,7 @@ fn every_value() -> (TableDocument, Value) {
     );
     run(&mut doc, "tableView.setSorts", at(json!({ "items": [{ "fieldId": points, "direction": "desc" }] })));
     run(&mut doc, "tableView.setGroups", at(json!({ "items": [{ "fieldId": stage, "direction": "asc" }] })));
-    run(&mut doc, "tableView.setField", at(json!({ "fieldId": points, "visible": false, "width": 120 })));
+    run(&mut doc, "tableView.setField", at(json!({ "fieldId": points, "hidden": true, "width": 120 })));
     run(&mut doc, "tableView.setField", at(json!({ "fieldId": title, "position": 0, "frozen": true })));
     run(
         &mut doc,

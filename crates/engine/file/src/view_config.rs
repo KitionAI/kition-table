@@ -152,11 +152,18 @@ pub struct ViewSort {
 
 pub type ViewGroup = ViewSort;
 
+/// A column's `visible` as the `hidden` that reads and commands name.
+fn serialize_hidden<S: serde::Serializer>(visible: &bool, serializer: S) -> std::result::Result<S::Ok, S::Error> {
+    serializer.serialize_bool(!*visible)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ViewField {
     pub view_id: i64,
     pub field_id: i64,
+    /// Read as `hidden`, as `tableView.setField` writes it.
+    #[serde(rename = "hidden", serialize_with = "serialize_hidden")]
     pub visible: bool,
     pub width: i64,
     pub position: i64,

@@ -97,12 +97,12 @@ const quickStartLayouts: TableTemplateViewFieldLayout[] = [
   { fieldTitle: 'Face Photo', position: 1, width: 220 },
   { fieldTitle: 'Content Type', position: 2, width: 200 },
   { fieldTitle: 'Core Emotion', position: 3, width: 150 },
-  { fieldTitle: 'Thumbnail Title (16:9)', position: 4, width: 220, visible: false },
-  { fieldTitle: 'Thumbnail Title (9:16)', position: 5, width: 210, visible: false },
+  { fieldTitle: 'Thumbnail Title (16:9)', position: 4, width: 220, hidden: true },
+  { fieldTitle: 'Thumbnail Title (9:16)', position: 5, width: 210, hidden: true },
   { fieldTitle: 'Thumbnail (16:9)', position: 6, width: 520 },
   { fieldTitle: 'Thumbnail (9:16)', position: 7, width: 240 },
-  { fieldTitle: 'Thumbnail Layout', position: 8, width: 210, visible: false },
-  { fieldTitle: 'Hook Strength', position: 9, width: 150, visible: false },
+  { fieldTitle: 'Thumbnail Layout', position: 8, width: 210, hidden: true },
+  { fieldTitle: 'Hook Strength', position: 9, width: 150, hidden: true },
 ]
 
 const advancedLayouts: TableTemplateViewFieldLayout[] = [

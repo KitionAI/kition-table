@@ -412,7 +412,7 @@ export type RowHeight = 'short' | 'medium' | 'tall' | 'extraTall'
 export type ViewFieldLayout = {
   viewId: number
   fieldId: number
-  visible: boolean
+  hidden: boolean
   width: number
   position: number
   frozen: boolean
@@ -442,7 +442,7 @@ export type ViewFieldsResponse = {
 }
 
 export type ViewFieldPatchPayload = {
-  visible?: boolean
+  hidden?: boolean
   width?: number
   position?: number
   frozen?: boolean

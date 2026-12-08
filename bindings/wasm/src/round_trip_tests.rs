@@ -158,7 +158,7 @@ fn views_with_filters_sorts_groups_and_columns_survive_save_and_reopen() {
     run(&mut doc, "tableView.setSorts", json!({ "tableId": table, "viewId": view_id, "items": [{ "fieldId": score, "direction": "desc" }] }));
     run(&mut doc, "tableView.setGroups", json!({ "tableId": table, "viewId": view_id, "items": [{ "fieldId": primary, "direction": "asc" }] }));
     run(&mut doc, "tableView.setConfig", json!({ "tableId": table, "viewId": view_id, "rowHeight": "short", "frozenColumnCount": 1 }));
-    run(&mut doc, "tableView.setField", json!({ "tableId": table, "viewId": view_id, "fieldId": score, "visible": false, "width": 120 }));
+    run(&mut doc, "tableView.setField", json!({ "tableId": table, "viewId": view_id, "fieldId": score, "hidden": true, "width": 120 }));
     let at = json!({ "tableId": table, "viewId": view_id });
     let sorts = read(&mut doc, "tableView.getSorts", at.clone());
     assert!(sorts.to_string().contains("desc"), "{sorts}");

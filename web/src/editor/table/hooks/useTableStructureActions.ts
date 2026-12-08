@@ -274,7 +274,7 @@ export function useTableStructureActions({
         tableId: activeTable.id,
         viewId: created.id,
         fieldId: field.fieldId,
-        visible: field.visible,
+        hidden: field.hidden,
         width: field.width,
         position: field.position,
         frozen: field.frozen,
