@@ -808,7 +808,7 @@ fn view_field_shape() -> Value {
             "viewId": int("The view's id."),
             "fieldId": int("The field's id."),
             "hidden": flag("Hidden in the view."),
-            "width": int("Its column width in pixels, 40 to 1200."),
+            "width": { "type": "integer", "unit": "px", "description": "Its column width, 40 to 1200." },
             "position": int("Its position in the view."),
             "frozen": flag("Kept in view while scrolling sideways."),
         }),
