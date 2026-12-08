@@ -173,7 +173,7 @@ every choice's `name` (the written value is read through them): a deleted column
 record's place and its other cells are independent.
 
 What the document holds, for raw writes: a select's options are `Choice` objects (`name`,
-`color`) its `Field.choices` lists in order (a value it does not list is one of its
+and `color`, a tone as `{"preset": "green"}`) its `Field.choices` lists in order (a value it does not list is one of its
 `otherChoices`), and its cells hold choice ids (a
 `multiSelect` a list of them); a `longText` cell holds the id of a `CellText` object (the ids of its `record`
 and `field`, and its `text`, which merges per character); a field's AI prompt is its `aiPrompt` text.
@@ -364,6 +364,8 @@ answers the field with `"id": 5` and its name unchanged (`packed`: values keep t
   another value succeeds, and `table_check` then warns `table.select-option-missing`. Either add
   the choice first ([`field.set`](/kits/table/commands/field.set/)
   `{tableId, fieldId, options}`) or use an existing one.
+  A choice's colour is its entry in `options.choiceTones`, by name: `{"Done": {"preset": "green"}}`
+  (green, blue, yellow, red, purple or gray; a bare name is refused).
 - **Formula fields** are computed: write their `formula`, never their values.
 - **Empty values:** a record's `values` holds only the fields that have a value; a missing key means
   empty.

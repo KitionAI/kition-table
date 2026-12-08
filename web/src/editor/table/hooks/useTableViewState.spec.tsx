@@ -22,7 +22,6 @@ function documentWith(activeView: DataView): DataDocument {
     title: 'Tasks',
     description: '',
     icon: '',
-    color: '',
     tables: [{ id: 3, userId: 1, documentId: 1, name: 't', title: 'Tasks', description: '', order: 0, fields: [], views: [activeView], createdAt: 0, updatedAt: 0 }],
     createdAt: 0,
     updatedAt: 0,

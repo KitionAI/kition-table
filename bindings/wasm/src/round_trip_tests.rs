@@ -230,13 +230,10 @@ fn record_links_survive_save_and_reopen() {
     let name = primary_name(&mut doc, people);
     let ada = run(&mut doc, "record.add", json!({ "tableId": people, "values": { name.clone(): "Ada" } }));
     let grace = run(&mut doc, "record.add", json!({ "tableId": people, "values": { name: "Grace" } }));
-    let owner = run(
-        &mut doc,
-        "field.add",
-        json!({ "tableId": table, "title": "Owner", "kind": "linkToRecord", "options": { "targetTable": people } }),
-    )["id"]
-        .as_i64()
-        .unwrap();
+    let owner =
+        run(&mut doc, "field.add", json!({ "tableId": table, "title": "Owner", "kind": "linkToRecord", "options": { "targetTable": people } }))["id"]
+            .as_i64()
+            .unwrap();
     let task = run(&mut doc, "record.add", json!({ "tableId": table, "values": { title: "Ship" } }))["id"].as_i64().unwrap();
     let keys = [ada["rowKey"].as_str().unwrap(), grace["rowKey"].as_str().unwrap()];
     run(&mut doc, "recordLink.replace", json!({ "tableId": table, "recordId": task, "fieldId": owner, "targetRowKeys": keys }));

@@ -181,7 +181,7 @@ const TONES: [(&str, Tone, Tone); 6] = [
 ];
 
 /// The colours of choice `value` of a select field in `theme`: a value the field's choices do not
-/// list (every value of a field that lists none) is neutral, the theme's chip; a listed one takes its `choiceTones` entry, else the
+/// list (every value of a field that lists none) is neutral, the theme's chip; a listed one takes its `choiceTones` entry (`{"preset": "<tone>"}`), else the
 /// editor's hash of the text (each character's first UTF-16 unit added in, modulo the palette),
 /// in the palette of the theme's mode.
 pub fn tone(field: &Field, value: &str, theme: &Theme) -> Tone {
@@ -193,7 +193,7 @@ pub fn tone(field: &Field, value: &str, theme: &Theme) -> Tone {
         return (theme.chip, theme.text);
     }
     let pick = |entry: &(&str, Tone, Tone)| if theme.mode == Mode::Dark { entry.2 } else { entry.1 };
-    let named = field.options.get("choiceTones").and_then(|tones| tones.get(value)).and_then(Value::as_str);
+    let named = field.options.get("choiceTones").and_then(|tones| tones.get(value)?.get("preset")?.as_str());
     if let Some(entry) = named.and_then(|name| TONES.iter().find(|(tone, _, _)| *tone == name)) {
         return pick(entry);
     }
@@ -265,7 +265,7 @@ mod tests {
         // "A" is 65: 65 % 6 = 5, gray.
         assert_eq!(tone(&field, "A", &Theme::LIGHT), TONES[5].1);
         let mut toned = field.clone();
-        toned.options.insert("choiceTones".into(), serde_json::json!({ "A": "green" }));
+        toned.options.insert("choiceTones".into(), serde_json::json!({ "A": { "preset": "green" } }));
         assert_eq!(tone(&toned, "A", &Theme::LIGHT), TONES[0].1);
     }
 
@@ -303,7 +303,7 @@ mod tests {
         }
         field.options.insert("choices".into(), serde_json::json!([]));
         assert_eq!(tone(&field, "Lead", &Theme::LIGHT), (Theme::LIGHT.chip, Theme::LIGHT.text), "an empty list lists nothing");
-        field.options.insert("choiceTones".into(), serde_json::json!({ "Lead": "green" }));
+        field.options.insert("choiceTones".into(), serde_json::json!({ "Lead": { "preset": "green" } }));
         assert_eq!(tone(&field, "Lead", &Theme::LIGHT), (Theme::LIGHT.chip, Theme::LIGHT.text), "a tone for a value no choice lists");
     }
 
@@ -313,7 +313,7 @@ mod tests {
     fn choices_are_toned_for_the_theme_and_unlisted_values_are_neutral() {
         let mut field = Field::default();
         field.options.insert("choices".into(), serde_json::json!(["Ready", "Done"]));
-        field.options.insert("choiceTones".into(), serde_json::json!({ "Ready": "red" }));
+        field.options.insert("choiceTones".into(), serde_json::json!({ "Ready": { "preset": "red" } }));
         assert_eq!(tone(&field, "Ready", &Theme::LIGHT), (hex(0xFFE4E6), hex(0x9F1239)));
         assert_eq!(tone(&field, "Ready", &Theme::DARK), (hex(0x881337), hex(0xFECDD3)));
         assert_eq!(tone(&field, "Later", &Theme::LIGHT), (Theme::LIGHT.chip, Theme::LIGHT.text));

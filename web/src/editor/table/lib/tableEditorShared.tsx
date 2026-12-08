@@ -413,10 +413,19 @@ export function normalizeChoiceList(field: DataField): string[] {
   return result
 }
 
+/** A choice's colour as the engine stores and answers it: `{ preset: '<tone>' }`. */
+export type ChoiceTone = { preset: string }
+
+/** The tone names of a select field's choices, by choice name: the engine answers each as `{ preset }`. */
 export function getChoiceToneMap(field: DataField) {
   const raw = field.options?.choiceTones
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
-  return raw as Record<string, string>
+  const tones: Record<string, string> = {}
+  for (const [name, tone] of Object.entries(raw as Record<string, unknown>)) {
+    const preset = tone && typeof tone === 'object' ? (tone as Partial<ChoiceTone>).preset : undefined
+    if (typeof preset === 'string') tones[name] = preset
+  }
+  return tones
 }
 
 export function normalizeChoiceTone(tone: string) {

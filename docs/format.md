@@ -528,7 +528,7 @@ A test checks that it is what the kit stores, but for the ids and times it makes
   "schemaVersion": 1,
   "objects": {
     "base": {
-      "$type": "Base", "title": "Plan", "description": "", "icon": "", "color": "", "tables": ["t1"],
+      "$type": "Base", "title": "Plan", "description": "", "icon": "", "tables": ["t1"],
       "createdAt": "2026-12-06T10:00:00.000Z", "updatedAt": "2026-12-06T10:00:00.000Z"
     },
     "t1": {
@@ -537,22 +537,22 @@ A test checks that it is what the kit stores, but for the ids and times it makes
       "createdAt": "2026-12-06T10:00:00.000Z", "updatedAt": "2026-12-06T10:00:00.000Z"
     },
     "f1": {
-      "$type": "Field", "name": "title", "title": "Title", "type": "text", "required": true, "readonly": false, "formula": "",
+      "$type": "Field", "name": "title", "title": "Title", "kind": "text", "required": true, "readonly": false, "formula": "",
       "createdAt": "2026-12-06T10:00:00.000Z", "updatedAt": "2026-12-06T10:00:00.000Z"
     },
     "f2": {
-      "$type": "Field", "name": "status", "title": "Status", "type": "singleSelect", "required": false, "readonly": false, "formula": "",
+      "$type": "Field", "name": "status", "title": "Status", "kind": "singleSelect", "required": false, "readonly": false, "formula": "",
       "choices": ["c1", "c2", "c3"], "createdAt": "2026-12-06T10:00:00.000Z", "updatedAt": "2026-12-06T10:00:00.000Z"
     },
     "c1": { "$type": "Choice", "name": "To do" },
     "c2": { "$type": "Choice", "name": "In progress" },
     "c3": { "$type": "Choice", "name": "Done" },
     "f3": {
-      "$type": "Field", "name": "notes", "title": "Notes", "type": "longText", "required": false, "readonly": false, "formula": "",
+      "$type": "Field", "name": "notes", "title": "Notes", "kind": "longText", "required": false, "readonly": false, "formula": "",
       "createdAt": "2026-12-06T10:00:00.000Z", "updatedAt": "2026-12-06T10:00:00.000Z"
     },
     "v1": {
-      "$type": "View", "title": "All", "type": "grid", "locked": false,
+      "$type": "View", "title": "All", "kind": "grid", "locked": false,
       "createdAt": "2026-12-06T10:00:00.000Z", "updatedAt": "2026-12-06T10:00:00.000Z"
     },
     "r1": {
@@ -566,8 +566,9 @@ A test checks that it is what the kit stores, but for the ids and times it makes
 - `kdm`, `kit`, `docId`, `schemaVersion`: the KDM version, the kit, the document's id (the one
   `meta.json` names) and its minimum schema version.
 - `objects`: every object by its id; the `Base` is the root.
-- `base`: the document's title (the file's name without `.ktable`), its description, icon and
-  colour (empty), its one table, and the times it was made and last changed.
+- `base`: the document's title (the file's name without `.ktable`), its description and icon
+  (empty; it has no colour, so `color` is left out), its one table, and the times it was made and
+  last changed.
 - `t1`: the starter table: its name (the key commands and formulas use), its title, its primary
   field, its fields, views and records in order.
 - `f1`, `f2`, `f3`: the fields `title` (text, required, the primary field), `status` (a single

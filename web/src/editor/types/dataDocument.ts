@@ -230,7 +230,8 @@ export type DataDocument = {
   title: string
   description: string
   icon: string
-  color: string
+  /** The document's colour, `{ preset: '<tone>' }`; left out when it has none. */
+  color?: { preset: string }
   meta?: Record<string, unknown> | null
   tables?: DataTable[]
   /** Dashboard summaries (id, title, order) — the dashboards themselves live in the file;
@@ -317,7 +318,7 @@ export type CreateDataDocumentPayload = {
   workspaceRoot?: string
   path?: string
   icon?: string
-  color?: string
+  color?: { preset: string }
   meta?: Record<string, unknown> | null
   tables?: DataTableSeed[]
 }

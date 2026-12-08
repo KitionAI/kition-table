@@ -85,7 +85,10 @@ fn rich() -> Replica {
                 vec![
                     primary("Name"),
                     field("Age", "number"),
-                    FieldSpec { options: json!({ "choices": ["Red", { "name": "Blue", "color": "blue" }] }), ..field("Team", "singleSelect") },
+                    FieldSpec {
+                        options: json!({ "choices": ["Red", { "name": "Blue", "color": { "preset": "blue" } }] }),
+                        ..field("Team", "singleSelect")
+                    },
                     field("Bio", "longText"),
                     FieldSpec { options: json!({ "choices": ["a", "b", "c"] }), ..field("Tags", "multiSelect") },
                     field("Active", "checkbox"),

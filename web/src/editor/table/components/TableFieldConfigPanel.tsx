@@ -9,6 +9,7 @@ import {
   getSelectTone,
   normalizeChoiceList,
   normalizeChoiceTone,
+  type ChoiceTone,
   type FieldSaveUpdates,
 } from '../lib/tableEditorShared'
 
@@ -115,8 +116,8 @@ export function FieldConfigPanel({
 
   function buildUpdates(): FieldSaveUpdates {
     const selectChoices = draft.choices.map((c) => c.trim()).filter(Boolean)
-    const nextChoiceTones = selectChoices.reduce<Record<string, string>>((acc, choice) => {
-      acc[choice] = normalizeChoiceTone(draft.choiceTones[choice] || '') || getSelectTone(choice)
+    const nextChoiceTones = selectChoices.reduce<Record<string, ChoiceTone>>((acc, choice) => {
+      acc[choice] = { preset: normalizeChoiceTone(draft.choiceTones[choice] || '') || getSelectTone(choice) }
       return acc
     }, {})
     return {

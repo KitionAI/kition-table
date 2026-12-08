@@ -169,7 +169,7 @@ describe('D4: the model sets only what the kit allows', () => {
     const plan = planFromAnswer(
       JSON.stringify({
         fields: [
-          { name: 'Status', kind: 'singleSelect', options: { choices: ['Open', 'Done', 'Open', '', 7], targetTable: 3, formula: '{x}', choiceTones: { Open: 'red' } } },
+          { name: 'Status', kind: 'singleSelect', options: { choices: ['Open', 'Done', 'Open', '', 7], targetTable: 3, formula: '{x}', choiceTones: { Open: { preset: 'red' } } } },
           { name: 'Tags', kind: 'multiSelect', options: { choices: 'Open' } },
           { name: 'Day', kind: 'date', options: { dateFormat: 'dayMonthYearSlash' } },
           { name: 'Paid', kind: 'date', options: { dateFormat: 'whenever' } },

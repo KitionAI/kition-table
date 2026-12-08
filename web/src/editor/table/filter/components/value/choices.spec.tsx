@@ -44,7 +44,7 @@ afterEach(() => {
 
 describe('readChoices', () => {
   it('reads the choices the engine stores, as strings, with their tones', () => {
-    const choices = readChoices(field('singleSelect', { choices: ['To do', 'Done'], choiceTones: { Done: 'green' } }))
+    const choices = readChoices(field('singleSelect', { choices: ['To do', 'Done'], choiceTones: { Done: { preset: 'green' } } }))
     expect(choices.map((choice) => choice.name)).toEqual(['To do', 'Done'])
     expect(choices.map((choice) => choice.id)).toEqual(['To do', 'Done'])
     expect(choices[1].color).toBe('var(--tint-mint)')

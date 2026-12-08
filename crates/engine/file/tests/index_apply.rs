@@ -456,10 +456,8 @@ fn derived_fields(file: &mut TableFile, d: &Rich) -> Derived {
         &FieldSpec { options: json!({ "linkFieldId": d.owner, "targetFieldId": d.name, "aggregation": "count" }), ..field("Owners", "rollup") },
     ));
     applied(file, "create a count");
-    let lead = ok(file.create_field(
-        d.tasks,
-        &FieldSpec { options: json!({ "targetTable": d.people, "allowMultiple": false }), ..field("Lead", "linkToRecord") },
-    ));
+    let lead = ok(file
+        .create_field(d.tasks, &FieldSpec { options: json!({ "targetTable": d.people, "allowMultiple": false }), ..field("Lead", "linkToRecord") }));
     applied(file, "create a single-target link field");
     ok(file.create_field(d.tasks, &FieldSpec { options: json!({ "linkFieldId": lead.id, "targetFieldId": d.age }), ..field("Years", "lookup") }));
     applied(file, "create a lookup through it");

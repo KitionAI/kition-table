@@ -367,7 +367,7 @@ fn view_type_spec() -> Value {
 }
 
 /// The options the field types read: each says which types read it. Other keys
-/// (the editor's `columnTone`, `description`, `choiceTones`) are kept as they are.
+/// (the editor's `columnTone`, `description`) are kept as they are.
 fn field_options_spec() -> Value {
     let id = |text: &str| json!({ "type": "integer", "description": text });
     json!({
@@ -379,6 +379,16 @@ fn field_options_spec() -> Value {
                 "type": "array",
                 "items": { "type": "string" },
                 "description": "singleSelect, multiSelect: the values to choose from, in order, for example [\"Lead\", \"Customer\"].",
+            },
+            "choiceTones": {
+                "type": "object",
+                "additionalProperties": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["preset"],
+                    "properties": { "preset": { "type": "string", "enum": ["green", "blue", "yellow", "red", "purple", "gray"] } },
+                },
+                "description": "singleSelect, multiSelect: a choice's colour by its name, {\"Lead\": {\"preset\": \"green\"}}; a bare name is refused. A choice left out takes a tone from its name.",
             },
             "targetTable": id("linkToRecord: the id of the table whose records it links to."),
             "allowMultiple": { "type": "boolean", "description": "linkToRecord: false allows one linked record per cell; default true." },
@@ -950,7 +960,7 @@ fn result_spec(method: &str) -> Value {
                 "title": text("The document's title, else its name without .ktable."),
                 "description": text("Always empty."),
                 "icon": text("Always empty."),
-                "color": text("Always empty."),
+                "color": json!({ "type": "object", "description": "The document's colour, {\"preset\": \"<tone>\"}; left out when it has none." }),
                 "meta": any("Always null."),
                 "createdAt": int("When the file was created, in Unix milliseconds."),
                 "updatedAt": int("When it last changed, in Unix milliseconds."),

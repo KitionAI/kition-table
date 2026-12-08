@@ -21,6 +21,7 @@ pub struct BaseData {
     pub title: String,
     pub description: String,
     pub icon: String,
+    /// The name of the base's tone (the stored `{"preset": name}`); empty when it has none.
     pub color: String,
     /// `null` when unset.
     pub meta: Value,
@@ -157,7 +158,7 @@ impl<'a> ModelView<'a> {
             title: self.string(&id, "title")?,
             description: self.string(&id, "description")?,
             icon: self.string(&id, "icon")?,
-            color: self.string(&id, "color")?,
+            color: self.replica.get(&id, "color")?.get("preset").and_then(Value::as_str).unwrap_or_default().to_owned(),
             meta: self.replica.get(&id, "meta")?,
             id,
         }))

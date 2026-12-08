@@ -515,7 +515,7 @@ impl TableDocument {
         let base = self.name.rsplit('/').next().unwrap_or(&self.name);
         let stem = base.strip_suffix(".ktable").unwrap_or(base);
         let title = info.as_ref().map(|info| info.title.clone()).filter(|title| !title.is_empty()).unwrap_or_else(|| stem.to_owned());
-        json!({
+        let mut document = json!({
             "id": self.doc.document_id,
             "userId": self.doc.user_id,
             "workspaceRoot": "",
@@ -523,13 +523,17 @@ impl TableDocument {
             "title": title,
             "description": "",
             "icon": "",
-            "color": "",
             "meta": null,
             "createdAt": info.as_ref().map_or(0, |info| info.created_at),
             "updatedAt": info.as_ref().map_or(0, |info| info.updated_at),
             "tables": tables_of(&self.doc, &self.file),
             "dashboards": dashboards_of(&self.file),
-        })
+        });
+        // The base's colour as stored, `{"preset": "<tone>"}`; left out when it has none.
+        if let Some(color) = self.file.base_object().and_then(|base| self.file.replica().get(base, "color").ok()).filter(Value::is_object) {
+            document["color"] = color;
+        }
+        document
     }
 
     /// The replica's version.

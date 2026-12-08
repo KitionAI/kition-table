@@ -4,7 +4,8 @@
 //! Most cells hold their value (`Record.cells`, keyed by field object id). Three kinds of field
 //! keep their content in objects, so concurrent edits merge inside it:
 //!
-//! - A select's options are `Choice` objects (`{name, color}`) its `Field.choices` lists in
+//! - A select's options are `Choice` objects (`{name, color}`, the color one of the editor's named
+//!   tones, `{"preset": "green"}`) its `Field.choices` lists in
 //!   order. A `singleSelect` cell holds a choice id, a `multiSelect` cell a list of choice ids, so
 //!   renaming an option renames it in every cell, and two replicas adding options both keep
 //!   theirs. A value that names no option of the field is a choice the field does not list (an
@@ -22,7 +23,7 @@
 //! Readers ([`decode`]) answer the plain values (option names, the text); writers give plain
 //! values and [`Encoder`] stores them. The index, the API and the editor only see
 //! plain values, and a field's options in the index list its choices by name
-//! (`options.choices`, and `options.choiceTones` by name for the colors).
+//! (`options.choices`, and `options.choiceTones` by name for the colors, each `{"preset": "<tone>"}`).
 
 use std::collections::HashMap;
 
@@ -76,8 +77,52 @@ pub fn always_lists_choices(field_type: &str) -> bool {
 pub struct ChoiceData {
     pub id: ObjectId,
     pub name: String,
-    /// `None` when it has no color.
+    /// The name of its tone (the stored `{"preset": name}`); `None` when it has no color.
     pub color: Option<String>,
+}
+
+/// The tone a stored color names: the `preset` of `{"preset": name}`.
+fn stored_tone(value: &Value) -> Option<String> {
+    value.get("preset").and_then(Value::as_str).filter(|name| !name.is_empty()).map(str::to_owned)
+}
+
+/// A color as the document stores it and readers see it: `{"preset": name}`.
+pub fn tone_value(name: &str) -> Value {
+    json!({ "preset": name })
+}
+
+/// The tones a choice may take (the editor's select palette): `{"preset": "<tone>"}`.
+pub const CHOICE_TONES: [&str; 6] = ["green", "blue", "yellow", "red", "purple", "gray"];
+
+/// A choice's color as writers give it, at `at`: [`tone_param`], one of [`CHOICE_TONES`].
+fn choice_tone(value: &Value, at: &str) -> Result<Option<String>> {
+    let tone = tone_param(value, at)?;
+    if let Some(name) = &tone
+        && !CHOICE_TONES.contains(&name.as_str())
+    {
+        return Err(TableFileError::invalid(format!(
+            "{at}.preset is {}; a choice's tone is one of {}",
+            json!(name),
+            CHOICE_TONES.map(|tone| format!("\"{tone}\"")).join(", ")
+        )));
+    }
+    Ok(tone)
+}
+
+/// A color as writers give it, at `at` (for the error): `{"preset": "<tone>"}`, or `null` for
+/// none. A bare name, or anything else, is [`TableFileError::Invalid`] saying how to write it.
+pub fn tone_param(value: &Value, at: &str) -> Result<Option<String>> {
+    match value {
+        Value::Null => Ok(None),
+        Value::Object(map) if map.len() == 1 && map.get("preset").and_then(Value::as_str).is_some_and(|name| !name.trim().is_empty()) => {
+            Ok(map.get("preset").and_then(Value::as_str).map(|name| name.trim().to_owned()))
+        }
+        Value::String(name) => Err(TableFileError::invalid(format!(
+            "{at} takes a colour as {{\"preset\": \"<tone>\"}}, got the bare string {value}; write {{\"preset\": {}}}",
+            json!(name.trim())
+        ))),
+        other => Err(TableFileError::invalid(format!("{at} takes a colour as {{\"preset\": \"<tone>\"}} or null, got {other}"))),
+    }
 }
 
 /// The choices `Field.choices` lists, in order (live and first occurrence only).
@@ -90,7 +135,7 @@ pub fn listed_choices(replica: &Replica, field: &ObjectId) -> Result<Vec<ChoiceD
         }
         out.push(ChoiceData {
             name: replica.get(&id, "name")?.as_str().unwrap_or_default().to_owned(),
-            color: replica.get(&id, "color")?.as_str().map(str::to_owned),
+            color: stored_tone(&replica.get(&id, "color")?),
             id,
         });
     }
@@ -98,7 +143,8 @@ pub fn listed_choices(replica: &Replica, field: &ObjectId) -> Result<Vec<ChoiceD
 }
 
 /// A field's options as readers see them: the stored options with `choices` (the listed choices'
-/// names, in order) and, when any choice has a color, `choiceTones` (color by name). A select
+/// names, in order) and, when any choice has a color, `choiceTones` (color by name, each
+/// `{"preset": "<tone>"}`). A select
 /// field always has `choices`; another field only when it lists some.
 pub fn options_with_choices(stored: &Value, field_type: &str, choices: &[ChoiceData]) -> Value {
     if choices.is_empty() && !always_lists_choices(field_type) {
@@ -110,7 +156,7 @@ pub fn options_with_choices(stored: &Value, field_type: &str, choices: &[ChoiceD
     };
     options.insert("choices".into(), Value::Array(choices.iter().map(|choice| json!(choice.name)).collect()));
     let tones: Map<String, Value> =
-        choices.iter().filter_map(|choice| choice.color.as_ref().map(|color| (choice.name.clone(), json!(color)))).collect();
+        choices.iter().filter_map(|choice| choice.color.as_ref().map(|color| (choice.name.clone(), tone_value(color)))).collect();
     if !tones.is_empty() {
         options.insert("choiceTones".into(), Value::Object(tones));
     }
@@ -266,7 +312,7 @@ fn field_choices(tx: &Tx<'_>, field: &ObjectId) -> Result<(Vec<ObjectId>, Vec<Ob
     Ok((listed, unlisted))
 }
 
-/// A choice as options name it: its name, and its color (`None`: none).
+/// A choice as options name it: its name, and its tone's name (`None`: none).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WantedChoice {
     pub name: String,
@@ -274,12 +320,13 @@ pub struct WantedChoice {
 }
 
 /// Takes the choices out of options as writers give them: `choices` is a list of names or of
-/// `{name, color}` objects, and `choiceTones` gives colors by name. Answers the options left
+/// `{name, color}` objects, and `choiceTones` gives colors by name; a color is
+/// `{"preset": "<tone>"}` ([`tone_param`]: a bare name is refused). Answers the options left
 /// (`null` when nothing is left) and the choices; options are replaced whole, so options without
 /// `choices` name none.
-pub fn split_choices(options: &Value) -> (Value, Vec<WantedChoice>) {
+pub fn split_choices(options: &Value) -> Result<(Value, Vec<WantedChoice>)> {
     let Value::Object(map) = options else {
-        return (options.clone(), Vec::new());
+        return Ok((options.clone(), Vec::new()));
     };
     let mut rest = map.clone();
     let tones = rest.remove("choiceTones").and_then(|tones| tones.as_object().cloned()).unwrap_or_default();
@@ -287,23 +334,33 @@ pub fn split_choices(options: &Value) -> (Value, Vec<WantedChoice>) {
         Some(Value::Array(items)) => items,
         _ => Vec::new(),
     };
-    let wanted = items
-        .iter()
-        .filter_map(|item| {
-            let (name, own) = match item {
-                Value::String(name) => (name.clone(), None),
-                Value::Object(object) => {
-                    let name = object.get("name").and_then(Value::as_str)?.to_owned();
-                    (name, object.get("color").and_then(Value::as_str).map(str::to_owned))
-                }
-                Value::Number(_) | Value::Bool(_) => (crate::json::to_text(item), None),
-                _ => return None,
-            };
-            let color = own.or_else(|| tones.get(&name).and_then(Value::as_str).map(str::to_owned));
-            Some(WantedChoice { name, color })
-        })
-        .collect();
-    (if rest.is_empty() && !map.is_empty() { Value::Null } else { Value::Object(rest) }, wanted)
+    let mut wanted = Vec::new();
+    for (index, item) in items.iter().enumerate() {
+        let (name, own) = match item {
+            Value::String(name) => (name.clone(), None),
+            Value::Object(object) => {
+                let Some(name) = object.get("name").and_then(Value::as_str) else {
+                    continue;
+                };
+                let own = match object.get("color") {
+                    Some(color) => choice_tone(color, &format!("options.choices[{index}].color"))?,
+                    None => None,
+                };
+                (name.to_owned(), own)
+            }
+            Value::Number(_) | Value::Bool(_) => (crate::json::to_text(item), None),
+            _ => continue,
+        };
+        let color = match own {
+            Some(color) => Some(color),
+            None => match tones.get(&name) {
+                Some(tone) => choice_tone(tone, &format!("options.choiceTones[{}]", json!(name)))?,
+                None => None,
+            },
+        };
+        wanted.push(WantedChoice { name, color });
+    }
+    Ok((if rest.is_empty() && !map.is_empty() { Value::Null } else { Value::Object(rest) }, wanted))
 }
 
 /// Makes `field` list `wanted`, in order. A wanted name the field has a choice of (listed first,
@@ -362,7 +419,7 @@ pub fn write_choices(tx: &mut Tx<'_>, field: &ObjectId, wanted: &[WantedChoice])
     let order: Vec<ObjectId> = chosen.into_iter().flatten().collect();
     // Colors.
     for (id, choice) in order.iter().zip(wanted) {
-        let value = choice.color.as_ref().map_or(Value::Null, |color| json!(color));
+        let value = choice.color.as_deref().map_or(Value::Null, tone_value);
         if tx.get(id, "color")? != value {
             tx.set(id, "color", value)?;
         }
@@ -575,4 +632,34 @@ pub fn all_choices(replica: &Replica, field: &ObjectId) -> Vec<ObjectId> {
         }
     }
     ids
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_choice_colour_is_a_preset_and_a_bare_name_is_refused() {
+        let (_, wanted) = split_choices(&json!({
+            "choices": ["Open", { "name": "Done", "color": { "preset": "green" } }],
+            "choiceTones": { "Open": { "preset": "red" } },
+        }))
+        .unwrap();
+        assert_eq!(
+            wanted,
+            vec![WantedChoice { name: "Open".into(), color: Some("red".into()) }, WantedChoice { name: "Done".into(), color: Some("green".into()) }]
+        );
+        let refused = |options: Value| match split_choices(&options) {
+            Err(TableFileError::Invalid(message)) => message,
+            other => panic!("{options} was not refused: {other:?}"),
+        };
+        let bare = refused(json!({ "choices": ["Open"], "choiceTones": { "Open": "red" } }));
+        assert!(bare.contains("options.choiceTones[\"Open\"]") && bare.contains(r#"{"preset": "red"}"#), "{bare}");
+        let own = refused(json!({ "choices": [{ "name": "Done", "color": "green" }] }));
+        assert!(own.contains("options.choices[0].color"), "{own}");
+        let unknown = refused(json!({ "choices": ["Open"], "choiceTones": { "Open": { "preset": "teal" } } }));
+        assert!(unknown.contains("\"gray\""), "{unknown}");
+        let (_, none) = split_choices(&json!({ "choices": ["Open"], "choiceTones": { "Open": null } })).unwrap();
+        assert_eq!(none[0].color, None);
+    }
 }

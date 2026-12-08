@@ -16,7 +16,7 @@
         "title": { "kind": "string" },
         "description": { "kind": "string" },
         "icon": { "kind": "string" },
-        "color": { "kind": "string" },
+        "color": { "kind": "json", "optional": true, "type": "kdm.Color", "description": "The base's colour, one of the editor's named tones: { \"preset\": \"<tone>\" }; left out, none." },
         "meta": { "kind": "json", "optional": true, "valueKind": "any", "description": "The host's own data about the document, stored as it was given: the kit reads nothing in it, and its member names are the host's." },
         "createdAt": { "kind": "string", "readOnly": true, "optional": true, "bookkeeping": true },
         "updatedAt": { "kind": "string", "readOnly": true, "optional": true, "bookkeeping": true },
@@ -66,7 +66,7 @@
       "label": "name",
       "fields": {
         "name": { "kind": "string" },
-        "color": { "kind": "string", "optional": true }
+        "color": { "kind": "json", "optional": true, "type": "kdm.Color", "description": "The option's colour, one of the editor's named tones: { \"preset\": \"green\" | \"blue\" | \"yellow\" | \"red\" | \"purple\" | \"gray\" }; left out, the editor picks one from the name." }
       }
     },
     "View": {
