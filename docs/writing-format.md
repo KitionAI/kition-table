@@ -77,7 +77,9 @@ Commands by namespace (the part of the id before the first dot):
   `{"fieldId": 2, "operator": "isNot", "value": "Done"}` (the operators are listed below).
 - **A view's columns** are set with `tableView.setField {tableId, viewId, fieldId, hidden?,
   width?, position?, frozen?}`: `hidden: true` hides the column, `width` is in pixels, `position` is
-  its place among the view's columns.
+  its place among the view's columns. What `tableView.listFields` and `tableView.getFilterTree`
+  read can be written back as it is: a setting the column already has, or the tree the view
+  already holds, changes nothing.
 - `record.list` pages with `offset` (from 0) and `limit`; it answers `total`.
 - **Every member is lower camel case, and so is every word value** (`longText`, `rowHeight`,
   `extraTall`). A field's, a view's and a widget's variety is its `kind`, never `type`. A member

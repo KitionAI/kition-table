@@ -194,6 +194,10 @@ fn normalize_direction(value: &str) -> &'static str {
 }
 
 fn validate_tree(tree: &FilterTree) -> Result<()> {
+    // Left out, a group's conjunction is `and`; another word is refused, not read as `and`.
+    if !matches!(tree.conjunction.trim().to_ascii_lowercase().as_str(), "" | "and" | "or") {
+        return Err(TableFileError::InvalidFilterTree(format!("conjunction got {:?}: a conjunction is and or or", tree.conjunction)));
+    }
     for (index, child) in tree.children.iter().enumerate() {
         match (&child.group, &child.condition) {
             (None, None) => {
