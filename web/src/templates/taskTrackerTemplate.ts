@@ -297,7 +297,7 @@ export function createTaskTrackerTemplate(
           description: 'All tracked work items',
           kind: 'metric',
           query: { aggregation: 'count' },
-          config: { valueLabel: 'tasks', color: '#5645d4' },
+          config: { valueLabel: 'tasks', color: { preset: 'purple' } },
         },
         {
           id: 'completed-tasks',
@@ -308,7 +308,7 @@ export function createTaskTrackerTemplate(
             aggregation: 'count',
             filters: [{ fieldName: 'progress', operator: 'is', value: 'Completed' }],
           },
-          config: { valueLabel: 'tasks', color: '#1aae39' },
+          config: { valueLabel: 'tasks', color: { preset: 'green' } },
         },
         {
           id: 'important-tasks',
@@ -316,7 +316,7 @@ export function createTaskTrackerTemplate(
           description: 'Priority work requiring attention',
           kind: 'metric',
           query: { aggregation: 'countTrue', fieldName: 'important' },
-          config: { valueLabel: 'tasks', color: '#dd5b00' },
+          config: { valueLabel: 'tasks', color: { preset: 'red' } },
         },
         {
           id: 'not-started-tasks',
@@ -327,7 +327,7 @@ export function createTaskTrackerTemplate(
             aggregation: 'count',
             filters: [{ fieldName: 'progress', operator: 'is', value: 'Not Started' }],
           },
-          config: { valueLabel: 'tasks', color: '#787671' },
+          config: { valueLabel: 'tasks', color: { preset: 'gray' } },
         },
         {
           id: 'progress-distribution',
@@ -343,7 +343,7 @@ export function createTaskTrackerTemplate(
           description: 'Current workload across the team',
           kind: 'bar',
           query: { aggregation: 'count', groupByFieldName: 'assignee' },
-          config: { color: '#5645d4' },
+          config: { color: { preset: 'purple' } },
         },
         {
           id: 'completion-timeline',
@@ -355,7 +355,7 @@ export function createTaskTrackerTemplate(
             groupByFieldName: 'actual_completion_date',
             filters: [{ fieldName: 'progress', operator: 'is', value: 'Completed' }],
           },
-          config: { color: '#2a9d99' },
+          config: { color: { preset: 'blue' } },
         },
         {
           id: 'important-open-tasks',

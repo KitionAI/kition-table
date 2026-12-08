@@ -230,7 +230,7 @@
         "action": { "type": "ButtonAction", "optional": true, "description": "button: what a press does." },
         "aiConfig": { "type": "AiConfig", "optional": true, "description": "ai, and a text, longText or attachment field the host's model fills: what the model does." },
         "startAt": { "kind": "integer", "optional": true, "description": "autoNumber: the first number." },
-        "columnTone": { "kind": "string", "optional": true, "description": "The colour the editor gives the column, by name." },
+        "columnTone": { "type": "kdm.Color", "optional": true, "description": "The colour the editor gives the column, one of its named tones: { \"preset\": \"slate\" | \"amber\" | \"sky\" | \"violet\" | \"emerald\" | \"cyan\" | \"blue\" | \"rose\" }; left out, a tone by the field's kind." },
         "description": { "kind": "string", "optional": true, "description": "What the field is for, as the editor shows it." },
         "*": { "kind": "any", "optional": true, "description": "A member the kit does not read, stored as it was written." }
       }
@@ -331,7 +331,7 @@
           "description": "How the widget shows its answer.",
           "members": {
             "valueLabel": { "kind": "string", "optional": true, "description": "A `metric` widget's label." },
-            "color": { "kind": "string", "optional": true, "description": "The colour of its marks." },
+            "color": { "type": "kdm.Color", "optional": true, "description": "The colour of its marks, one of the kit's named tones: { \"preset\": \"green\" | \"blue\" | \"yellow\" | \"red\" | \"purple\" | \"gray\" }; left out, the theme's." },
             "categoryOrder": { "items": { "kind": "string" }, "optional": true, "description": "A chart's categories in the order shown." },
             "*": { "kind": "any", "optional": true, "description": "A member the kit does not read, stored as it was written." }
           }

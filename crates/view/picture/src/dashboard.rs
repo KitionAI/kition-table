@@ -16,13 +16,14 @@ const MARGIN: f64 = 16.0;
 const COLUMNS: f64 = 12.0;
 const ROW: f64 = 80.0;
 
+/// The colour of a widget's marks: its `config.color`, one of the kit's tones
+/// (`{"preset": "<tone>"}`), else `fallback`.
 fn color_of(widget: &Value, fallback: Rgba) -> Rgba {
-    let text = widget.get("config").and_then(|config| config.get("color")).and_then(Value::as_str).unwrap_or_default();
-    let hex = text.trim_start_matches('#');
-    match u32::from_str_radix(hex, 16) {
-        Ok(rgb) if hex.len() == 6 => crate::scene::hex(rgb),
-        _ => fallback,
-    }
+    widget
+        .get("config")
+        .and_then(|config| config.get("color")?.get("preset")?.as_str())
+        .and_then(kition_table_grid::format::tone_ink)
+        .unwrap_or(fallback)
 }
 
 /// A count as the editor writes it (`toLocaleString`: thousands separated by commas).

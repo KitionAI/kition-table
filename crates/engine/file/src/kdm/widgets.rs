@@ -8,7 +8,8 @@
 //! both keep their change. What stays in `Dashboard.config` (`order`, `sourceTable`) changes as a
 //! unit. A widget's query names its fields by object id ([`query_to_kdm`]); the dashboard's own
 //! table is `sourceTable`. The config, a widget's query, settings and layout are stored in lower
-//! camel case (`sourceTable`, `groupByField`, [`super::words`]).
+//! camel case (`sourceTable`, `groupByField`, [`super::words`]). A widget's colour
+//! (`config.color`) is one of the kit's tones, `{"preset": "<tone>"}`.
 
 use std::collections::HashMap;
 
@@ -22,6 +23,17 @@ use crate::Result;
 /// The widget keys with registers of their own; every other key (its `id` too, as written) is in
 /// `settings`.
 const OWN: [&str; 3] = ["title", "kind", "query"];
+
+/// Refuses widgets whose `config.color` is not `{"preset": "<tone>"}` with one of the kit's tones
+/// ([`super::cells::CHOICE_TONES`]; `null` is none).
+pub fn check_colors(widgets: &Map<String, Value>) -> Result<()> {
+    for (key, widget) in widgets {
+        if let Some(color) = widget.get("config").and_then(|config| config.get("color")) {
+            super::cells::named_tone(color, &format!("widget {}: config.color", json!(key)), "a widget's", &super::cells::CHOICE_TONES)?;
+        }
+    }
+    Ok(())
+}
 
 /// A widget's query with its fields by object id: `fieldName` becomes `field`,
 /// `groupByFieldName` `groupByField`, each filter's `fieldName` its `field`, and `columns`

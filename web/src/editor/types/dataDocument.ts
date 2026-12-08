@@ -204,7 +204,8 @@ export type DataDashboardWidget = {
   query: DashboardQuery
   config?: {
     valueLabel?: string
-    color?: string
+    /** One of the kit's tones: green, blue, yellow, red, purple or gray. */
+    color?: { preset: string }
     categoryOrder?: string[]
   }
 }

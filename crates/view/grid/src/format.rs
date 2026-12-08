@@ -180,6 +180,12 @@ const TONES: [(&str, Tone, Tone); 6] = [
     ("gray", (hex(0xE4E4E7), hex(0x27272A)), (hex(0x3F3F46), hex(0xF4F4F5))),
 ];
 
+/// The ink of tone `name` (`{"preset": name}`) in the light theme, the colour a widget's marks are
+/// drawn in; `None` for a name the palette does not have.
+pub fn tone_ink(name: &str) -> Option<Rgba> {
+    TONES.iter().find(|(tone, _, _)| *tone == name).map(|(_, light, _)| light.1)
+}
+
 /// The colours of choice `value` of a select field in `theme`: a value the field's choices do not
 /// list (every value of a field that lists none) is neutral, the theme's chip; a listed one takes its `choiceTones` entry (`{"preset": "<tone>"}`), else the
 /// editor's hash of the text (each character's first UTF-16 unit added in, modulo the palette),

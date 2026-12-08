@@ -305,7 +305,9 @@ fn create_field_as(tx: &mut Tx<'_>, table: &ObjectId, spec: &FieldSpec, check_cy
         "readonly": readonly,
         "formula": spec.formula.trim(),
     }));
-    let (options, choices) = cells::split_choices(&object_ids_only(decode_json(&spec.options)?)?)?;
+    let options = object_ids_only(decode_json(&spec.options)?)?;
+    cells::check_column_tone(&options)?;
+    let (options, choices) = cells::split_choices(&options)?;
     let (options, instruction) = split_instruction(options);
     put_json(&mut values, "options", &words::to_stored(&options))?;
     put_json(&mut values, "meta", &spec.meta)?;
@@ -368,7 +370,9 @@ pub fn update_field_known(tx: &mut Tx<'_>, field: &ObjectId, patch: &FieldPatch,
     let readonly = patch.readonly.unwrap_or(tx.get(field, "readonly")? == json!(true));
     set_if_changed(tx, field, "readonly", json!(readonly || forces_readonly(&field_type)))?;
     if let Some(options) = &patch.options {
-        let (options, choices) = cells::split_choices(&object_ids_only(decode_json(options)?)?)?;
+        let options = object_ids_only(decode_json(options)?)?;
+        cells::check_column_tone(&options)?;
+        let (options, choices) = cells::split_choices(&options)?;
         let (options, instruction) = split_instruction(options);
         set_if_changed(tx, field, "options", words::to_stored(&options))?;
         cells::write_choices(tx, field, &choices)?;
@@ -1084,6 +1088,7 @@ pub fn upsert_dashboard(
     widgets: &Map<String, Value>,
 ) -> Result<ObjectId> {
     require(tx, base, BASE)?;
+    super::widgets::check_colors(widgets)?;
     let config = object_ids_only(decode_json(&config)?)?;
     let (config, layout) = super::widgets::split_layout(&config);
     let config = if config.as_object().is_some_and(Map::is_empty) { Value::Null } else { words::to_stored(&config) };

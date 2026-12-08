@@ -96,14 +96,32 @@ pub const CHOICE_TONES: [&str; 6] = ["green", "blue", "yellow", "red", "purple",
 
 /// A choice's color as writers give it, at `at`: [`tone_param`], one of [`CHOICE_TONES`].
 fn choice_tone(value: &Value, at: &str) -> Result<Option<String>> {
+    named_tone(value, at, "a choice's", &CHOICE_TONES)
+}
+
+/// The tones a field's column may take (the editor's column colours): `{"preset": "<tone>"}`.
+pub const COLUMN_TONES: [&str; 8] = ["slate", "amber", "sky", "violet", "emerald", "cyan", "blue", "rose"];
+
+/// Refuses options whose `columnTone` is not `{"preset": "<tone>"}` with one of [`COLUMN_TONES`]
+/// (`null` is none). Options are otherwise unchanged.
+pub fn check_column_tone(options: &Value) -> Result<()> {
+    if let Some(tone) = options.get("columnTone") {
+        named_tone(tone, "options.columnTone", "a column's", &COLUMN_TONES)?;
+    }
+    Ok(())
+}
+
+/// A color as writers give it, at `at`: [`tone_param`], and its tone one of `tones` (`whose`
+/// names the palette in the error).
+pub fn named_tone(value: &Value, at: &str, whose: &str, tones: &[&str]) -> Result<Option<String>> {
     let tone = tone_param(value, at)?;
     if let Some(name) = &tone
-        && !CHOICE_TONES.contains(&name.as_str())
+        && !tones.contains(&name.as_str())
     {
         return Err(TableFileError::invalid(format!(
-            "{at}.preset is {}; a choice's tone is one of {}",
+            "{at}.preset is {}; {whose} tone is one of {}",
             json!(name),
-            CHOICE_TONES.map(|tone| format!("\"{tone}\"")).join(", ")
+            tones.iter().map(|tone| format!("\"{tone}\"")).collect::<Vec<_>>().join(", ")
         )));
     }
     Ok(tone)
@@ -661,5 +679,19 @@ mod tests {
         assert!(unknown.contains("\"gray\""), "{unknown}");
         let (_, none) = split_choices(&json!({ "choices": ["Open"], "choiceTones": { "Open": null } })).unwrap();
         assert_eq!(none[0].color, None);
+    }
+
+    #[test]
+    fn a_column_tone_is_a_preset_of_the_column_palette() {
+        assert!(check_column_tone(&json!({ "columnTone": { "preset": "sky" } })).is_ok());
+        assert!(check_column_tone(&json!({ "description": "no tone" })).is_ok());
+        let refused = |options: Value| match check_column_tone(&options) {
+            Err(TableFileError::Invalid(message)) => message,
+            other => panic!("{options} was not refused: {other:?}"),
+        };
+        let bare = refused(json!({ "columnTone": "sky" }));
+        assert!(bare.contains("options.columnTone") && bare.contains(r#"{"preset": "sky"}"#), "{bare}");
+        let unknown = refused(json!({ "columnTone": { "preset": "green" } }));
+        assert!(unknown.contains("\"rose\""), "{unknown}");
     }
 }

@@ -437,7 +437,9 @@ export function getSelectChoiceTone(field: DataField, value: string) {
 }
 
 export function getFieldTone(field: DataField) {
-  const optionTone = typeof field.options?.columnTone === 'string' ? field.options.columnTone : ''
+  const columnTone = field.options?.columnTone
+  const preset = columnTone && typeof columnTone === 'object' ? (columnTone as Partial<ChoiceTone>).preset : undefined
+  const optionTone = typeof preset === 'string' ? preset : ''
   if (fieldColorTones.some((item) => item.value === optionTone)) return optionTone
   return fieldToneByType[field.kind] || 'slate'
 }

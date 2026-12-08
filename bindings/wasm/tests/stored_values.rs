@@ -131,7 +131,7 @@ fn every_value() -> (TableDocument, Value) {
     run(
         &mut doc,
         "field.add",
-        json!({ "tableId": tasks, "name": "effort", "title": "Effort", "kind": "number", "options": { "columnTone": "blue", "description": "Days of work" } }),
+        json!({ "tableId": tasks, "name": "effort", "title": "Effort", "kind": "number", "options": { "columnTone": { "preset": "blue" }, "description": "Days of work" } }),
     );
     run(
         &mut doc,
@@ -142,7 +142,7 @@ fn every_value() -> (TableDocument, Value) {
                 { "id": "w3", "title": "Open tasks", "kind": "table", "description": "What is left",
                     "query": { "aggregation": "count", "columns": ["title", "points"], "limit": 5,
                         "filters": [{ "fieldName": "done", "operator": "isEmpty" }, { "fieldName": "stage", "operator": "is", "value": "Open" }] },
-                    "config": { "valueLabel": "Open", "color": "purple", "categoryOrder": ["Open"] } },
+                    "config": { "valueLabel": "Open", "color": { "preset": "purple" }, "categoryOrder": ["Open"] } },
             ] }),
     );
     run(

@@ -151,13 +151,13 @@ function sample() {
     ],
     // Dashboards count records (`count`, or `countTrue` of a checkbox).
     widgets: [
-      { id: 'total', title: 'Tasks', description: 'Everything on the launch plan', type: 'metric', query: { aggregation: 'count' }, config: { valueLabel: 'tasks', color: '#5645d4' } },
-      { id: 'done', title: 'Done', description: 'Finished and shipped', type: 'metric', query: { aggregation: 'count', filters: [{ fieldName: 'status', operator: 'equals', value: 'Done' }] }, config: { valueLabel: 'tasks', color: '#1aae39' } },
-      { id: 'review', title: 'In review', description: 'Waiting for a second look', type: 'metric', query: { aggregation: 'count', filters: [{ fieldName: 'status', operator: 'equals', value: 'In review' }] }, config: { valueLabel: 'tasks', color: '#2a9d99' } },
-      { id: 'high', title: 'High priority open', description: 'Not done yet', type: 'metric', query: { aggregation: 'count', filters: [{ fieldName: 'priority', operator: 'equals', value: 'High' }, { fieldName: 'status', operator: 'notEquals', value: 'Done' }] }, config: { valueLabel: 'tasks', color: '#dd5b00' } },
+      { id: 'total', title: 'Tasks', description: 'Everything on the launch plan', type: 'metric', query: { aggregation: 'count' }, config: { valueLabel: 'tasks', color: { preset: 'purple' } } },
+      { id: 'done', title: 'Done', description: 'Finished and shipped', type: 'metric', query: { aggregation: 'count', filters: [{ fieldName: 'status', operator: 'equals', value: 'Done' }] }, config: { valueLabel: 'tasks', color: { preset: 'green' } } },
+      { id: 'review', title: 'In review', description: 'Waiting for a second look', type: 'metric', query: { aggregation: 'count', filters: [{ fieldName: 'status', operator: 'equals', value: 'In review' }] }, config: { valueLabel: 'tasks', color: { preset: 'blue' } } },
+      { id: 'high', title: 'High priority open', description: 'Not done yet', type: 'metric', query: { aggregation: 'count', filters: [{ fieldName: 'priority', operator: 'equals', value: 'High' }, { fieldName: 'status', operator: 'notEquals', value: 'Done' }] }, config: { valueLabel: 'tasks', color: { preset: 'red' } } },
       { id: 'by-status', title: 'Tasks by status', description: 'Where the work stands', type: 'pie', query: { aggregation: 'count', groupByFieldName: 'status' }, config: { categoryOrder: ['Backlog', 'In progress', 'In review', 'Done'] } },
-      { id: 'by-area', title: 'Tasks by area', description: 'Who the launch needs most', type: 'bar', query: { aggregation: 'count', groupByFieldName: 'area' }, config: { color: '#5645d4' } },
-      { id: 'open-by-priority', title: 'Open tasks by priority', description: 'What is left before launch day', type: 'bar', query: { aggregation: 'count', groupByFieldName: 'priority', filters: [{ fieldName: 'status', operator: 'notEquals', value: 'Done' }] }, config: { color: '#2a9d99', categoryOrder: ['High', 'Medium', 'Low'] } },
+      { id: 'by-area', title: 'Tasks by area', description: 'Who the launch needs most', type: 'bar', query: { aggregation: 'count', groupByFieldName: 'area' }, config: { color: { preset: 'purple' } } },
+      { id: 'open-by-priority', title: 'Open tasks by priority', description: 'What is left before launch day', type: 'bar', query: { aggregation: 'count', groupByFieldName: 'priority', filters: [{ fieldName: 'status', operator: 'notEquals', value: 'Done' }] }, config: { color: { preset: 'blue' }, categoryOrder: ['High', 'Medium', 'Low'] } },
     ],
   })
 

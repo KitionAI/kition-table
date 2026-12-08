@@ -57,7 +57,7 @@ fn the_options_a_type_reads_are_in_the_schema() {
         ("field.set options", schema("field.set")["options"].clone()),
     ] {
         assert_eq!(options["type"], "object", "{at}: {options}");
-        assert_eq!(options["additionalProperties"], true, "{at}: keys the editor keeps (columnTone, …) stay allowed");
+        assert_eq!(options["additionalProperties"], true, "{at}: keys the editor keeps (description, …) stay allowed");
         let properties = &options["properties"];
         assert_eq!(properties["choices"]["type"], "array", "{at}: select choices");
         assert_eq!(properties["choices"]["items"]["type"], "string", "{at}");

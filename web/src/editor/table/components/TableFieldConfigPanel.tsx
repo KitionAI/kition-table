@@ -126,7 +126,7 @@ export function FieldConfigPanel({
       readonly: draft.readonly || isFormulaType,
       options: {
         ...(field.options || {}),
-        columnTone: draft.columnTone,
+        columnTone: { preset: draft.columnTone },
         description: draft.description.trim() || undefined,
         ...(isSelectType ? { choices: selectChoices, choiceTones: nextChoiceTones } : {}),
         aiConfig: supportsAI ? (draft.aiConfig ?? null) : null,

@@ -83,10 +83,11 @@ struct ViewUpdate {
 struct DashboardBody {
     title: Option<String>,
     order: Option<f64>,
-    source_table_id: Option<i64>,
+    source_table: Option<i64>,
     /// The widgets' positions.
     layout: Option<Vec<Value>>,
-    /// The widgets, each an object with its own `id`.
+    /// The widgets, each an object with its own `id`; a widget's `config.color` is one of the
+    /// kit's tones, `{"preset": "<tone>"}` (green, blue, yellow, red, purple, gray).
     widgets: Option<Vec<Map<String, Value>>>,
 }
 
@@ -366,8 +367,8 @@ fn view_type_spec() -> Value {
     type_enum("The view's kind (default grid).", &VIEW_TYPES, VIEW_TYPE_NOTES)
 }
 
-/// The options the field types read: each says which types read it. Other keys
-/// (the editor's `columnTone`, `description`) are kept as they are.
+/// The options the field types read: each says which types read it, and the editor's
+/// `columnTone`. Other keys (the editor's `description`) are kept as they are.
 fn field_options_spec() -> Value {
     let id = |text: &str| json!({ "type": "integer", "description": text });
     json!({
@@ -389,6 +390,13 @@ fn field_options_spec() -> Value {
                     "properties": { "preset": { "type": "string", "enum": ["green", "blue", "yellow", "red", "purple", "gray"] } },
                 },
                 "description": "singleSelect, multiSelect: a choice's colour by its name, {\"Lead\": {\"preset\": \"green\"}}; a bare name is refused. A choice left out takes a tone from its name.",
+            },
+            "columnTone": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["preset"],
+                "properties": { "preset": { "type": "string", "enum": ["slate", "amber", "sky", "violet", "emerald", "cyan", "blue", "rose"] } },
+                "description": "Any type: the colour the editor gives the column, {\"preset\": \"sky\"}; a bare name is refused. Left out, a tone by the field's kind.",
             },
             "targetTable": id("linkToRecord: the id of the table whose records it links to."),
             "allowMultiple": { "type": "boolean", "description": "linkToRecord: false allows one linked record per cell; default true." },
@@ -760,7 +768,7 @@ fn dashboard_shape() -> Value {
             "order": json!({ "type": "number", "description": "Its position among the dashboards." }),
             "sourceTable": any("The table its widgets read by default, or null."),
             "layout": list(any("A widget's position.")),
-            "widgets": list(map("A widget (chart, number, list), with its own id.")),
+            "widgets": list(map("A widget (chart, number, list), with its own id; its config.color, if any, is {\"preset\": \"<tone>\"}, one of green, blue, yellow, red, purple and gray.")),
         }),
     )
 }

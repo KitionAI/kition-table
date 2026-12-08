@@ -7,6 +7,22 @@ import type { DataDashboardWidget, DataRecordValue } from '../../types/dataDocum
 
 const chartColors = ['#5645d4', '#2a9d99', '#dd5b00', '#7b3ff2', '#1aae39', '#ff64c8']
 
+/** The ink of each of the kit's tones (`config.color`, `{"preset": "<tone>"}`), as the grid draws a tone's text. */
+const toneInk: Record<string, string> = {
+  green: '#065f46',
+  blue: '#075985',
+  yellow: '#92400e',
+  red: '#9f1239',
+  purple: '#5b21b6',
+  gray: '#27272a',
+}
+
+/** A widget's colour: its `config.color` tone's ink, or nothing when it has none. */
+function widgetColor(widget: DataDashboardWidget): string | undefined {
+  const preset = widget.config?.color?.preset
+  return preset ? toneInk[preset] : undefined
+}
+
 export function DashboardWidgetCard({
   editing,
   result,
@@ -54,7 +70,7 @@ function DashboardWidgetContent({
       <div className="flex h-full flex-col justify-center">
         <div
           className="text-4xl font-semibold tracking-[-0.04em] text-foreground"
-          style={{ color: widget.config?.color }}
+          style={{ color: widgetColor(widget) }}
         >
           {result.value.toLocaleString()}
         </div>
@@ -107,7 +123,7 @@ function DashboardWidgetContent({
     )
   }
 
-  const color = widget.config?.color || '#5645d4'
+  const color = widgetColor(widget) || '#5645d4'
   if (widget.kind === 'pie') {
     return <PieChart label={widget.title} data={result.points} labelField="label" valueField="value" innerRadius={0.64} colors={chartColors} height="fill" />
   }

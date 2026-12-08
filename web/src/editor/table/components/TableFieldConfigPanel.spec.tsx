@@ -25,7 +25,7 @@ const baseField: DataField = {
   isPrimary: true,
   formula: '',
   aiConfig: null,
-  options: { columnTone: 'slate' },
+  options: { columnTone: { preset: 'slate' } },
   order: 0,
 } as unknown as DataField
 
