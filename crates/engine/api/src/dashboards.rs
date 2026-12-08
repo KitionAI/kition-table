@@ -16,25 +16,31 @@ pub fn dashboard_json(dashboard: &Dashboard) -> Value {
         let id = |v: &Value| v.get("id").and_then(Value::as_str).unwrap_or_default().to_owned();
         id(a).cmp(&id(b))
     });
-    json!({
+    let mut value = json!({
         "id": dashboard.id,
         "title": dashboard.name,
         "order": config.get("order").cloned().unwrap_or(json!(0)),
-        "sourceTable": config.get("sourceTable").cloned().unwrap_or(Value::Null),
         "layout": config.get("layout").cloned().unwrap_or(json!([])),
         "widgets": widgets,
-    })
+    });
+    // A dashboard without a table of its own has no `sourceTable`.
+    if let Some(table) = config.get("sourceTable").filter(|table| !table.is_null()) {
+        value["sourceTable"] = table.clone();
+    }
+    value
 }
 
 /// The `name`, `config`, and widgets map a PUT body's `DataDashboard` splits into, the inverse
 /// of [`dashboard_json`].
 pub fn dashboard_from_request(body: &Map<String, Value>) -> (String, Value, Map<String, Value>) {
     let title = body.get("title").and_then(Value::as_str).unwrap_or_default().to_owned();
-    let config = json!({
+    let mut config = json!({
         "order": body.get("order").cloned().unwrap_or(json!(0)),
-        "sourceTable": body.get("sourceTable").cloned().unwrap_or(Value::Null),
         "layout": body.get("layout").cloned().unwrap_or(json!([])),
     });
+    if let Some(table) = body.get("sourceTable").filter(|table| !table.is_null()) {
+        config["sourceTable"] = table.clone();
+    }
     let widgets: Map<String, Value> = body
         .get("widgets")
         .and_then(Value::as_array)

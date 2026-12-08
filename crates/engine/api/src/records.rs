@@ -116,12 +116,22 @@ pub fn delete(file: &mut TableFile, table_id: i64, record_id: i64) -> ApiResult<
     Ok(json!({ "message": "Record deleted" }))
 }
 
+/// One history entry. A member that does not apply is left out: `fieldId` for a create or
+/// delete (no one field changed), `before` for a create, `after` for a delete or a cleared value.
 fn history_entry(entry: &HistoryEntry) -> Value {
-    json!({
+    let mut value = json!({
         "id": entry.id, "documentId": entry.document_id, "tableId": entry.table_id,
-        "recordId": entry.record_id, "fieldId": entry.field_id, "action": entry.action,
-        "before": entry.before, "after": entry.after, "actor": entry.actor, "createdAt": entry.created_at,
-    })
+        "recordId": entry.record_id, "action": entry.action, "actor": entry.actor, "createdAt": entry.created_at,
+    });
+    if let Some(field_id) = entry.field_id {
+        value["fieldId"] = json!(field_id);
+    }
+    for (key, side) in [("before", &entry.before), ("after", &entry.after)] {
+        if !side.is_null() {
+            value[key] = side.clone();
+        }
+    }
+    value
 }
 
 /// `GET /records/{recordId}/history`; a `limit` of 0 means 100. Newest first: this session's

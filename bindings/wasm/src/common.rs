@@ -42,7 +42,7 @@ pub fn inspect_output_schema(error_spec: Value) -> Value {
             "dashboards": { "type": "array", "items": { "type": "json" }, "description": "Each dashboard with its id, title and number of widgets." },
             "canUndo": { "type": "boolean" },
             "canRedo": { "type": "boolean" },
-            "readOnly": { "oneOf": [{ "type": "string" }, { "type": "null" }], "description": "Why the document is read-only, or null." },
+            "readOnly": { "type": "string", "description": "Why the document is read-only; left out when it is writable." },
             "error": error_spec,
         },
     })

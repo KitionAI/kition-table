@@ -36,9 +36,12 @@ pub fn table(doc: &DocRef, table: &Table, include_schema: bool) -> Value {
     let mut value = json!({
         "id": table.id, "userId": doc.user_id, "documentId": doc.document_id, "name": table.name,
         "title": table.title, "description": table.description, "order": table.order,
-        "primaryField": table.primary_field_id, "meta": table.meta,
-        "createdAt": table.created_at, "updatedAt": table.updated_at,
+        "meta": table.meta, "createdAt": table.created_at, "updatedAt": table.updated_at,
     });
+    // A table without a primary field (none of its fields left) has no `primaryField`.
+    if let Some(primary) = table.primary_field_id {
+        value["primaryField"] = json!(primary);
+    }
     if include_schema {
         value["fields"] = Value::Array(table.fields.iter().map(|f| field(doc, f)).collect());
         value["views"] = Value::Array(table.views.iter().map(|v| view(doc, v)).collect());

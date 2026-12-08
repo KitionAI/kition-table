@@ -75,11 +75,13 @@ fn table_json(file: &TableFile, table: &Table, limit: usize) -> Result<(Value, u
         "name": table.name,
         "title": table.title,
         "label": table.title,
-        "primaryField": table.primary_field_id,
         "recordCount": total,
         "fields": table.fields.iter().map(|field| field_json(file, field)).collect::<Vec<_>>(),
         "views": views,
     });
+    if let Some(primary) = table.primary_field_id {
+        listed["primaryField"] = json!(primary);
+    }
     if !table.description.is_empty() {
         listed["description"] = Value::String(table.description.clone());
     }

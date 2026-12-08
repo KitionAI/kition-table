@@ -667,15 +667,6 @@ fn any(description: &str) -> Value {
     json!({ "type": "json", "description": description })
 }
 
-fn or_null(node: Value) -> Value {
-    let description = node.get("description").cloned();
-    let mut value = json!({ "oneOf": [node, { "type": "null" }] });
-    if let Some(description) = description {
-        value["description"] = description;
-    }
-    value
-}
-
 /// `userId`, `documentId`, `createdAt` and `updatedAt`, which every table, field, view and
 /// record answers.
 fn stamped(mut properties: Value) -> Value {
@@ -696,7 +687,7 @@ fn table_shape() -> Value {
             "title": text("The table's title."),
             "description": text("The table's description."),
             "order": int("Its position among the tables, from 1."),
-            "primaryField": or_null(int("The id of the field that names a record.")),
+            "primaryField": int("The id of the field that names a record; left out when the table has none."),
             "meta": map("Metadata the host keeps with the table."),
             "fields": list(field_shape()),
             "views": list(view_shape()),
@@ -766,7 +757,7 @@ fn dashboard_shape() -> Value {
             "id": text("The dashboard's id."),
             "title": text("The dashboard's title."),
             "order": json!({ "type": "number", "description": "Its position among the dashboards." }),
-            "sourceTable": any("The table its widgets read by default, or null."),
+            "sourceTable": any("The table its widgets read by default; left out when it has none."),
             "layout": list(any("A widget's position.")),
             "widgets": list(map("A widget (chart, number, list), with its own id; its config.color, if any, is {\"preset\": \"<tone>\"}, one of green, blue, yellow, red, purple and gray.")),
         }),
@@ -985,7 +976,9 @@ fn result_spec(method: &str) -> Value {
         "tableView.list" => page("The table's views, in order.", view_shape()),
         "tableView.add" | "tableView.set" => view_shape(),
         "table.delete" | "field.delete" | "tableView.delete" | "record.delete" => message(),
-        "tableView.getFilterTree" | "tableView.setFilterTree" => shape("The view's filter.", json!({ "tree": or_null(filter_group(1)) })),
+        "tableView.getFilterTree" | "tableView.setFilterTree" => {
+            shape("The view's filter; tree is left out when the view has none.", json!({ "tree": filter_group(1) }))
+        }
         "tableView.getSorts" | "tableView.setSorts" | "tableView.getGroups" | "tableView.setGroups" => sort_items(),
         "tableView.setConfig" => shape(
             "The view's whole configuration after the change.",
@@ -1022,10 +1015,10 @@ fn result_spec(method: &str) -> Value {
                     "documentId": text("The document's KDM id."),
                     "tableId": int("The table's id."),
                     "recordId": int("The record's id."),
-                    "fieldId": or_null(int("The field changed; null for a create or delete.")),
+                    "fieldId": int("The field changed; left out for a create or delete."),
                     "action": { "type": "string", "enum": ["create", "update", "delete"], "description": "What happened." },
-                    "before": any("The value before (the whole record's values for a delete)."),
-                    "after": any("The value after (the whole record's values for a create)."),
+                    "before": any("The value before (the whole record's values for a delete); left out for a create or a value that was empty."),
+                    "after": any("The value after (the whole record's values for a create); left out for a delete or a cleared value."),
                     "actor": text("Who made the change."),
                     "createdAt": int("When, in Unix milliseconds."),
                 }))),
@@ -1130,13 +1123,13 @@ fn result_spec(method: &str) -> Value {
         "preview.show" => shape(
             "What the picture shows now.",
             json!({
-                "tableId": or_null(int("The table shown; null for a dashboard.")),
-                "table": text("The table's title."),
-                "viewId": or_null(int("The view shown.")),
-                "view": text("The view's title."),
-                "viewKind": text("The view's kind: grid, kanban, calendar or gallery."),
-                "dashboardId": or_null(text("The dashboard shown; null for a table.")),
-                "dashboard": text("The dashboard's title."),
+                "tableId": int("The table shown; left out for a dashboard."),
+                "table": text("The table's title; left out for a dashboard."),
+                "viewId": int("The view shown; left out for a dashboard or a table without a view."),
+                "view": text("The view's title; left out without a view."),
+                "viewKind": text("The view's kind: grid, kanban, calendar or gallery; left out without a view."),
+                "dashboardId": text("The dashboard shown; left out for a table."),
+                "dashboard": text("The dashboard's title; left out for a table."),
                 "records": int("How many records the view shows."),
             }),
         ),

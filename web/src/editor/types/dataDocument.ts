@@ -161,7 +161,7 @@ export type DataTable = {
   title: string
   description: string
   order: number
-  primaryField?: number | null
+  primaryField?: number
   meta?: Record<string, unknown> | null
   fields?: DataField[]
   views?: DataView[]
@@ -347,10 +347,10 @@ export type RecordHistoryEntry = {
   documentId: number
   tableId: number
   recordId: number
-  fieldId?: number | null
+  fieldId?: number
   action: 'create' | 'update' | 'delete' | 'duplicate' | 'link' | 'unlink'
-  before?: DataRecordValue | Record<string, DataRecordValue> | null
-  after?: DataRecordValue | Record<string, DataRecordValue> | null
+  before?: DataRecordValue | Record<string, DataRecordValue>
+  after?: DataRecordValue | Record<string, DataRecordValue>
   actor?: string
   createdAt: ApiTimestamp
 }

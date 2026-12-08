@@ -39,7 +39,8 @@ pub struct Picture {
     scene: Scene,
     /// The focused cell's area, when a focus was asked for and is shown.
     pub focus: Option<Rect>,
-    /// What is shown, as `preview.show` answers it.
+    /// What is shown, as `preview.show` answers it; a member that does not apply (a view of a
+    /// dashboard) is left out.
     pub shown: Value,
 }
 
@@ -67,7 +68,7 @@ fn compose(file: &TableFile, shown: &Shown, focus: Option<Focus>, measure: bool)
         Content::Empty => {
             let line = scene::shape("No tables", theme::LARGE, theme::REGULAR, f64::INFINITY);
             content.text_mid(line, 24.0, top + 40.0, theme::MUTED);
-            (480.0, top + 80.0, json!({ "tableId": null, "viewId": null, "dashboardId": null }))
+            (480.0, top + 80.0, json!({}))
         }
         Content::Table(table) => {
             let bar = chrome::view_bar(None, table, 0.0).width;
@@ -96,20 +97,17 @@ fn compose(file: &TableFile, shown: &Shown, focus: Option<Focus>, measure: bool)
                     height + chrome::footer(&mut content, table, body_top + height, width)
                 }
             };
-            let about = json!({
-                "tableId": table.table.id,
-                "table": table.table.title,
-                "viewId": table.view.as_ref().map(|view| view.id),
-                "view": table.view.as_ref().map(|view| view.title.clone()),
-                "viewKind": table.view.as_ref().map(|view| view.view_type.clone()),
-                "dashboardId": null,
-                "records": table.shown,
-            });
+            let mut about = json!({ "tableId": table.table.id, "table": table.table.title, "records": table.shown });
+            if let Some(view) = table.view.as_ref() {
+                about["viewId"] = json!(view.id);
+                about["view"] = json!(view.title);
+                about["viewKind"] = json!(view.view_type);
+            }
             (width, body_top + body, about)
         }
         Content::Dashboard(shown) => {
             let body = dashboard::draw(&mut content, shown, top);
-            let about = json!({ "tableId": null, "viewId": null, "dashboardId": shown.dashboard.id, "dashboard": shown.dashboard.name });
+            let about = json!({ "dashboardId": shown.dashboard.id, "dashboard": shown.dashboard.name });
             (dashboard::WIDTH, top + body, about)
         }
     };

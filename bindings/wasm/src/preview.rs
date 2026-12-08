@@ -169,15 +169,20 @@ pub fn render(file: &TableFile, params: &Value) -> Result<Value, String> {
     let height = ((area_height * scale).round() as u32).max(1);
     let rgba = picture.render(x, y, scale, width, height);
     let bytes = png(&rgba, width, height)?;
-    Ok(json!({
+    let mut answer = json!({
         "png": base64::engine::general_purpose::STANDARD.encode(bytes),
         "mimeType": "image/png",
         "pixelWidth": width,
         "pixelHeight": height,
         "scale": scale,
-        "tableId": picture.shown["tableId"],
-        "viewId": picture.shown["viewId"],
-    }))
+    });
+    // The table and view drawn; left out for a dashboard, and the view for a table without one.
+    for key in ["tableId", "viewId"] {
+        if let Some(id) = picture.shown.get(key) {
+            answer[key] = id.clone();
+        }
+    }
+    Ok(answer)
 }
 
 /// Its parameters (a `ParameterSchemaSpec`, KHP A5).
@@ -212,8 +217,8 @@ pub fn output_schema(error_spec: Value) -> Value {
             "pixelWidth": { "type": "integer", "unit": "px", "description": "Its width in pixels." },
             "pixelHeight": { "type": "integer", "unit": "px", "description": "Its height in pixels." },
             "scale": { "type": "number", "description": "The scale it was drawn at." },
-            "tableId": { "oneOf": [{ "type": "integer" }, { "type": "null" }], "description": "The table drawn; null for a dashboard." },
-            "viewId": { "oneOf": [{ "type": "integer" }, { "type": "null" }], "description": "The view drawn; null without one." },
+            "tableId": { "type": "integer", "description": "The table drawn; left out for a dashboard." },
+            "viewId": { "type": "integer", "description": "The view drawn; left out without one." },
             "error": error_spec,
         },
     })

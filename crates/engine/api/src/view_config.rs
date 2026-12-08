@@ -143,7 +143,7 @@ pub struct BulkRequest {
 /// `GET /views/{viewId}/filter-tree`.
 pub fn get_filter_tree(file: &TableFile, view_id: i64) -> ApiResult<Value> {
     let tree = file.load_filter_tree(view_id).map_err(view_config_error("filter tree"))?;
-    Ok(json!({ "tree": tree_response(tree.as_ref()) }))
+    Ok(tree_answer(tree.as_ref()))
 }
 
 /// `PUT /views/{viewId}/filter-tree`: answers the tree as stored.
@@ -154,7 +154,15 @@ pub fn put_filter_tree(file: &mut TableFile, view_id: i64, request: TreeRequest)
         other => view_config_error("filter tree")(other),
     })?;
     let reloaded = file.load_filter_tree(view_id).map_err(view_config_error("filter tree"))?;
-    Ok(json!({ "tree": tree_response(reloaded.as_ref()) }))
+    Ok(tree_answer(reloaded.as_ref()))
+}
+
+/// `{ tree }`, or `{}` for a view without a filter.
+fn tree_answer(tree: Option<&FilterTree>) -> Value {
+    match tree {
+        Some(tree) => json!({ "tree": tree_response(Some(tree)) }),
+        None => json!({}),
+    }
 }
 
 fn items_response(items: &[ViewSort]) -> Value {

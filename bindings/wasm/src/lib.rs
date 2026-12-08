@@ -1219,7 +1219,9 @@ impl KitDocument for TableDocument {
         let mut answer = inspect::overview(&self.file)?;
         answer["canUndo"] = Value::Bool(self.file.can_undo());
         answer["canRedo"] = Value::Bool(self.file.can_redo());
-        answer["readOnly"] = json!(self.file.read_only());
+        if let Some(reason) = self.file.read_only() {
+            answer["readOnly"] = json!(reason);
+        }
         Ok(answer)
     }
 
