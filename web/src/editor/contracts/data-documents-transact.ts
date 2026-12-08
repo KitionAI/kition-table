@@ -1,7 +1,8 @@
 /* eslint-disable */
 /**
- * Generated from Kition's runtime contract `data-documents-transact.schema.json`
- * (the request shapes the engine's `table.*` commands answer).
+ * The steps of a table transaction (`edit.transact`) and what it answers. This kit owns these
+ * shapes; no script generates them, so they are kept by hand beside the engine's ops
+ * (`crates/engine/file/src/kdm/ops.rs`).
  */
 
 export type DataDocumentsTransactRowKey = string

@@ -1,7 +1,8 @@
 /* eslint-disable */
 /**
- * Generated from Kition's runtime contract `data-import.schema.json`
- * (the request shapes the engine's `table.*` commands answer).
+ * The types of this kit's import contract, `data-import.schema.json` beside this file: the
+ * requests and answers of `file.previewImport` and `file.runImport`. This kit owns the contract;
+ * no script generates these types, so they are kept by hand: change both files together.
  */
 
 export type DataImportFormat = "csv" | "tsv" | "xlsx" | "xlsm" | "xls" | "ods"

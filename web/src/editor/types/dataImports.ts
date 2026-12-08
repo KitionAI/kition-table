@@ -5,9 +5,9 @@ import type {
   DataImportJob,
   DataImportPreviewResponse,
   DataImportResult,
-} from '../generated/data-import'
+} from '../contracts/data-import'
 
-/** File import into a table (contracts/runtime/data-import.schema.json). */
+/** File import into a table (the kit's import contract, `editor/contracts/data-import.schema.json`). */
 export type { DataImportJob, DataImportResult }
 export type DataImportWriteMode = DataImportExecuteRequest['writeMode']
 export type DataImportPreview = DataImportPreviewResponse

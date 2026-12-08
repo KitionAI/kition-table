@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kition.ai/contracts/runtime/data-import.schema.json",
   "title": "Kition Data Import Contract",
+  "$comment": "This kit's import contract, the source of the types in data-import.ts beside it (kept by hand: change both together). The engine's file.previewImport and file.runImport answer it (crates/formats/import).",
   "description": "Public wire contract for previewing and importing CSV, TSV, and workbook (XLSX, XLSM, XLS, ODS) files into table documents.",
   "$defs": {
     "format": {

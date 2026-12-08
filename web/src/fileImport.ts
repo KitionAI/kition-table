@@ -4,7 +4,7 @@ import type {
   ExecuteDataImportPayload,
   TableHost,
 } from './editor'
-import type { DataImportPreviewRequest } from './editor/generated/data-import'
+import type { DataImportPreviewRequest } from './editor/contracts/data-import'
 import { toBase64, type EngineTableDataSource } from './dataSource'
 
 /** What every import command carries besides its request: the file's name and its bytes in base64. */

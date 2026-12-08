@@ -6,8 +6,8 @@ import type {
   DataDocumentsTransactTableChange,
   DataDocumentsTransactTransactResponse,
   DataDocumentsTransactUndoRedoResponse,
-} from '../../generated/data-documents-transact'
-import type { TableChangedParams } from '../../generated/table-changed'
+} from '../../contracts/data-documents-transact'
+import type { TableChangedParams } from '../../contracts/table-changed'
 import type { GridEngineFonts, OpticalSizing } from '../canvas/gridFonts'
 import type { GridAxis, GridHitsParams } from '../lib/gridAxis'
 import type { GridPalette } from '../../lib/gridSkin'
@@ -35,7 +35,7 @@ import type {
   ViewFieldsResponse,
 } from '../../types/dataDocument'
 
-/** One step of a table transaction (contracts/runtime/data-documents-transact.schema.json). */
+/** One step of a table transaction (`editor/contracts/data-documents-transact.ts`). */
 export type TableOp = DataDocumentsTransactOp
 /** What a transaction, undo, redo, or dashboard write touched. */
 export type TableChange = DataDocumentsTransactTableChange

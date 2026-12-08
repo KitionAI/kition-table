@@ -1,7 +1,7 @@
 /* eslint-disable */
 /**
- * Generated from Kition's runtime contract `table-changed.schema.json`
- * (the request shapes the engine's `table.*` commands answer).
+ * What the editor is told when a table changed. This kit owns these shapes; no script generates
+ * them, so they are kept by hand.
  */
 
 import type { DataDocumentsTransactTableChange } from './data-documents-transact'

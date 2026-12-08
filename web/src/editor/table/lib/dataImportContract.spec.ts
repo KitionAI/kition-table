@@ -3,8 +3,8 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-/** The import contract, a copy of Kition's runtime contract `data-import.schema.json`. */
-const SCHEMA = resolve(dirname(fileURLToPath(import.meta.url)), '../../generated/data-import.schema.json')
+/** This kit's import contract. */
+const SCHEMA = resolve(dirname(fileURLToPath(import.meta.url)), '../../contracts/data-import.schema.json')
 
 describe('data import public contract', () => {
   it('publishes preview, execution, result, and asynchronous job definitions', () => {

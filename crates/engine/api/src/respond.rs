@@ -78,7 +78,7 @@ pub fn render_origin(origin: &Origin) -> String {
 }
 
 /// A [`TableChange`] as the `change` field of the transact/undo/redo responses
-/// (`contracts/runtime/data-documents-transact.schema.json`): `documentId` and `origin` plus
+/// (`web/src/editor/contracts/data-documents-transact.ts`): `documentId` and `origin` plus
 /// the change's own camelCase fields.
 pub fn change_json(document_id: &str, origin: &Origin, change: &TableChange) -> Value {
     // TableChange derives Serialize with rename_all = "camelCase" already; this just adds the

@@ -46,7 +46,7 @@ its answer, and its error results against the schemas.
 
 ## `file.previewImport`
 
-Params: the preview request of `data-import.schema.json` (`source?`, `sheet?`) with the file in
+Params: the preview request of the import contract `web/src/editor/contracts/data-import.schema.json` (`source?`, `sheet?`) with the file in
 the params instead of a multipart upload or a workspace read:
 
 ```json

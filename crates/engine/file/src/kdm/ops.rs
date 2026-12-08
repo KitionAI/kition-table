@@ -1,4 +1,4 @@
-//! The ops of [`crate::TableFile::transact`], as `contracts/runtime/data-documents-transact.schema.json`
+//! The ops of [`crate::TableFile::transact`], as `web/src/editor/contracts/data-documents-transact.ts`
 //! names them: tagged by `op`, camelCase, fields by name, records by row key.
 
 use serde::{Deserialize, Serialize};

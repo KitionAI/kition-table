@@ -4,9 +4,9 @@
 //! with type inference ([`parse`]), and writing the rows into an open [`TableFile`] ([`write`]): fields created or
 //! adapted, values converted to the field types, and new records written in batches. Plain
 //! functions, no server, no jobs: [`preview`] and [`run`] take the JSON params of the engine
-//! commands `file.previewImport` and `file.runImport` and answer the JSON of Kition's
-//! `contracts/runtime/data-import.schema.json` (`DataImportPreviewResponse`, and the job's
-//! `DataImportResult`).
+//! commands `file.previewImport` and `file.runImport` and answer the JSON of the kit's import
+//! contract, `web/src/editor/contracts/data-import.schema.json` (`DataImportPreviewResponse`, and
+//! the job's `DataImportResult`).
 //!
 //! Kition's import wrote as [`import_origin`] (`import:import`): not a person's or an agent's, and
 //! never an undo step. The functions here write as the file's current origin; the caller sets it.
