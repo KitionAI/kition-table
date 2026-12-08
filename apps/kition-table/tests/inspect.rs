@@ -46,7 +46,7 @@ fn fixture() -> TableDocument {
         json!({ "title": "Projects", "name": "projects", "fields": [
             { "title": "Title", "name": "title", "kind": "text", "primary": true },
             { "title": "Status", "name": "status", "kind": "singleSelect", "options": { "choices": ["Open", "Done"] } },
-            { "title": "Lead", "name": "lead", "kind": "linkToRecord", "options": { "targetTableId": people_id } },
+            { "title": "Lead", "name": "lead", "kind": "linkToRecord", "options": { "targetTable": people_id } },
         ] }),
     );
     let projects_id = projects["id"].as_i64().unwrap();
@@ -148,7 +148,7 @@ fn inspect_answers_tables_fields_views_and_records_with_the_ids_the_commands_tak
     assert_eq!(field(projects, "status")["kind"], "singleSelect");
     assert_eq!(field(projects, "status")["options"]["choices"], json!(["Open", "Done"]));
     assert_eq!(field(projects, "lead")["kind"], "linkToRecord");
-    assert_eq!(field(projects, "lead")["options"]["targetTableId"], people["id"]);
+    assert_eq!(field(projects, "lead")["options"]["targetTable"], people["id"]);
     let view = &projects["views"].as_array().unwrap().iter().find(|view| view["label"] == "Open work").unwrap_or_else(|| panic!("{projects}"));
     assert_eq!(view["kind"], "grid");
     assert_eq!(view["filter"], "status isNot \"Done\"");

@@ -79,11 +79,11 @@ fn fixture() -> (TableDocument, Vec<Role>) {
     let mut doc = TableDocument::create("Read.ktable", 0, 0).unwrap();
     let p = run(&mut doc, "table.add", json!({"title":"People","fields":[{"title":"Name","kind":"text","primary":true}]}));
     let pid = int(&p);
-    let owner = run(&mut doc, "field.add", json!({"tableId":1,"title":"Owner","kind":"linkToRecord","options":{"targetTableId":pid}}));
+    let owner = run(&mut doc, "field.add", json!({"tableId":1,"title":"Owner","kind":"linkToRecord","options":{"targetTable":pid}}));
     let ptasks = run(
         &mut doc,
         "field.add",
-        json!({"tableId":pid,"title":"Tasks","kind":"linkToRecord","options":{"targetTableId":1,"symmetricFieldId":int(&owner)}}),
+        json!({"tableId":pid,"title":"Tasks","kind":"linkToRecord","options":{"targetTable":1,"symmetricFieldId":int(&owner)}}),
     );
     let est = run(&mut doc, "field.add", json!({"tableId":1,"title":"Est","kind":"number"}));
     let tags = run(&mut doc, "field.add", json!({"tableId":1,"title":"Tags","kind":"multiSelect","options":{"choices":["a","b"]}}));
@@ -381,7 +381,7 @@ const ROWS: &[Row] = &[
     // pinned (spelling and the integer rule): as above; `@P` is a local address, its window.
     rw(
         "table.add",
-        r#"{"title":"Plan","fields":[{"title":"Who","kind":"linkToRecord","options":{"targetTableId":"@P"}}]}"#,
+        r#"{"title":"Plan","fields":[{"title":"Who","kind":"linkToRecord","options":{"targetTable":"@P"}}]}"#,
         &[("$Base", "~tableNames:plan", "-"), ("$P", "-", "-")],
         &["$Base.tables[1..2]"],
     ),
@@ -415,7 +415,7 @@ const ROWS: &[Row] = &[
     rw("field.add", r#"{"tableId":"$T","title":"Score","kind":"number","order":2}"#, &[("$T", "~names:score", "-")], &["$T.fields[1..1]"]),
     r(
         "field.add",
-        r#"{"tableId":"$T","title":"Who","kind":"linkToRecord","options":{"targetTableId":"$P"}}"#,
+        r#"{"tableId":"$T","title":"Who","kind":"linkToRecord","options":{"targetTable":"$P"}}"#,
         &[("$T", "~names:who", "-"), ("$P", "-", "-")],
     ),
     // pinned: `~owner` of a field an option names by id (where it is: which table), as for
@@ -438,7 +438,7 @@ const ROWS: &[Row] = &[
         r#"{"tableId":"$T","fieldId":"$Status","options":{"choices":["To do","Done","Later"]}}"#,
         &[("$T", "-", "-"), ("$Status", "choices,options,~owner", "-"), ("$ToDo", "name", "-"), ("$InProgress", "name", "-"), ("$Done", "name", "-")],
     ),
-    r("field.set", r#"{"tableId":"$T","fieldId":"$Owner","options":{"targetTableId":"$T"}}"#, &[("$T", "-", "-"), ("$Owner", "options,~owner", "-")]),
+    r("field.set", r#"{"tableId":"$T","fieldId":"$Owner","options":{"targetTable":"$T"}}"#, &[("$T", "-", "-"), ("$Owner", "options,~owner", "-")]),
     r("field.set", r#"{"tableId":"$T","fieldId":"$Notes","required":true}"#, &[("$T", "-", "-"), ("$Notes", "required,~owner", "-")]),
     r("field.set", r#"{"tableId":"$T","fieldId":"$Notes","readonly":true}"#, &[("$T", "-", "-"), ("$Notes", "readonly,~owner", "-")]),
     r("field.set", r#"{"tableId":"$T","fieldId":"$Notes","isPrimary":true}"#, &[("$T", "primaryField", "-"), ("$Notes", "~owner", "-")]),

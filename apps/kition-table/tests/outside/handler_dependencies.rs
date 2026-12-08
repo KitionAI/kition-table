@@ -15,7 +15,7 @@ fn row(f: &Fixture, id: i64) -> Value {
 async fn numeric_link_targets_hold_their_local_window() {
     for before in [true, false] {
         let f = Fixture::new(Guard::Premise);
-        f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTableId":1}}));
+        f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTable":1}}));
         let (table, record, anchor) = (table(&f), row(&f, 1), row(&f, if before { 1 } else { 3 }));
         let basis = f.basis().await;
         f.colleague("edit.transact", json!({"ops":[{"op":"records.create","tableId":1,"at":{"before":anchor},"records":[{"title":"Theirs"}]}]}));
@@ -59,7 +59,7 @@ async fn named_fields_moved_out_hold_their_previous_owner() {
 async fn replacing_link_cells_holds_membership_but_not_other_cells() {
     for related in [true, false] {
         let f = Fixture::new(Guard::Premise);
-        f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTableId":1}}));
+        f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTable":1}}));
         let target = row(&f, 2);
         f.colleague("record.set", json!({"tableId":1,"recordId":1,"values":{"friends":[target]}}));
         let (table, record) = (table(&f), row(&f, 1));
@@ -83,10 +83,10 @@ async fn replacing_link_cells_holds_membership_but_not_other_cells() {
 async fn symmetric_link_writes_hold_the_partner_membership() {
     for related in [true, false] {
         let f = Fixture::new(Guard::Premise);
-        f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTableId":1}}));
+        f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTable":1}}));
         f.colleague(
             "field.add",
-            json!({"tableId":1,"name":"back","kind":"linkToRecord","options":{"targetTableId":1,"symmetricFieldId":4,"allowMultiple":false}}),
+            json!({"tableId":1,"name":"back","kind":"linkToRecord","options":{"targetTable":1,"symmetricFieldId":4,"allowMultiple":false}}),
         );
         let (table, record, target) = (table(&f), row(&f, 1), row(&f, 2));
         let basis = f.basis().await;
@@ -267,7 +267,7 @@ async fn link_targets_exist_for_scalar_and_array_cells() {
     for array in [true, false] {
         for related in [true, false] {
             let f = Fixture::new(Guard::Premise);
-            f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTableId":1}}));
+            f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTable":1}}));
             let (table, record, target) = (table(&f), row(&f, 1), row(&f, 2));
             let basis = f.basis().await;
             if related {
@@ -292,7 +292,7 @@ async fn computed_ai_sources_hold_their_inputs() {
     for source_type in ["formula", "lookup", "rollup"] {
         for related in [true, false] {
             let f = Fixture::new(Guard::Premise);
-            f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTableId":1}}));
+            f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTable":1}}));
             f.colleague("record.set", json!({"tableId":1,"recordId":1,"values":{"friends":[row(&f,2)]}}));
             f.colleague("field.add", json!({"tableId":1,"name":"input","kind":source_type,"formula":"{notes}","options":{"linkFieldId":4,"targetFieldId":3,"aggregation":"concat"}}));
             f.colleague(
@@ -329,7 +329,7 @@ async fn whole_record_rollup_ai_sources_hold_linked_values() {
         f.colleague("table.add", json!({"title":"Other","fields":[{"name":"title","kind":"text","primary":true},{"name":"notes","kind":"text"}]}));
         f.colleague("record.add", json!({"tableId":2,"values":{"title":"Target","notes":"N"}}));
         let target = f.disk().file().list_records(2).unwrap().remove(0);
-        f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTableId":2}}));
+        f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTable":2}}));
         let link = f.disk().file().list_fields(1).unwrap().into_iter().find(|field| field.name == "friends").unwrap().id;
         f.colleague("record.set", json!({"tableId":1,"recordId":1,"values":{"friends":[target.row_key]}}));
         f.colleague("field.add", json!({"tableId":1,"name":"input","kind":"rollup","options":{"linkFieldId":link,"aggregation":"concat"}}));

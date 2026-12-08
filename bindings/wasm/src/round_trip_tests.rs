@@ -233,7 +233,7 @@ fn record_links_survive_save_and_reopen() {
     let owner = run(
         &mut doc,
         "field.add",
-        json!({ "tableId": table, "title": "Owner", "kind": "linkToRecord", "options": { "targetTableId": people } }),
+        json!({ "tableId": table, "title": "Owner", "kind": "linkToRecord", "options": { "targetTable": people } }),
     )["id"]
         .as_i64()
         .unwrap();

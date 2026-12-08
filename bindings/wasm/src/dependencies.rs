@@ -213,7 +213,7 @@ fn schema(file: &TableFile, needs: &mut Needs, selected: &mut Selection, table: 
             needs.exists(id);
         }
     }
-    if let Some(id) = options["targetTableId"].as_i64().and_then(|id| resolve(file, "Table", &json!(id))) {
+    if let Some(id) = options["targetTable"].as_i64().and_then(|id| resolve(file, "Table", &json!(id))) {
         needs.exists(id);
     }
     let config = &options["aiConfig"];
@@ -250,8 +250,8 @@ fn symmetric(file: &TableFile, field: &Field) -> Option<Field> {
     let declared = field.options.get("symmetricFieldId").and_then(Value::as_i64).and_then(|id| fields.iter().find(|f| f.id == id));
     let partner = declared
         .or_else(|| fields.iter().find(|f| f.id != field.id && f.options.get("symmetricFieldId").and_then(Value::as_i64) == Some(field.id)))?;
-    (partner.options.get("targetTableId").and_then(Value::as_i64) == Some(field.table_id)
-        && field.options.get("targetTableId").and_then(Value::as_i64) == Some(partner.table_id))
+    (partner.options.get("targetTable").and_then(Value::as_i64) == Some(field.table_id)
+        && field.options.get("targetTable").and_then(Value::as_i64) == Some(partner.table_id))
     .then(|| partner.clone())
 }
 
@@ -309,7 +309,7 @@ fn source_value(file: &TableFile, needs: &mut Needs, selected: &mut Selection, f
         selected.links.insert((record.to_owned(), link_id.clone()));
         let target = if field.field_type == "linkToRecord" {
             link.options
-                .get("targetTableId")
+                .get("targetTable")
                 .and_then(Value::as_i64)
                 .and_then(|t| file.get_table(t).ok())
                 .and_then(|t| t.fields.into_iter().find(|f| f.is_primary))
@@ -329,7 +329,7 @@ fn source_value(file: &TableFile, needs: &mut Needs, selected: &mut Selection, f
                     source_value(file, needs, selected, target, to, seen);
                 } else if field.field_type == "rollup"
                     && field.options.get("aggregation").and_then(Value::as_str) == Some("concat")
-                    && let Some(table) = link.options.get("targetTableId").and_then(Value::as_i64)
+                    && let Some(table) = link.options.get("targetTable").and_then(Value::as_i64)
                 {
                     for source in table_schema(file, needs, selected, table) {
                         source_value(file, needs, selected, &source, to, seen);

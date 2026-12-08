@@ -64,7 +64,7 @@ fn every_value() -> (TableDocument, Value) {
     let owner = id(&run(
         &mut doc,
         "field.add",
-        json!({ "tableId": tasks, "name": "owner", "title": "Owner", "kind": "linkToRecord", "options": { "targetTableId": people, "allowMultiple": false } }),
+        json!({ "tableId": tasks, "name": "owner", "title": "Owner", "kind": "linkToRecord", "options": { "targetTable": people, "allowMultiple": false } }),
     ));
     for (field, ty, options) in [
         ("notes", "longText", json!({ "showAs": "markdown" })),

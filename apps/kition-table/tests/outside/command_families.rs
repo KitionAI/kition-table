@@ -121,7 +121,7 @@ async fn destructive_commands_hold_removed_links_and_child_values() {
     for method in ["edit.transact", "file.runImport", "table.delete", "record.bulkCopy"] {
         for related in [true, false] {
             let f = Fixture::new(Guard::Premise);
-            f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTableId":1}}));
+            f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTable":1}}));
             f.colleague("table.add", json!({"title":"Other"}));
             let (table, record, _) = ids(&f);
             let target = f.disk().file().get_record(1, 2).unwrap().row_key;
@@ -193,7 +193,7 @@ async fn import_field_overrides_hold_external_schema_dependencies() {
             f.colleague("record.set", json!({"tableId":1,"recordId":1,"values":{"notes":"Theirs"}}));
         }
         let before = f.bytes();
-        let answer = f.write(basis,"file.runImport",json!({"fileName":"in.csv","content":base64::engine::general_purpose::STANDARD.encode("Title,Linked\nOne,\n"),"target":{"kind":"existingTable","tableId":table},"writeMode":"append","schemaMode":"preserve","fieldOverrides":[{"index":1,"kind":"linkToRecord","options":{"targetTableId":2}}]})).await;
+        let answer = f.write(basis,"file.runImport",json!({"fileName":"in.csv","content":base64::engine::general_purpose::STANDARD.encode("Title,Linked\nOne,\n"),"target":{"kind":"existingTable","tableId":table},"writeMode":"append","schemaMode":"preserve","fieldOverrides":[{"index":1,"kind":"linkToRecord","options":{"targetTable":2}}]})).await;
         if related {
             conflict(answer, "deleted");
             assert_eq!(before, f.bytes());

@@ -838,7 +838,7 @@ fn options_convert_between_relational_and_object_ids() {
         _ => None,
     };
     let relational = json!({
-        "targetTableId": 3,
+        "targetTable": 3,
         "symmetricFieldId": null,
         "linkFieldId": "7",
         "targetFieldId": 0,
@@ -865,7 +865,7 @@ fn options_convert_between_relational_and_object_ids() {
     assert_eq!(
         options_from_kdm(&kdm, local),
         json!({
-            "targetTableId": 3,
+            "targetTable": 3,
             "symmetricFieldId": null,
             "linkFieldId": 7,
             "targetFieldId": null,
@@ -876,8 +876,8 @@ fn options_convert_between_relational_and_object_ids() {
     let dashboard = ok(options_to_kdm(&json!({ "sourceTableId": 3, "order": 1 }), resolve));
     assert_eq!(dashboard, json!({ "sourceTable": "table-a", "order": 1 }));
     // A dangling reference reads back as null.
-    assert_eq!(options_from_kdm(&json!({ "targetTable": "gone" }), local), json!({ "targetTableId": null }));
-    for bad in [json!({ "targetTableId": 99 }), json!({ "linkFieldId": "x" })] {
+    assert_eq!(options_from_kdm(&json!({ "targetTable": "gone" }), local), json!({ "targetTable": null }));
+    for bad in [json!({ "targetTable": 99 }), json!({ "linkFieldId": "x" })] {
         assert!(matches!(options_to_kdm(&bad, resolve), Err(TableFileError::Invalid(_))));
     }
     assert_eq!(ok(options_to_kdm(&Value::Null, resolve)), Value::Null);

@@ -89,7 +89,7 @@ fn link_edits_update_the_linking_record() {
             &FieldSpec {
                 title: "Blocks".into(),
                 field_type: "linkToRecord".into(),
-                options: json!({ "targetTableId": fx.table, "allowMultiple": true }),
+                options: json!({ "targetTable": fx.table, "allowMultiple": true }),
                 ..FieldSpec::default()
             },
         )

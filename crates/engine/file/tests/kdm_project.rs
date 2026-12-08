@@ -443,7 +443,7 @@ fn options_snap(options: &Map<String, Value>, names: &Names, labels: &Labels) ->
         let id = value.as_i64();
         let named = |map: &HashMap<i64, String>| id.and_then(|id| map.get(&id)).map_or(Value::Null, |name| Value::String(name.clone()));
         let mapped = match key.as_str() {
-            "targetTableId" | "sourceTableId" => named(&names.tables),
+            "targetTable" | "sourceTableId" => named(&names.tables),
             "linkFieldId" | "targetFieldId" | "symmetricFieldId" => named(&names.fields),
             _ => labels.value(value),
         };
@@ -831,7 +831,7 @@ impl Twin {
             Opts::None => Value::Null,
             Opts::Select => json!({ "choices": ["a", "b", "c"] }),
             Opts::Link { target_table, single } => {
-                let mut out = json!({ "targetTableId": self.l_table(target_table).id });
+                let mut out = json!({ "targetTable": self.l_table(target_table).id });
                 if *single {
                     out["allowMultiple"] = json!(false);
                 }
@@ -1146,7 +1146,7 @@ impl Twin {
         let fields = &current.table.fields;
         let stored: Vec<&Field> = fields.iter().filter(|field| is_stored(field)).collect();
         let field_target = |table: &Table, field: &Field| -> Option<String> {
-            let id = field.options.get("targetTableId")?.as_i64()?;
+            let id = field.options.get("targetTable")?.as_i64()?;
             let _ = table;
             state.iter().find(|s| s.table.id == id).map(|s| s.table.name.clone())
         };
@@ -1207,7 +1207,7 @@ impl Twin {
                 let linked = state.iter().any(|other| {
                     other.table.name != table
                         && other.table.fields.iter().any(|field| {
-                            field.field_type == "linkToRecord" && field.options.get("targetTableId").and_then(Value::as_i64) == Some(current.table.id)
+                            field.field_type == "linkToRecord" && field.options.get("targetTable").and_then(Value::as_i64) == Some(current.table.id)
                         })
                 });
                 if linked || state.len() < 2 {

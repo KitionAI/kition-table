@@ -316,7 +316,7 @@ fn a_document_written_through_the_file_agrees() {
     let mut file = ok(TableFile::create_in_memory(&CreateOptions { title: "T".into(), ..CreateOptions::default() }));
     let people = ok(file.create_table(&table_spec("People", vec![primary("Name"), field("Age", "number")])));
     let tasks = ok(file.create_table(&table_spec("Tasks", vec![primary("Title")])));
-    let owner = ok(file.create_field(tasks.id, &FieldSpec { options: json!({ "targetTableId": people.id }), ..field("Owner", "linkToRecord") }));
+    let owner = ok(file.create_field(tasks.id, &FieldSpec { options: json!({ "targetTable": people.id }), ..field("Owner", "linkToRecord") }));
     let name = ok(file.list_fields(people.id)).first().map(|f| f.id).unwrap_or_default();
     ok(file.create_field(tasks.id, &FieldSpec { options: json!({ "linkFieldId": owner.id, "targetFieldId": name }), ..field("Who", "lookup") }));
     let (folks, _) = ok(file.transact(&[TableOp::RecordsCreate {

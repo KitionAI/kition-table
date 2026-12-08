@@ -211,7 +211,7 @@ fn rich(file: &mut TableFile) -> Rich {
     let tasks_fields = ok(file.list_fields(tasks.id));
     let (name, age) = (nth(&people_fields, 0).id, nth(&people_fields, 1).id);
     let points = nth(&tasks_fields, 1).id;
-    let owner = ok(file.create_field(tasks.id, &FieldSpec { options: json!({ "targetTableId": people.id }), ..field("Owner", "linkToRecord") }));
+    let owner = ok(file.create_field(tasks.id, &FieldSpec { options: json!({ "targetTable": people.id }), ..field("Owner", "linkToRecord") }));
     applied(file, "create a link field");
     let who =
         ok(file.create_field(tasks.id, &FieldSpec { options: json!({ "linkFieldId": owner.id, "targetFieldId": name }), ..field("Who", "lookup") }));
@@ -458,7 +458,7 @@ fn derived_fields(file: &mut TableFile, d: &Rich) -> Derived {
     applied(file, "create a count");
     let lead = ok(file.create_field(
         d.tasks,
-        &FieldSpec { options: json!({ "targetTableId": d.people, "allowMultiple": false }), ..field("Lead", "linkToRecord") },
+        &FieldSpec { options: json!({ "targetTable": d.people, "allowMultiple": false }), ..field("Lead", "linkToRecord") },
     ));
     applied(file, "create a single-target link field");
     ok(file.create_field(d.tasks, &FieldSpec { options: json!({ "linkFieldId": lead.id, "targetFieldId": d.age }), ..field("Years", "lookup") }));
@@ -677,7 +677,7 @@ fn run_random(seed: u64, steps: usize, ops: usize) {
                     }
                     _ => {
                         let target = nth(&tables, rng.below(tables.len()));
-                        FieldSpec { options: json!({ "targetTableId": target }), ..field(&format!("F{step}"), "linkToRecord") }
+                        FieldSpec { options: json!({ "targetTable": target }), ..field(&format!("F{step}"), "linkToRecord") }
                     }
                 };
                 let at = rng.below(3);
@@ -780,7 +780,7 @@ fn record_op(file: &mut TableFile, rng: &mut Rng, op: usize, table: i64, step: u
         .index()
         .fields(table)
         .map(|row| {
-            let target = row.field.options.get("targetTableId").and_then(Value::as_i64).unwrap_or_default();
+            let target = row.field.options.get("targetTable").and_then(Value::as_i64).unwrap_or_default();
             (row.id(), row.field.name.clone(), row.field.field_type.clone(), target)
         })
         .collect();

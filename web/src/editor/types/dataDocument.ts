@@ -52,7 +52,7 @@ export type RatingOptions = {
 }
 
 export type LinkOptions = {
-  targetTableId: number
+  targetTable: number
   allowMultiple?: boolean
   symmetricFieldId?: number | null
 }

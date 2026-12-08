@@ -174,7 +174,7 @@ pub fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
             "check-broken-link.ktable",
             table("Links.ktable", |doc| {
                 let target = projects(doc)?;
-                field(doc, TASKS, json!({ "title": "Project", "kind": "linkToRecord", "options": { "targetTableId": target } }))?;
+                field(doc, TASKS, json!({ "title": "Project", "kind": "linkToRecord", "options": { "targetTable": target } }))?;
                 task(doc, json!({ "title": "Write the plan" }))?;
                 call(doc, "table.delete", json!({ "tableId": target })).map(|_| ())
             })?,
@@ -183,7 +183,7 @@ pub fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
             "check-broken-lookup.ktable",
             table("Lookups.ktable", |doc| {
                 let target = projects(doc)?;
-                let link = field(doc, TASKS, json!({ "title": "Project", "kind": "linkToRecord", "options": { "targetTableId": target } }))?;
+                let link = field(doc, TASKS, json!({ "title": "Project", "kind": "linkToRecord", "options": { "targetTable": target } }))?;
                 let target_title = call(doc, "field.list", json!({ "tableId": target }))?;
                 let read = target_title
                     .as_array()

@@ -124,7 +124,7 @@ const ENGINE_OPTION_KEYS = new Set([
   'icon',
   'label',
   'action',
-  'targetTableId',
+  'targetTable',
   'allowMultiple',
   'symmetricFieldId',
   'linkFieldId',

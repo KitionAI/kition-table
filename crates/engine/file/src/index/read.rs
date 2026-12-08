@@ -222,9 +222,9 @@ impl Index {
     /// [`TableFileError::Invalid`].
     pub fn link_target_of(&self, field_id: i64) -> Result<(i64, Option<Field>)> {
         let row = self.field(field_id).ok_or_else(|| TableFileError::invalid(format!("link field not found: {}", TableFileError::NotFound)))?;
-        let target = json::int_option(&row.field.options, "targetTableId");
+        let target = json::int_option(&row.field.options, "targetTable");
         if target == 0 {
-            return Err(TableFileError::invalid("link field is missing targetTableId"));
+            return Err(TableFileError::invalid("link field is missing targetTable"));
         }
         let table =
             self.table(target).ok_or_else(|| TableFileError::invalid(format!("link target table not found: {}", TableFileError::NotFound)))?;

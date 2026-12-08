@@ -51,7 +51,7 @@ impl Address {
         f.colleague("field.add", json!({"tableId":1,"name":"rank","kind":"number"}));
         f.colleague("table.add", json!({"title":"Linked"}));
         f.colleague("record.add", json!({"tableId":2,"values":{"title":"Target"}}));
-        f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTableId":2}}));
+        f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTable":2}}));
         let doc = f.disk();
         let table = doc.file().get_table(1).unwrap();
         let field = |name| table.fields.iter().find(|field| field.name == name).unwrap().id;
@@ -315,7 +315,7 @@ async fn a_raw_cell_rests_on_its_fields_type_and_options() {
 #[tokio::test]
 async fn unavailable_write_addresses_are_rejected_without_saving() {
     let f = Fixture::new(Guard::Premise);
-    f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTableId":1}}));
+    f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTable":1}}));
     for (name, command, params) in [
         ("view row", "record.set", json!({"tableId":1,"viewId":1,"row":2,"values":{"notes":"Mine"}})),
         ("primary value", "record.set", json!({"tableId":1,"recordId":"Two","values":{"notes":"Mine"}})),

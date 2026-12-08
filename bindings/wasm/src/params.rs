@@ -14,7 +14,7 @@ type Roles = (&'static [&'static str], &'static [&'static str]);
 
 pub(crate) fn kind(path: &str) -> Option<&'static [&'static str]> {
     Some(match path.rsplit('.').next()? {
-        "tableId" | "tableId" | "targetTableId" | "sourceTableId" | "sourceTableId" => &["Table"],
+        "tableId" | "tableId" | "targetTable" | "sourceTableId" | "sourceTableId" => &["Table"],
         "fieldId" | "fieldIds" | "fieldId" | "primaryFieldId" | "primaryFieldId" | "symmetricFieldId" | "linkFieldId" | "targetFieldId"
         | "sourceFieldId" => &["Field"],
         "viewId" | "viewId" => &["View"],
@@ -76,7 +76,7 @@ pub fn declare(commands: &mut [KitCommand]) {
                 }
                 if command.id == "file.runImport" {
                     for (path, types) in [
-                        ("fieldOverrides[].options.targetTableId", &["Table"][..]),
+                        ("fieldOverrides[].options.targetTable", &["Table"][..]),
                         ("fieldOverrides[].options.linkFieldId", &["Field"][..]),
                         ("fieldOverrides[].options.targetFieldId", &["Field"][..]),
                         ("fieldOverrides[].options.symmetricFieldId", &["Field"][..]),

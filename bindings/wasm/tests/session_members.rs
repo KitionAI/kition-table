@@ -269,7 +269,7 @@ fn a_draft_the_repair_cancels_records_nothing_and_undo_takes_back_the_person_s_s
     run(
         &mut doc,
         "field.add",
-        json!({ "tableId": 1, "name": "related", "title": "Related", "kind": "linkToRecord", "options": { "targetTableId": 1, "allowMultiple": true } }),
+        json!({ "tableId": 1, "name": "related", "title": "Related", "kind": "linkToRecord", "options": { "targetTable": 1, "allowMultiple": true } }),
     );
     add(&mut doc, "Target");
     let (kept, _) = record_titled(&mut doc, "Kept");

@@ -15,7 +15,7 @@ impl DeriveSource for Index {
         let Some(row) = self.field(field_id) else {
             return Ok(None);
         };
-        let target = json::int_option(&row.field.options, "targetTableId");
+        let target = json::int_option(&row.field.options, "targetTable");
         let Some(table) = self.table(target) else {
             return Ok(None);
         };

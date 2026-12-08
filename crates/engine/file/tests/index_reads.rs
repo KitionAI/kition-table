@@ -302,7 +302,7 @@ fn doc() -> Doc {
         ..TableSpec::default()
     }));
     ok(file.create_field(tasks.id, &FieldSpec { formula: "{points} * 2".into(), ..field("Double", "formula") }));
-    let owner = ok(file.create_field(tasks.id, &FieldSpec { options: json!({ "targetTableId": people.id }), ..field("Owner", "linkToRecord") }));
+    let owner = ok(file.create_field(tasks.id, &FieldSpec { options: json!({ "targetTable": people.id }), ..field("Owner", "linkToRecord") }));
     let name = nth(&ok(file.list_fields(people.id)), 0);
     ok(file.create_field(tasks.id, &FieldSpec { options: json!({ "linkFieldId": owner.id, "targetFieldId": name.id }), ..field("Who", "lookup") }));
     ok(file.create_field(tasks.id, &FieldSpec { name: "say \"hi\"".into(), ..field("Quoted", "text") }));
@@ -551,7 +551,7 @@ fn links_and_link_candidates_read_as_the_index_rows_give_them() {
         matches!(d.file.list_link_candidates(d.deleted_field.id, "", 0), Err(TableFileError::Invalid(message)) if message == "link field not found: sql: no rows in result set")
     );
     assert!(
-        matches!(d.file.list_link_candidates(nth(&d.tasks.fields, 0).id, "", 0), Err(TableFileError::Invalid(message)) if message == "link field is missing targetTableId")
+        matches!(d.file.list_link_candidates(nth(&d.tasks.fields, 0).id, "", 0), Err(TableFileError::Invalid(message)) if message == "link field is missing targetTable")
     );
 }
 

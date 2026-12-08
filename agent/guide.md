@@ -66,7 +66,7 @@ draft.
   `kanban`, `calendar` and `gallery`. The `kind` and `options` of
   [`field.add`](/kits/table/commands/field.add/) and
   [`table.add`](/kits/table/commands/table.add/) describe each kind and the
-  options it reads (a select's `choices`, a link's `targetTableId`, …). There is no email or
+  options it reads (a select's `choices`, a link's `targetTable`, …). There is no email or
   phone kind: use `text`, or `url` for a link to open. Any other `kind` is refused, naming the
   valid ones.
 - **Answers:** every command answers `{"result": …, "change": …}`: `result` is the request's own
@@ -224,7 +224,7 @@ creation, inspect `required` fields and supply their values, for example
 
 - `id`, `toolId`, `name`, `label` (the title people see, which `title` params set), `recordCount`;
 - `fields`: each field's `id`, `name` (the key of its values), `label`, `kind`, `primary`, and the
-  `options` that matter for values: a select's `choices`, a link's `targetTableId`, a lookup's or
+  `options` that matter for values: a select's `choices`, a link's `targetTable`, a lookup's or
   rollup's `linkFieldId` and `targetFieldId`;
 - `views`: each view's `id`, `label`, `kind`, and what it does by field name: `filter`
   (`status isNot "Done"`), `sorts` and `groups` (`title asc`), `hidden`;

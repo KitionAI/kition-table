@@ -50,7 +50,7 @@ async fn layout_paths_are_independent_when_null_becomes_an_object() {
 async fn link_target_content_is_an_existence_premise_only() {
     for related in [true, false] {
         let f = Fixture::new(Guard::Premise);
-        f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTableId":1}}));
+        f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTable":1}}));
         let doc = f.disk();
         let table = doc.inspect().unwrap()["tables"][0]["toolId"].clone();
         let record = doc.file().get_record(1, 1).unwrap().row_key;

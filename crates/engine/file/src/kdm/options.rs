@@ -1,9 +1,10 @@
 //! Object references inside option JSON.
 //!
 //! The relational API names tables and fields in field options and dashboard configs by their
-//! integer ids (`targetTableId: 3`). The KDM document stores object ids instead, under keys
-//! without the `_id` suffix (`targetTable: "<object id>"`), because integer ids are local to one
-//! open document's index. [`ID_KEYS`] is the one list of such keys; [`options_to_kdm`] and
+//! integer ids (`targetTable: 3`, `linkFieldId: 7`). The KDM document stores object ids instead,
+//! under keys without the `Id` suffix (`targetTable: "<object id>"`, `linkField`), because integer
+//! ids are local to one open document's index. `targetTable` has one name in both forms: the
+//! relational form holds a number there, the document an object id. [`ID_KEYS`] is the one list of such keys; [`options_to_kdm`] and
 //! [`options_from_kdm`] convert between the two forms.
 
 use serde_json::{Map, Value};
@@ -37,7 +38,7 @@ const fn key(parent: Option<&'static str>, relational: &'static str, kdm: &'stat
 /// dashboard configs.
 pub const ID_KEYS: [IdKey; 6] = [
     // linkToRecord
-    key(None, "targetTableId", "targetTable", IdKind::Table),
+    key(None, "targetTable", "targetTable", IdKind::Table),
     key(None, "symmetricFieldId", "symmetricField", IdKind::Field),
     // lookup and rollup
     key(None, "linkFieldId", "linkField", IdKind::Field),
@@ -93,7 +94,8 @@ pub fn options_from_kdm(options: &Value, local: impl Fn(&ObjectId) -> Option<i64
     out
 }
 
-/// The first relational key of [`ID_KEYS`] present in `options`, if any.
+/// The first relational key of [`ID_KEYS`] present in `options`, if any. A key both forms name
+/// (`targetTable`) is relational when it holds a number or a decimal string, not an object id.
 pub fn relational_key(options: &Value) -> Option<&'static str> {
     ID_KEYS.iter().find_map(|id_key| {
         let map = options.as_object()?;
@@ -101,7 +103,11 @@ pub fn relational_key(options: &Value) -> Option<&'static str> {
             None => map,
             Some(parent) => map.get(parent)?.as_object()?,
         };
-        map.contains_key(id_key.relational).then_some(id_key.relational)
+        let value = map.get(id_key.relational)?;
+        let relational = id_key.relational != id_key.kdm
+            || value.is_number()
+            || value.as_str().is_some_and(|text| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit()));
+        relational.then_some(id_key.relational)
     })
 }
 

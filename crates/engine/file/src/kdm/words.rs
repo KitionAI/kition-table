@@ -1,5 +1,5 @@
 //! The words the document stores (`KitModel` M28, M29), which are the words commands, the API and
-//! the editor use: lower camel case (`longText`, `targetTableId`, `rowHeight`).
+//! the editor use: lower camel case (`longText`, `targetTable`, `rowHeight`).
 //!
 //! Commands and the document use one spelling for a field's `kind`, the members of a field's
 //! `options` (an AI action is told apart by `options.aiConfig.kind`), a view's `config`, a

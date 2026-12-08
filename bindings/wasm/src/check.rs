@@ -112,7 +112,7 @@ impl Checker<'_> {
 
     /// Whether a link field reaches a live table.
     fn link_resolves(&self, field: &Field) -> bool {
-        option_id(&field.options, "targetTableId").is_some_and(|table| self.table_exists(table))
+        option_id(&field.options, "targetTable").is_some_and(|table| self.table_exists(table))
     }
 
     fn fields(&mut self, table: &Table, fields: &[Field]) {
@@ -126,13 +126,13 @@ impl Checker<'_> {
                             "table.broken-link",
                             Severity::Error,
                             format!(
-                                "The link field \"{}\" of \"{}\" points at a table that does not exist; set options.targetTableId to a table.",
+                                "The link field \"{}\" of \"{}\" points at a table that does not exist; set options.targetTable to a table.",
                                 label(field),
                                 table.title
                             ),
                         )
                         .on(field_target(table, field))
-                        .fix("field.set", Some(json!({ "tableId": table.id, "fieldId": field.id, "options": { "targetTableId": fallback } }))),
+                        .fix("field.set", Some(json!({ "tableId": table.id, "fieldId": field.id, "options": { "targetTable": fallback } }))),
                     );
                 }
                 "lookup" | "rollup" => self.lookup(table, field),
@@ -168,7 +168,7 @@ impl Checker<'_> {
             // A broken link is reported once, on the link field (table.broken-link).
             Some(link) if !self.link_resolves(link) => None,
             Some(link) => {
-                let target_table = option_id(&link.options, "targetTableId");
+                let target_table = option_id(&link.options, "targetTable");
                 let target = option_id(&field.options, "targetFieldId");
                 // A count rollup counts the linked records: it reads no field.
                 let counts = field.field_type == "rollup" && field.options.get("aggregation").and_then(Value::as_str) == Some("count");

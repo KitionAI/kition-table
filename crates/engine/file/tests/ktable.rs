@@ -447,7 +447,7 @@ fn linked() -> Linked {
     let tasks = ok(file.create_table(&TableSpec { title: "Tasks".into(), fields: vec![primary("title")], ..Default::default() }));
     let link = ok(file.create_field(
         tasks.id,
-        &FieldSpec { options: json!({"targetTableId": projects.id, "allowMultiple": true}), ..field("project", "linkToRecord") },
+        &FieldSpec { options: json!({"targetTable": projects.id, "allowMultiple": true}), ..field("project", "linkToRecord") },
     ));
     ok(file.create_field(
         tasks.id,
@@ -510,7 +510,7 @@ fn single_link_fields_reject_multiple_targets() {
     let Linked { mut file, tasks, projects, .. } = linked();
     let single = ok(file.create_field(
         tasks,
-        &FieldSpec { options: json!({"targetTableId": projects[0].table_id, "allowMultiple": false}), ..field("owner", "linkToRecord") },
+        &FieldSpec { options: json!({"targetTable": projects[0].table_id, "allowMultiple": false}), ..field("owner", "linkToRecord") },
     ));
     let task = ok(file.create_record(tasks, &values(json!({"title": "T"}))));
     let keys = vec![projects[0].row_key.clone(), projects[1].row_key.clone()];

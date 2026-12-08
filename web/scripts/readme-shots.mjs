@@ -72,11 +72,11 @@ function sample() {
   })
   call('table.delete', { tableId: starter.id })
 
-  const owner = call('field.add', { tableId: tasks.id, name: 'owner', title: 'Owner', type: 'linkToRecord', options: { targetTableId: team.id } })
-  const milestone = call('field.add', { tableId: tasks.id, name: 'milestone', title: 'Milestone', type: 'linkToRecord', options: { targetTableId: milestones.id } })
-  const teamTasks = call('field.add', { tableId: team.id, name: 'tasks', title: 'Tasks', type: 'linkToRecord', options: { targetTableId: tasks.id, allowMultiple: true, symmetricFieldId: owner.id } })
+  const owner = call('field.add', { tableId: tasks.id, name: 'owner', title: 'Owner', type: 'linkToRecord', options: { targetTable: team.id } })
+  const milestone = call('field.add', { tableId: tasks.id, name: 'milestone', title: 'Milestone', type: 'linkToRecord', options: { targetTable: milestones.id } })
+  const teamTasks = call('field.add', { tableId: team.id, name: 'tasks', title: 'Tasks', type: 'linkToRecord', options: { targetTable: tasks.id, allowMultiple: true, symmetricFieldId: owner.id } })
   call('field.add', { tableId: team.id, name: 'open_hours', title: 'Hours planned', type: 'rollup', options: { linkFieldId: teamTasks.id, targetFieldId: tasks.fields.find((field) => field.name === 'estimate').id, aggregation: 'sum' } })
-  const milestoneTasks = call('field.add', { tableId: milestones.id, name: 'tasks', title: 'Tasks', type: 'linkToRecord', options: { targetTableId: tasks.id, allowMultiple: true, symmetricFieldId: milestone.id } })
+  const milestoneTasks = call('field.add', { tableId: milestones.id, name: 'tasks', title: 'Tasks', type: 'linkToRecord', options: { targetTable: tasks.id, allowMultiple: true, symmetricFieldId: milestone.id } })
   call('field.add', { tableId: milestones.id, name: 'task_count', title: 'Task count', type: 'rollup', options: { linkFieldId: milestoneTasks.id, aggregation: 'count' } })
   call('field.add', { tableId: tasks.id, name: 'owner_role', title: 'Owner role', type: 'lookup', options: { linkFieldId: owner.id, targetFieldId: team.fields.find((field) => field.name === 'role').id } })
 

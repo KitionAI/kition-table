@@ -43,7 +43,7 @@ fn teams() -> Teams {
     let person_teams = call(
         &mut doc,
         "field.add",
-        json!({ "tableId": people, "name": "teams", "title": "Teams", "kind": "linkToRecord", "options": { "targetTableId": teams, "allowMultiple": true } }),
+        json!({ "tableId": people, "name": "teams", "title": "Teams", "kind": "linkToRecord", "options": { "targetTable": teams, "allowMultiple": true } }),
     )["id"]
         .as_i64()
         .unwrap();
@@ -51,7 +51,7 @@ fn teams() -> Teams {
         &mut doc,
         "field.add",
         json!({ "tableId": teams, "name": "members", "title": "Members", "kind": "linkToRecord",
-                "options": { "targetTableId": people, "allowMultiple": true, "symmetricFieldId": person_teams } }),
+                "options": { "targetTable": people, "allowMultiple": true, "symmetricFieldId": person_teams } }),
     );
     let created = call(
         &mut doc,

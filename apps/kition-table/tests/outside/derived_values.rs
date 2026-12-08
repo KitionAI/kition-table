@@ -33,7 +33,7 @@ async fn derived_value_matrix() {
             for title in ["Linked one", "Linked two"] {
                 f.colleague("record.add", json!({"tableId":2,"values":{"title":title,"notes":"N"}}));
             }
-            f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTableId":2}}));
+            f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTable":2}}));
             let doc = f.disk();
             let targets = doc.file().list_records(2).unwrap();
             f.colleague("recordLink.replace", json!({"tableId":1,"recordId":1,"fieldId":6,"targetRowKeys":[targets[0].row_key]}));

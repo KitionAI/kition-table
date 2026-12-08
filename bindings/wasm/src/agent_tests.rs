@@ -315,7 +315,7 @@ fn link_ai_and_import_answers_match_their_schemas_key_by_key() {
     let people = r.ok("table.add", json!({ "title": "People", "fields": [{ "title": "Name", "kind": "text", "primary": true }] }));
     let people_id = people["id"].as_i64().unwrap();
     let ada = r.ok("record.add", json!({ "tableId": people_id, "values": { "name": "Ada" } }))["rowKey"].as_str().unwrap().to_owned();
-    let owner = r.ok("field.add", json!({ "tableId": 1, "title": "Owner", "kind": "linkToRecord", "options": { "targetTableId": people_id } }));
+    let owner = r.ok("field.add", json!({ "tableId": 1, "title": "Owner", "kind": "linkToRecord", "options": { "targetTable": people_id } }));
     let owner_id = owner["id"].as_i64().unwrap();
     let task = r.ok("record.add", json!({ "tableId": 1, "values": { "title": "Plan" } }))["id"].as_i64().unwrap();
     r.ok("recordLink.replace", json!({ "tableId": 1, "recordId": task, "fieldId": owner_id, "targetRowKeys": [ada] }));

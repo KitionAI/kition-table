@@ -83,7 +83,7 @@ fn nested_references_follow_the_resolver() {
     let commands = doc.commands();
     for (id, path, ty) in [
         ("ai.apply", "results[].recordId", "Record"),
-        ("field.add", "options.targetTableId", "Table"),
+        ("field.add", "options.targetTable", "Table"),
         ("field.set", "options.aiConfig.sourceFieldId", "Field"),
         ("tableView.setSorts", "items[].fieldId", "Field"),
         ("edit.transact", "ops[].fieldIds", "Field"),

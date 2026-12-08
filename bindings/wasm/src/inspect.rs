@@ -37,7 +37,7 @@ pub const MAX_READ_LIMIT: usize = 200;
 /// The field options an agent needs to write values and follow links; the editor's display
 /// settings are left out.
 const OPTIONS: &[&str] =
-    &["choices", "targetTableId", "allowMultiple", "symmetricFieldId", "linkFieldId", "targetFieldId", "multiValueMode", "aggregation", "max"];
+    &["choices", "targetTable", "allowMultiple", "symmetricFieldId", "linkFieldId", "targetFieldId", "multiValueMode", "aggregation", "max"];
 
 /// The document as `inspect()` answers it, without the session's keys.
 pub fn overview(file: &TableFile) -> Result<Value, String> {

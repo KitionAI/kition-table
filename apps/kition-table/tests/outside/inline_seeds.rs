@@ -31,7 +31,7 @@ async fn inline_link_seed_holds_target_schema_and_local_address_window() {
                 .write(
                     basis,
                     "table.add",
-                    json!({"title":"Linked","fields":[{"name":"friends","kind":"linkToRecord","options":{"targetTableId":target}}]}),
+                    json!({"title":"Linked","fields":[{"name":"friends","kind":"linkToRecord","options":{"targetTable":target}}]}),
                 )
                 .await;
             let got = super::write_addresses::outcome(&answer);
@@ -52,7 +52,7 @@ async fn inline_link_seed_holds_target_schema_and_local_address_window() {
                 let disk = f.disk();
                 let tables = disk.file().list_tables().unwrap();
                 let created = tables.iter().find(|table| table.name == "linked").unwrap();
-                assert_eq!(created.fields[0].options["targetTableId"], 1);
+                assert_eq!(created.fields[0].options["targetTable"], 1);
             }
             f.kits.shutdown().await;
         }

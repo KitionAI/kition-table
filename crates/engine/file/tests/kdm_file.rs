@@ -106,9 +106,9 @@ fn every_mutation_is_one_write_and_one_undo_step() {
     step(&file, true, "duplicate_field");
     ok(file.update_field(table.id, status.id, &FieldPatch { title: Some("State".into()), ..FieldPatch::default() }));
     step(&file, true, "update_field");
-    let link = ok(file.create_field(table.id, &FieldSpec { options: json!({ "targetTableId": people.id }), ..field("Owner", "linkToRecord") }));
+    let link = ok(file.create_field(table.id, &FieldSpec { options: json!({ "targetTable": people.id }), ..field("Owner", "linkToRecord") }));
     step(&file, true, "create_field (link)");
-    assert_eq!(link.options.get("targetTableId"), Some(&json!(people.id)));
+    assert_eq!(link.options.get("targetTable"), Some(&json!(people.id)));
     let view = ok(file.create_view(table.id, &ViewSpec { title: "Board".into(), view_type: "kanban".into(), config: Value::Null }));
     step(&file, true, "create_view");
     ok(file.update_view(table.id, view.id, &ViewPatch { config: Some(json!({ "rowHeight": "tall" })), ..ViewPatch::default() }));

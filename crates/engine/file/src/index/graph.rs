@@ -473,7 +473,7 @@ pub(crate) fn graph<H: DeriveHost>(host: &mut H) -> Result<Graph> {
                 }
                 _ => {
                     // A chip shows the target table's primary field.
-                    let target = option("targetTableId");
+                    let target = option("targetTable");
                     let Some(primary) = primaries.get(&target).copied().flatten().and_then(|id| graph.field_names.get(&id).cloned()) else {
                         continue;
                     };
@@ -520,10 +520,10 @@ pub(crate) fn graph<H: DeriveHost>(host: &mut H) -> Result<Graph> {
                     None => graph
                         .fields
                         .get(&option("linkFieldId"))
-                        .map(|link| table_fields(json::int_option(&link.options, "targetTableId")))
+                        .map(|link| table_fields(json::int_option(&link.options, "targetTable")))
                         .unwrap_or_default(),
                 },
-                "linkToRecord" => primaries.get(&option("targetTableId")).copied().flatten().and_then(at).into_iter().collect(),
+                "linkToRecord" => primaries.get(&option("targetTable")).copied().flatten().and_then(at).into_iter().collect(),
                 _ => Vec::new(),
             }
         })

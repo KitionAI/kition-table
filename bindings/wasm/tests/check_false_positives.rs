@@ -35,7 +35,7 @@ fn a_count_rollup_without_a_target_field_is_clean() {
     let link = call(
         &mut doc,
         "field.add",
-        json!({ "tableId": companies, "name": "deals", "title": "Deals", "kind": "linkToRecord", "options": { "targetTableId": deals, "allowMultiple": true } }),
+        json!({ "tableId": companies, "name": "deals", "title": "Deals", "kind": "linkToRecord", "options": { "targetTable": deals, "allowMultiple": true } }),
     )["id"]
         .clone();
     call(
