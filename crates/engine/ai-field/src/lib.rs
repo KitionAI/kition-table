@@ -174,9 +174,9 @@ pub fn parse_config(options: &Map<String, Value>, ai_prompt: &str) -> Result<Con
         config.custom_prompt = ai_prompt.trim().to_owned();
     }
     if config.action.is_empty() {
-        return Err(format!(
-            "AI field has no action: options.aiConfig.kind must be one of summarize, translate, extract, improve, customize, classify, textGeneration, imageGeneration, imageCustomization"
-        ));
+        return Err(
+            "AI field has no action: options.aiConfig.kind must be one of summarize, translate, extract, improve, customize, classify, textGeneration, imageGeneration, imageCustomization".into(),
+        );
     }
     if is_false(raw.get("enabled")) {
         return Err("AI field configuration is disabled".into());

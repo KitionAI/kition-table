@@ -193,7 +193,7 @@ describe('D4: the model sets only what the kit allows', () => {
           { name: 'Notes', kind: 'text' },
         ],
         views: [
-          { name: 'Board', kind: 'kanban', config: { groupField: 'Status', filterTree: { kind: 'group' }, hiddenFieldNames: ['fileName'] } },
+          { name: 'Board', kind: 'kanban', config: { groupField: 'Status', filterTree: { kind: 'group' }, hiddenFieldNames: ['file_name'] } },
           { name: 'Wrong board', kind: 'kanban', config: { groupField: 'Notes', groupFieldName: 'notes' } },
           { name: 'Covers', kind: 'gallery', config: { coverField: 'Attachment', sorts: [{ fieldId: 1 }] } },
         ],
@@ -395,7 +395,7 @@ describe('R2: what the person reads is localized', () => {
     const [table] = [...engine.tables.values()]
     expect(table.title).toBe('Archivos')
     expect(table.fields.map((field) => [field.name, field.title])).toEqual([
-      ['fileName', 'Nombre del archivo'],
+      ['file_name', 'Nombre del archivo'],
       ['adjunto', 'Adjunto'],
       ['resumen', 'Resumen'],
       ['fecha_detectada', 'Fecha detectada'],

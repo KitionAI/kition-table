@@ -272,9 +272,9 @@ describe('type guards', () => {
 
   it('isTextAIConfig returns true for each text action type', () => {
     const actions = ['textGeneration', 'summarize', 'extract', 'translate', 'classify', 'customize'] as const
-    for (const type of actions) {
+    for (const kind of actions) {
       const config = {
-        type,
+        kind,
         enabled: true,
         autoUpdate: false,
         prompt: 'x',

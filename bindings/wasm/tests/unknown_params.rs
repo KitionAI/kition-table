@@ -22,8 +22,8 @@ fn every_command_refuses_an_unknown_parameter() {
 fn a_misspelled_parameter_names_the_one_it_resembles() {
     let error = doc().execute("record.list", json!({ "tabelId": 1 })).unwrap_err();
     assert!(error.contains("`tabelId`") && error.contains("did you mean `tableId`"), "{error}");
-    let error = doc().execute("ai.prepare", json!({ "tableId": 1, "fieldId": 2, "recordIds": [3] })).unwrap_err();
-    assert!(error.contains("`recordIds`") && error.contains("`recordIds`"), "{error}");
+    let error = doc().execute("ai.prepare", json!({ "tableId": 1, "fieldId": 2, "record_ids": [3] })).unwrap_err();
+    assert!(error.contains("`record_ids`") && error.contains("`recordIds`"), "{error}");
 }
 
 #[test]

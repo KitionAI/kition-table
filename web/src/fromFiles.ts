@@ -51,7 +51,7 @@ export const MAX_CHOICES = 50
 const ORIGIN = 'system:fromfiles'
 
 /** The engine's names of the two fields the kit adds, the same in every locale. */
-const FILE_NAME_KEY = 'fileName'
+const FILE_NAME_KEY = 'file_name'
 const ATTACHMENT_KEY = 'attachment'
 
 /** The titles and instructions a run gives what it makes itself: the person's locale's (`kit.fromFiles.defaults`). */
@@ -192,7 +192,7 @@ type FieldPlan = {
   aiSource: string
   aiPrompt: string
   isPrimary: boolean
-  /** The engine's name for a field the kit adds (`fileName`, `attachment`), the same in every locale. */
+  /** The engine's name for a field the kit adds (`file_name`, `attachment`), the same in every locale. */
   key?: string
 }
 type ViewPlan = { name: string; kind: string; config?: Record<string, unknown> }

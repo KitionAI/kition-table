@@ -64,7 +64,7 @@ describe('the design of a table from files', () => {
       }),
     )
     const seeds = fieldSeeds(plan)
-    expect(seeds.map((seed) => seed.name)).toEqual(['fileName', 'total_usd', 'total_usd_2', 'f_2nd_scan', 'merchant'])
+    expect(seeds.map((seed) => seed.name)).toEqual(['file_name', 'total_usd', 'total_usd_2', 'f_2nd_scan', 'merchant'])
     expect(seeds[0]).toMatchObject({ title: 'File Name', kind: 'text', primary: true, required: true, readonly: false })
     expect(seeds[4]).toMatchObject({
       title: 'Merchant',

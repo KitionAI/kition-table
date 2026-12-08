@@ -505,7 +505,14 @@
               },
               "color": {
                 "type": "object",
-                "description": "The document's colour, {\"preset\": \"<tone>\"}; left out when it has none."
+                "additionalProperties": true,
+                "description": "The document's colour, {\"preset\": \"<tone>\"}; left out when it has none.",
+                "properties": {
+                  "preset": {
+                    "type": "string",
+                    "description": "The tone's name."
+                  }
+                }
               },
               "meta": {
                 "description": "Always null."
@@ -1374,34 +1381,12 @@
                     },
                     "choiceTones": {
                       "type": "object",
-                      "additionalProperties": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "required": [
-                          "preset"
-                        ],
-                        "properties": {
-                          "preset": {
-                            "type": "string",
-                            "enum": [
-                              "green",
-                              "blue",
-                              "yellow",
-                              "red",
-                              "purple",
-                              "gray"
-                            ]
-                          }
-                        }
-                      },
-                      "description": "singleSelect, multiSelect: a choice's colour by its name, {\"Lead\": {\"preset\": \"green\"}}; a bare name is refused. A choice left out takes a tone from its name."
+                      "additionalProperties": true,
+                      "description": "singleSelect, multiSelect: a choice's colour by its name, {\"Lead\": {\"preset\": \"green\"}}, the preset one of green, blue, yellow, red, purple and gray; a bare name is refused. A choice left out takes a tone from its name."
                     },
                     "columnTone": {
                       "type": "object",
                       "additionalProperties": false,
-                      "required": [
-                        "preset"
-                      ],
                       "properties": {
                         "preset": {
                           "type": "string",
@@ -1417,7 +1402,10 @@
                           ]
                         }
                       },
-                      "description": "Any type: the colour the editor gives the column, {\"preset\": \"sky\"}; a bare name is refused. Left out, a tone by the field's kind."
+                      "required": [
+                        "preset"
+                      ],
+                      "description": "Every kind (text, longText, number and the rest): the colour the editor gives the column, {\"preset\": \"sky\"}; a bare name is refused. Left out, a tone by the field's kind."
                     },
                     "targetTable": {
                       "description": "linkToRecord: the id of the table whose records it links to.",
@@ -2922,34 +2910,12 @@
               },
               "choiceTones": {
                 "type": "object",
-                "additionalProperties": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "preset"
-                  ],
-                  "properties": {
-                    "preset": {
-                      "type": "string",
-                      "enum": [
-                        "green",
-                        "blue",
-                        "yellow",
-                        "red",
-                        "purple",
-                        "gray"
-                      ]
-                    }
-                  }
-                },
-                "description": "singleSelect, multiSelect: a choice's colour by its name, {\"Lead\": {\"preset\": \"green\"}}; a bare name is refused. A choice left out takes a tone from its name."
+                "additionalProperties": true,
+                "description": "singleSelect, multiSelect: a choice's colour by its name, {\"Lead\": {\"preset\": \"green\"}}, the preset one of green, blue, yellow, red, purple and gray; a bare name is refused. A choice left out takes a tone from its name."
               },
               "columnTone": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": [
-                  "preset"
-                ],
                 "properties": {
                   "preset": {
                     "type": "string",
@@ -2965,7 +2931,10 @@
                     ]
                   }
                 },
-                "description": "Any type: the colour the editor gives the column, {\"preset\": \"sky\"}; a bare name is refused. Left out, a tone by the field's kind."
+                "required": [
+                  "preset"
+                ],
+                "description": "Every kind (text, longText, number and the rest): the colour the editor gives the column, {\"preset\": \"sky\"}; a bare name is refused. Left out, a tone by the field's kind."
               },
               "targetTable": {
                 "description": "linkToRecord: the id of the table whose records it links to.",
@@ -3472,34 +3441,12 @@
               },
               "choiceTones": {
                 "type": "object",
-                "additionalProperties": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "preset"
-                  ],
-                  "properties": {
-                    "preset": {
-                      "type": "string",
-                      "enum": [
-                        "green",
-                        "blue",
-                        "yellow",
-                        "red",
-                        "purple",
-                        "gray"
-                      ]
-                    }
-                  }
-                },
-                "description": "singleSelect, multiSelect: a choice's colour by its name, {\"Lead\": {\"preset\": \"green\"}}; a bare name is refused. A choice left out takes a tone from its name."
+                "additionalProperties": true,
+                "description": "singleSelect, multiSelect: a choice's colour by its name, {\"Lead\": {\"preset\": \"green\"}}, the preset one of green, blue, yellow, red, purple and gray; a bare name is refused. A choice left out takes a tone from its name."
               },
               "columnTone": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": [
-                  "preset"
-                ],
                 "properties": {
                   "preset": {
                     "type": "string",
@@ -3515,7 +3462,10 @@
                     ]
                   }
                 },
-                "description": "Any type: the colour the editor gives the column, {\"preset\": \"sky\"}; a bare name is refused. Left out, a tone by the field's kind."
+                "required": [
+                  "preset"
+                ],
+                "description": "Every kind (text, longText, number and the rest): the colour the editor gives the column, {\"preset\": \"sky\"}; a bare name is refused. Left out, a tone by the field's kind."
               },
               "targetTable": {
                 "description": "linkToRecord: the id of the table whose records it links to.",

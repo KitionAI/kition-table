@@ -60,7 +60,7 @@ export async function editScopes(idsOf: IdsOf, method: string, given: Params): P
   if (method === 'dashboard.set' || method === 'dashboard.delete') return [container('dashboard:' + given.dashboardId)]
   if (method === 'file.runImport' || method === 'file.import') return ['*']
   const p: Params = { ...given }
-  for (const key of ['tableId', 'recordId', 'fieldId', 'fieldId', 'viewId']) if (key in p) p[key] = number(p[key])
+  for (const key of ['tableId', 'recordId', 'fieldId', 'viewId']) if (key in p) p[key] = number(p[key])
   if (p.tableId == null || ['record.add','records.create','record.bulkCopy','file.importCsv','attachment.add'].includes(method)) return []
   const results = method === 'ai.apply' && Array.isArray(p.results) ? (p.results as Params[]).map(result => number(result.recordId)) : []
   const recordIds = p.recordId == null ? [...numbers(p.ids), ...results] : [p.recordId, ...results]
@@ -68,10 +68,10 @@ export async function editScopes(idsOf: IdsOf, method: string, given: Params): P
   const table = ids.table
   if (!table) throw new Error('This table has been removed.')
   const records = new Map(ids.records)
-  const field = ids.fields.find(([id]) => id === (p.fieldId ?? p.fieldId))
+  const field = ids.fields.find(([id]) => id === p.fieldId)
   const row = records.get(Number(p.recordId))
   if (method === 'record.delete' && row) return definition(table,row)
-  if (method === 'records.delete' || method === 'record.bulkDelete') return ((p.rowKeys ?? p.rowKeys ?? []) as string[]).flatMap(id => definition(table,id))
+  if (method === 'records.delete' || method === 'record.bulkDelete') return ((p.rowKeys ?? []) as string[]).flatMap(id => definition(table,id))
   if (method === 'records.move') return [object(table,'record-order:' + table)]
   if (method === 'fields.move' || method === 'field.add' || method === 'field.duplicate') return [object(table,'field-order:' + table)]
   if (method.startsWith('field.') && field) {

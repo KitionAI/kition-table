@@ -432,7 +432,7 @@ const ROWS: &[Row] = &[
     // by name. `isPrimary` replaces the table's primaryField. pinned: `~owner` of the addressed
     // field.
     r("field.set", r#"{"tableId":"$T","fieldId":"$Notes","title":"Remarks"}"#, &[("$T", "-", "-"), ("$Notes", "title,~owner", "-")]),
-    r("field.set", r#"{"tableId":"$T","fieldId":"$Est","kind":"text"}"#, &[("$T", "-", "-"), ("$Est", "type,~owner", "-")]),
+    r("field.set", r#"{"tableId":"$T","fieldId":"$Est","kind":"text"}"#, &[("$T", "-", "-"), ("$Est", "kind,~owner", "-")]),
     r(
         "field.set",
         r#"{"tableId":"$T","fieldId":"$Status","options":{"choices":["To do","Done","Later"]}}"#,
@@ -486,7 +486,7 @@ const ROWS: &[Row] = &[
     // tableView.set: title and type replaced; a config replaces the whole config (sorts and groups
     // are carried from the value at write time). pinned: `~owner`.
     r("tableView.set", r#"{"tableId":"$T","viewId":"$V","title":"Mine"}"#, &[("$T", "-", "-"), ("$V", "title,~owner", "-")]),
-    r("tableView.set", r#"{"tableId":"$T","viewId":"$V","kind":"gallery"}"#, &[("$T", "-", "-"), ("$V", "type,~owner", "-")]),
+    r("tableView.set", r#"{"tableId":"$T","viewId":"$V","kind":"gallery"}"#, &[("$T", "-", "-"), ("$V", "kind,~owner", "-")]),
     r("tableView.set", r#"{"tableId":"$T","viewId":"$V","config":{"rowHeight":"tall"}}"#, &[("$T", "-", "-"), ("$V", "config,~owner", "-")]),
     // tableView.delete: the view goes, wherever it is.
     r("tableView.delete", r#"{"tableId":"$T","viewId":"$K"}"#, &[("$T", "-", "-"), ("$K", "*", "-")]),
@@ -540,20 +540,20 @@ const ROWS: &[Row] = &[
     // links in it). Required flags only refuse; readonly is not read.
     // pinned (spelling): `~names:*`, the label's choice (`$Done`), `~mirrors`, `~linkCells`,
     // `~owner`; the field's `kind` (computed values are dropped).
-    r("record.add", r#"{"tableId":"$T","values":{"title":"Four"}}"#, &[("$T", "~names:title", "-"), ("$Title", "name,type", "-")]),
+    r("record.add", r#"{"tableId":"$T","values":{"title":"Four"}}"#, &[("$T", "~names:title", "-"), ("$Title", "kind,name", "-")]),
     r(
         "record.add",
         r#"{"tableId":"$T","values":{"title":"Four","status":"Done"}}"#,
-        &[("$T", "~names:status,~names:title", "-"), ("$Title", "name,type", "-"), ("$Status", "name,type", "-"), ("$Done", "name", "-")],
+        &[("$T", "~names:status,~names:title", "-"), ("$Title", "kind,name", "-"), ("$Status", "kind,name", "-"), ("$Done", "name", "-")],
     ),
     r(
         "record.add",
         r#"{"tableId":"$T","values":{"title":"Four","owner":["$P1"]}}"#,
         &[
             ("$T", "~names:owner,~names:title", "-"),
-            ("$Title", "name,type", "-"),
-            ("$Owner", "name,options,type", "-"),
-            ("$PTasks", "options,type,~owner", "-"),
+            ("$Title", "kind,name", "-"),
+            ("$Owner", "kind,name,options", "-"),
+            ("$PTasks", "kind,options,~owner", "-"),
             ("$P1", "~owner", "-"),
             ("$Base", "~linkCells:$P1.$PTasks,~mirrors:$Owner", "-"),
         ],
@@ -565,7 +565,7 @@ const ROWS: &[Row] = &[
     r(
         "record.set",
         r#"{"tableId":"$T","recordId":"$R1","values":{"notes":"x"}}"#,
-        &[("$T", "~names:notes", "-"), ("$R1", "cells.$Notes,~owner", "-"), ("$Notes", "name,type", "-"), ("$N1", "text", "-")],
+        &[("$T", "~names:notes", "-"), ("$R1", "cells.$Notes,~owner", "-"), ("$Notes", "kind,name", "-"), ("$N1", "text", "-")],
     ),
     rw("record.set", r#"{"tableId":"$T","recordId":"$R3","order":1}"#, &[("$T", "-", "-"), ("$R3", "~owner", "records")], &["$T.records[0..0]"]),
     r(
@@ -574,8 +574,8 @@ const ROWS: &[Row] = &[
         &[
             ("$T", "~names:owner", "-"),
             ("$R1", "cells.$Owner,~owner", "-"),
-            ("$Owner", "name,options,type", "-"),
-            ("$PTasks", "options,type,~owner", "-"),
+            ("$Owner", "kind,name,options", "-"),
+            ("$PTasks", "kind,options,~owner", "-"),
             ("$P2", "~owner", "-"),
             ("$Base", "~linkCells:$P1.$PTasks,~linkCells:$P2.$PTasks,~linkCells:$R1.$Owner,~mirrors:$Owner", "-"),
         ],
@@ -615,8 +615,8 @@ const ROWS: &[Row] = &[
         &[
             ("$T", "-", "-"),
             ("$R1", "~owner", "-"),
-            ("$Owner", "options,type,~owner", "-"),
-            ("$PTasks", "options,type,~owner", "-"),
+            ("$Owner", "kind,options,~owner", "-"),
+            ("$PTasks", "kind,options,~owner", "-"),
             ("$P2", "~owner", "-"),
             ("$Base", "~linkCells:$P1.$PTasks,~linkCells:$P2.$PTasks,~linkCells:$R1.$Owner,~mirrors:$Owner", "-"),
         ],
@@ -627,8 +627,8 @@ const ROWS: &[Row] = &[
         &[
             ("$T", "-", "-"),
             ("$R1", "~owner", "-"),
-            ("$Owner", "options,type,~owner", "-"),
-            ("$PTasks", "options,type,~owner", "-"),
+            ("$Owner", "kind,options,~owner", "-"),
+            ("$PTasks", "kind,options,~owner", "-"),
             ("$P1", "~owner", "-"),
             ("$Base", "~linkCells:$P1.$PTasks,~linkCells:$R1.$Owner,~mirrors:$Owner", "-"),
         ],
@@ -639,13 +639,13 @@ const ROWS: &[Row] = &[
     rw(
         "edit.transact",
         r#"{"ops":[{"op":"cells.set","tableId":"@T","records":[{"rowKey":"$R1","values":{"notes":"x"}}]}]}"#,
-        &[("$T", "~names:notes", "-"), ("$R1", "cells.$Notes,~owner", "-"), ("$Notes", "name,type", "-"), ("$N1", "text", "-")],
+        &[("$T", "~names:notes", "-"), ("$R1", "cells.$Notes,~owner", "-"), ("$Notes", "kind,name", "-"), ("$N1", "text", "-")],
         &["$Base.tables[0..1]"],
     ),
     rw(
         "edit.transact",
         r#"{"ops":[{"op":"records.create","tableId":"@T","at":{"before":"$R2"},"records":[{"title":"Four"}]}]}"#,
-        &[("$T", "~names:title", "-"), ("$Title", "name,type", "-"), ("$R2", "~owner", "records")],
+        &[("$T", "~names:title", "-"), ("$Title", "kind,name", "-"), ("$R2", "~owner", "records")],
         &["$Base.tables[0..1]"],
     ),
     rw(
@@ -675,7 +675,7 @@ const ROWS: &[Row] = &[
         r#"{"tableId":"$T","content":"title,notes\nA,B\n"}"#,
         &[
             ("$T", "~names:calc,~names:est,~names:look,~names:notes,~names:owner,~names:status,~names:summary,~names:tags,~names:title", "-"),
-            ("fields($T)", "name,title,type", "-"),
+            ("fields($T)", "kind,name,title", "-"),
             ("$Owner", "options", "-"),
             ("$Base", "~lists:$T.fields", "-"),
         ],
@@ -690,7 +690,7 @@ const ROWS: &[Row] = &[
         r#"{"fileName":"a.csv","content":"dGl0bGUsbm90ZXMKQSxCCg==","writeMode":"append","schemaMode":"auto","target":{"kind":"existingTable","tableId":"$T"}}"#,
         &[
             ("$T", "~names:calc,~names:est,~names:look,~names:notes,~names:owner,~names:status,~names:summary,~names:tags,~names:title", "-"),
-            ("fields($T)", "name,title,type", "-"),
+            ("fields($T)", "kind,name,title", "-"),
             ("$Owner", "options", "-"),
             ("$Base", "~lists:$T.fields", "-"),
         ],
@@ -700,7 +700,7 @@ const ROWS: &[Row] = &[
         r#"{"fileName":"a.csv","content":"dGl0bGUsbm90ZXMKQSxCCg==","writeMode":"replace","schemaMode":"auto","target":{"kind":"existingTable","tableId":"$T"}}"#,
         &[
             ("$T", "~names:calc,~names:est,~names:look,~names:notes,~names:owner,~names:status,~names:summary,~names:tags,~names:title", "-"),
-            ("fields($T)", "name,title,type", "-"),
+            ("fields($T)", "kind,name,title", "-"),
             ("$Owner", "options", "-"),
             ("records($T)", "*", "-"),
             ("$N1", "text", "-"),
@@ -713,7 +713,7 @@ const ROWS: &[Row] = &[
         r#"{"fileName":"a.csv","content":"dGl0bGUsbm90ZXMKT25lLEIK","writeMode":"upsert","uniqueBy":["title"],"schemaMode":"auto","target":{"kind":"existingTable","tableId":"$T"}}"#,
         &[
             ("$T", "~names:calc,~names:est,~names:look,~names:notes,~names:owner,~names:status,~names:summary,~names:tags,~names:title", "-"),
-            ("fields($T)", "name,title,type", "-"),
+            ("fields($T)", "kind,name,title", "-"),
             ("$Owner", "options", "-"),
             ("$R1", "cells.$Notes,cells.$Title,~owner", "-"),
             ("$N1", "text", "-"),
@@ -738,8 +738,8 @@ const ROWS: &[Row] = &[
         r#"{"tableId":"$T","fieldId":"$Summary","recordId":"$R1","results":[{"recordId":"@R1","text":"S"}]}"#,
         &[
             ("$T", "~names:notes", "-"),
-            ("$Summary", "aiPrompt,name,options,title,type,~owner", "-"),
-            ("$Notes", "name,title,type", "-"),
+            ("$Summary", "aiPrompt,kind,name,options,title,~owner", "-"),
+            ("$Notes", "kind,name,title", "-"),
             ("$R1", "cells.$Notes,cells.$Summary,~owner", "-"),
             ("$N1", "text", "-"),
         ],

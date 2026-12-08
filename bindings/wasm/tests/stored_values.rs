@@ -265,7 +265,7 @@ fn every_value_reads_back_in_the_words_it_was_written() {
     let tasks = items(&tasks).iter().find(|table| table["title"] == "Tasks").map(id).unwrap();
     let fields = run(&mut doc, "field.list", json!({ "tableId": tasks })).to_string();
     for word in
-        ["longText", "singleSelect", "linkToRecord", "lastModifiedBy", "\"aiConfig\"", "\"type\":\"summarize\"", "yearMonthDayDash", "openUrl"]
+        ["longText", "singleSelect", "linkToRecord", "lastModifiedBy", "\"aiConfig\"", "\"kind\":\"summarize\"", "yearMonthDayDash", "openUrl"]
     {
         assert!(fields.contains(word), "{word} reads back: {fields}");
     }

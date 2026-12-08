@@ -30,6 +30,8 @@ pub const NOT_TARGETS: &[(&str, &str, &str)] = &[
     ("ai.prepare", "recordId", "the host's run of an AI field over records, which names both a field and records"),
     ("ai.apply", "fieldId", "writes what the host generated for an AI field's run, named by the run"),
     ("ai.apply", "recordId", "writes what the host generated for an AI field's run, named by the run"),
+    ("recordLink.replace", "fieldId", "the link field whose links of the record it replaces; `on` names the record"),
+    ("recordLink.delete", "fieldId", "the link field whose links of the record it removes; `on` names the record"),
 ];
 
 /// The commands whose required parameters are published as required (`notation_required`),

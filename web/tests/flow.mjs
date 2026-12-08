@@ -909,7 +909,7 @@ try {
     await until(async () => (await kit.getByTestId('table-from-files-dialog').count()) === 0, 100)
     const added = (await tables()).find((table) => !before.some((old) => old.id === table.id))
     const rows = added ? await records(added.id) : []
-    const names = rows.map((record) => record.values.fileName)
+    const names = rows.map((record) => record.values.file_name)
     const attached = rows.map((record) => (record.values.attachment ?? []).map((item) => item.name).join())
     // The files are assets the host keeps: the cells name them by hash.
     const kept = rows.every((record) => (record.values.attachment ?? []).every((item) => /^kition-asset:[0-9a-f]{64}$/.test(item.url)))

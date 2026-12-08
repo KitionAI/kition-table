@@ -166,6 +166,14 @@ fn attempt_quiet<T>(file: &mut TableFile, context: &str, write: impl FnOnce(&mut
     }
 }
 
+/// A write of what the document already holds: accepted, and nothing is written.
+fn held<T>(file: &mut TableFile, context: &str, write: impl FnOnce(&mut TableFile) -> kition_table_file::Result<T>) {
+    assert!(write(file).is_ok(), "{context}: a write of what the document holds was refused");
+    assert_eq!(file.take_last_change(), None, "{context}: a write of what the document holds wrote");
+    assert_eq!(file.take_index_change(), None, "{context}: a write of what the document holds reached the index");
+    unchanged(file, context);
+}
+
 fn undo(file: &mut TableFile, context: &str) -> bool {
     let (done, _) = ok(file.undo());
     applied(file, &format!("undo {context}"));
@@ -713,12 +721,19 @@ fn run_random(seed: u64, steps: usize, ops: usize) {
             12 if !views.is_empty() && !fields.is_empty() => {
                 let (id, _, _) = nth(&fields, rng.below(fields.len()));
                 // A width and a visibility are two writes (the width is no undo step): each is
-                // checked with the change it reported. The random draws keep their order.
+                // checked with the change it reported. The random draws keep their order. A
+                // visibility the column already has writes nothing.
                 let width = ViewFieldPatch { width: Some(100 + i64::try_from(step).unwrap_or_default()), ..ViewFieldPatch::default() };
-                let visible = ViewFieldPatch { visible: Some(rng.below(2) == 0), ..ViewFieldPatch::default() };
+                let shown = rng.below(2) == 0;
+                let visible = ViewFieldPatch { visible: Some(shown), ..ViewFieldPatch::default() };
                 let view = nth(&views, rng.below(views.len()));
                 attempt(&mut file, &context, |file| file.upsert_view_field(view, id, &width).map(|_| ()));
-                attempt(&mut file, &context, |file| file.upsert_view_field(view, id, &visible).map(|_| ()));
+                let (was_shown, _, _, _) = file.index().read_view_field(view, id);
+                if shown == was_shown {
+                    held(&mut file, &context, |file| file.upsert_view_field(view, id, &visible).map(|_| ()));
+                } else {
+                    attempt(&mut file, &context, |file| file.upsert_view_field(view, id, &visible).map(|_| ()));
+                }
             }
             13 if views.len() > 1 => {
                 attempt(&mut file, &context, |file| file.delete_view(table, nth(&views, rng.below(views.len()))));

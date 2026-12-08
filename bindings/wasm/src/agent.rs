@@ -383,20 +383,16 @@ fn field_options_spec() -> Value {
             },
             "choiceTones": {
                 "type": "object",
-                "additionalProperties": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": ["preset"],
-                    "properties": { "preset": { "type": "string", "enum": ["green", "blue", "yellow", "red", "purple", "gray"] } },
-                },
-                "description": "singleSelect, multiSelect: a choice's colour by its name, {\"Lead\": {\"preset\": \"green\"}}; a bare name is refused. A choice left out takes a tone from its name.",
+                "additionalProperties": true,
+                "description": "singleSelect, multiSelect: a choice's colour by its name, {\"Lead\": {\"preset\": \"green\"}}, the preset one of green, blue, yellow, red, purple and gray; a bare name is refused. A choice left out takes a tone from its name.",
             },
             "columnTone": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["preset"],
-                "properties": { "preset": { "type": "string", "enum": ["slate", "amber", "sky", "violet", "emerald", "cyan", "blue", "rose"] } },
-                "description": "Any type: the colour the editor gives the column, {\"preset\": \"sky\"}; a bare name is refused. Left out, a tone by the field's kind.",
+                "properties": {
+                    "preset": { "type": "string", "required": true, "enum": ["slate", "amber", "sky", "violet", "emerald", "cyan", "blue", "rose"] },
+                },
+                "description": "Every kind (text, longText, number and the rest): the colour the editor gives the column, {\"preset\": \"sky\"}; a bare name is refused. Left out, a tone by the field's kind.",
             },
             "targetTable": id("linkToRecord: the id of the table whose records it links to."),
             "allowMultiple": { "type": "boolean", "description": "linkToRecord: false allows one linked record per cell; default true." },
@@ -959,7 +955,10 @@ fn result_spec(method: &str) -> Value {
                 "title": text("The document's title, else its name without .ktable."),
                 "description": text("Always empty."),
                 "icon": text("Always empty."),
-                "color": json!({ "type": "object", "description": "The document's colour, {\"preset\": \"<tone>\"}; left out when it has none." }),
+                "color": shape(
+                    "The document's colour, {\"preset\": \"<tone>\"}; left out when it has none.",
+                    json!({ "preset": text("The tone's name.") }),
+                ),
                 "meta": any("Always null."),
                 "createdAt": int("When the file was created, in Unix milliseconds."),
                 "updatedAt": int("When it last changed, in Unix milliseconds."),

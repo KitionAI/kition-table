@@ -141,7 +141,7 @@ fn every_field_type_and_view_type_round_trips() {
         .iter()
         .enumerate()
         .map(|(index, ty)| FieldSpec {
-            name: format!("f_{ty}"),
+            name: format!("f_{}", ty.to_ascii_lowercase()),
             title: format!("Field {ty}"),
             field_type: (*ty).into(),
             primary: index == 0,

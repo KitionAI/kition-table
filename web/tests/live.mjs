@@ -183,6 +183,10 @@ try {
   const agentRefused = await agentRun([{command:'record.set', params:{tableId:table.id, recordId:records[1].id, values:{[primary.name]:'agent overwrite'}}}])
   assert.ok(agentRefused.error, 'the held cell refuses the agent step: ' + JSON.stringify(agentRefused))
   await page.waitForFunction(() => /Ada is editing this part of the document, so the agent's edit was not made/.test(document.querySelector('#status').textContent))
+    .catch(async error => {
+      const status = await page.locator('#status').textContent()
+      throw new Error(`the refused agent step did not name Ada in the status bar (status: ${JSON.stringify(status)}; refusal: ${JSON.stringify(agentRefused)})`, { cause:error })
+    })
   assert.equal(await page.locator('#status').locator('[style]').first().evaluate(el => getComputedStyle(el).color), 'rgb(189, 71, 118)')
   assert.deepEqual(await version(), beforeAgent, 'the refused agent step changed nothing')
   const agentGranted = await agentRun([{command:'record.set', params:{tableId:table.id, recordId:records[2].id, values:{[primary.name]:'agent neighbour'}}}])
