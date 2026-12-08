@@ -45,7 +45,7 @@ fn build() -> Vec<u8> {
     let view = doc.call("tableView.add", &json!({ "tableId": table_id, "title": "Open", "kind": "grid" })).unwrap()["result"]["id"].as_i64().unwrap();
     doc.call(
         "tableView.setFilterTree",
-        &json!({ "tableId": table_id, "viewId": view, "tree": { "conjunction": "and", "children": [{ "condition": { "fieldId": stage, "operator": "neq", "value": "Won" } }] } }),
+        &json!({ "tableId": table_id, "viewId": view, "tree": { "conjunction": "and", "children": [{ "condition": { "fieldId": stage, "operator": "isNot", "value": "Won" } }] } }),
     )
     .unwrap();
     doc.call(

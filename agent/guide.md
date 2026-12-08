@@ -227,7 +227,7 @@ creation, inspect `required` fields and supply their values, for example
   `options` that matter for values: a select's `choices`, a link's `targetTableId`, a lookup's or
   rollup's `linkFieldId` and `targetFieldId`;
 - `views`: each view's `id`, `label`, `kind`, and what it does by field name: `filter`
-  (`status neq "Done"`), `sorts` and `groups` (`title asc`), `hidden`;
+  (`status isNot "Done"`), `sorts` and `groups` (`title asc`), `hidden`;
 - `records`: its first records as `{columns, rows, from, to, total, next?}`. `columns` are the field
   names, and each row is `{id, toolId, cells}`, one cell per column (`null` when empty). A link's cell lists
   the linked records as `{id, display}`, by record id; text over 200 characters is cut and ends in
@@ -314,7 +314,7 @@ The field is answered with `"id": 4`, the view with `"id": 2`. Show only what is
 ```json
 table_run {"path": "crm.ktable", "steps": [
   {"command": "tableView.setFilterTree", "params": {"tableId": 1, "viewId": 2,
-    "tree": {"conjunction": "and", "children": [{"condition": {"fieldId": 2, "operator": "neq", "value": "Done"}}]}}},
+    "tree": {"conjunction": "and", "children": [{"condition": {"fieldId": 2, "operator": "isNot", "value": "Done"}}]}}},
   {"command": "tableView.setSorts", "params": {"tableId": 1, "viewId": 2, "items": [{"fieldId": 1, "direction": "asc"}]}}
 ]}
 table_check {"path": "crm.ktable"}

@@ -46,13 +46,13 @@ export function executeDashboardWidgetQuery(
     (widget.query.filters || []).every((filter) => {
       const value = record.values?.[filter.fieldName] ?? null
       switch (filter.operator) {
-        case 'equals':
+        case 'is':
           return valuesEqual(value, filter.value ?? null)
-        case 'notEquals':
+        case 'isNot':
           return !valuesEqual(value, filter.value ?? null)
-        case 'truthy':
+        case 'isNotEmpty':
           return isTruthyValue(value)
-        case 'falsy':
+        case 'isEmpty':
           return !isTruthyValue(value)
         default:
           return true

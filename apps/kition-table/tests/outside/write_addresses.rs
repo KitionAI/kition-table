@@ -68,7 +68,7 @@ impl Address {
         f.colleague("tableView.setSorts", json!({"tableId":1,"viewId":1,"items":[{"fieldId":rank,"direction":"asc"}]}));
         f.colleague(
             "tableView.setFilterTree",
-            json!({"tableId":1,"viewId":1,"tree":{"conjunction":"and","children":[{"condition":{"fieldId":2,"operator":"neq","value":"Done"}}]}}),
+            json!({"tableId":1,"viewId":1,"tree":{"conjunction":"and","children":[{"condition":{"fieldId":2,"operator":"isNot","value":"Done"}}]}}),
         );
         out
     }

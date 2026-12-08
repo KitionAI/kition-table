@@ -792,7 +792,7 @@ fn filter_group(depth: usize) -> Value {
             "children": list(shape("A condition or a nested group.", json!({
                 "condition": shape("A field condition.", json!({
                     "fieldId": int("The field's id."),
-                    "operator": text("The comparison, such as is, isNot, contains, isEmpty or isNotEmpty."),
+                    "operator": { "type": "string", "enum": kition_table_file::FILTER_OPERATORS, "description": "The comparison; the editor offers the ones that suit the field's kind." },
                     "value": any("The value to compare with."),
                 })),
                 "group": group,

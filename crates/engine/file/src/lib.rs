@@ -43,7 +43,8 @@ pub use kdm::ops::{CellEdit, CreateAt, TableOp};
 pub use links::LinkRef;
 pub use session::Session;
 pub use source::{
-    FIELD_TYPES, Field, FieldPatch, FieldSpec, ObjectKind, Record, Table, TablePatch, TableSpec, VIEW_TYPES, View, ViewPatch, ViewSpec,
+    FIELD_TYPES, FILTER_OPERATORS, Field, FieldPatch, FieldSpec, ObjectKind, Record, Table, TablePatch, TableSpec, VIEW_TYPES, View, ViewPatch,
+    ViewSpec, WIDGET_FILTER_OPERATORS, check_filter_operator,
 };
 pub use view_config::{FilterRule, FilterTree, FilterTreeChild, ViewField, ViewFieldPatch, ViewGroup, ViewSort};
 

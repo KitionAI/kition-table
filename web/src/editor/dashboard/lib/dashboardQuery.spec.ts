@@ -23,7 +23,7 @@ describe('executeDashboardWidgetQuery', () => {
       kind: 'metric',
       query: {
         aggregation: 'count',
-        filters: [{ fieldName: 'progress', operator: 'equals', value: 'Completed' }],
+        filters: [{ fieldName: 'progress', operator: 'is', value: 'Completed' }],
       },
     }
     const important: DataDashboardWidget = {
@@ -68,7 +68,7 @@ describe('executeDashboardWidgetQuery', () => {
       kind: 'table',
       query: {
         aggregation: 'count',
-        filters: [{ fieldName: 'important', operator: 'truthy' }],
+        filters: [{ fieldName: 'important', operator: 'isNotEmpty' }],
         columns: ['task', 'progress'],
       },
     }

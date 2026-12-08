@@ -5,8 +5,8 @@ intent: >-
   A view's filter keeps the records the editor's filter kept: text, number, date (by calendar
   day), single and multi select, and checkbox operators; AND and OR groups, nested; an empty group
   keeps every record; a condition on an unknown field, with an operator the editor does not offer
-  for the field's type, or still without a value is left out; the engine's operators (eq, neq,
-  gt, …) filter as agents write them. These are the assertions of the editor's former
+  for the field's kind, or still without a value is left out; the same operators filter as
+  agents write them, and a field the editor's menu does not filter takes any of them. These are the assertions of the editor's former
   filter/evaluate.spec.ts, now run on the engine's one filter.
 layer: unit
 source:

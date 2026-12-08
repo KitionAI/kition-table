@@ -578,7 +578,7 @@ fn view_configuration() {
                     conjunction: "and".into(),
                     children: vec![FilterTreeChild {
                         group: None,
-                        condition: Some(FilterRule { field_id: n, operator: ">".into(), value: json!(3) }),
+                        condition: Some(FilterRule { field_id: n, operator: "isGreater".into(), value: json!(3) }),
                     }],
                 })),
                 condition: None,
@@ -594,6 +594,15 @@ fn view_configuration() {
     assert_eq!(ok(file.load_filter_tree(view)), None);
     let invalid = FilterTree { conjunction: "and".into(), children: vec![FilterTreeChild::default()] };
     assert!(matches!(file.save_filter_tree(view, Some(&invalid)), Err(TableFileError::InvalidFilterTree(_))));
+    // An operator is one of the plain words: another is refused, naming the words it takes.
+    let alias = FilterTree {
+        conjunction: "and".into(),
+        children: vec![FilterTreeChild { group: None, condition: Some(FilterRule { field_id: n, operator: "gt".into(), value: json!(3) }) }],
+    };
+    match file.save_filter_tree(view, Some(&alias)) {
+        Err(TableFileError::InvalidFilterTree(message)) => assert!(message.contains("\"gt\"") && message.contains("isGreater"), "{message}"),
+        other => panic!("an unknown operator is refused: {other:?}"),
+    }
 
     ok(file.replace_view_sorts(view, &[ViewSort { field_id: n, direction: "DESC".into() }, ViewSort { field_id: name, direction: String::new() }]));
     let sorts = ok(file.list_view_sorts(view));

@@ -255,10 +255,10 @@ pub fn answer(widget: &Value, fields: &[Field], records: &[Record]) -> Answer {
                 let value = record.values.get(name).unwrap_or(&Value::Null);
                 let wanted = filter.get("value").unwrap_or(&Value::Null);
                 match filter.get("operator").and_then(Value::as_str).unwrap_or_default() {
-                    "equals" => value == wanted,
-                    "notEquals" => value != wanted,
-                    "truthy" => crate::format::truthy(value),
-                    "falsy" => !crate::format::truthy(value),
+                    "is" => value == wanted,
+                    "isNot" => value != wanted,
+                    "isNotEmpty" => crate::format::truthy(value),
+                    "isEmpty" => !crate::format::truthy(value),
                     _ => true,
                 }
             })

@@ -61,6 +61,10 @@ pub struct ChildPayload {
 pub struct ConditionPayload {
     #[serde(default, deserialize_with = "nullable")]
     pub field_id: i64,
+    /// The comparison, one of is, isNot, isEmpty, isNotEmpty, contains, doesNotContain, isGreater,
+    /// isGreaterEqual, isLess, isLessEqual, isAnyOf, isNoneOf, hasAnyOf, hasAllOf, isExactly,
+    /// isNotExactly, hasNoneOf, isWithIn, isBefore, isAfter, isOnOrBefore, isOnOrAfter; the editor
+    /// offers the ones that suit the field's kind. Another word is refused.
     #[serde(default, deserialize_with = "nullable")]
     pub operator: String,
     #[serde(default)]

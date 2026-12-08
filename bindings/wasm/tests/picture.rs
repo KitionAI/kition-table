@@ -105,7 +105,7 @@ fn a_view_shows_its_records_as_it_filters_sorts_and_lays_them_out() {
     call(
         &mut doc,
         "tableView.setFilterTree",
-        json!({ "tableId": table, "viewId": open, "tree": { "conjunction": "and", "children": [{ "condition": { "fieldId": stage, "operator": "neq", "value": "Won" } }] } }),
+        json!({ "tableId": table, "viewId": open, "tree": { "conjunction": "and", "children": [{ "condition": { "fieldId": stage, "operator": "isNot", "value": "Won" } }] } }),
     );
     let shown = call(&mut doc, "preview.show", json!({ "viewId": open }));
     assert_eq!((shown["tableId"].clone(), shown["view"].clone(), shown["records"].clone()), (json!(table), json!("Open"), json!(19)));
@@ -129,7 +129,7 @@ fn a_dashboard_is_drawn_with_its_widgets_data() {
         "dashboard.set",
         json!({ "dashboardId": "pipeline", "title": "Pipeline", "order": 0, "sourceTableId": table,
                 "layout": [{ "widgetId": "won", "x": 0, "y": 0, "width": 4, "height": 2 }],
-                "widgets": [{ "id": "won", "title": "Won", "kind": "metric", "query": { "aggregation": "count", "filters": [{ "fieldName": "stage", "operator": "equals", "value": "Won" }] } }] }),
+                "widgets": [{ "id": "won", "title": "Won", "kind": "metric", "query": { "aggregation": "count", "filters": [{ "fieldName": "stage", "operator": "is", "value": "Won" }] } }] }),
     );
     let shown = call(&mut doc, "preview.show", json!({ "dashboardId": "pipeline" }));
     assert_eq!(shown["dashboardId"], json!("pipeline"));

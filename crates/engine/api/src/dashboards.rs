@@ -56,9 +56,30 @@ pub fn list(file: &TableFile) -> ApiResult<Value> {
 
 /// `PUT /dashboards/{dashboardId}`: creates or replaces the dashboard.
 pub fn upsert(file: &mut TableFile, dashboard_id: &str, request: &Map<String, Value>) -> ApiResult<Value> {
+    check_widget_operators(request)?;
     let (title, config, widgets) = dashboard_from_request(request);
     let dashboard = file.upsert_dashboard(Some(dashboard_id), &title, config, &widgets).map_err(|err| ApiError::bad_request(err.to_string()))?;
     Ok(dashboard_json(&dashboard))
+}
+
+/// Refuses a widget query filter whose operator is not one of
+/// [`kition_table_file::WIDGET_FILTER_OPERATORS`], naming where it is, what it got and the words
+/// it takes.
+fn check_widget_operators(request: &Map<String, Value>) -> ApiResult<()> {
+    let widgets = request.get("widgets").and_then(Value::as_array).into_iter().flatten();
+    for (index, widget) in widgets.enumerate() {
+        let filters = widget.get("query").and_then(|query| query.get("filters")).and_then(Value::as_array).into_iter().flatten();
+        for (at, filter) in filters.enumerate() {
+            let Some(operator) = filter.get("operator").filter(|operator| !operator.is_null()) else { continue };
+            if !operator.as_str().is_some_and(|word| kition_table_file::WIDGET_FILTER_OPERATORS.contains(&word)) {
+                return Err(ApiError::bad_request(format!(
+                    "widgets[{index}].query.filters[{at}].operator got {operator}: a widget filter's operator is one of {}",
+                    kition_table_file::WIDGET_FILTER_OPERATORS.join(", ")
+                )));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// `DELETE /dashboards/{dashboardId}`.
@@ -91,5 +112,23 @@ mod tests {
         assert_eq!(title, "Overview");
         assert_eq!(config["sourceTableId"], 7);
         assert_eq!(widgets.get("w1"), dashboard.widgets.get("w1"));
+    }
+
+    #[test]
+    fn a_widget_filter_takes_only_the_plain_operators() {
+        let body = |operator: &str| {
+            json!({ "widgets": [{ "id": "w1", "query": { "filters": [{ "fieldName": "done", "operator": operator }] } }] })
+                .as_object()
+                .cloned()
+                .unwrap_or_default()
+        };
+        for operator in kition_table_file::WIDGET_FILTER_OPERATORS {
+            assert!(check_widget_operators(&body(operator)).is_ok(), "{operator}");
+        }
+        let refused = check_widget_operators(&body("equals")).err().map(|error| format!("{error:?}")).unwrap_or_default();
+        assert!(
+            refused.contains("widgets[0].query.filters[0].operator") && refused.contains("equals") && refused.contains("isNotEmpty"),
+            "{refused}"
+        );
     }
 }

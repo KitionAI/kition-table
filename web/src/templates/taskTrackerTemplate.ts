@@ -306,7 +306,7 @@ export function createTaskTrackerTemplate(
           kind: 'metric',
           query: {
             aggregation: 'count',
-            filters: [{ fieldName: 'progress', operator: 'equals', value: 'Completed' }],
+            filters: [{ fieldName: 'progress', operator: 'is', value: 'Completed' }],
           },
           config: { valueLabel: 'tasks', color: '#1aae39' },
         },
@@ -325,7 +325,7 @@ export function createTaskTrackerTemplate(
           kind: 'metric',
           query: {
             aggregation: 'count',
-            filters: [{ fieldName: 'progress', operator: 'equals', value: 'Not Started' }],
+            filters: [{ fieldName: 'progress', operator: 'is', value: 'Not Started' }],
           },
           config: { valueLabel: 'tasks', color: '#787671' },
         },
@@ -353,7 +353,7 @@ export function createTaskTrackerTemplate(
           query: {
             aggregation: 'count',
             groupByFieldName: 'actual_completion_date',
-            filters: [{ fieldName: 'progress', operator: 'equals', value: 'Completed' }],
+            filters: [{ fieldName: 'progress', operator: 'is', value: 'Completed' }],
           },
           config: { color: '#2a9d99' },
         },
@@ -365,8 +365,8 @@ export function createTaskTrackerTemplate(
           query: {
             aggregation: 'count',
             filters: [
-              { fieldName: 'important', operator: 'truthy' },
-              { fieldName: 'progress', operator: 'notEquals', value: 'Completed' },
+              { fieldName: 'important', operator: 'isNotEmpty' },
+              { fieldName: 'progress', operator: 'isNot', value: 'Completed' },
             ],
             columns: ['task_description', 'assignee', 'progress', 'expected_completion_date'],
             limit: 8,

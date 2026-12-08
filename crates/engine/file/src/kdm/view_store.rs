@@ -205,7 +205,11 @@ fn flatten(node: &Value, parent: Option<usize>, out: &mut Vec<WantedFilter>) {
         parent,
         conjunction: if kind == "group" { text(node, "conjunction") } else { Value::Null },
         field: if kind == "condition" { text(node, "field") } else { Value::Null },
-        operator: if kind == "condition" { text(node, "operator") } else { Value::Null },
+        operator: if kind == "condition" {
+            text(node, "operator").as_str().filter(|word| !word.is_empty()).map_or(Value::Null, |word| json!(word))
+        } else {
+            Value::Null
+        },
         value: if kind == "condition" { node.get("value").cloned().unwrap_or(Value::Null) } else { Value::Null },
     });
     if kind == "group" {
@@ -221,6 +225,11 @@ fn store_filters(tx: &mut Tx<'_>, view: &ObjectId, tree: &Value) -> Result<()> {
     let mut wanted = Vec::new();
     if tree.get("kind").and_then(Value::as_str) == Some("group") {
         flatten(tree, None, &mut wanted);
+    }
+    for node in &wanted {
+        if let Some(operator) = node.operator.as_str().filter(|operator| !operator.is_empty()) {
+            crate::source::check_filter_operator("a view filter condition's operator", operator)?;
+        }
     }
     let existing = Listing::read(tx, view, "filters")?.ids();
     let get = |tx: &Tx<'_>, id: &ObjectId, name: &str| -> Result<Value> { Ok(tx.get(id, name)?) };

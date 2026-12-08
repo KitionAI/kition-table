@@ -147,7 +147,7 @@ fn view_json(file: &TableFile, table: &Table, view: &View) -> Result<Value, Stri
     Ok(listed)
 }
 
-/// A filter tree in one line, by field name: `status neq "Done" and (priority gt 2 or …)`.
+/// A filter tree in one line, by field name: `status isNot "Done" and (priority isGreater 2 or …)`.
 fn filter_text(tree: &FilterTree, fields: &[Field]) -> String {
     let joiner = if tree.conjunction == "or" { " or " } else { " and " };
     let parts: Vec<String> = tree

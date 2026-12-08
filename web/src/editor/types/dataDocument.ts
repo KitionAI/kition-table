@@ -173,7 +173,7 @@ export type DashboardWidgetType = 'metric' | 'bar' | 'line' | 'pie' | 'table'
 
 export type DashboardQueryFilter = {
   fieldName: string
-  operator: 'equals' | 'notEquals' | 'truthy' | 'falsy'
+  operator: 'is' | 'isNot' | 'isEmpty' | 'isNotEmpty'
   value?: DataRecordValue
 }
 

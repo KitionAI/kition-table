@@ -66,7 +66,7 @@ fn fixture() -> TableDocument {
     result(
         &mut doc,
         "tableView.setFilterTree",
-        json!({ "tableId": projects_id, "viewId": view_id, "tree": { "conjunction": "and", "children": [{ "condition": { "fieldId": status, "operator": "neq", "value": "Done" } }] } }),
+        json!({ "tableId": projects_id, "viewId": view_id, "tree": { "conjunction": "and", "children": [{ "condition": { "fieldId": status, "operator": "isNot", "value": "Done" } }] } }),
     );
     result(
         &mut doc,
@@ -151,7 +151,7 @@ fn inspect_answers_tables_fields_views_and_records_with_the_ids_the_commands_tak
     assert_eq!(field(projects, "lead")["options"]["targetTableId"], people["id"]);
     let view = &projects["views"].as_array().unwrap().iter().find(|view| view["label"] == "Open work").unwrap_or_else(|| panic!("{projects}"));
     assert_eq!(view["kind"], "grid");
-    assert_eq!(view["filter"], "status neq \"Done\"");
+    assert_eq!(view["filter"], "status isNot \"Done\"");
     assert_eq!(view["sorts"], json!(["title desc"]));
 
     // The records, under the field names the commands key values by, with their record ids; a

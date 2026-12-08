@@ -1,13 +1,15 @@
 //! A view's filter: its tree of conditions, read from a view config in the editor's form or from
 //! the engine's filter tree, and whether a record passes it.
 //!
-//! Conditions use the editor's operators (`is`, `isNot`, `contains`, `isAnyOf`, …) or the
-//! engine's (`eq`, `neq`, `gt`, `in`, …). A condition on a field the table does not have, or with
-//! an operator neither knows, is left out. An editor condition the editor would not apply is left
-//! out too: one whose operator the editor does not offer for the field's type (a field whose type
-//! changed after the filter was made), or one still being written (an operator other than
-//! `isEmpty`/`isNotEmpty` with no value yet: nothing, blank text, an empty list). A group with
-//! nothing left in it keeps every record.
+//! Conditions use one set of operators ([`FILTER_OPERATORS`]: `is`, `isNot`, `contains`,
+//! `isAnyOf`, …), the words commands write and the editor offers; a write naming another word is
+//! refused. A condition on a field the table does not have, or with an operator not in the set, is
+//! left out. A condition the editor would not apply is left out too: one whose operator the editor
+//! does not offer for the field's kind (a field whose kind changed after the filter was made), or
+//! one still being written (an operator other than `isEmpty`/`isNotEmpty` with no value yet:
+//! nothing, blank text, an empty list). A field of a kind the editor's filter menu does not list
+//! (a formula, a lookup, ...) takes any operator of the set. A group with nothing left in it keeps
+//! every record.
 
 use std::cmp::Ordering;
 use std::collections::HashMap;
@@ -17,31 +19,8 @@ use serde_json::{Map, Value};
 
 use crate::value::{display, number, parse_time, truthy};
 
-/// The editor's operators.
-pub const EDITOR_OPERATORS: [&str; 22] = [
-    "is",
-    "isNot",
-    "isEmpty",
-    "isNotEmpty",
-    "contains",
-    "doesNotContain",
-    "isGreater",
-    "isGreaterEqual",
-    "isLess",
-    "isLessEqual",
-    "isAnyOf",
-    "isNoneOf",
-    "hasAnyOf",
-    "hasAllOf",
-    "isExactly",
-    "isNotExactly",
-    "hasNoneOf",
-    "isWithIn",
-    "isBefore",
-    "isAfter",
-    "isOnOrBefore",
-    "isOnOrAfter",
-];
+/// The operators, the same words for every writer.
+pub use kition_table_file::FILTER_OPERATORS;
 
 /// The editor's operators the editor offers for a field of type `kind` (its filter menu): none
 /// for the types it does not filter.
@@ -188,10 +167,11 @@ impl Filter {
 /// condition needs an operator the editor offers for the type, and a value unless it tests for
 /// emptiness.
 pub fn active(kind: &str, operator: &str, value: &Value) -> bool {
-    if !EDITOR_OPERATORS.contains(&operator) {
-        return true;
+    if !FILTER_OPERATORS.contains(&operator) {
+        return false;
     }
-    if !editor_operators(kind).contains(&operator) {
+    let offered = editor_operators(kind);
+    if !offered.is_empty() && !offered.contains(&operator) {
         return false;
     }
     if matches!(operator, "isEmpty" | "isNotEmpty") {
@@ -316,17 +296,17 @@ fn condition(kind: &str, operator: &str, value: &Value, raw: Option<&Value>) -> 
     let any_of = || have.iter().any(|item| wanted_list.iter().any(|want| want.eq_ignore_ascii_case(item)));
     let all_of = || wanted_list.iter().all(|want| have.iter().any(|item| want.eq_ignore_ascii_case(item)));
     Some(match operator {
-        "is" | "eq" | "equals" | "isWithIn" => same(&cell, &wanted),
-        "isNot" | "neq" | "ne" | "notEquals" => !same(&cell, &wanted),
+        "is" | "isWithIn" => same(&cell, &wanted),
+        "isNot" => !same(&cell, &wanted),
         "contains" => contains(),
-        "doesNotContain" | "notContains" => !contains(),
-        "isEmpty" | "empty" | "falsy" => empty || cell == Cell::Flag(false),
-        "isNotEmpty" | "truthy" => !(empty || cell == Cell::Flag(false)),
-        "isGreater" | "gt" | "isAfter" => compare() == Some(Ordering::Greater),
-        "isGreaterEqual" | "gte" | "isOnOrAfter" => matches!(compare(), Some(Ordering::Greater | Ordering::Equal)),
-        "isLess" | "lt" | "isBefore" => compare() == Some(Ordering::Less),
-        "isLessEqual" | "lte" | "isOnOrBefore" => matches!(compare(), Some(Ordering::Less | Ordering::Equal)),
-        "isAnyOf" | "hasAnyOf" | "in" => any_of(),
+        "doesNotContain" => !contains(),
+        "isEmpty" => empty || cell == Cell::Flag(false),
+        "isNotEmpty" => !(empty || cell == Cell::Flag(false)),
+        "isGreater" | "isAfter" => compare() == Some(Ordering::Greater),
+        "isGreaterEqual" | "isOnOrAfter" => matches!(compare(), Some(Ordering::Greater | Ordering::Equal)),
+        "isLess" | "isBefore" => compare() == Some(Ordering::Less),
+        "isLessEqual" | "isOnOrBefore" => matches!(compare(), Some(Ordering::Less | Ordering::Equal)),
+        "isAnyOf" | "hasAnyOf" => any_of(),
         "isNoneOf" | "hasNoneOf" => !any_of(),
         "hasAllOf" => all_of(),
         "isExactly" => all_of() && have.len() == wanted_list.len(),
@@ -485,7 +465,7 @@ mod tests {
         assert!(active("text", "contains", &json!("x")));
         // the editor filters no formula; the engine's operators filter any field
         assert!(!active("formula", "is", &json!("x")));
-        assert!(active("formula", "eq", &json!("x")));
+        assert!(active("formula", "is", &json!("x")));
     }
 
     #[test]
@@ -502,12 +482,12 @@ mod tests {
     }
 
     #[test]
-    fn engine_operators_filter_as_the_engine_writes_them() {
-        assert!(one("stage", "neq", json!("done"), json!({ "stage": "todo" })));
-        assert!(!one("stage", "eq", json!("done"), json!({ "stage": "todo" })));
-        assert!(one("qty", "gt", json!("4"), json!({ "qty": 5 })));
-        // an engine condition with no value tests for an empty cell
-        assert!(one("label", "eq", Value::Null, json!({})));
+    fn the_operators_filter_as_commands_write_them() {
+        assert!(one("stage", "isNot", json!("done"), json!({ "stage": "todo" })));
+        assert!(!one("stage", "is", json!("done"), json!({ "stage": "todo" })));
+        assert!(one("qty", "isGreater", json!("4"), json!({ "qty": 5 })));
+        // a condition with no value yet is left out: the record is kept
+        assert!(one("label", "is", Value::Null, json!({})));
         // an operator nobody knows is left out
         assert!(one("label", "matches", json!("x"), json!({ "label": "y" })));
     }

@@ -125,7 +125,7 @@
         "key": { "kind": "string", "optional": true },
         "conjunction": { "kind": "string", "optional": true },
         "field": { "kind": "ref", "of": "Field", "optional": true },
-        "operator": { "kind": "string", "optional": true },
+        "operator": { "kind": "enum", "optional": true, "values": ["is", "isNot", "isEmpty", "isNotEmpty", "contains", "doesNotContain", "isGreater", "isGreaterEqual", "isLess", "isLessEqual", "isAnyOf", "isNoneOf", "hasAnyOf", "hasAllOf", "isExactly", "isNotExactly", "hasNoneOf", "isWithIn", "isBefore", "isAfter", "isOnOrBefore", "isOnOrAfter"], "description": "A condition's comparison; the editor offers the ones that suit the field's kind." },
         "value": {
           "kind": "json",
           "optional": true,
@@ -308,8 +308,8 @@
           "items": {
             "members": {
               "field": { "kind": "string", "optional": true, "description": "The object id of the field it reads." },
-              "operator": { "values": ["equals", "notEquals", "truthy", "falsy"], "optional": true, "description": "The comparison; another word keeps every record." },
-              "value": { "kind": "any", "optional": true, "description": "The value `equals` and `notEquals` compare with." },
+              "operator": { "values": ["is", "isNot", "isEmpty", "isNotEmpty"], "optional": true, "description": "The comparison: `is` and `isNot` compare the value as it is stored, `isEmpty` and `isNotEmpty` test for a value (a checkbox's `false` is empty)." },
+              "value": { "kind": "any", "optional": true, "description": "The value `is` and `isNot` compare with." },
               "*": { "kind": "any", "optional": true, "description": "A member the kit does not read, stored as it was written." }
             }
           },

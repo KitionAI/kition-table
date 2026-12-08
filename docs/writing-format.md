@@ -145,7 +145,7 @@ The field is answered with `"id": 4`, the view with `"id": 2`. Show only what is
 ```json
 {"tool": "table_run", "arguments": {"path": "crm.ktable", "steps": [
   {"command": "tableView.setFilterTree", "params": {"tableId": 1, "viewId": 2,
-    "tree": {"conjunction": "and", "children": [{"condition": {"fieldId": 2, "operator": "neq", "value": "Done"}}]}}},
+    "tree": {"conjunction": "and", "children": [{"condition": {"fieldId": 2, "operator": "isNot", "value": "Done"}}]}}},
   {"command": "tableView.setSorts", "params": {"tableId": 1, "viewId": 2, "items": [{"fieldId": 1, "direction": "asc"}]}}
 ]}}
 {"tool": "table_check", "arguments": {"path": "crm.ktable"}}

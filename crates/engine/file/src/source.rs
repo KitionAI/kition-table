@@ -45,6 +45,48 @@ pub const FIELD_TYPES: [&str; 24] = [
 
 pub const VIEW_TYPES: [&str; 4] = ["grid", "kanban", "calendar", "gallery"];
 
+/// The operators of a view filter's condition and of a dashboard widget's query filter: one set
+/// of plain words. A write naming another word is refused with these.
+pub const FILTER_OPERATORS: [&str; 22] = [
+    "is",
+    "isNot",
+    "isEmpty",
+    "isNotEmpty",
+    "contains",
+    "doesNotContain",
+    "isGreater",
+    "isGreaterEqual",
+    "isLess",
+    "isLessEqual",
+    "isAnyOf",
+    "isNoneOf",
+    "hasAnyOf",
+    "hasAllOf",
+    "isExactly",
+    "isNotExactly",
+    "hasNoneOf",
+    "isWithIn",
+    "isBefore",
+    "isAfter",
+    "isOnOrBefore",
+    "isOnOrAfter",
+];
+
+/// The operators a dashboard widget's query filter takes: the words of [`FILTER_OPERATORS`] that
+/// compare a value as it is stored (`is`, `isNot`) or test it for a value (`isEmpty`,
+/// `isNotEmpty`; a checkbox's `false` is empty).
+pub const WIDGET_FILTER_OPERATORS: [&str; 4] = ["is", "isNot", "isEmpty", "isNotEmpty"];
+
+/// Refuses an `operator` that is not one of [`FILTER_OPERATORS`], naming where it is (`at`),
+/// what it got and the words it takes.
+pub fn check_filter_operator(at: &str, operator: &str) -> Result<()> {
+    if FILTER_OPERATORS.contains(&operator) {
+        Ok(())
+    } else {
+        Err(TableFileError::invalid(format!("{at} got {operator:?}: an operator is one of {}", FILTER_OPERATORS.join(", "))))
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct TableSpec {
     pub name: String,

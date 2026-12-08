@@ -49,7 +49,7 @@ solution:
       path: tasks.ktable
       steps:
         - command: tableView.setFilterTree
-          params: { tableId: 1, viewId: 2, tree: { conjunction: and, children: [{ condition: { fieldId: 2, operator: neq, value: Done } }] } }
+          params: { tableId: 1, viewId: 2, tree: { conjunction: and, children: [{ condition: { fieldId: 2, operator: isNot, value: Done } }] } }
         - { command: tableView.setSorts, params: { tableId: 1, viewId: 2, items: [{ fieldId: 1, direction: asc }] } }
 since: "2026-11-16"
 timeout_s: 600

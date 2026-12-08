@@ -210,6 +210,13 @@ fn validate_tree(tree: &FilterTree) -> Result<()> {
                 if condition.operator.trim().is_empty() {
                     return Err(TableFileError::InvalidFilterTree(format!("condition[{index}] missing operator")));
                 }
+                if !crate::source::FILTER_OPERATORS.contains(&condition.operator.as_str()) {
+                    return Err(TableFileError::InvalidFilterTree(format!(
+                        "condition[{index}] operator got {:?}: an operator is one of {}",
+                        condition.operator,
+                        crate::source::FILTER_OPERATORS.join(", ")
+                    )));
+                }
             }
         }
     }

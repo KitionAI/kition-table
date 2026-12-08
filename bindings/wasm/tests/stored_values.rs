@@ -141,7 +141,7 @@ fn every_value() -> (TableDocument, Value) {
             "widgets": [
                 { "id": "w3", "title": "Open tasks", "kind": "table", "description": "What is left",
                     "query": { "aggregation": "count", "columns": ["title", "points"], "limit": 5,
-                        "filters": [{ "fieldName": "done", "operator": "falsy" }, { "fieldName": "stage", "operator": "equals", "value": "Open" }] },
+                        "filters": [{ "fieldName": "done", "operator": "isEmpty" }, { "fieldName": "stage", "operator": "is", "value": "Open" }] },
                     "config": { "valueLabel": "Open", "color": "purple", "categoryOrder": ["Open"] } },
             ] }),
     );
