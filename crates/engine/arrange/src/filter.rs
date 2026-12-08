@@ -463,8 +463,7 @@ mod tests {
         assert!(!active("text", "contains", &json!("")));
         assert!(!active("multiSelect", "hasAnyOf", &json!([])));
         assert!(active("text", "contains", &json!("x")));
-        // the editor filters no formula; the engine's operators filter any field
-        assert!(!active("formula", "is", &json!("x")));
+        // one set of operators filters any field, a formula field too
         assert!(active("formula", "is", &json!("x")));
     }
 
