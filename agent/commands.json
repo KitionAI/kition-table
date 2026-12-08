@@ -475,15 +475,15 @@
                 "type": "integer",
                 "description": "Always 1."
               },
-              "tool_id": {
+              "toolId": {
                 "type": "string",
                 "description": "The document's stable Base UUID, used by queries, batches and receipts."
               },
-              "user_id": {
+              "userId": {
                 "type": "integer",
                 "description": "Always 0."
               },
-              "workspace_root": {
+              "workspaceRoot": {
                 "type": "string",
                 "description": "Always empty."
               },
@@ -504,17 +504,17 @@
                 "description": "Always empty."
               },
               "color": {
-                "type": "string",
-                "description": "Always empty."
+                "type": "object",
+                "description": "The document's colour, {\"preset\": \"<tone>\"}; left out when it has none."
               },
               "meta": {
                 "description": "Always null."
               },
-              "created_at": {
+              "createdAt": {
                 "type": "integer",
                 "description": "When the file was created, in Unix milliseconds."
               },
-              "updated_at": {
+              "updatedAt": {
                 "type": "integer",
                 "description": "When it last changed, in Unix milliseconds."
               },
@@ -529,7 +529,7 @@
                       "type": "integer",
                       "description": "The table's local projection address (tableId)."
                     },
-                    "tool_id": {
+                    "toolId": {
                       "type": "string",
                       "description": "The stable UUID accepted by tableId and used by receipts and conflicts."
                     },
@@ -549,17 +549,9 @@
                       "type": "integer",
                       "description": "Its position among the tables, from 1."
                     },
-                    "primary_field_id": {
-                      "oneOf": [
-                        {
-                          "type": "integer",
-                          "description": "The id of the field that names a record."
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "The id of the field that names a record."
+                    "primaryField": {
+                      "type": "integer",
+                      "description": "The id of the field that names a record; left out when the table has none."
                     },
                     "meta": {
                       "type": "object",
@@ -577,11 +569,11 @@
                             "type": "integer",
                             "description": "The field's local projection address (fieldId)."
                           },
-                          "tool_id": {
+                          "toolId": {
                             "type": "string",
                             "description": "The stable UUID accepted by fieldId and used by receipts and conflicts."
                           },
-                          "table_id": {
+                          "tableId": {
                             "type": "integer",
                             "description": "The table's id."
                           },
@@ -593,35 +585,35 @@
                             "type": "string",
                             "description": "The title people see."
                           },
-                          "type": {
+                          "kind": {
                             "type": "string",
                             "enum": [
                               "text",
-                              "long_text",
+                              "longText",
                               "number",
                               "date",
                               "datetime",
-                              "single_select",
-                              "multi_select",
+                              "singleSelect",
+                              "multiSelect",
                               "checkbox",
                               "url",
                               "attachment",
-                              "document_link",
+                              "documentLink",
                               "formula",
                               "ai",
                               "rating",
                               "user",
-                              "link_to_record",
+                              "linkToRecord",
                               "lookup",
                               "rollup",
                               "button",
-                              "created_time",
-                              "last_modified_time",
-                              "created_by",
-                              "last_modified_by",
-                              "auto_number"
+                              "createdTime",
+                              "lastModifiedTime",
+                              "createdBy",
+                              "lastModifiedBy",
+                              "autoNumber"
                             ],
-                            "description": "The field type."
+                            "description": "The field's kind."
                           },
                           "required": {
                             "type": "boolean",
@@ -635,7 +627,7 @@
                             "type": "boolean",
                             "description": "Values are not written by hand (formula and AI fields)."
                           },
-                          "is_primary": {
+                          "isPrimary": {
                             "type": "boolean",
                             "description": "It names the record."
                           },
@@ -646,13 +638,13 @@
                           "options": {
                             "type": "object",
                             "additionalProperties": true,
-                            "description": "The settings its type reads (choices, target_table_id, …)."
+                            "description": "The settings its type reads (choices, targetTable, …)."
                           },
                           "formula": {
                             "type": "string",
                             "description": "A formula field's expression."
                           },
-                          "ai_prompt": {
+                          "aiPrompt": {
                             "type": "string",
                             "description": "A legacy AI prompt."
                           },
@@ -661,19 +653,19 @@
                             "additionalProperties": true,
                             "description": "Metadata the host keeps with the field."
                           },
-                          "user_id": {
+                          "userId": {
                             "type": "integer",
                             "description": "Always 0: the document's own user."
                           },
-                          "document_id": {
+                          "documentId": {
                             "type": "integer",
                             "description": "Always 1: the document's id."
                           },
-                          "created_at": {
+                          "createdAt": {
                             "type": "integer",
                             "description": "When it was created, in Unix milliseconds."
                           },
-                          "updated_at": {
+                          "updatedAt": {
                             "type": "integer",
                             "description": "When it last changed, in Unix milliseconds."
                           }
@@ -691,11 +683,11 @@
                             "type": "integer",
                             "description": "The view's local projection address (viewId)."
                           },
-                          "tool_id": {
+                          "toolId": {
                             "type": "string",
                             "description": "The stable UUID accepted by viewId and used by receipts and conflicts."
                           },
-                          "table_id": {
+                          "tableId": {
                             "type": "integer",
                             "description": "The table's id."
                           },
@@ -703,7 +695,7 @@
                             "type": "string",
                             "description": "The view's title."
                           },
-                          "type": {
+                          "kind": {
                             "type": "string",
                             "enum": [
                               "grid",
@@ -711,7 +703,7 @@
                               "calendar",
                               "gallery"
                             ],
-                            "description": "The view type."
+                            "description": "The view's kind."
                           },
                           "order": {
                             "type": "integer",
@@ -726,38 +718,38 @@
                             "additionalProperties": true,
                             "description": "Its filters, sorts, groups and display settings."
                           },
-                          "user_id": {
+                          "userId": {
                             "type": "integer",
                             "description": "Always 0: the document's own user."
                           },
-                          "document_id": {
+                          "documentId": {
                             "type": "integer",
                             "description": "Always 1: the document's id."
                           },
-                          "created_at": {
+                          "createdAt": {
                             "type": "integer",
                             "description": "When it was created, in Unix milliseconds."
                           },
-                          "updated_at": {
+                          "updatedAt": {
                             "type": "integer",
                             "description": "When it last changed, in Unix milliseconds."
                           }
                         }
                       }
                     },
-                    "user_id": {
+                    "userId": {
                       "type": "integer",
                       "description": "Always 0: the document's own user."
                     },
-                    "document_id": {
+                    "documentId": {
                       "type": "integer",
                       "description": "Always 1: the document's id."
                     },
-                    "created_at": {
+                    "createdAt": {
                       "type": "integer",
                       "description": "When it was created, in Unix milliseconds."
                     },
-                    "updated_at": {
+                    "updatedAt": {
                       "type": "integer",
                       "description": "When it last changed, in Unix milliseconds."
                     }
@@ -943,7 +935,7 @@
                       "type": "integer",
                       "description": "The table's local projection address (tableId)."
                     },
-                    "tool_id": {
+                    "toolId": {
                       "type": "string",
                       "description": "The stable UUID accepted by tableId and used by receipts and conflicts."
                     },
@@ -963,17 +955,9 @@
                       "type": "integer",
                       "description": "Its position among the tables, from 1."
                     },
-                    "primary_field_id": {
-                      "oneOf": [
-                        {
-                          "type": "integer",
-                          "description": "The id of the field that names a record."
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "The id of the field that names a record."
+                    "primaryField": {
+                      "type": "integer",
+                      "description": "The id of the field that names a record; left out when the table has none."
                     },
                     "meta": {
                       "type": "object",
@@ -991,11 +975,11 @@
                             "type": "integer",
                             "description": "The field's local projection address (fieldId)."
                           },
-                          "tool_id": {
+                          "toolId": {
                             "type": "string",
                             "description": "The stable UUID accepted by fieldId and used by receipts and conflicts."
                           },
-                          "table_id": {
+                          "tableId": {
                             "type": "integer",
                             "description": "The table's id."
                           },
@@ -1007,35 +991,35 @@
                             "type": "string",
                             "description": "The title people see."
                           },
-                          "type": {
+                          "kind": {
                             "type": "string",
                             "enum": [
                               "text",
-                              "long_text",
+                              "longText",
                               "number",
                               "date",
                               "datetime",
-                              "single_select",
-                              "multi_select",
+                              "singleSelect",
+                              "multiSelect",
                               "checkbox",
                               "url",
                               "attachment",
-                              "document_link",
+                              "documentLink",
                               "formula",
                               "ai",
                               "rating",
                               "user",
-                              "link_to_record",
+                              "linkToRecord",
                               "lookup",
                               "rollup",
                               "button",
-                              "created_time",
-                              "last_modified_time",
-                              "created_by",
-                              "last_modified_by",
-                              "auto_number"
+                              "createdTime",
+                              "lastModifiedTime",
+                              "createdBy",
+                              "lastModifiedBy",
+                              "autoNumber"
                             ],
-                            "description": "The field type."
+                            "description": "The field's kind."
                           },
                           "required": {
                             "type": "boolean",
@@ -1049,7 +1033,7 @@
                             "type": "boolean",
                             "description": "Values are not written by hand (formula and AI fields)."
                           },
-                          "is_primary": {
+                          "isPrimary": {
                             "type": "boolean",
                             "description": "It names the record."
                           },
@@ -1060,13 +1044,13 @@
                           "options": {
                             "type": "object",
                             "additionalProperties": true,
-                            "description": "The settings its type reads (choices, target_table_id, …)."
+                            "description": "The settings its type reads (choices, targetTable, …)."
                           },
                           "formula": {
                             "type": "string",
                             "description": "A formula field's expression."
                           },
-                          "ai_prompt": {
+                          "aiPrompt": {
                             "type": "string",
                             "description": "A legacy AI prompt."
                           },
@@ -1075,19 +1059,19 @@
                             "additionalProperties": true,
                             "description": "Metadata the host keeps with the field."
                           },
-                          "user_id": {
+                          "userId": {
                             "type": "integer",
                             "description": "Always 0: the document's own user."
                           },
-                          "document_id": {
+                          "documentId": {
                             "type": "integer",
                             "description": "Always 1: the document's id."
                           },
-                          "created_at": {
+                          "createdAt": {
                             "type": "integer",
                             "description": "When it was created, in Unix milliseconds."
                           },
-                          "updated_at": {
+                          "updatedAt": {
                             "type": "integer",
                             "description": "When it last changed, in Unix milliseconds."
                           }
@@ -1105,11 +1089,11 @@
                             "type": "integer",
                             "description": "The view's local projection address (viewId)."
                           },
-                          "tool_id": {
+                          "toolId": {
                             "type": "string",
                             "description": "The stable UUID accepted by viewId and used by receipts and conflicts."
                           },
-                          "table_id": {
+                          "tableId": {
                             "type": "integer",
                             "description": "The table's id."
                           },
@@ -1117,7 +1101,7 @@
                             "type": "string",
                             "description": "The view's title."
                           },
-                          "type": {
+                          "kind": {
                             "type": "string",
                             "enum": [
                               "grid",
@@ -1125,7 +1109,7 @@
                               "calendar",
                               "gallery"
                             ],
-                            "description": "The view type."
+                            "description": "The view's kind."
                           },
                           "order": {
                             "type": "integer",
@@ -1140,38 +1124,38 @@
                             "additionalProperties": true,
                             "description": "Its filters, sorts, groups and display settings."
                           },
-                          "user_id": {
+                          "userId": {
                             "type": "integer",
                             "description": "Always 0: the document's own user."
                           },
-                          "document_id": {
+                          "documentId": {
                             "type": "integer",
                             "description": "Always 1: the document's id."
                           },
-                          "created_at": {
+                          "createdAt": {
                             "type": "integer",
                             "description": "When it was created, in Unix milliseconds."
                           },
-                          "updated_at": {
+                          "updatedAt": {
                             "type": "integer",
                             "description": "When it last changed, in Unix milliseconds."
                           }
                         }
                       }
                     },
-                    "user_id": {
+                    "userId": {
                       "type": "integer",
                       "description": "Always 0: the document's own user."
                     },
-                    "document_id": {
+                    "documentId": {
                       "type": "integer",
                       "description": "Always 1: the document's id."
                     },
-                    "created_at": {
+                    "createdAt": {
                       "type": "integer",
                       "description": "When it was created, in Unix milliseconds."
                     },
-                    "updated_at": {
+                    "updatedAt": {
                       "type": "integer",
                       "description": "When it last changed, in Unix milliseconds."
                     }
@@ -1334,35 +1318,35 @@
                   "type": "string",
                   "description": "The field's internal name, the key of its values when a field: lowercase ASCII letters, digits and `_`, starting with a letter and not ending with `_` (`^[a-z](?:[a-z0-9_]*[a-z0-9])?$`), unique among the table's fields. An explicit name is kept as given; one not in that form, or already taken (also by an earlier field of the same call), is refused with invalid_params. Without one it is derived from the title: letters and digits kept and lowercased, every other run of characters made one `_`, `_` trimmed, `f_` put before a leading digit, `field` when nothing is left (a title in Chinese, say, for a table too), then `_2`, `_3`, ... when taken."
                 },
-                "type": {
+                "kind": {
                   "type": "string",
                   "enum": [
                     "text",
-                    "long_text",
+                    "longText",
                     "number",
                     "date",
                     "datetime",
-                    "single_select",
-                    "multi_select",
+                    "singleSelect",
+                    "multiSelect",
                     "checkbox",
                     "url",
                     "attachment",
-                    "document_link",
+                    "documentLink",
                     "formula",
                     "ai",
                     "rating",
                     "user",
-                    "link_to_record",
+                    "linkToRecord",
                     "lookup",
                     "rollup",
                     "button",
-                    "created_time",
-                    "last_modified_time",
-                    "created_by",
-                    "last_modified_by",
-                    "auto_number"
+                    "createdTime",
+                    "lastModifiedTime",
+                    "createdBy",
+                    "lastModifiedBy",
+                    "autoNumber"
                   ],
-                  "description": "The field's type (default text). There is no email or phone type: use text, or url for a link to open.\ntext: One line of text (a string).\nlong_text: Text of several lines (a string); options.showAs shows it as text or rendered markdown.\nnumber: A number.\ndate: A calendar date written as YYYY-MM-DD; options.date_format is how the editor shows it.\ndatetime: A date and time as an ISO 8601 string; options.date_format is how the editor shows it.\nsingle_select: One of options.choices (a string).\nmulti_select: Some of options.choices (a list of strings).\ncheckbox: true or false.\nurl: A web address (a string).\nattachment: Files kept in the document: a list of the values attachment.add answers.\ndocument_link: A reference to another document (a string).\nformula: Computed from the field's `formula` expression, which names fields in braces ({price} * 2); read-only.\nai: Written by the host's model as options.ai_config says (ai.prepare, then ai.apply); read-only.\nrating: A whole number from 0 to options.max (default 5).\nuser: A person, {id, name, avatar?}, or a list of them.\nlink_to_record: Links to records of the table options.target_table_id names; set with recordLink.replace, read as [{row_key, display}].\nlookup: Computed: the values of options.target_field_id in the records linked through options.link_field_id.\nrollup: Computed: options.aggregation over the records linked through options.link_field_id (their options.target_field_id values).\nbutton: A button labelled options.label that runs options.action; it holds no value.\ncreated_time: Reserved for when the record was created; this engine leaves it empty.\nlast_modified_time: Reserved for when the record last changed; this engine leaves it empty.\ncreated_by: Reserved for who created the record; this engine leaves it empty.\nlast_modified_by: Reserved for who last changed the record; this engine leaves it empty.\nauto_number: Reserved for a running number; this engine leaves it empty."
+                  "description": "The field's kind (default text). There is no email or phone kind: use text, or url for a link to open.\ntext: One line of text (a string).\nlongText: Text of several lines (a string); options.showAs shows it as text or rendered markdown.\nnumber: A number.\ndate: A calendar date written as YYYY-MM-DD; options.dateFormat is how the editor shows it.\ndatetime: A date and time as an ISO 8601 string; options.dateFormat is how the editor shows it.\nsingleSelect: One of options.choices (a string).\nmultiSelect: Some of options.choices (a list of strings).\ncheckbox: true or false.\nurl: A web address (a string).\nattachment: Files kept in the document: a list of the values attachment.add answers.\ndocumentLink: A reference to another document (a string).\nformula: Computed from the field's `formula` expression, which names fields in braces ({price} * 2); read-only.\nai: Written by the host's model as options.aiConfig says (ai.prepare, then ai.apply); read-only.\nrating: A whole number from 0 to options.max (default 5).\nuser: A person, {id, name, avatar?}, or a list of them.\nlinkToRecord: Links to records of the table options.targetTable names; set with recordLink.replace, read as [{rowKey, display}].\nlookup: Computed: the values of options.targetField in the records linked through options.linkField.\nrollup: Computed: options.aggregation over the records linked through options.linkField (their options.targetField values).\nbutton: A button labelled options.label that runs options.action; it holds no value.\ncreatedTime: Reserved for when the record was created; this engine leaves it empty.\nlastModifiedTime: Reserved for when the record last changed; this engine leaves it empty.\ncreatedBy: Reserved for who created the record; this engine leaves it empty.\nlastModifiedBy: Reserved for who last changed the record; this engine leaves it empty.\nautoNumber: Reserved for a running number; this engine leaves it empty."
                 },
                 "primary": {
                   "type": "boolean",
@@ -1386,10 +1370,57 @@
                       "items": {
                         "type": "string"
                       },
-                      "description": "single_select, multi_select: the values to choose from, in order, for example [\"Lead\", \"Customer\"]."
+                      "description": "singleSelect, multiSelect: the values to choose from, in order, for example [\"Lead\", \"Customer\"]."
                     },
-                    "target_table_id": {
-                      "description": "link_to_record: the id of the table whose records it links to.",
+                    "choiceTones": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "preset"
+                        ],
+                        "properties": {
+                          "preset": {
+                            "type": "string",
+                            "enum": [
+                              "green",
+                              "blue",
+                              "yellow",
+                              "red",
+                              "purple",
+                              "gray"
+                            ]
+                          }
+                        }
+                      },
+                      "description": "singleSelect, multiSelect: a choice's colour by its name, {\"Lead\": {\"preset\": \"green\"}}; a bare name is refused. A choice left out takes a tone from its name."
+                    },
+                    "columnTone": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "preset"
+                      ],
+                      "properties": {
+                        "preset": {
+                          "type": "string",
+                          "enum": [
+                            "slate",
+                            "amber",
+                            "sky",
+                            "violet",
+                            "emerald",
+                            "cyan",
+                            "blue",
+                            "rose"
+                          ]
+                        }
+                      },
+                      "description": "Any type: the colour the editor gives the column, {\"preset\": \"sky\"}; a bare name is refused. Left out, a tone by the field's kind."
+                    },
+                    "targetTable": {
+                      "description": "linkToRecord: the id of the table whose records it links to.",
                       "oneOf": [
                         {
                           "type": "integer"
@@ -1399,12 +1430,12 @@
                         }
                       ]
                     },
-                    "allow_multiple": {
+                    "allowMultiple": {
                       "type": "boolean",
-                      "description": "link_to_record: false allows one linked record per cell; default true."
+                      "description": "linkToRecord: false allows one linked record per cell; default true."
                     },
-                    "symmetric_field_id": {
-                      "description": "link_to_record: the link field of the target table that links back, if any.",
+                    "symmetricField": {
+                      "description": "linkToRecord: the link field of the target table that links back, if any.",
                       "oneOf": [
                         {
                           "type": "integer"
@@ -1414,8 +1445,8 @@
                         }
                       ]
                     },
-                    "link_field_id": {
-                      "description": "lookup, rollup: the link_to_record field of this table to follow.",
+                    "linkField": {
+                      "description": "lookup, rollup: the linkToRecord field of this table to follow.",
                       "oneOf": [
                         {
                           "type": "integer"
@@ -1425,7 +1456,7 @@
                         }
                       ]
                     },
-                    "target_field_id": {
+                    "targetField": {
                       "description": "lookup, rollup: the field of the linked records to read; a rollup without it aggregates the linked records themselves (count).",
                       "oneOf": [
                         {
@@ -1436,7 +1467,7 @@
                         }
                       ]
                     },
-                    "multi_value_mode": {
+                    "multiValueMode": {
                       "type": "string",
                       "enum": [
                         "list",
@@ -1471,18 +1502,18 @@
                       ],
                       "description": "rating: the symbol shown; default star."
                     },
-                    "date_format": {
+                    "dateFormat": {
                       "type": "string",
                       "enum": [
-                        "year_month_day_slash",
-                        "year_month_day_time_slash",
-                        "year_month_day_time_zone_slash",
-                        "year_month_day_dash",
-                        "year_month_day_time_dash",
-                        "year_month_day_time_zone_dash",
-                        "month_day_dash",
-                        "month_day_year_slash",
-                        "day_month_year_slash"
+                        "yearMonthDaySlash",
+                        "yearMonthDayTimeSlash",
+                        "yearMonthDayTimeZoneSlash",
+                        "yearMonthDayDash",
+                        "yearMonthDayTimeDash",
+                        "yearMonthDayTimeZoneDash",
+                        "monthDayDash",
+                        "monthDayYearSlash",
+                        "dayMonthYearSlash"
                       ],
                       "description": "date, datetime: how the editor shows the value; the stored value does not change."
                     },
@@ -1492,21 +1523,21 @@
                         "text",
                         "markdown"
                       ],
-                      "description": "long_text: show the value as plain text or as rendered markdown."
+                      "description": "longText: show the value as plain text or as rendered markdown."
                     },
                     "label": {
                       "type": "string",
                       "description": "button: the button's text; default the field's title."
                     },
                     "action": {
-                      "description": "button: what it does, {\"kind\": \"open_url\", \"url\"} or {\"kind\": \"run_workflow\", \"workflow_id\"}."
+                      "description": "button: what it does, {\"kind\": \"openUrl\", \"url\"} or {\"kind\": \"runWorkflow\", \"workflowId\"}."
                     },
-                    "ai_config": {
+                    "aiConfig": {
                       "type": "object",
                       "additionalProperties": true,
-                      "description": "ai (and text, long_text or attachment fields the host's model fills): what the model does, checked when the field runs. Also summary_instruction, extract_instruction or schema, improve_instruction, max_words, enabled, and image settings.",
+                      "description": "ai (and text, longText or attachment fields the host's model fills): what the model does, checked when the field runs. Also summaryInstruction, extractInstruction or schema, improveInstruction, maxWords, enabled, and image settings.",
                       "properties": {
-                        "type": {
+                        "kind": {
                           "type": "string",
                           "enum": [
                             "summarize",
@@ -1515,14 +1546,14 @@
                             "improve",
                             "customize",
                             "classify",
-                            "text_generation",
-                            "image_generation",
-                            "image_customization"
+                            "textGeneration",
+                            "imageGeneration",
+                            "imageCustomization"
                           ],
                           "description": "The action."
                         },
-                        "source_field_id": {
-                          "description": "The field it reads; not needed by customize, text_generation and image_customization.",
+                        "sourceField": {
+                          "description": "The field it reads; not needed by customize, textGeneration and imageCustomization.",
                           "oneOf": [
                             {
                               "type": "integer"
@@ -1534,9 +1565,9 @@
                         },
                         "prompt": {
                           "type": "string",
-                          "description": "The instruction of customize, text_generation and image_customization."
+                          "description": "The instruction of customize, textGeneration and imageCustomization."
                         },
-                        "target_language": {
+                        "targetLanguage": {
                           "type": "string",
                           "description": "translate: the language to write."
                         },
@@ -1555,7 +1586,7 @@
                   "type": "string",
                   "default": ""
                 },
-                "ai_prompt": {
+                "aiPrompt": {
                   "type": "string",
                   "default": ""
                 }
@@ -1573,7 +1604,7 @@
                   "type": "string",
                   "default": ""
                 },
-                "type": {
+                "kind": {
                   "type": "string",
                   "enum": [
                     "grid",
@@ -1581,7 +1612,7 @@
                     "calendar",
                     "gallery"
                   ],
-                  "description": "The view's type (default grid).\ngrid: Rows and columns.\nkanban: Cards in columns, one per choice of a single_select field (the field of the config's first groups entry, else the first single_select) or per checkbox value.\ncalendar: Records placed on the table's first date or datetime field.\ngallery: Cards with a cover picture (config cover_field_name, else the first attachment or url field)."
+                  "description": "The view's kind (default grid).\ngrid: Rows and columns.\nkanban: Cards in columns, one per choice of a singleSelect field (the field of the config's first groups entry, else the first singleSelect) or per checkbox value.\ncalendar: Records placed on the table's first date or datetime field.\ngallery: Cards with a cover picture (config coverFieldName, else the first attachment or url field)."
                 },
                 "config": {}
               },
@@ -1614,7 +1645,7 @@
                 "type": "integer",
                 "description": "The table's local projection address (tableId)."
               },
-              "tool_id": {
+              "toolId": {
                 "type": "string",
                 "description": "The stable UUID accepted by tableId and used by receipts and conflicts."
               },
@@ -1634,17 +1665,9 @@
                 "type": "integer",
                 "description": "Its position among the tables, from 1."
               },
-              "primary_field_id": {
-                "oneOf": [
-                  {
-                    "type": "integer",
-                    "description": "The id of the field that names a record."
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The id of the field that names a record."
+              "primaryField": {
+                "type": "integer",
+                "description": "The id of the field that names a record; left out when the table has none."
               },
               "meta": {
                 "type": "object",
@@ -1662,11 +1685,11 @@
                       "type": "integer",
                       "description": "The field's local projection address (fieldId)."
                     },
-                    "tool_id": {
+                    "toolId": {
                       "type": "string",
                       "description": "The stable UUID accepted by fieldId and used by receipts and conflicts."
                     },
-                    "table_id": {
+                    "tableId": {
                       "type": "integer",
                       "description": "The table's id."
                     },
@@ -1678,35 +1701,35 @@
                       "type": "string",
                       "description": "The title people see."
                     },
-                    "type": {
+                    "kind": {
                       "type": "string",
                       "enum": [
                         "text",
-                        "long_text",
+                        "longText",
                         "number",
                         "date",
                         "datetime",
-                        "single_select",
-                        "multi_select",
+                        "singleSelect",
+                        "multiSelect",
                         "checkbox",
                         "url",
                         "attachment",
-                        "document_link",
+                        "documentLink",
                         "formula",
                         "ai",
                         "rating",
                         "user",
-                        "link_to_record",
+                        "linkToRecord",
                         "lookup",
                         "rollup",
                         "button",
-                        "created_time",
-                        "last_modified_time",
-                        "created_by",
-                        "last_modified_by",
-                        "auto_number"
+                        "createdTime",
+                        "lastModifiedTime",
+                        "createdBy",
+                        "lastModifiedBy",
+                        "autoNumber"
                       ],
-                      "description": "The field type."
+                      "description": "The field's kind."
                     },
                     "required": {
                       "type": "boolean",
@@ -1720,7 +1743,7 @@
                       "type": "boolean",
                       "description": "Values are not written by hand (formula and AI fields)."
                     },
-                    "is_primary": {
+                    "isPrimary": {
                       "type": "boolean",
                       "description": "It names the record."
                     },
@@ -1731,13 +1754,13 @@
                     "options": {
                       "type": "object",
                       "additionalProperties": true,
-                      "description": "The settings its type reads (choices, target_table_id, …)."
+                      "description": "The settings its type reads (choices, targetTable, …)."
                     },
                     "formula": {
                       "type": "string",
                       "description": "A formula field's expression."
                     },
-                    "ai_prompt": {
+                    "aiPrompt": {
                       "type": "string",
                       "description": "A legacy AI prompt."
                     },
@@ -1746,19 +1769,19 @@
                       "additionalProperties": true,
                       "description": "Metadata the host keeps with the field."
                     },
-                    "user_id": {
+                    "userId": {
                       "type": "integer",
                       "description": "Always 0: the document's own user."
                     },
-                    "document_id": {
+                    "documentId": {
                       "type": "integer",
                       "description": "Always 1: the document's id."
                     },
-                    "created_at": {
+                    "createdAt": {
                       "type": "integer",
                       "description": "When it was created, in Unix milliseconds."
                     },
-                    "updated_at": {
+                    "updatedAt": {
                       "type": "integer",
                       "description": "When it last changed, in Unix milliseconds."
                     }
@@ -1776,11 +1799,11 @@
                       "type": "integer",
                       "description": "The view's local projection address (viewId)."
                     },
-                    "tool_id": {
+                    "toolId": {
                       "type": "string",
                       "description": "The stable UUID accepted by viewId and used by receipts and conflicts."
                     },
-                    "table_id": {
+                    "tableId": {
                       "type": "integer",
                       "description": "The table's id."
                     },
@@ -1788,7 +1811,7 @@
                       "type": "string",
                       "description": "The view's title."
                     },
-                    "type": {
+                    "kind": {
                       "type": "string",
                       "enum": [
                         "grid",
@@ -1796,7 +1819,7 @@
                         "calendar",
                         "gallery"
                       ],
-                      "description": "The view type."
+                      "description": "The view's kind."
                     },
                     "order": {
                       "type": "integer",
@@ -1811,38 +1834,38 @@
                       "additionalProperties": true,
                       "description": "Its filters, sorts, groups and display settings."
                     },
-                    "user_id": {
+                    "userId": {
                       "type": "integer",
                       "description": "Always 0: the document's own user."
                     },
-                    "document_id": {
+                    "documentId": {
                       "type": "integer",
                       "description": "Always 1: the document's id."
                     },
-                    "created_at": {
+                    "createdAt": {
                       "type": "integer",
                       "description": "When it was created, in Unix milliseconds."
                     },
-                    "updated_at": {
+                    "updatedAt": {
                       "type": "integer",
                       "description": "When it last changed, in Unix milliseconds."
                     }
                   }
                 }
               },
-              "user_id": {
+              "userId": {
                 "type": "integer",
                 "description": "Always 0: the document's own user."
               },
-              "document_id": {
+              "documentId": {
                 "type": "integer",
                 "description": "Always 1: the document's id."
               },
-              "created_at": {
+              "createdAt": {
                 "type": "integer",
                 "description": "When it was created, in Unix milliseconds."
               },
-              "updated_at": {
+              "updatedAt": {
                 "type": "integer",
                 "description": "When it last changed, in Unix milliseconds."
               }
@@ -1999,7 +2022,7 @@
           "meta": {
             "description": "Free-form metadata the host keeps with the table."
           },
-          "primary_field_id": {
+          "primaryField": {
             "description": "The id of the field that becomes the primary field.",
             "oneOf": [
               {
@@ -2033,7 +2056,7 @@
                 "type": "integer",
                 "description": "The table's local projection address (tableId)."
               },
-              "tool_id": {
+              "toolId": {
                 "type": "string",
                 "description": "The stable UUID accepted by tableId and used by receipts and conflicts."
               },
@@ -2053,17 +2076,9 @@
                 "type": "integer",
                 "description": "Its position among the tables, from 1."
               },
-              "primary_field_id": {
-                "oneOf": [
-                  {
-                    "type": "integer",
-                    "description": "The id of the field that names a record."
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The id of the field that names a record."
+              "primaryField": {
+                "type": "integer",
+                "description": "The id of the field that names a record; left out when the table has none."
               },
               "meta": {
                 "type": "object",
@@ -2081,11 +2096,11 @@
                       "type": "integer",
                       "description": "The field's local projection address (fieldId)."
                     },
-                    "tool_id": {
+                    "toolId": {
                       "type": "string",
                       "description": "The stable UUID accepted by fieldId and used by receipts and conflicts."
                     },
-                    "table_id": {
+                    "tableId": {
                       "type": "integer",
                       "description": "The table's id."
                     },
@@ -2097,35 +2112,35 @@
                       "type": "string",
                       "description": "The title people see."
                     },
-                    "type": {
+                    "kind": {
                       "type": "string",
                       "enum": [
                         "text",
-                        "long_text",
+                        "longText",
                         "number",
                         "date",
                         "datetime",
-                        "single_select",
-                        "multi_select",
+                        "singleSelect",
+                        "multiSelect",
                         "checkbox",
                         "url",
                         "attachment",
-                        "document_link",
+                        "documentLink",
                         "formula",
                         "ai",
                         "rating",
                         "user",
-                        "link_to_record",
+                        "linkToRecord",
                         "lookup",
                         "rollup",
                         "button",
-                        "created_time",
-                        "last_modified_time",
-                        "created_by",
-                        "last_modified_by",
-                        "auto_number"
+                        "createdTime",
+                        "lastModifiedTime",
+                        "createdBy",
+                        "lastModifiedBy",
+                        "autoNumber"
                       ],
-                      "description": "The field type."
+                      "description": "The field's kind."
                     },
                     "required": {
                       "type": "boolean",
@@ -2139,7 +2154,7 @@
                       "type": "boolean",
                       "description": "Values are not written by hand (formula and AI fields)."
                     },
-                    "is_primary": {
+                    "isPrimary": {
                       "type": "boolean",
                       "description": "It names the record."
                     },
@@ -2150,13 +2165,13 @@
                     "options": {
                       "type": "object",
                       "additionalProperties": true,
-                      "description": "The settings its type reads (choices, target_table_id, …)."
+                      "description": "The settings its type reads (choices, targetTable, …)."
                     },
                     "formula": {
                       "type": "string",
                       "description": "A formula field's expression."
                     },
-                    "ai_prompt": {
+                    "aiPrompt": {
                       "type": "string",
                       "description": "A legacy AI prompt."
                     },
@@ -2165,19 +2180,19 @@
                       "additionalProperties": true,
                       "description": "Metadata the host keeps with the field."
                     },
-                    "user_id": {
+                    "userId": {
                       "type": "integer",
                       "description": "Always 0: the document's own user."
                     },
-                    "document_id": {
+                    "documentId": {
                       "type": "integer",
                       "description": "Always 1: the document's id."
                     },
-                    "created_at": {
+                    "createdAt": {
                       "type": "integer",
                       "description": "When it was created, in Unix milliseconds."
                     },
-                    "updated_at": {
+                    "updatedAt": {
                       "type": "integer",
                       "description": "When it last changed, in Unix milliseconds."
                     }
@@ -2195,11 +2210,11 @@
                       "type": "integer",
                       "description": "The view's local projection address (viewId)."
                     },
-                    "tool_id": {
+                    "toolId": {
                       "type": "string",
                       "description": "The stable UUID accepted by viewId and used by receipts and conflicts."
                     },
-                    "table_id": {
+                    "tableId": {
                       "type": "integer",
                       "description": "The table's id."
                     },
@@ -2207,7 +2222,7 @@
                       "type": "string",
                       "description": "The view's title."
                     },
-                    "type": {
+                    "kind": {
                       "type": "string",
                       "enum": [
                         "grid",
@@ -2215,7 +2230,7 @@
                         "calendar",
                         "gallery"
                       ],
-                      "description": "The view type."
+                      "description": "The view's kind."
                     },
                     "order": {
                       "type": "integer",
@@ -2230,38 +2245,38 @@
                       "additionalProperties": true,
                       "description": "Its filters, sorts, groups and display settings."
                     },
-                    "user_id": {
+                    "userId": {
                       "type": "integer",
                       "description": "Always 0: the document's own user."
                     },
-                    "document_id": {
+                    "documentId": {
                       "type": "integer",
                       "description": "Always 1: the document's id."
                     },
-                    "created_at": {
+                    "createdAt": {
                       "type": "integer",
                       "description": "When it was created, in Unix milliseconds."
                     },
-                    "updated_at": {
+                    "updatedAt": {
                       "type": "integer",
                       "description": "When it last changed, in Unix milliseconds."
                     }
                   }
                 }
               },
-              "user_id": {
+              "userId": {
                 "type": "integer",
                 "description": "Always 0: the document's own user."
               },
-              "document_id": {
+              "documentId": {
                 "type": "integer",
                 "description": "Always 1: the document's id."
               },
-              "created_at": {
+              "createdAt": {
                 "type": "integer",
                 "description": "When it was created, in Unix milliseconds."
               },
-              "updated_at": {
+              "updatedAt": {
                 "type": "integer",
                 "description": "When it last changed, in Unix milliseconds."
               }
@@ -2602,11 +2617,11 @@
                       "type": "integer",
                       "description": "The field's local projection address (fieldId)."
                     },
-                    "tool_id": {
+                    "toolId": {
                       "type": "string",
                       "description": "The stable UUID accepted by fieldId and used by receipts and conflicts."
                     },
-                    "table_id": {
+                    "tableId": {
                       "type": "integer",
                       "description": "The table's id."
                     },
@@ -2618,35 +2633,35 @@
                       "type": "string",
                       "description": "The title people see."
                     },
-                    "type": {
+                    "kind": {
                       "type": "string",
                       "enum": [
                         "text",
-                        "long_text",
+                        "longText",
                         "number",
                         "date",
                         "datetime",
-                        "single_select",
-                        "multi_select",
+                        "singleSelect",
+                        "multiSelect",
                         "checkbox",
                         "url",
                         "attachment",
-                        "document_link",
+                        "documentLink",
                         "formula",
                         "ai",
                         "rating",
                         "user",
-                        "link_to_record",
+                        "linkToRecord",
                         "lookup",
                         "rollup",
                         "button",
-                        "created_time",
-                        "last_modified_time",
-                        "created_by",
-                        "last_modified_by",
-                        "auto_number"
+                        "createdTime",
+                        "lastModifiedTime",
+                        "createdBy",
+                        "lastModifiedBy",
+                        "autoNumber"
                       ],
-                      "description": "The field type."
+                      "description": "The field's kind."
                     },
                     "required": {
                       "type": "boolean",
@@ -2660,7 +2675,7 @@
                       "type": "boolean",
                       "description": "Values are not written by hand (formula and AI fields)."
                     },
-                    "is_primary": {
+                    "isPrimary": {
                       "type": "boolean",
                       "description": "It names the record."
                     },
@@ -2671,13 +2686,13 @@
                     "options": {
                       "type": "object",
                       "additionalProperties": true,
-                      "description": "The settings its type reads (choices, target_table_id, …)."
+                      "description": "The settings its type reads (choices, targetTable, …)."
                     },
                     "formula": {
                       "type": "string",
                       "description": "A formula field's expression."
                     },
-                    "ai_prompt": {
+                    "aiPrompt": {
                       "type": "string",
                       "description": "A legacy AI prompt."
                     },
@@ -2686,19 +2701,19 @@
                       "additionalProperties": true,
                       "description": "Metadata the host keeps with the field."
                     },
-                    "user_id": {
+                    "userId": {
                       "type": "integer",
                       "description": "Always 0: the document's own user."
                     },
-                    "document_id": {
+                    "documentId": {
                       "type": "integer",
                       "description": "Always 1: the document's id."
                     },
-                    "created_at": {
+                    "createdAt": {
                       "type": "integer",
                       "description": "When it was created, in Unix milliseconds."
                     },
-                    "updated_at": {
+                    "updatedAt": {
                       "type": "integer",
                       "description": "When it last changed, in Unix milliseconds."
                     }
@@ -2830,7 +2845,7 @@
       "command": "field.add",
       "tool": "table_field_add",
       "title": "Create a field",
-      "description": "Adds a field (column) to a table: its title, its type (text, number, single_select, date, link_to_record, formula, ai, ...) and the options that type reads; answers the field with its id and name.",
+      "description": "Adds a field (column) to a table: its title, its type (text, number, singleSelect, date, linkToRecord, formula, ai, ...) and the options that type reads; answers the field with its id and name.",
       "mutates": true,
       "inputSchema": {
         "type": "object",
@@ -2854,35 +2869,35 @@
             "type": "string",
             "description": "The field's internal name, the key of its values when a field: lowercase ASCII letters, digits and `_`, starting with a letter and not ending with `_` (`^[a-z](?:[a-z0-9_]*[a-z0-9])?$`), unique among the table's fields. An explicit name is kept as given; one not in that form, or already taken (also by an earlier field of the same call), is refused with invalid_params. Without one it is derived from the title: letters and digits kept and lowercased, every other run of characters made one `_`, `_` trimmed, `f_` put before a leading digit, `field` when nothing is left (a title in Chinese, say, for a table too), then `_2`, `_3`, ... when taken."
           },
-          "type": {
+          "kind": {
             "type": "string",
             "enum": [
               "text",
-              "long_text",
+              "longText",
               "number",
               "date",
               "datetime",
-              "single_select",
-              "multi_select",
+              "singleSelect",
+              "multiSelect",
               "checkbox",
               "url",
               "attachment",
-              "document_link",
+              "documentLink",
               "formula",
               "ai",
               "rating",
               "user",
-              "link_to_record",
+              "linkToRecord",
               "lookup",
               "rollup",
               "button",
-              "created_time",
-              "last_modified_time",
-              "created_by",
-              "last_modified_by",
-              "auto_number"
+              "createdTime",
+              "lastModifiedTime",
+              "createdBy",
+              "lastModifiedBy",
+              "autoNumber"
             ],
-            "description": "The field's type (default text). There is no email or phone type: use text, or url for a link to open.\ntext: One line of text (a string).\nlong_text: Text of several lines (a string); options.showAs shows it as text or rendered markdown.\nnumber: A number.\ndate: A calendar date written as YYYY-MM-DD; options.date_format is how the editor shows it.\ndatetime: A date and time as an ISO 8601 string; options.date_format is how the editor shows it.\nsingle_select: One of options.choices (a string).\nmulti_select: Some of options.choices (a list of strings).\ncheckbox: true or false.\nurl: A web address (a string).\nattachment: Files kept in the document: a list of the values attachment.add answers.\ndocument_link: A reference to another document (a string).\nformula: Computed from the field's `formula` expression, which names fields in braces ({price} * 2); read-only.\nai: Written by the host's model as options.ai_config says (ai.prepare, then ai.apply); read-only.\nrating: A whole number from 0 to options.max (default 5).\nuser: A person, {id, name, avatar?}, or a list of them.\nlink_to_record: Links to records of the table options.target_table_id names; set with recordLink.replace, read as [{row_key, display}].\nlookup: Computed: the values of options.target_field_id in the records linked through options.link_field_id.\nrollup: Computed: options.aggregation over the records linked through options.link_field_id (their options.target_field_id values).\nbutton: A button labelled options.label that runs options.action; it holds no value.\ncreated_time: Reserved for when the record was created; this engine leaves it empty.\nlast_modified_time: Reserved for when the record last changed; this engine leaves it empty.\ncreated_by: Reserved for who created the record; this engine leaves it empty.\nlast_modified_by: Reserved for who last changed the record; this engine leaves it empty.\nauto_number: Reserved for a running number; this engine leaves it empty."
+            "description": "The field's kind (default text). There is no email or phone kind: use text, or url for a link to open.\ntext: One line of text (a string).\nlongText: Text of several lines (a string); options.showAs shows it as text or rendered markdown.\nnumber: A number.\ndate: A calendar date written as YYYY-MM-DD; options.dateFormat is how the editor shows it.\ndatetime: A date and time as an ISO 8601 string; options.dateFormat is how the editor shows it.\nsingleSelect: One of options.choices (a string).\nmultiSelect: Some of options.choices (a list of strings).\ncheckbox: true or false.\nurl: A web address (a string).\nattachment: Files kept in the document: a list of the values attachment.add answers.\ndocumentLink: A reference to another document (a string).\nformula: Computed from the field's `formula` expression, which names fields in braces ({price} * 2); read-only.\nai: Written by the host's model as options.aiConfig says (ai.prepare, then ai.apply); read-only.\nrating: A whole number from 0 to options.max (default 5).\nuser: A person, {id, name, avatar?}, or a list of them.\nlinkToRecord: Links to records of the table options.targetTable names; set with recordLink.replace, read as [{rowKey, display}].\nlookup: Computed: the values of options.targetField in the records linked through options.linkField.\nrollup: Computed: options.aggregation over the records linked through options.linkField (their options.targetField values).\nbutton: A button labelled options.label that runs options.action; it holds no value.\ncreatedTime: Reserved for when the record was created; this engine leaves it empty.\nlastModifiedTime: Reserved for when the record last changed; this engine leaves it empty.\ncreatedBy: Reserved for who created the record; this engine leaves it empty.\nlastModifiedBy: Reserved for who last changed the record; this engine leaves it empty.\nautoNumber: Reserved for a running number; this engine leaves it empty."
           },
           "required": {
             "type": "boolean"
@@ -2890,7 +2905,7 @@
           "readonly": {
             "type": "boolean"
           },
-          "is_primary": {
+          "isPrimary": {
             "type": "boolean"
           },
           "options": {
@@ -2903,10 +2918,57 @@
                 "items": {
                   "type": "string"
                 },
-                "description": "single_select, multi_select: the values to choose from, in order, for example [\"Lead\", \"Customer\"]."
+                "description": "singleSelect, multiSelect: the values to choose from, in order, for example [\"Lead\", \"Customer\"]."
               },
-              "target_table_id": {
-                "description": "link_to_record: the id of the table whose records it links to.",
+              "choiceTones": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "preset"
+                  ],
+                  "properties": {
+                    "preset": {
+                      "type": "string",
+                      "enum": [
+                        "green",
+                        "blue",
+                        "yellow",
+                        "red",
+                        "purple",
+                        "gray"
+                      ]
+                    }
+                  }
+                },
+                "description": "singleSelect, multiSelect: a choice's colour by its name, {\"Lead\": {\"preset\": \"green\"}}; a bare name is refused. A choice left out takes a tone from its name."
+              },
+              "columnTone": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "preset"
+                ],
+                "properties": {
+                  "preset": {
+                    "type": "string",
+                    "enum": [
+                      "slate",
+                      "amber",
+                      "sky",
+                      "violet",
+                      "emerald",
+                      "cyan",
+                      "blue",
+                      "rose"
+                    ]
+                  }
+                },
+                "description": "Any type: the colour the editor gives the column, {\"preset\": \"sky\"}; a bare name is refused. Left out, a tone by the field's kind."
+              },
+              "targetTable": {
+                "description": "linkToRecord: the id of the table whose records it links to.",
                 "oneOf": [
                   {
                     "type": "integer"
@@ -2916,12 +2978,12 @@
                   }
                 ]
               },
-              "allow_multiple": {
+              "allowMultiple": {
                 "type": "boolean",
-                "description": "link_to_record: false allows one linked record per cell; default true."
+                "description": "linkToRecord: false allows one linked record per cell; default true."
               },
-              "symmetric_field_id": {
-                "description": "link_to_record: the link field of the target table that links back, if any.",
+              "symmetricField": {
+                "description": "linkToRecord: the link field of the target table that links back, if any.",
                 "oneOf": [
                   {
                     "type": "integer"
@@ -2931,8 +2993,8 @@
                   }
                 ]
               },
-              "link_field_id": {
-                "description": "lookup, rollup: the link_to_record field of this table to follow.",
+              "linkField": {
+                "description": "lookup, rollup: the linkToRecord field of this table to follow.",
                 "oneOf": [
                   {
                     "type": "integer"
@@ -2942,7 +3004,7 @@
                   }
                 ]
               },
-              "target_field_id": {
+              "targetField": {
                 "description": "lookup, rollup: the field of the linked records to read; a rollup without it aggregates the linked records themselves (count).",
                 "oneOf": [
                   {
@@ -2953,7 +3015,7 @@
                   }
                 ]
               },
-              "multi_value_mode": {
+              "multiValueMode": {
                 "type": "string",
                 "enum": [
                   "list",
@@ -2988,18 +3050,18 @@
                 ],
                 "description": "rating: the symbol shown; default star."
               },
-              "date_format": {
+              "dateFormat": {
                 "type": "string",
                 "enum": [
-                  "year_month_day_slash",
-                  "year_month_day_time_slash",
-                  "year_month_day_time_zone_slash",
-                  "year_month_day_dash",
-                  "year_month_day_time_dash",
-                  "year_month_day_time_zone_dash",
-                  "month_day_dash",
-                  "month_day_year_slash",
-                  "day_month_year_slash"
+                  "yearMonthDaySlash",
+                  "yearMonthDayTimeSlash",
+                  "yearMonthDayTimeZoneSlash",
+                  "yearMonthDayDash",
+                  "yearMonthDayTimeDash",
+                  "yearMonthDayTimeZoneDash",
+                  "monthDayDash",
+                  "monthDayYearSlash",
+                  "dayMonthYearSlash"
                 ],
                 "description": "date, datetime: how the editor shows the value; the stored value does not change."
               },
@@ -3009,21 +3071,21 @@
                   "text",
                   "markdown"
                 ],
-                "description": "long_text: show the value as plain text or as rendered markdown."
+                "description": "longText: show the value as plain text or as rendered markdown."
               },
               "label": {
                 "type": "string",
                 "description": "button: the button's text; default the field's title."
               },
               "action": {
-                "description": "button: what it does, {\"kind\": \"open_url\", \"url\"} or {\"kind\": \"run_workflow\", \"workflow_id\"}."
+                "description": "button: what it does, {\"kind\": \"openUrl\", \"url\"} or {\"kind\": \"runWorkflow\", \"workflowId\"}."
               },
-              "ai_config": {
+              "aiConfig": {
                 "type": "object",
                 "additionalProperties": true,
-                "description": "ai (and text, long_text or attachment fields the host's model fills): what the model does, checked when the field runs. Also summary_instruction, extract_instruction or schema, improve_instruction, max_words, enabled, and image settings.",
+                "description": "ai (and text, longText or attachment fields the host's model fills): what the model does, checked when the field runs. Also summaryInstruction, extractInstruction or schema, improveInstruction, maxWords, enabled, and image settings.",
                 "properties": {
-                  "type": {
+                  "kind": {
                     "type": "string",
                     "enum": [
                       "summarize",
@@ -3032,14 +3094,14 @@
                       "improve",
                       "customize",
                       "classify",
-                      "text_generation",
-                      "image_generation",
-                      "image_customization"
+                      "textGeneration",
+                      "imageGeneration",
+                      "imageCustomization"
                     ],
                     "description": "The action."
                   },
-                  "source_field_id": {
-                    "description": "The field it reads; not needed by customize, text_generation and image_customization.",
+                  "sourceField": {
+                    "description": "The field it reads; not needed by customize, textGeneration and imageCustomization.",
                     "oneOf": [
                       {
                         "type": "integer"
@@ -3051,9 +3113,9 @@
                   },
                   "prompt": {
                     "type": "string",
-                    "description": "The instruction of customize, text_generation and image_customization."
+                    "description": "The instruction of customize, textGeneration and imageCustomization."
                   },
-                  "target_language": {
+                  "targetLanguage": {
                     "type": "string",
                     "description": "translate: the language to write."
                   },
@@ -3071,7 +3133,7 @@
           "formula": {
             "type": "string"
           },
-          "ai_prompt": {
+          "aiPrompt": {
             "type": "string"
           },
           "meta": {},
@@ -3101,11 +3163,11 @@
                 "type": "integer",
                 "description": "The field's local projection address (fieldId)."
               },
-              "tool_id": {
+              "toolId": {
                 "type": "string",
                 "description": "The stable UUID accepted by fieldId and used by receipts and conflicts."
               },
-              "table_id": {
+              "tableId": {
                 "type": "integer",
                 "description": "The table's id."
               },
@@ -3117,35 +3179,35 @@
                 "type": "string",
                 "description": "The title people see."
               },
-              "type": {
+              "kind": {
                 "type": "string",
                 "enum": [
                   "text",
-                  "long_text",
+                  "longText",
                   "number",
                   "date",
                   "datetime",
-                  "single_select",
-                  "multi_select",
+                  "singleSelect",
+                  "multiSelect",
                   "checkbox",
                   "url",
                   "attachment",
-                  "document_link",
+                  "documentLink",
                   "formula",
                   "ai",
                   "rating",
                   "user",
-                  "link_to_record",
+                  "linkToRecord",
                   "lookup",
                   "rollup",
                   "button",
-                  "created_time",
-                  "last_modified_time",
-                  "created_by",
-                  "last_modified_by",
-                  "auto_number"
+                  "createdTime",
+                  "lastModifiedTime",
+                  "createdBy",
+                  "lastModifiedBy",
+                  "autoNumber"
                 ],
-                "description": "The field type."
+                "description": "The field's kind."
               },
               "required": {
                 "type": "boolean",
@@ -3159,7 +3221,7 @@
                 "type": "boolean",
                 "description": "Values are not written by hand (formula and AI fields)."
               },
-              "is_primary": {
+              "isPrimary": {
                 "type": "boolean",
                 "description": "It names the record."
               },
@@ -3170,13 +3232,13 @@
               "options": {
                 "type": "object",
                 "additionalProperties": true,
-                "description": "The settings its type reads (choices, target_table_id, …)."
+                "description": "The settings its type reads (choices, targetTable, …)."
               },
               "formula": {
                 "type": "string",
                 "description": "A formula field's expression."
               },
-              "ai_prompt": {
+              "aiPrompt": {
                 "type": "string",
                 "description": "A legacy AI prompt."
               },
@@ -3185,19 +3247,19 @@
                 "additionalProperties": true,
                 "description": "Metadata the host keeps with the field."
               },
-              "user_id": {
+              "userId": {
                 "type": "integer",
                 "description": "Always 0: the document's own user."
               },
-              "document_id": {
+              "documentId": {
                 "type": "integer",
                 "description": "Always 1: the document's id."
               },
-              "created_at": {
+              "createdAt": {
                 "type": "integer",
                 "description": "When it was created, in Unix milliseconds."
               },
-              "updated_at": {
+              "updatedAt": {
                 "type": "integer",
                 "description": "When it last changed, in Unix milliseconds."
               }
@@ -3357,35 +3419,35 @@
           "title": {
             "type": "string"
           },
-          "type": {
+          "kind": {
             "type": "string",
             "enum": [
               "text",
-              "long_text",
+              "longText",
               "number",
               "date",
               "datetime",
-              "single_select",
-              "multi_select",
+              "singleSelect",
+              "multiSelect",
               "checkbox",
               "url",
               "attachment",
-              "document_link",
+              "documentLink",
               "formula",
               "ai",
               "rating",
               "user",
-              "link_to_record",
+              "linkToRecord",
               "lookup",
               "rollup",
               "button",
-              "created_time",
-              "last_modified_time",
-              "created_by",
-              "last_modified_by",
-              "auto_number"
+              "createdTime",
+              "lastModifiedTime",
+              "createdBy",
+              "lastModifiedBy",
+              "autoNumber"
             ],
-            "description": "The field's type (default text). There is no email or phone type: use text, or url for a link to open.\ntext: One line of text (a string).\nlong_text: Text of several lines (a string); options.showAs shows it as text or rendered markdown.\nnumber: A number.\ndate: A calendar date written as YYYY-MM-DD; options.date_format is how the editor shows it.\ndatetime: A date and time as an ISO 8601 string; options.date_format is how the editor shows it.\nsingle_select: One of options.choices (a string).\nmulti_select: Some of options.choices (a list of strings).\ncheckbox: true or false.\nurl: A web address (a string).\nattachment: Files kept in the document: a list of the values attachment.add answers.\ndocument_link: A reference to another document (a string).\nformula: Computed from the field's `formula` expression, which names fields in braces ({price} * 2); read-only.\nai: Written by the host's model as options.ai_config says (ai.prepare, then ai.apply); read-only.\nrating: A whole number from 0 to options.max (default 5).\nuser: A person, {id, name, avatar?}, or a list of them.\nlink_to_record: Links to records of the table options.target_table_id names; set with recordLink.replace, read as [{row_key, display}].\nlookup: Computed: the values of options.target_field_id in the records linked through options.link_field_id.\nrollup: Computed: options.aggregation over the records linked through options.link_field_id (their options.target_field_id values).\nbutton: A button labelled options.label that runs options.action; it holds no value.\ncreated_time: Reserved for when the record was created; this engine leaves it empty.\nlast_modified_time: Reserved for when the record last changed; this engine leaves it empty.\ncreated_by: Reserved for who created the record; this engine leaves it empty.\nlast_modified_by: Reserved for who last changed the record; this engine leaves it empty.\nauto_number: Reserved for a running number; this engine leaves it empty."
+            "description": "The field's kind (default text). There is no email or phone kind: use text, or url for a link to open.\ntext: One line of text (a string).\nlongText: Text of several lines (a string); options.showAs shows it as text or rendered markdown.\nnumber: A number.\ndate: A calendar date written as YYYY-MM-DD; options.dateFormat is how the editor shows it.\ndatetime: A date and time as an ISO 8601 string; options.dateFormat is how the editor shows it.\nsingleSelect: One of options.choices (a string).\nmultiSelect: Some of options.choices (a list of strings).\ncheckbox: true or false.\nurl: A web address (a string).\nattachment: Files kept in the document: a list of the values attachment.add answers.\ndocumentLink: A reference to another document (a string).\nformula: Computed from the field's `formula` expression, which names fields in braces ({price} * 2); read-only.\nai: Written by the host's model as options.aiConfig says (ai.prepare, then ai.apply); read-only.\nrating: A whole number from 0 to options.max (default 5).\nuser: A person, {id, name, avatar?}, or a list of them.\nlinkToRecord: Links to records of the table options.targetTable names; set with recordLink.replace, read as [{rowKey, display}].\nlookup: Computed: the values of options.targetField in the records linked through options.linkField.\nrollup: Computed: options.aggregation over the records linked through options.linkField (their options.targetField values).\nbutton: A button labelled options.label that runs options.action; it holds no value.\ncreatedTime: Reserved for when the record was created; this engine leaves it empty.\nlastModifiedTime: Reserved for when the record last changed; this engine leaves it empty.\ncreatedBy: Reserved for who created the record; this engine leaves it empty.\nlastModifiedBy: Reserved for who last changed the record; this engine leaves it empty.\nautoNumber: Reserved for a running number; this engine leaves it empty."
           },
           "required": {
             "type": "boolean"
@@ -3393,7 +3455,7 @@
           "readonly": {
             "type": "boolean"
           },
-          "is_primary": {
+          "isPrimary": {
             "type": "boolean"
           },
           "options": {
@@ -3406,10 +3468,57 @@
                 "items": {
                   "type": "string"
                 },
-                "description": "single_select, multi_select: the values to choose from, in order, for example [\"Lead\", \"Customer\"]."
+                "description": "singleSelect, multiSelect: the values to choose from, in order, for example [\"Lead\", \"Customer\"]."
               },
-              "target_table_id": {
-                "description": "link_to_record: the id of the table whose records it links to.",
+              "choiceTones": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "preset"
+                  ],
+                  "properties": {
+                    "preset": {
+                      "type": "string",
+                      "enum": [
+                        "green",
+                        "blue",
+                        "yellow",
+                        "red",
+                        "purple",
+                        "gray"
+                      ]
+                    }
+                  }
+                },
+                "description": "singleSelect, multiSelect: a choice's colour by its name, {\"Lead\": {\"preset\": \"green\"}}; a bare name is refused. A choice left out takes a tone from its name."
+              },
+              "columnTone": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "preset"
+                ],
+                "properties": {
+                  "preset": {
+                    "type": "string",
+                    "enum": [
+                      "slate",
+                      "amber",
+                      "sky",
+                      "violet",
+                      "emerald",
+                      "cyan",
+                      "blue",
+                      "rose"
+                    ]
+                  }
+                },
+                "description": "Any type: the colour the editor gives the column, {\"preset\": \"sky\"}; a bare name is refused. Left out, a tone by the field's kind."
+              },
+              "targetTable": {
+                "description": "linkToRecord: the id of the table whose records it links to.",
                 "oneOf": [
                   {
                     "type": "integer"
@@ -3419,12 +3528,12 @@
                   }
                 ]
               },
-              "allow_multiple": {
+              "allowMultiple": {
                 "type": "boolean",
-                "description": "link_to_record: false allows one linked record per cell; default true."
+                "description": "linkToRecord: false allows one linked record per cell; default true."
               },
-              "symmetric_field_id": {
-                "description": "link_to_record: the link field of the target table that links back, if any.",
+              "symmetricField": {
+                "description": "linkToRecord: the link field of the target table that links back, if any.",
                 "oneOf": [
                   {
                     "type": "integer"
@@ -3434,8 +3543,8 @@
                   }
                 ]
               },
-              "link_field_id": {
-                "description": "lookup, rollup: the link_to_record field of this table to follow.",
+              "linkField": {
+                "description": "lookup, rollup: the linkToRecord field of this table to follow.",
                 "oneOf": [
                   {
                     "type": "integer"
@@ -3445,7 +3554,7 @@
                   }
                 ]
               },
-              "target_field_id": {
+              "targetField": {
                 "description": "lookup, rollup: the field of the linked records to read; a rollup without it aggregates the linked records themselves (count).",
                 "oneOf": [
                   {
@@ -3456,7 +3565,7 @@
                   }
                 ]
               },
-              "multi_value_mode": {
+              "multiValueMode": {
                 "type": "string",
                 "enum": [
                   "list",
@@ -3491,18 +3600,18 @@
                 ],
                 "description": "rating: the symbol shown; default star."
               },
-              "date_format": {
+              "dateFormat": {
                 "type": "string",
                 "enum": [
-                  "year_month_day_slash",
-                  "year_month_day_time_slash",
-                  "year_month_day_time_zone_slash",
-                  "year_month_day_dash",
-                  "year_month_day_time_dash",
-                  "year_month_day_time_zone_dash",
-                  "month_day_dash",
-                  "month_day_year_slash",
-                  "day_month_year_slash"
+                  "yearMonthDaySlash",
+                  "yearMonthDayTimeSlash",
+                  "yearMonthDayTimeZoneSlash",
+                  "yearMonthDayDash",
+                  "yearMonthDayTimeDash",
+                  "yearMonthDayTimeZoneDash",
+                  "monthDayDash",
+                  "monthDayYearSlash",
+                  "dayMonthYearSlash"
                 ],
                 "description": "date, datetime: how the editor shows the value; the stored value does not change."
               },
@@ -3512,21 +3621,21 @@
                   "text",
                   "markdown"
                 ],
-                "description": "long_text: show the value as plain text or as rendered markdown."
+                "description": "longText: show the value as plain text or as rendered markdown."
               },
               "label": {
                 "type": "string",
                 "description": "button: the button's text; default the field's title."
               },
               "action": {
-                "description": "button: what it does, {\"kind\": \"open_url\", \"url\"} or {\"kind\": \"run_workflow\", \"workflow_id\"}."
+                "description": "button: what it does, {\"kind\": \"openUrl\", \"url\"} or {\"kind\": \"runWorkflow\", \"workflowId\"}."
               },
-              "ai_config": {
+              "aiConfig": {
                 "type": "object",
                 "additionalProperties": true,
-                "description": "ai (and text, long_text or attachment fields the host's model fills): what the model does, checked when the field runs. Also summary_instruction, extract_instruction or schema, improve_instruction, max_words, enabled, and image settings.",
+                "description": "ai (and text, longText or attachment fields the host's model fills): what the model does, checked when the field runs. Also summaryInstruction, extractInstruction or schema, improveInstruction, maxWords, enabled, and image settings.",
                 "properties": {
-                  "type": {
+                  "kind": {
                     "type": "string",
                     "enum": [
                       "summarize",
@@ -3535,14 +3644,14 @@
                       "improve",
                       "customize",
                       "classify",
-                      "text_generation",
-                      "image_generation",
-                      "image_customization"
+                      "textGeneration",
+                      "imageGeneration",
+                      "imageCustomization"
                     ],
                     "description": "The action."
                   },
-                  "source_field_id": {
-                    "description": "The field it reads; not needed by customize, text_generation and image_customization.",
+                  "sourceField": {
+                    "description": "The field it reads; not needed by customize, textGeneration and imageCustomization.",
                     "oneOf": [
                       {
                         "type": "integer"
@@ -3554,9 +3663,9 @@
                   },
                   "prompt": {
                     "type": "string",
-                    "description": "The instruction of customize, text_generation and image_customization."
+                    "description": "The instruction of customize, textGeneration and imageCustomization."
                   },
-                  "target_language": {
+                  "targetLanguage": {
                     "type": "string",
                     "description": "translate: the language to write."
                   },
@@ -3574,7 +3683,7 @@
           "formula": {
             "type": "string"
           },
-          "ai_prompt": {
+          "aiPrompt": {
             "type": "string"
           },
           "meta": {},
@@ -3602,11 +3711,11 @@
                 "type": "integer",
                 "description": "The field's local projection address (fieldId)."
               },
-              "tool_id": {
+              "toolId": {
                 "type": "string",
                 "description": "The stable UUID accepted by fieldId and used by receipts and conflicts."
               },
-              "table_id": {
+              "tableId": {
                 "type": "integer",
                 "description": "The table's id."
               },
@@ -3618,35 +3727,35 @@
                 "type": "string",
                 "description": "The title people see."
               },
-              "type": {
+              "kind": {
                 "type": "string",
                 "enum": [
                   "text",
-                  "long_text",
+                  "longText",
                   "number",
                   "date",
                   "datetime",
-                  "single_select",
-                  "multi_select",
+                  "singleSelect",
+                  "multiSelect",
                   "checkbox",
                   "url",
                   "attachment",
-                  "document_link",
+                  "documentLink",
                   "formula",
                   "ai",
                   "rating",
                   "user",
-                  "link_to_record",
+                  "linkToRecord",
                   "lookup",
                   "rollup",
                   "button",
-                  "created_time",
-                  "last_modified_time",
-                  "created_by",
-                  "last_modified_by",
-                  "auto_number"
+                  "createdTime",
+                  "lastModifiedTime",
+                  "createdBy",
+                  "lastModifiedBy",
+                  "autoNumber"
                 ],
-                "description": "The field type."
+                "description": "The field's kind."
               },
               "required": {
                 "type": "boolean",
@@ -3660,7 +3769,7 @@
                 "type": "boolean",
                 "description": "Values are not written by hand (formula and AI fields)."
               },
-              "is_primary": {
+              "isPrimary": {
                 "type": "boolean",
                 "description": "It names the record."
               },
@@ -3671,13 +3780,13 @@
               "options": {
                 "type": "object",
                 "additionalProperties": true,
-                "description": "The settings its type reads (choices, target_table_id, …)."
+                "description": "The settings its type reads (choices, targetTable, …)."
               },
               "formula": {
                 "type": "string",
                 "description": "A formula field's expression."
               },
-              "ai_prompt": {
+              "aiPrompt": {
                 "type": "string",
                 "description": "A legacy AI prompt."
               },
@@ -3686,19 +3795,19 @@
                 "additionalProperties": true,
                 "description": "Metadata the host keeps with the field."
               },
-              "user_id": {
+              "userId": {
                 "type": "integer",
                 "description": "Always 0: the document's own user."
               },
-              "document_id": {
+              "documentId": {
                 "type": "integer",
                 "description": "Always 1: the document's id."
               },
-              "created_at": {
+              "createdAt": {
                 "type": "integer",
                 "description": "When it was created, in Unix milliseconds."
               },
-              "updated_at": {
+              "updatedAt": {
                 "type": "integer",
                 "description": "When it last changed, in Unix milliseconds."
               }
@@ -4056,11 +4165,11 @@
                 "type": "integer",
                 "description": "The field's local projection address (fieldId)."
               },
-              "tool_id": {
+              "toolId": {
                 "type": "string",
                 "description": "The stable UUID accepted by fieldId and used by receipts and conflicts."
               },
-              "table_id": {
+              "tableId": {
                 "type": "integer",
                 "description": "The table's id."
               },
@@ -4072,35 +4181,35 @@
                 "type": "string",
                 "description": "The title people see."
               },
-              "type": {
+              "kind": {
                 "type": "string",
                 "enum": [
                   "text",
-                  "long_text",
+                  "longText",
                   "number",
                   "date",
                   "datetime",
-                  "single_select",
-                  "multi_select",
+                  "singleSelect",
+                  "multiSelect",
                   "checkbox",
                   "url",
                   "attachment",
-                  "document_link",
+                  "documentLink",
                   "formula",
                   "ai",
                   "rating",
                   "user",
-                  "link_to_record",
+                  "linkToRecord",
                   "lookup",
                   "rollup",
                   "button",
-                  "created_time",
-                  "last_modified_time",
-                  "created_by",
-                  "last_modified_by",
-                  "auto_number"
+                  "createdTime",
+                  "lastModifiedTime",
+                  "createdBy",
+                  "lastModifiedBy",
+                  "autoNumber"
                 ],
-                "description": "The field type."
+                "description": "The field's kind."
               },
               "required": {
                 "type": "boolean",
@@ -4114,7 +4223,7 @@
                 "type": "boolean",
                 "description": "Values are not written by hand (formula and AI fields)."
               },
-              "is_primary": {
+              "isPrimary": {
                 "type": "boolean",
                 "description": "It names the record."
               },
@@ -4125,13 +4234,13 @@
               "options": {
                 "type": "object",
                 "additionalProperties": true,
-                "description": "The settings its type reads (choices, target_table_id, …)."
+                "description": "The settings its type reads (choices, targetTable, …)."
               },
               "formula": {
                 "type": "string",
                 "description": "A formula field's expression."
               },
-              "ai_prompt": {
+              "aiPrompt": {
                 "type": "string",
                 "description": "A legacy AI prompt."
               },
@@ -4140,19 +4249,19 @@
                 "additionalProperties": true,
                 "description": "Metadata the host keeps with the field."
               },
-              "user_id": {
+              "userId": {
                 "type": "integer",
                 "description": "Always 0: the document's own user."
               },
-              "document_id": {
+              "documentId": {
                 "type": "integer",
                 "description": "Always 1: the document's id."
               },
-              "created_at": {
+              "createdAt": {
                 "type": "integer",
                 "description": "When it was created, in Unix milliseconds."
               },
-              "updated_at": {
+              "updatedAt": {
                 "type": "integer",
                 "description": "When it last changed, in Unix milliseconds."
               }
@@ -4281,7 +4390,7 @@
       "command": "field.linkCandidates",
       "tool": "table_field_linkCandidates",
       "title": "Find records to link",
-      "description": "Searches the records a link_to_record field can link to (in its target table) by their display text, for choosing link values; changes nothing.",
+      "description": "Searches the records a linkToRecord field can link to (in its target table) by their display text, for choosing link values; changes nothing.",
       "mutates": false,
       "inputSchema": {
         "type": "object",
@@ -4340,7 +4449,7 @@
                   "additionalProperties": true,
                   "description": "A linked record.",
                   "properties": {
-                    "row_key": {
+                    "rowKey": {
                       "type": "string",
                       "description": "The record's row key."
                     },
@@ -4523,11 +4632,11 @@
                       "type": "integer",
                       "description": "The view's local projection address (viewId)."
                     },
-                    "tool_id": {
+                    "toolId": {
                       "type": "string",
                       "description": "The stable UUID accepted by viewId and used by receipts and conflicts."
                     },
-                    "table_id": {
+                    "tableId": {
                       "type": "integer",
                       "description": "The table's id."
                     },
@@ -4535,7 +4644,7 @@
                       "type": "string",
                       "description": "The view's title."
                     },
-                    "type": {
+                    "kind": {
                       "type": "string",
                       "enum": [
                         "grid",
@@ -4543,7 +4652,7 @@
                         "calendar",
                         "gallery"
                       ],
-                      "description": "The view type."
+                      "description": "The view's kind."
                     },
                     "order": {
                       "type": "integer",
@@ -4558,19 +4667,19 @@
                       "additionalProperties": true,
                       "description": "Its filters, sorts, groups and display settings."
                     },
-                    "user_id": {
+                    "userId": {
                       "type": "integer",
                       "description": "Always 0: the document's own user."
                     },
-                    "document_id": {
+                    "documentId": {
                       "type": "integer",
                       "description": "Always 1: the document's id."
                     },
-                    "created_at": {
+                    "createdAt": {
                       "type": "integer",
                       "description": "When it was created, in Unix milliseconds."
                     },
-                    "updated_at": {
+                    "updatedAt": {
                       "type": "integer",
                       "description": "When it last changed, in Unix milliseconds."
                     }
@@ -4723,7 +4832,7 @@
             "type": "string",
             "default": ""
           },
-          "type": {
+          "kind": {
             "type": "string",
             "enum": [
               "grid",
@@ -4731,7 +4840,7 @@
               "calendar",
               "gallery"
             ],
-            "description": "The view's type (default grid).\ngrid: Rows and columns.\nkanban: Cards in columns, one per choice of a single_select field (the field of the config's first groups entry, else the first single_select) or per checkbox value.\ncalendar: Records placed on the table's first date or datetime field.\ngallery: Cards with a cover picture (config cover_field_name, else the first attachment or url field)."
+            "description": "The view's kind (default grid).\ngrid: Rows and columns.\nkanban: Cards in columns, one per choice of a singleSelect field (the field of the config's first groups entry, else the first singleSelect) or per checkbox value.\ncalendar: Records placed on the table's first date or datetime field.\ngallery: Cards with a cover picture (config coverFieldName, else the first attachment or url field)."
           },
           "config": {},
           "asOrigin": {
@@ -4757,11 +4866,11 @@
                 "type": "integer",
                 "description": "The view's local projection address (viewId)."
               },
-              "tool_id": {
+              "toolId": {
                 "type": "string",
                 "description": "The stable UUID accepted by viewId and used by receipts and conflicts."
               },
-              "table_id": {
+              "tableId": {
                 "type": "integer",
                 "description": "The table's id."
               },
@@ -4769,7 +4878,7 @@
                 "type": "string",
                 "description": "The view's title."
               },
-              "type": {
+              "kind": {
                 "type": "string",
                 "enum": [
                   "grid",
@@ -4777,7 +4886,7 @@
                   "calendar",
                   "gallery"
                 ],
-                "description": "The view type."
+                "description": "The view's kind."
               },
               "order": {
                 "type": "integer",
@@ -4792,19 +4901,19 @@
                 "additionalProperties": true,
                 "description": "Its filters, sorts, groups and display settings."
               },
-              "user_id": {
+              "userId": {
                 "type": "integer",
                 "description": "Always 0: the document's own user."
               },
-              "document_id": {
+              "documentId": {
                 "type": "integer",
                 "description": "Always 1: the document's id."
               },
-              "created_at": {
+              "createdAt": {
                 "type": "integer",
                 "description": "When it was created, in Unix milliseconds."
               },
-              "updated_at": {
+              "updatedAt": {
                 "type": "integer",
                 "description": "When it last changed, in Unix milliseconds."
               }
@@ -4964,7 +5073,7 @@
           "title": {
             "type": "string"
           },
-          "type": {
+          "kind": {
             "type": "string",
             "enum": [
               "grid",
@@ -4972,7 +5081,7 @@
               "calendar",
               "gallery"
             ],
-            "description": "The view's type (default grid).\ngrid: Rows and columns.\nkanban: Cards in columns, one per choice of a single_select field (the field of the config's first groups entry, else the first single_select) or per checkbox value.\ncalendar: Records placed on the table's first date or datetime field.\ngallery: Cards with a cover picture (config cover_field_name, else the first attachment or url field)."
+            "description": "The view's kind (default grid).\ngrid: Rows and columns.\nkanban: Cards in columns, one per choice of a singleSelect field (the field of the config's first groups entry, else the first singleSelect) or per checkbox value.\ncalendar: Records placed on the table's first date or datetime field.\ngallery: Cards with a cover picture (config coverFieldName, else the first attachment or url field)."
           },
           "config": {
             "description": "The view's configuration object."
@@ -5001,11 +5110,11 @@
                 "type": "integer",
                 "description": "The view's local projection address (viewId)."
               },
-              "tool_id": {
+              "toolId": {
                 "type": "string",
                 "description": "The stable UUID accepted by viewId and used by receipts and conflicts."
               },
-              "table_id": {
+              "tableId": {
                 "type": "integer",
                 "description": "The table's id."
               },
@@ -5013,7 +5122,7 @@
                 "type": "string",
                 "description": "The view's title."
               },
-              "type": {
+              "kind": {
                 "type": "string",
                 "enum": [
                   "grid",
@@ -5021,7 +5130,7 @@
                   "calendar",
                   "gallery"
                 ],
-                "description": "The view type."
+                "description": "The view's kind."
               },
               "order": {
                 "type": "integer",
@@ -5036,19 +5145,19 @@
                 "additionalProperties": true,
                 "description": "Its filters, sorts, groups and display settings."
               },
-              "user_id": {
+              "userId": {
                 "type": "integer",
                 "description": "Always 0: the document's own user."
               },
-              "document_id": {
+              "documentId": {
                 "type": "integer",
                 "description": "Always 1: the document's id."
               },
-              "created_at": {
+              "createdAt": {
                 "type": "integer",
                 "description": "When it was created, in Unix milliseconds."
               },
-              "updated_at": {
+              "updatedAt": {
                 "type": "integer",
                 "description": "When it last changed, in Unix milliseconds."
               }
@@ -5396,90 +5505,134 @@
           "result": {
             "type": "object",
             "additionalProperties": true,
-            "description": "The view's filter.",
+            "description": "The view's filter; tree is left out when the view has none.",
             "properties": {
               "tree": {
-                "oneOf": [
-                  {
-                    "type": "object",
-                    "additionalProperties": true,
-                    "description": "A group of conditions.",
-                    "properties": {
-                      "conjunction": {
-                        "type": "string",
-                        "enum": [
-                          "and",
-                          "or"
-                        ],
-                        "description": "Whether all children or any child must hold."
-                      },
-                      "children": {
-                        "type": "array",
-                        "items": {
+                "type": "object",
+                "additionalProperties": true,
+                "description": "A group of conditions.",
+                "properties": {
+                  "conjunction": {
+                    "type": "string",
+                    "enum": [
+                      "and",
+                      "or"
+                    ],
+                    "description": "Whether all children or any child must hold."
+                  },
+                  "children": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "description": "A condition or a nested group.",
+                      "properties": {
+                        "condition": {
                           "type": "object",
                           "additionalProperties": true,
-                          "description": "A condition or a nested group.",
+                          "description": "A field condition.",
                           "properties": {
-                            "condition": {
-                              "type": "object",
-                              "additionalProperties": true,
-                              "description": "A field condition.",
-                              "properties": {
-                                "field_id": {
-                                  "type": "integer",
-                                  "description": "The field's id."
-                                },
-                                "operator": {
-                                  "type": "string",
-                                  "description": "The comparison, such as eq, neq, contains, is_empty or is_not_empty."
-                                },
-                                "value": {
-                                  "description": "The value to compare with."
-                                }
-                              }
+                            "fieldId": {
+                              "type": "integer",
+                              "description": "The field's id."
                             },
-                            "group": {
-                              "type": "object",
-                              "additionalProperties": true,
-                              "description": "A group of conditions.",
-                              "properties": {
-                                "conjunction": {
-                                  "type": "string",
-                                  "enum": [
-                                    "and",
-                                    "or"
-                                  ],
-                                  "description": "Whether all children or any child must hold."
-                                },
-                                "children": {
-                                  "type": "array",
-                                  "items": {
+                            "operator": {
+                              "type": "string",
+                              "enum": [
+                                "is",
+                                "isNot",
+                                "isEmpty",
+                                "isNotEmpty",
+                                "contains",
+                                "doesNotContain",
+                                "isGreater",
+                                "isGreaterEqual",
+                                "isLess",
+                                "isLessEqual",
+                                "isAnyOf",
+                                "isNoneOf",
+                                "hasAnyOf",
+                                "hasAllOf",
+                                "isExactly",
+                                "isNotExactly",
+                                "hasNoneOf",
+                                "isWithIn",
+                                "isBefore",
+                                "isAfter",
+                                "isOnOrBefore",
+                                "isOnOrAfter"
+                              ],
+                              "description": "The comparison; the editor offers the ones that suit the field's kind."
+                            },
+                            "value": {
+                              "description": "The value to compare with."
+                            }
+                          }
+                        },
+                        "group": {
+                          "type": "object",
+                          "additionalProperties": true,
+                          "description": "A group of conditions.",
+                          "properties": {
+                            "conjunction": {
+                              "type": "string",
+                              "enum": [
+                                "and",
+                                "or"
+                              ],
+                              "description": "Whether all children or any child must hold."
+                            },
+                            "children": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "A condition or a nested group.",
+                                "properties": {
+                                  "condition": {
                                     "type": "object",
                                     "additionalProperties": true,
-                                    "description": "A condition or a nested group.",
+                                    "description": "A field condition.",
                                     "properties": {
-                                      "condition": {
-                                        "type": "object",
-                                        "additionalProperties": true,
-                                        "description": "A field condition.",
-                                        "properties": {
-                                          "field_id": {
-                                            "type": "integer",
-                                            "description": "The field's id."
-                                          },
-                                          "operator": {
-                                            "type": "string",
-                                            "description": "The comparison, such as eq, neq, contains, is_empty or is_not_empty."
-                                          },
-                                          "value": {
-                                            "description": "The value to compare with."
-                                          }
-                                        }
+                                      "fieldId": {
+                                        "type": "integer",
+                                        "description": "The field's id."
                                       },
-                                      "group": {
-                                        "description": "A nested group, as this one."
+                                      "operator": {
+                                        "type": "string",
+                                        "enum": [
+                                          "is",
+                                          "isNot",
+                                          "isEmpty",
+                                          "isNotEmpty",
+                                          "contains",
+                                          "doesNotContain",
+                                          "isGreater",
+                                          "isGreaterEqual",
+                                          "isLess",
+                                          "isLessEqual",
+                                          "isAnyOf",
+                                          "isNoneOf",
+                                          "hasAnyOf",
+                                          "hasAllOf",
+                                          "isExactly",
+                                          "isNotExactly",
+                                          "hasNoneOf",
+                                          "isWithIn",
+                                          "isBefore",
+                                          "isAfter",
+                                          "isOnOrBefore",
+                                          "isOnOrAfter"
+                                        ],
+                                        "description": "The comparison; the editor offers the ones that suit the field's kind."
+                                      },
+                                      "value": {
+                                        "description": "The value to compare with."
                                       }
                                     }
+                                  },
+                                  "group": {
+                                    "description": "A nested group, as this one."
                                   }
                                 }
                               }
@@ -5488,12 +5641,8 @@
                         }
                       }
                     }
-                  },
-                  {
-                    "type": "null"
                   }
-                ],
-                "description": "A group of conditions."
+                }
               }
             }
           },
@@ -5677,7 +5826,7 @@
                     "condition": {
                       "type": "object",
                       "properties": {
-                        "field_id": {
+                        "fieldId": {
                           "default": 0,
                           "oneOf": [
                             {
@@ -5690,7 +5839,8 @@
                         },
                         "operator": {
                           "type": "string",
-                          "default": ""
+                          "default": "",
+                          "description": "The comparison, one of is, isNot, isEmpty, isNotEmpty, contains, doesNotContain, isGreater,\nisGreaterEqual, isLess, isLessEqual, isAnyOf, isNoneOf, hasAnyOf, hasAllOf, isExactly,\nisNotExactly, hasNoneOf, isWithIn, isBefore, isAfter, isOnOrBefore, isOnOrAfter; the editor\noffers the ones that suit the field's kind. Another word is refused."
                         },
                         "value": {}
                       },
@@ -5721,90 +5871,134 @@
           "result": {
             "type": "object",
             "additionalProperties": true,
-            "description": "The view's filter.",
+            "description": "The view's filter; tree is left out when the view has none.",
             "properties": {
               "tree": {
-                "oneOf": [
-                  {
-                    "type": "object",
-                    "additionalProperties": true,
-                    "description": "A group of conditions.",
-                    "properties": {
-                      "conjunction": {
-                        "type": "string",
-                        "enum": [
-                          "and",
-                          "or"
-                        ],
-                        "description": "Whether all children or any child must hold."
-                      },
-                      "children": {
-                        "type": "array",
-                        "items": {
+                "type": "object",
+                "additionalProperties": true,
+                "description": "A group of conditions.",
+                "properties": {
+                  "conjunction": {
+                    "type": "string",
+                    "enum": [
+                      "and",
+                      "or"
+                    ],
+                    "description": "Whether all children or any child must hold."
+                  },
+                  "children": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "description": "A condition or a nested group.",
+                      "properties": {
+                        "condition": {
                           "type": "object",
                           "additionalProperties": true,
-                          "description": "A condition or a nested group.",
+                          "description": "A field condition.",
                           "properties": {
-                            "condition": {
-                              "type": "object",
-                              "additionalProperties": true,
-                              "description": "A field condition.",
-                              "properties": {
-                                "field_id": {
-                                  "type": "integer",
-                                  "description": "The field's id."
-                                },
-                                "operator": {
-                                  "type": "string",
-                                  "description": "The comparison, such as eq, neq, contains, is_empty or is_not_empty."
-                                },
-                                "value": {
-                                  "description": "The value to compare with."
-                                }
-                              }
+                            "fieldId": {
+                              "type": "integer",
+                              "description": "The field's id."
                             },
-                            "group": {
-                              "type": "object",
-                              "additionalProperties": true,
-                              "description": "A group of conditions.",
-                              "properties": {
-                                "conjunction": {
-                                  "type": "string",
-                                  "enum": [
-                                    "and",
-                                    "or"
-                                  ],
-                                  "description": "Whether all children or any child must hold."
-                                },
-                                "children": {
-                                  "type": "array",
-                                  "items": {
+                            "operator": {
+                              "type": "string",
+                              "enum": [
+                                "is",
+                                "isNot",
+                                "isEmpty",
+                                "isNotEmpty",
+                                "contains",
+                                "doesNotContain",
+                                "isGreater",
+                                "isGreaterEqual",
+                                "isLess",
+                                "isLessEqual",
+                                "isAnyOf",
+                                "isNoneOf",
+                                "hasAnyOf",
+                                "hasAllOf",
+                                "isExactly",
+                                "isNotExactly",
+                                "hasNoneOf",
+                                "isWithIn",
+                                "isBefore",
+                                "isAfter",
+                                "isOnOrBefore",
+                                "isOnOrAfter"
+                              ],
+                              "description": "The comparison; the editor offers the ones that suit the field's kind."
+                            },
+                            "value": {
+                              "description": "The value to compare with."
+                            }
+                          }
+                        },
+                        "group": {
+                          "type": "object",
+                          "additionalProperties": true,
+                          "description": "A group of conditions.",
+                          "properties": {
+                            "conjunction": {
+                              "type": "string",
+                              "enum": [
+                                "and",
+                                "or"
+                              ],
+                              "description": "Whether all children or any child must hold."
+                            },
+                            "children": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "A condition or a nested group.",
+                                "properties": {
+                                  "condition": {
                                     "type": "object",
                                     "additionalProperties": true,
-                                    "description": "A condition or a nested group.",
+                                    "description": "A field condition.",
                                     "properties": {
-                                      "condition": {
-                                        "type": "object",
-                                        "additionalProperties": true,
-                                        "description": "A field condition.",
-                                        "properties": {
-                                          "field_id": {
-                                            "type": "integer",
-                                            "description": "The field's id."
-                                          },
-                                          "operator": {
-                                            "type": "string",
-                                            "description": "The comparison, such as eq, neq, contains, is_empty or is_not_empty."
-                                          },
-                                          "value": {
-                                            "description": "The value to compare with."
-                                          }
-                                        }
+                                      "fieldId": {
+                                        "type": "integer",
+                                        "description": "The field's id."
                                       },
-                                      "group": {
-                                        "description": "A nested group, as this one."
+                                      "operator": {
+                                        "type": "string",
+                                        "enum": [
+                                          "is",
+                                          "isNot",
+                                          "isEmpty",
+                                          "isNotEmpty",
+                                          "contains",
+                                          "doesNotContain",
+                                          "isGreater",
+                                          "isGreaterEqual",
+                                          "isLess",
+                                          "isLessEqual",
+                                          "isAnyOf",
+                                          "isNoneOf",
+                                          "hasAnyOf",
+                                          "hasAllOf",
+                                          "isExactly",
+                                          "isNotExactly",
+                                          "hasNoneOf",
+                                          "isWithIn",
+                                          "isBefore",
+                                          "isAfter",
+                                          "isOnOrBefore",
+                                          "isOnOrAfter"
+                                        ],
+                                        "description": "The comparison; the editor offers the ones that suit the field's kind."
+                                      },
+                                      "value": {
+                                        "description": "The value to compare with."
                                       }
                                     }
+                                  },
+                                  "group": {
+                                    "description": "A nested group, as this one."
                                   }
                                 }
                               }
@@ -5813,12 +6007,8 @@
                         }
                       }
                     }
-                  },
-                  {
-                    "type": "null"
                   }
-                ],
-                "description": "A group of conditions."
+                }
               }
             }
           },
@@ -5996,7 +6186,7 @@
                   "additionalProperties": true,
                   "description": "One field.",
                   "properties": {
-                    "field_id": {
+                    "fieldId": {
                       "type": "integer",
                       "description": "The field's id."
                     },
@@ -6169,7 +6359,7 @@
             "items": {
               "type": "object",
               "properties": {
-                "field_id": {
+                "fieldId": {
                   "default": 0,
                   "oneOf": [
                     {
@@ -6215,7 +6405,7 @@
                   "additionalProperties": true,
                   "description": "One field.",
                   "properties": {
-                    "field_id": {
+                    "fieldId": {
                       "type": "integer",
                       "description": "The field's id."
                     },
@@ -6406,7 +6596,7 @@
                   "additionalProperties": true,
                   "description": "One field.",
                   "properties": {
-                    "field_id": {
+                    "fieldId": {
                       "type": "integer",
                       "description": "The field's id."
                     },
@@ -6579,7 +6769,7 @@
             "items": {
               "type": "object",
               "properties": {
-                "field_id": {
+                "fieldId": {
                   "default": 0,
                   "oneOf": [
                     {
@@ -6625,7 +6815,7 @@
                   "additionalProperties": true,
                   "description": "One field.",
                   "properties": {
-                    "field_id": {
+                    "fieldId": {
                       "type": "integer",
                       "description": "The field's id."
                     },
@@ -6793,10 +6983,10 @@
               }
             ]
           },
-          "row_height": {
+          "rowHeight": {
             "type": "string"
           },
-          "frozen_column_count": {
+          "frozenColumnCount": {
             "type": "integer"
           },
           "asOrigin": {
@@ -6822,7 +7012,7 @@
               "config": {
                 "type": "object",
                 "additionalProperties": true,
-                "description": "filter_tree, sorts, groups, row_height, frozen_column_count, and the editor's settings."
+                "description": "filterTree, sorts, groups, rowHeight, frozenColumnCount, and the editor's settings."
               }
             }
           },
@@ -7000,21 +7190,22 @@
                   "additionalProperties": true,
                   "description": "One field's settings in one view.",
                   "properties": {
-                    "view_id": {
+                    "viewId": {
                       "type": "integer",
                       "description": "The view's id."
                     },
-                    "field_id": {
+                    "fieldId": {
                       "type": "integer",
                       "description": "The field's id."
                     },
-                    "visible": {
+                    "hidden": {
                       "type": "boolean",
-                      "description": "Shown in the view."
+                      "description": "Hidden in the view."
                     },
                     "width": {
                       "type": "integer",
-                      "description": "Its column width in pixels, 40 to 1200."
+                      "unit": "px",
+                      "description": "Its column width, 40 to 1200."
                     },
                     "position": {
                       "type": "integer",
@@ -7191,7 +7382,7 @@
               }
             ]
           },
-          "visible": {
+          "hidden": {
             "type": "boolean"
           },
           "width": {
@@ -7224,21 +7415,22 @@
             "additionalProperties": true,
             "description": "One field's settings in one view.",
             "properties": {
-              "view_id": {
+              "viewId": {
                 "type": "integer",
                 "description": "The view's id."
               },
-              "field_id": {
+              "fieldId": {
                 "type": "integer",
                 "description": "The field's id."
               },
-              "visible": {
+              "hidden": {
                 "type": "boolean",
-                "description": "Shown in the view."
+                "description": "Hidden in the view."
               },
               "width": {
                 "type": "integer",
-                "description": "Its column width in pixels, 40 to 1200."
+                "unit": "px",
+                "description": "Its column width, 40 to 1200."
               },
               "position": {
                 "type": "integer",
@@ -7424,15 +7616,15 @@
                       "type": "integer",
                       "description": "The record's local projection address (recordId)."
                     },
-                    "tool_id": {
+                    "toolId": {
                       "type": "string",
                       "description": "The stable UUID accepted by recordId and used by receipts and conflicts."
                     },
-                    "table_id": {
+                    "tableId": {
                       "type": "integer",
                       "description": "The table's id."
                     },
-                    "row_key": {
+                    "rowKey": {
                       "type": "string",
                       "description": "The record's stable key, used by links, bulk commands and transact."
                     },
@@ -7445,19 +7637,19 @@
                       "additionalProperties": true,
                       "description": "Its values, keyed by field name; a missing key is an empty value."
                     },
-                    "user_id": {
+                    "userId": {
                       "type": "integer",
                       "description": "Always 0: the document's own user."
                     },
-                    "document_id": {
+                    "documentId": {
                       "type": "integer",
                       "description": "Always 1: the document's id."
                     },
-                    "created_at": {
+                    "createdAt": {
                       "type": "integer",
                       "description": "When it was created, in Unix milliseconds."
                     },
-                    "updated_at": {
+                    "updatedAt": {
                       "type": "integer",
                       "description": "When it last changed, in Unix milliseconds."
                     }
@@ -7601,7 +7793,7 @@
       "command": "record.add",
       "tool": "table_record_add",
       "title": "Create a record",
-      "description": "Adds one record to a table with values keyed by field name (not title); a key that names no field is refused and nothing is written. Answers the record with its id and row_key.",
+      "description": "Adds one record to a table with values keyed by field name (not title); a key that names no field is refused and nothing is written. Answers the record with its id and rowKey.",
       "mutates": true,
       "inputSchema": {
         "type": "object",
@@ -7654,15 +7846,15 @@
                 "type": "integer",
                 "description": "The record's local projection address (recordId)."
               },
-              "tool_id": {
+              "toolId": {
                 "type": "string",
                 "description": "The stable UUID accepted by recordId and used by receipts and conflicts."
               },
-              "table_id": {
+              "tableId": {
                 "type": "integer",
                 "description": "The table's id."
               },
-              "row_key": {
+              "rowKey": {
                 "type": "string",
                 "description": "The record's stable key, used by links, bulk commands and transact."
               },
@@ -7675,19 +7867,19 @@
                 "additionalProperties": true,
                 "description": "Its values, keyed by field name; a missing key is an empty value."
               },
-              "user_id": {
+              "userId": {
                 "type": "integer",
                 "description": "Always 0: the document's own user."
               },
-              "document_id": {
+              "documentId": {
                 "type": "integer",
                 "description": "Always 1: the document's id."
               },
-              "created_at": {
+              "createdAt": {
                 "type": "integer",
                 "description": "When it was created, in Unix milliseconds."
               },
-              "updated_at": {
+              "updatedAt": {
                 "type": "integer",
                 "description": "When it last changed, in Unix milliseconds."
               },
@@ -7890,15 +8082,15 @@
                 "type": "integer",
                 "description": "The record's local projection address (recordId)."
               },
-              "tool_id": {
+              "toolId": {
                 "type": "string",
                 "description": "The stable UUID accepted by recordId and used by receipts and conflicts."
               },
-              "table_id": {
+              "tableId": {
                 "type": "integer",
                 "description": "The table's id."
               },
-              "row_key": {
+              "rowKey": {
                 "type": "string",
                 "description": "The record's stable key, used by links, bulk commands and transact."
               },
@@ -7911,19 +8103,19 @@
                 "additionalProperties": true,
                 "description": "Its values, keyed by field name; a missing key is an empty value."
               },
-              "user_id": {
+              "userId": {
                 "type": "integer",
                 "description": "Always 0: the document's own user."
               },
-              "document_id": {
+              "documentId": {
                 "type": "integer",
                 "description": "Always 1: the document's id."
               },
-              "created_at": {
+              "createdAt": {
                 "type": "integer",
                 "description": "When it was created, in Unix milliseconds."
               },
-              "updated_at": {
+              "updatedAt": {
                 "type": "integer",
                 "description": "When it last changed, in Unix milliseconds."
               },
@@ -8325,29 +8517,21 @@
                       "type": "integer",
                       "description": "The entry's id."
                     },
-                    "document_id": {
+                    "documentId": {
                       "type": "string",
                       "description": "The document's KDM id."
                     },
-                    "table_id": {
+                    "tableId": {
                       "type": "integer",
                       "description": "The table's id."
                     },
-                    "record_id": {
+                    "recordId": {
                       "type": "integer",
                       "description": "The record's id."
                     },
-                    "field_id": {
-                      "oneOf": [
-                        {
-                          "type": "integer",
-                          "description": "The field changed; null for a create or delete."
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "The field changed; null for a create or delete."
+                    "fieldId": {
+                      "type": "integer",
+                      "description": "The field changed; left out for a create or delete."
                     },
                     "action": {
                       "type": "string",
@@ -8359,16 +8543,16 @@
                       "description": "What happened."
                     },
                     "before": {
-                      "description": "The value before (the whole record's values for a delete)."
+                      "description": "The value before (the whole record's values for a delete); left out for a create or a value that was empty."
                     },
                     "after": {
-                      "description": "The value after (the whole record's values for a create)."
+                      "description": "The value after (the whole record's values for a create); left out for a delete or a cleared value."
                     },
                     "actor": {
                       "type": "string",
                       "description": "Who made the change."
                     },
-                    "created_at": {
+                    "createdAt": {
                       "type": "integer",
                       "description": "When, in Unix milliseconds."
                     }
@@ -8512,7 +8696,7 @@
       "command": "record.bulkDelete",
       "tool": "table_record_bulkDelete",
       "title": "Delete many records",
-      "description": "Deletes many records at once by row_key, as one step; answers how many went and which keys named no record.",
+      "description": "Deletes many records at once by rowKey, as one step; answers how many went and which keys named no record.",
       "mutates": true,
       "inputSchema": {
         "type": "object",
@@ -8529,7 +8713,7 @@
               }
             ]
           },
-          "row_keys": {
+          "rowKeys": {
             "type": "array",
             "items": {
               "oneOf": [
@@ -8543,7 +8727,7 @@
             },
             "default": []
           },
-          "target_position": {
+          "targetPosition": {
             "type": "integer",
             "default": 0
           },
@@ -8566,11 +8750,11 @@
             "additionalProperties": true,
             "description": "What was deleted.",
             "properties": {
-              "deleted_count": {
+              "deletedCount": {
                 "type": "integer",
                 "description": "How many records were deleted."
               },
-              "missing_keys": {
+              "missingKeys": {
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -8702,7 +8886,7 @@
       "command": "record.bulkCopy",
       "tool": "table_record_bulkCopy",
       "title": "Copy records",
-      "description": "Copies records by row_key into the same table at a position, as one step; answers the copies' row keys.",
+      "description": "Copies records by rowKey into the same table at a position, as one step; answers the copies' row keys.",
       "mutates": true,
       "inputSchema": {
         "type": "object",
@@ -8719,7 +8903,7 @@
               }
             ]
           },
-          "row_keys": {
+          "rowKeys": {
             "type": "array",
             "items": {
               "oneOf": [
@@ -8733,7 +8917,7 @@
             },
             "default": []
           },
-          "target_position": {
+          "targetPosition": {
             "type": "integer",
             "default": 0
           },
@@ -8756,11 +8940,11 @@
             "additionalProperties": true,
             "description": "The copies.",
             "properties": {
-              "copied_count": {
+              "copiedCount": {
                 "type": "integer",
                 "description": "How many records were copied."
               },
-              "new_row_keys": {
+              "newRowKeys": {
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -8892,7 +9076,7 @@
       "command": "recordLink.list",
       "tool": "table_recordLink_list",
       "title": "List a record's links",
-      "description": "Reads the records one record links to through a link_to_record field, as row keys and display text.",
+      "description": "Reads the records one record links to through a linkToRecord field, as row keys and display text.",
       "mutates": false,
       "inputSchema": {
         "type": "object",
@@ -8920,7 +9104,7 @@
               }
             ]
           },
-          "field_id": {
+          "fieldId": {
             "description": "The link field's id.",
             "oneOf": [
               {
@@ -8935,7 +9119,7 @@
         "required": [
           "tableId",
           "recordId",
-          "field_id"
+          "fieldId"
         ]
       },
       "outputSchema": {
@@ -8955,7 +9139,7 @@
                   "additionalProperties": true,
                   "description": "A linked record.",
                   "properties": {
-                    "row_key": {
+                    "rowKey": {
                       "type": "string",
                       "description": "The record's row key."
                     },
@@ -9091,7 +9275,7 @@
       "command": "recordLink.replace",
       "tool": "table_recordLink_replace",
       "title": "Set a record's links",
-      "description": "Sets the records one record links to through a link_to_record field, replacing its current links.",
+      "description": "Sets the records one record links to through a linkToRecord field, replacing its current links.",
       "mutates": true,
       "inputSchema": {
         "type": "object",
@@ -9119,7 +9303,7 @@
               }
             ]
           },
-          "field_id": {
+          "fieldId": {
             "oneOf": [
               {
                 "type": "integer"
@@ -9129,7 +9313,7 @@
               }
             ]
           },
-          "target_row_keys": {
+          "targetRowKeys": {
             "type": "array",
             "items": {
               "oneOf": [
@@ -9169,7 +9353,7 @@
                   "additionalProperties": true,
                   "description": "A linked record.",
                   "properties": {
-                    "row_key": {
+                    "rowKey": {
                       "type": "string",
                       "description": "The record's row key."
                     },
@@ -9305,7 +9489,7 @@
       "command": "recordLink.delete",
       "tool": "table_recordLink_delete",
       "title": "Remove a record's links",
-      "description": "Removes some of one record's links in a link_to_record field, by the linked records' row keys.",
+      "description": "Removes some of one record's links in a linkToRecord field, by the linked records' row keys.",
       "mutates": true,
       "inputSchema": {
         "type": "object",
@@ -9333,7 +9517,7 @@
               }
             ]
           },
-          "field_id": {
+          "fieldId": {
             "oneOf": [
               {
                 "type": "integer"
@@ -9343,7 +9527,7 @@
               }
             ]
           },
-          "target_row_keys": {
+          "targetRowKeys": {
             "type": "array",
             "items": {
               "oneOf": [
@@ -10811,8 +10995,8 @@
                       "type": "number",
                       "description": "Its position among the dashboards."
                     },
-                    "source_table_id": {
-                      "description": "The table its widgets read by default, or null."
+                    "sourceTable": {
+                      "description": "The table its widgets read by default; left out when it has none."
                     },
                     "layout": {
                       "type": "array",
@@ -10825,7 +11009,7 @@
                       "items": {
                         "type": "object",
                         "additionalProperties": true,
-                        "description": "A widget (chart, number, list), with its own id."
+                        "description": "A widget (chart, number, list), with its own id; its config.color, if any, is {\"preset\": \"<tone>\"}, one of green, blue, yellow, red, purple and gray."
                       }
                     }
                   }
@@ -10983,7 +11167,7 @@
           "order": {
             "type": "number"
           },
-          "source_table_id": {
+          "sourceTable": {
             "oneOf": [
               {
                 "type": "integer"
@@ -11004,7 +11188,7 @@
               "type": "object",
               "additionalProperties": true
             },
-            "description": "The widgets, each an object with its own `id`."
+            "description": "The widgets, each an object with its own `id`; a widget's `config.color` is one of the\nkit's tones, `{\"preset\": \"<tone>\"}` (green, blue, yellow, red, purple, gray)."
           },
           "asOrigin": {
             "type": "string",
@@ -11037,8 +11221,8 @@
                 "type": "number",
                 "description": "Its position among the dashboards."
               },
-              "source_table_id": {
-                "description": "The table its widgets read by default, or null."
+              "sourceTable": {
+                "description": "The table its widgets read by default; left out when it has none."
               },
               "layout": {
                 "type": "array",
@@ -11051,7 +11235,7 @@
                 "items": {
                   "type": "object",
                   "additionalProperties": true,
-                  "description": "A widget (chart, number, list), with its own id."
+                  "description": "A widget (chart, number, list), with its own id; its config.color, if any, is {\"preset\": \"<tone>\"}, one of green, blue, yellow, red, purple and gray."
                 }
               }
             }
@@ -11729,13 +11913,13 @@
                 "type": "string",
                 "default": ""
               },
-              "workspace_path": {
+              "workspacePath": {
                 "type": "string",
                 "default": ""
               }
             },
             "additionalProperties": false,
-            "description": "A preview request's `source`: `{ kind: \"workspace\", workspace_path }` names the workspace file\nthe host read the bytes from; anything else is an upload named by `fileName`."
+            "description": "A preview request's `source`: `{ kind: \"workspace\", workspacePath }` names the workspace file\nthe host read the bytes from; anything else is an upload named by `fileName`."
           },
           "sheet": {
             "type": "string",
@@ -11753,11 +11937,11 @@
             "additionalProperties": true,
             "description": "What the file holds and how it would be imported.",
             "properties": {
-              "import_token": {
+              "importToken": {
                 "type": "string",
                 "description": "The preview's token (sha256 of the file)."
               },
-              "expires_at": {
+              "expiresAt": {
                 "type": "integer",
                 "description": "When the preview expires; left out, since the kit keeps none."
               },
@@ -11770,11 +11954,11 @@
                     "type": "string",
                     "description": "upload."
                   },
-                  "workspace_path": {
+                  "workspacePath": {
                     "type": "string",
                     "description": "Unused by the kit."
                   },
-                  "upload_name": {
+                  "uploadName": {
                     "type": "string",
                     "description": "The file's name."
                   }
@@ -11796,15 +11980,15 @@
                 "type": "string",
                 "description": "The delimiter of a CSV or TSV file."
               },
-              "selected_sheet": {
+              "selectedSheet": {
                 "type": "string",
                 "description": "The spreadsheet's sheet read."
               },
-              "row_count": {
+              "rowCount": {
                 "type": "integer",
                 "description": "How many data rows."
               },
-              "field_count": {
+              "fieldCount": {
                 "type": "integer",
                 "description": "How many columns."
               },
@@ -11823,9 +12007,9 @@
                       "type": "string",
                       "description": "Its header."
                     },
-                    "type": {
+                    "kind": {
                       "type": "string",
-                      "description": "The field type detected."
+                      "description": "The field kind detected."
                     },
                     "nullable": {
                       "type": "boolean",
@@ -11836,7 +12020,7 @@
                       "additionalProperties": true,
                       "description": "The detected options (a select's choices)."
                     },
-                    "sample_values": {
+                    "sampleValues": {
                       "type": "array",
                       "items": {
                         "description": "A value of the first rows."
@@ -11845,7 +12029,7 @@
                   }
                 }
               },
-              "sample_rows": {
+              "sampleRows": {
                 "type": "array",
                 "items": {
                   "type": "array",
@@ -11903,11 +12087,11 @@
                       "type": "boolean",
                       "description": "Hidden in the spreadsheet."
                     },
-                    "row_count": {
+                    "rowCount": {
                       "type": "integer",
                       "description": "How many data rows."
                     },
-                    "field_count": {
+                    "fieldCount": {
                       "type": "integer",
                       "description": "How many columns."
                     }
@@ -12045,7 +12229,7 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "import_token": {
+          "importToken": {
             "type": "string",
             "default": ""
           },
@@ -12060,15 +12244,15 @@
                 "type": "string",
                 "default": ""
               },
-              "table_title": {
+              "tableTitle": {
                 "type": "string",
                 "default": ""
               },
-              "document_id": {
+              "documentId": {
                 "type": "integer",
                 "default": 0
               },
-              "table_id": {
+              "tableId": {
                 "default": 0,
                 "oneOf": [
                   {
@@ -12081,24 +12265,24 @@
               }
             },
             "additionalProperties": false,
-            "description": "The execute request's `target`. `document_id` is not checked: the kit has one document."
+            "description": "The execute request's `target`. `documentId` is not checked: the kit has one document."
           },
-          "write_mode": {
+          "writeMode": {
             "type": "string",
             "default": ""
           },
-          "schema_mode": {
+          "schemaMode": {
             "type": "string",
             "default": ""
           },
-          "unique_by": {
+          "uniqueBy": {
             "type": "array",
             "items": {
               "type": "string"
             },
             "default": []
           },
-          "field_overrides": {
+          "fieldOverrides": {
             "type": "array",
             "items": {
               "type": "object",
@@ -12111,7 +12295,7 @@
                   "type": "string",
                   "default": ""
                 },
-                "type": {
+                "kind": {
                   "type": "string",
                   "default": ""
                 },
@@ -12123,7 +12307,7 @@
               "additionalProperties": false
             }
           },
-          "idempotency_key": {
+          "idempotencyKey": {
             "type": "string",
             "default": ""
           },
@@ -12142,13 +12326,13 @@
                 "type": "string",
                 "default": ""
               },
-              "workspace_path": {
+              "workspacePath": {
                 "type": "string",
                 "default": ""
               }
             },
             "additionalProperties": false,
-            "description": "A preview request's `source`: `{ kind: \"workspace\", workspace_path }` names the workspace file\nthe host read the bytes from; anything else is an upload named by `fileName`."
+            "description": "A preview request's `source`: `{ kind: \"workspace\", workspacePath }` names the workspace file\nthe host read the bytes from; anything else is an upload named by `fileName`."
           },
           "sheet": {
             "type": "string",
@@ -12170,11 +12354,11 @@
             "additionalProperties": true,
             "description": "What the import did.",
             "properties": {
-              "document_id": {
+              "documentId": {
                 "type": "integer",
                 "description": "The document's id."
               },
-              "table_id": {
+              "tableId": {
                 "type": "integer",
                 "description": "The table written."
               },
@@ -12182,27 +12366,27 @@
                 "type": "string",
                 "description": "The document's path."
               },
-              "rows_total": {
+              "rowsTotal": {
                 "type": "integer",
                 "description": "Rows read."
               },
-              "rows_created": {
+              "rowsCreated": {
                 "type": "integer",
                 "description": "Records created."
               },
-              "rows_updated": {
+              "rowsUpdated": {
                 "type": "integer",
                 "description": "Records updated (upsert)."
               },
-              "rows_skipped": {
+              "rowsSkipped": {
                 "type": "integer",
                 "description": "Rows left out."
               },
-              "fields_created": {
+              "fieldsCreated": {
                 "type": "integer",
                 "description": "Fields created."
               },
-              "fields_updated": {
+              "fieldsUpdated": {
                 "type": "integer",
                 "description": "Fields changed."
               },
@@ -12402,14 +12586,14 @@
           },
           "action": {
             "type": "string",
-            "description": "The AI action (summarize, translate, extract, improve, customize, classify, text_generation, image_generation, image_customization); when given, it must be the field's own."
+            "description": "The AI action (summarize, translate, extract, improve, customize, classify, textGeneration, imageGeneration, imageCustomization); when given, it must be the field's own."
           },
           "config": {
             "type": "object",
             "additionalProperties": true,
             "description": "Overrides of the field's AI configuration for this run."
           },
-          "record_ids": {
+          "recordIds": {
             "type": "array",
             "items": {
               "oneOf": [
@@ -12684,7 +12868,7 @@
           },
           "action": {
             "type": "string",
-            "description": "The AI action (summarize, translate, extract, improve, customize, classify, text_generation, image_generation, image_customization); when given, it must be the field's own."
+            "description": "The AI action (summarize, translate, extract, improve, customize, classify, textGeneration, imageGeneration, imageCustomization); when given, it must be the field's own."
           },
           "config": {
             "type": "object",
@@ -12758,15 +12942,15 @@
                     "type": "integer",
                     "description": "The record's local projection address (recordId)."
                   },
-                  "tool_id": {
+                  "toolId": {
                     "type": "string",
                     "description": "The stable UUID accepted by recordId and used by receipts and conflicts."
                   },
-                  "table_id": {
+                  "tableId": {
                     "type": "integer",
                     "description": "The table's id."
                   },
-                  "row_key": {
+                  "rowKey": {
                     "type": "string",
                     "description": "The record's stable key, used by links, bulk commands and transact."
                   },
@@ -12779,19 +12963,19 @@
                     "additionalProperties": true,
                     "description": "Its values, keyed by field name; a missing key is an empty value."
                   },
-                  "user_id": {
+                  "userId": {
                     "type": "integer",
                     "description": "Always 0: the document's own user."
                   },
-                  "document_id": {
+                  "documentId": {
                     "type": "integer",
                     "description": "Always 1: the document's id."
                   },
-                  "created_at": {
+                  "createdAt": {
                     "type": "integer",
                     "description": "When it was created, in Unix milliseconds."
                   },
-                  "updated_at": {
+                  "updatedAt": {
                     "type": "integer",
                     "description": "When it last changed, in Unix milliseconds."
                   }
@@ -12806,11 +12990,11 @@
                     "type": "integer",
                     "description": "The field's local projection address (fieldId)."
                   },
-                  "tool_id": {
+                  "toolId": {
                     "type": "string",
                     "description": "The stable UUID accepted by fieldId and used by receipts and conflicts."
                   },
-                  "table_id": {
+                  "tableId": {
                     "type": "integer",
                     "description": "The table's id."
                   },
@@ -12822,35 +13006,35 @@
                     "type": "string",
                     "description": "The title people see."
                   },
-                  "type": {
+                  "kind": {
                     "type": "string",
                     "enum": [
                       "text",
-                      "long_text",
+                      "longText",
                       "number",
                       "date",
                       "datetime",
-                      "single_select",
-                      "multi_select",
+                      "singleSelect",
+                      "multiSelect",
                       "checkbox",
                       "url",
                       "attachment",
-                      "document_link",
+                      "documentLink",
                       "formula",
                       "ai",
                       "rating",
                       "user",
-                      "link_to_record",
+                      "linkToRecord",
                       "lookup",
                       "rollup",
                       "button",
-                      "created_time",
-                      "last_modified_time",
-                      "created_by",
-                      "last_modified_by",
-                      "auto_number"
+                      "createdTime",
+                      "lastModifiedTime",
+                      "createdBy",
+                      "lastModifiedBy",
+                      "autoNumber"
                     ],
-                    "description": "The field type."
+                    "description": "The field's kind."
                   },
                   "required": {
                     "type": "boolean",
@@ -12864,7 +13048,7 @@
                     "type": "boolean",
                     "description": "Values are not written by hand (formula and AI fields)."
                   },
-                  "is_primary": {
+                  "isPrimary": {
                     "type": "boolean",
                     "description": "It names the record."
                   },
@@ -12875,13 +13059,13 @@
                   "options": {
                     "type": "object",
                     "additionalProperties": true,
-                    "description": "The settings its type reads (choices, target_table_id, …)."
+                    "description": "The settings its type reads (choices, targetTable, …)."
                   },
                   "formula": {
                     "type": "string",
                     "description": "A formula field's expression."
                   },
-                  "ai_prompt": {
+                  "aiPrompt": {
                     "type": "string",
                     "description": "A legacy AI prompt."
                   },
@@ -12890,19 +13074,19 @@
                     "additionalProperties": true,
                     "description": "Metadata the host keeps with the field."
                   },
-                  "user_id": {
+                  "userId": {
                     "type": "integer",
                     "description": "Always 0: the document's own user."
                   },
-                  "document_id": {
+                  "documentId": {
                     "type": "integer",
                     "description": "Always 1: the document's id."
                   },
-                  "created_at": {
+                  "createdAt": {
                     "type": "integer",
                     "description": "When it was created, in Unix milliseconds."
                   },
-                  "updated_at": {
+                  "updatedAt": {
                     "type": "integer",
                     "description": "When it last changed, in Unix milliseconds."
                   }
@@ -12917,19 +13101,19 @@
                     "type": "string",
                     "description": "done."
                   },
-                  "source_hash": {
+                  "sourceHash": {
                     "type": "string",
                     "description": "A hash of what the model read."
                   },
-                  "config_hash": {
+                  "configHash": {
                     "type": "string",
                     "description": "A hash of the field's AI configuration."
                   },
-                  "model_id": {
+                  "modelId": {
                     "type": "integer",
                     "description": "Always 0."
                   },
-                  "updated_at": {
+                  "updatedAt": {
                     "type": "integer",
                     "description": "When it was written, in Unix milliseconds."
                   },
@@ -12955,15 +13139,15 @@
                           "type": "integer",
                           "description": "The record's local projection address (recordId)."
                         },
-                        "tool_id": {
+                        "toolId": {
                           "type": "string",
                           "description": "The stable UUID accepted by recordId and used by receipts and conflicts."
                         },
-                        "table_id": {
+                        "tableId": {
                           "type": "integer",
                           "description": "The table's id."
                         },
-                        "row_key": {
+                        "rowKey": {
                           "type": "string",
                           "description": "The record's stable key, used by links, bulk commands and transact."
                         },
@@ -12976,19 +13160,19 @@
                           "additionalProperties": true,
                           "description": "Its values, keyed by field name; a missing key is an empty value."
                         },
-                        "user_id": {
+                        "userId": {
                           "type": "integer",
                           "description": "Always 0: the document's own user."
                         },
-                        "document_id": {
+                        "documentId": {
                           "type": "integer",
                           "description": "Always 1: the document's id."
                         },
-                        "created_at": {
+                        "createdAt": {
                           "type": "integer",
                           "description": "When it was created, in Unix milliseconds."
                         },
-                        "updated_at": {
+                        "updatedAt": {
                           "type": "integer",
                           "description": "When it last changed, in Unix milliseconds."
                         }
@@ -13003,19 +13187,19 @@
                           "type": "string",
                           "description": "done."
                         },
-                        "source_hash": {
+                        "sourceHash": {
                           "type": "string",
                           "description": "A hash of what the model read."
                         },
-                        "config_hash": {
+                        "configHash": {
                           "type": "string",
                           "description": "A hash of the field's AI configuration."
                         },
-                        "model_id": {
+                        "modelId": {
                           "type": "integer",
                           "description": "Always 0."
                         },
-                        "updated_at": {
+                        "updatedAt": {
                           "type": "integer",
                           "description": "When it was written, in Unix milliseconds."
                         },
@@ -13047,7 +13231,7 @@
                   "additionalProperties": true,
                   "description": "A result that failed.",
                   "properties": {
-                    "record_id": {
+                    "recordId": {
                       "type": "integer",
                       "description": "The record's id."
                     },
@@ -13499,7 +13683,7 @@
                       "type": "integer",
                       "description": "The record's local projection address (recordId)."
                     },
-                    "tool_id": {
+                    "toolId": {
                       "type": "string",
                       "description": "The stable UUID accepted by recordId and used by receipts and conflicts."
                     },
@@ -13717,56 +13901,32 @@
             "description": "What the picture shows now.",
             "properties": {
               "tableId": {
-                "oneOf": [
-                  {
-                    "type": "integer",
-                    "description": "The table shown; null for a dashboard."
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The table shown; null for a dashboard."
+                "type": "integer",
+                "description": "The table shown; left out for a dashboard."
               },
               "table": {
                 "type": "string",
-                "description": "The table's title."
+                "description": "The table's title; left out for a dashboard."
               },
               "viewId": {
-                "oneOf": [
-                  {
-                    "type": "integer",
-                    "description": "The view shown."
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The view shown."
+                "type": "integer",
+                "description": "The view shown; left out for a dashboard or a table without a view."
               },
               "view": {
                 "type": "string",
-                "description": "The view's title."
+                "description": "The view's title; left out without a view."
               },
-              "viewType": {
+              "viewKind": {
                 "type": "string",
-                "description": "The view's type: grid, kanban, calendar or gallery."
+                "description": "The view's kind: grid, kanban, calendar or gallery; left out without a view."
               },
               "dashboardId": {
-                "oneOf": [
-                  {
-                    "type": "string",
-                    "description": "The dashboard shown; null for a table."
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The dashboard shown; null for a table."
+                "type": "string",
+                "description": "The dashboard shown; left out for a table."
               },
               "dashboard": {
                 "type": "string",
-                "description": "The dashboard's title."
+                "description": "The dashboard's title; left out for a table."
               },
               "records": {
                 "type": "integer",
@@ -13959,12 +14119,14 @@
             "type": "string",
             "description": "image/png."
           },
-          "width": {
+          "pixelWidth": {
             "type": "integer",
+            "unit": "px",
             "description": "Its width in pixels."
           },
-          "height": {
+          "pixelHeight": {
             "type": "integer",
+            "unit": "px",
             "description": "Its height in pixels."
           },
           "scale": {
@@ -13972,26 +14134,12 @@
             "description": "The scale it was drawn at."
           },
           "tableId": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The table drawn; null for a dashboard."
+            "type": "integer",
+            "description": "The table drawn; left out for a dashboard."
           },
           "viewId": {
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The view drawn; null without one."
+            "type": "integer",
+            "description": "The view drawn; left out without one."
           },
           "error": {
             "type": "object",
@@ -14256,15 +14404,8 @@
             "type": "boolean"
           },
           "readOnly": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the document is read-only, or null."
+            "type": "string",
+            "description": "Why the document is read-only; left out when it is writable."
           },
           "error": {
             "type": "object",
@@ -14429,11 +14570,11 @@
             "additionalProperties": true,
             "description": "What the import did.",
             "properties": {
-              "document_id": {
+              "documentId": {
                 "type": "integer",
                 "description": "The document's id."
               },
-              "table_id": {
+              "tableId": {
                 "type": "integer",
                 "description": "The table written."
               },
@@ -14441,27 +14582,27 @@
                 "type": "string",
                 "description": "The document's path."
               },
-              "rows_total": {
+              "rowsTotal": {
                 "type": "integer",
                 "description": "Rows read."
               },
-              "rows_created": {
+              "rowsCreated": {
                 "type": "integer",
                 "description": "Records created."
               },
-              "rows_updated": {
+              "rowsUpdated": {
                 "type": "integer",
                 "description": "Records updated (upsert)."
               },
-              "rows_skipped": {
+              "rowsSkipped": {
                 "type": "integer",
                 "description": "Rows left out."
               },
-              "fields_created": {
+              "fieldsCreated": {
                 "type": "integer",
                 "description": "Fields created."
               },
-              "fields_updated": {
+              "fieldsUpdated": {
                 "type": "integer",
                 "description": "Fields changed."
               },

@@ -164,7 +164,7 @@ Generated from the kit's `model/schema.json` (`kit.table`, schema version 1). Th
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
-| `color` | string |  |  |
+| `color` | json | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) | optional, The base's colour, one of the editor's named tones: { "preset": "<tone>" }; left out, none. |
 | `createdAt` | string |  | optional, read-only, bookkeeping (left out of change sets) |
 | `dashboards` | list | `Dashboard` |  |
 | `description` | string |  |  |
@@ -186,7 +186,7 @@ Generated from the kit's `model/schema.json` (`kit.table`, schema version 1). Th
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
-| `color` | string |  | optional |
+| `color` | json | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) | optional, The option's colour, one of the editor's named tones: { "preset": "green" \| "blue" \| "yellow" \| "red" \| "purple" \| "gray" }; left out, the editor picks one from the name. |
 | `name` | string |  |  |
 
 ### `Dashboard`
@@ -205,14 +205,14 @@ Generated from the kit's `model/schema.json` (`kit.table`, schema version 1). Th
 | `choices` | list | `Choice` |  |
 | `createdAt` | string |  | optional, read-only, bookkeeping (left out of change sets) |
 | `formula` | string |  | optional |
+| `kind` | enum | one of `text`, `longText`, `number`, `date`, `datetime`, `singleSelect`, `multiSelect`, `checkbox`, `url`, `attachment`, `documentLink`, `formula` and 12 more |  |
 | `meta` | json | any | optional, The host's own data about the field, stored as it was given: the kit reads nothing in it, and its member names are the host's. |
 | `name` | string |  |  |
-| `options` | json | [`FieldOptions`](#fieldoptions) | optional, The settings the field's type reads. A select's choices are not here: they are the field's `choices`. |
+| `options` | json | [`FieldOptions`](#fieldoptions) | optional, The settings the field's kind reads. A select's choices are not here: they are the field's `choices`. |
 | `otherChoices` | list | `Choice` |  |
 | `readonly` | boolean |  | "read only" |
 | `required` | boolean |  | "required" |
 | `title` | string |  |  |
-| `type` | enum | one of `text`, `longText`, `number`, `date`, `datetime`, `singleSelect`, `multiSelect`, `checkbox`, `url`, `attachment`, `documentLink`, `formula` and 12 more |  |
 | `updatedAt` | string |  | optional, read-only, bookkeeping (left out of change sets) |
 
 ### `Filter`
@@ -223,7 +223,7 @@ Generated from the kit's `model/schema.json` (`kit.table`, schema version 1). Th
 | `field` | ref | `Field` | optional |
 | `key` | string |  | optional |
 | `kind` | enum | one of `group`, `condition` |  |
-| `operator` | string |  | optional |
+| `operator` | enum | one of `is`, `isNot`, `isEmpty`, `isNotEmpty`, `contains`, `doesNotContain`, `isGreater`, `isGreaterEqual`, `isLess`, `isLessEqual`, `isAnyOf`, `isNoneOf` and 10 more | optional, A condition's comparison; the editor offers the ones that suit the field's kind. |
 | `parent` | ref | `Filter` | optional |
 | `value` | json | string, or number, or boolean, or array of string, or number, or boolean | optional, A condition's value to compare the field's value with: a text, a number, true or false, or a list of them (`isAnyOf`); left out by `isEmpty` and `isNotEmpty`. |
 
@@ -290,11 +290,11 @@ Generated from the kit's `model/schema.json` (`kit.table`, schema version 1). Th
 | `filters` | list | `Filter` |  |
 | `groups` | list | `Group` |  |
 | `hiddenFields` | map | entries `*` | The hidden columns: a field's object id to its place among them, from 0. |
+| `kind` | enum | one of `grid`, `kanban`, `calendar`, `gallery` |  |
 | `layout` | map | entries `*` | The columns' order and freezing in the view: a field's object id to its place. |
 | `locked` | boolean |  | "locked" |
 | `sorts` | list | `Sort` |  |
 | `title` | string |  |  |
-| `type` | enum | one of `grid`, `kanban`, `calendar`, `gallery` |  |
 | `updatedAt` | string |  | optional, read-only, bookkeeping (left out of change sets) |
 | `widths` | map | entries `*` | The columns' widths: a field's object id to its width, 40 to 1200 pixels. A column without an entry has the grid's default width. |
 
@@ -337,11 +337,11 @@ Generated from the kit's `model/schema.json` (`kit.table`, schema version 1). Th
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
 | `key` | string |  |  |
+| `kind` | string |  | optional |
 | `layout` | json | [`WidgetPlace`](#widgetplace) | optional |
 | `query` | json | [`WidgetQuery`](#widgetquery) | optional |
 | `settings` | json | [`WidgetSettings`](#widgetsettings) | optional |
 | `title` | string |  | optional |
-| `type` | string |  | optional |
 
 ## Definitions
 
@@ -430,7 +430,7 @@ A field's settings, each read by the field types named in its description. A mem
 | `action` | [`ButtonAction`](#buttonaction) |  |  | button: what a press does. |
 | `aiConfig` | [`AiConfig`](#aiconfig) |  |  | ai, and a text, longText or attachment field the host's model fills: what the model does. |
 | `startAt` | integer |  |  | autoNumber: the first number. |
-| `columnTone` | string |  |  | The colour the editor gives the column, by name. |
+| `columnTone` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  |  | The colour the editor gives the column, one of its named tones: { "preset": "slate" \| "amber" \| "sky" \| "violet" \| "emerald" \| "cyan" \| "blue" \| "rose" }; left out, a tone by the field's kind. |
 | `description` | string |  |  | What the field is for, as the editor shows it. |
 | `*` | any |  |  | A member the kit does not read, stored as it was written. |
 
@@ -442,10 +442,10 @@ A widget's place on its dashboard's grid.
 | --- | --- | --- | --- | --- |
 | `x` | number | [`gridColumn`](#domain-units) | required | Its left edge. |
 | `y` | number | [`gridRow`](#domain-units) | required | Its top edge. |
-| `w` | number | [`gridColumn`](#domain-units) | required | Its width. |
-| `h` | number | [`gridRow`](#domain-units) | required | Its height. |
-| `minW` | number | [`gridColumn`](#domain-units) |  | The narrowest it may be made. |
-| `minH` | number | [`gridRow`](#domain-units) |  | The lowest it may be made. |
+| `width` | number | [`gridColumn`](#domain-units) | required | Its width. |
+| `height` | number | [`gridRow`](#domain-units) | required | Its height. |
+| `minWidth` | number | [`gridColumn`](#domain-units) |  | The narrowest it may be made. |
+| `minHeight` | number | [`gridRow`](#domain-units) |  | The lowest it may be made. |
 | `*` | any |  |  | A member the kit does not read, stored as it was written. |
 
 ### `WidgetQuery`
@@ -467,13 +467,13 @@ What a widget shows of its dashboard's table, with fields by object id. A member
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `field` | string |  |  | The object id of the field it reads. |
-| `operator` | one of `equals`, `notEquals`, `truthy`, `falsy` |  |  | The comparison; another word keeps every record. |
-| `value` | any |  |  | The value `equals` and `notEquals` compare with. |
+| `operator` | one of `is`, `isNot`, `isEmpty`, `isNotEmpty` |  |  | The comparison: `is` and `isNot` compare the value as it is stored, `isEmpty` and `isNotEmpty` test for a value (a checkbox's `false` is empty). |
+| `value` | any |  |  | The value `is` and `isNot` compare with. |
 | `*` | any |  |  | A member the kit does not read, stored as it was written. |
 
 ### `WidgetSettings`
 
-The rest of a widget as it was written, beside its `title`, `type` and `query`.
+The rest of a widget as it was written, beside its `title`, `kind` and `query`.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
@@ -487,7 +487,7 @@ The rest of a widget as it was written, beside its `title`, `type` and `query`.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `valueLabel` | string |  |  | A `metric` widget's label. |
-| `color` | string |  |  | The colour of its marks. |
+| `color` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  |  | The colour of its marks, one of the kit's named tones: { "preset": "green" \| "blue" \| "yellow" \| "red" \| "purple" \| "gray" }; left out, the theme's. |
 | `categoryOrder` | array of string |  |  | A chart's categories in the order shown. |
 | `*` | any |  |  | A member the kit does not read, stored as it was written. |
 
@@ -505,6 +505,7 @@ The units of the kit's domain the schema declares (`units`), beside KitModel M29
 The shared types this format stores, defined in kition-sdk:
 
 - [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref)
+- [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
 - [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink)
 
 ## Not yet described
