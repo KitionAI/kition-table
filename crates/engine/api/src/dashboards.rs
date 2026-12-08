@@ -68,12 +68,24 @@ pub fn upsert(file: &mut TableFile, dashboard_id: &str, request: &Map<String, Va
     Ok(dashboard_json(&dashboard))
 }
 
+/// The aggregations a widget's query takes (`WidgetQuery.aggregation`).
+const WIDGET_AGGREGATIONS: [&str; 2] = ["count", "countTrue"];
+
 /// Refuses a widget query filter whose operator is not one of
-/// [`kition_table_file::WIDGET_FILTER_OPERATORS`], naming where it is, what it got and the words
-/// it takes.
+/// [`kition_table_file::WIDGET_FILTER_OPERATORS`], and a query aggregation not one of
+/// [`WIDGET_AGGREGATIONS`], naming where it is, what it got and the words it takes.
 fn check_widget_operators(request: &Map<String, Value>) -> ApiResult<()> {
     let widgets = request.get("widgets").and_then(Value::as_array).into_iter().flatten();
     for (index, widget) in widgets.enumerate() {
+        // Left out, a widget counts its records; another word is refused, not counted.
+        if let Some(aggregation) = widget.get("query").and_then(|query| query.get("aggregation")).filter(|word| !word.is_null())
+            && !aggregation.as_str().is_some_and(|word| WIDGET_AGGREGATIONS.contains(&word))
+        {
+            return Err(ApiError::bad_request(format!(
+                "widgets[{index}].query.aggregation got {aggregation}: a widget's aggregation is one of {}",
+                WIDGET_AGGREGATIONS.join(", ")
+            )));
+        }
         let filters = widget.get("query").and_then(|query| query.get("filters")).and_then(Value::as_array).into_iter().flatten();
         for (at, filter) in filters.enumerate() {
             let Some(operator) = filter.get("operator").filter(|operator| !operator.is_null()) else { continue };
