@@ -442,14 +442,51 @@ pub fn object_types(command: &str) -> &'static [(&'static str, &'static [&'stati
     const FIELD: &[&str] = &["Field"];
     const VIEW: &[&str] = &["View"];
     const RECORD: &[&str] = &["Record"];
+    const DASHBOARD: &[&str] = &["Dashboard"];
+    // A record's values are keyed by field id and a link's records are ids in a value: the kit
+    // declares what a call rests on of those (`under`), and a call naming one no longer here
+    // rests on every object it names.
     match command {
+        "table.add" => &[("fields[].options.targetTable", TABLE)],
         "table.set" => &[("id", TABLE), ("primaryField", FIELD)],
         "table.delete" => &[("id", TABLE)],
-        "field.add" => &[("table", TABLE), ("before", FIELD)],
-        "field.set" | "field.delete" | "field.duplicate" => &[("id", FIELD)],
+        "field.add" => &[
+            ("table", TABLE),
+            ("before", FIELD),
+            ("options.targetTable", TABLE),
+            ("options.symmetricField", FIELD),
+            ("options.linkField", FIELD),
+            ("options.targetField", FIELD),
+            ("options.aiConfig.sourceField", FIELD),
+        ],
+        "field.set" => &[
+            ("id", FIELD),
+            ("options.targetTable", TABLE),
+            ("options.symmetricField", FIELD),
+            ("options.linkField", FIELD),
+            ("options.targetField", FIELD),
+            ("options.aiConfig.sourceField", FIELD),
+        ],
+        "field.delete" | "field.duplicate" => &[("id", FIELD)],
         "field.move" => &[("ids", FIELD), ("before", FIELD)],
-        "tableView.add" => &[("table", TABLE), ("sorts[].field", FIELD), ("groups[].field", FIELD), ("columns[].field", FIELD)],
-        "tableView.set" => &[("id", VIEW), ("sorts[].field", FIELD), ("groups[].field", FIELD), ("columns[].field", FIELD)],
+        "tableView.add" => &[
+            ("table", TABLE),
+            ("sorts[].field", FIELD),
+            ("groups[].field", FIELD),
+            ("columns[].field", FIELD),
+            ("filter.children[].field", FIELD),
+            ("filter.children[].children[].field", FIELD),
+            ("filter.children[].children[].children[].field", FIELD),
+        ],
+        "tableView.set" => &[
+            ("id", VIEW),
+            ("sorts[].field", FIELD),
+            ("groups[].field", FIELD),
+            ("columns[].field", FIELD),
+            ("filter.children[].field", FIELD),
+            ("filter.children[].children[].field", FIELD),
+            ("filter.children[].children[].children[].field", FIELD),
+        ],
         "tableView.delete" => &[("id", VIEW)],
         "record.add" => &[("table", TABLE), ("before", RECORD)],
         "record.set" => &[("records[].id", RECORD)],
@@ -459,7 +496,22 @@ pub fn object_types(command: &str) -> &'static [(&'static str, &'static [&'stati
         "file.read" => &[("table", TABLE), ("view", VIEW)],
         "file.import" => &[("table", TABLE)],
         "attachment.add" => &[("table", TABLE)],
-        "dashboard.add" | "dashboard.set" => &[("sourceTable", TABLE)],
+        "dashboard.add" => &[
+            ("sourceTable", TABLE),
+            ("widgets[].query.field", FIELD),
+            ("widgets[].query.groupByField", FIELD),
+            ("widgets[].query.filters[].field", FIELD),
+            ("widgets[].query.columns", FIELD),
+        ],
+        "dashboard.set" => &[
+            ("id", DASHBOARD),
+            ("sourceTable", TABLE),
+            ("widgets[].query.field", FIELD),
+            ("widgets[].query.groupByField", FIELD),
+            ("widgets[].query.filters[].field", FIELD),
+            ("widgets[].query.columns", FIELD),
+        ],
+        "dashboard.delete" => &[("id", DASHBOARD)],
         _ => &[],
     }
 }
@@ -566,7 +618,12 @@ fn values_in(file: &TableFile, table: i64, values: &Value, at: &str, adding: boo
                 items
                     .iter()
                     .enumerate()
-                    .map(|(index, item)| bare(Kind::Record, item, &format!("{here}[{index}]")).map(|key| json!(key)))
+                    .map(|(index, item)| {
+                        // A linked record is a live one.
+                        let at = format!("{here}[{index}]");
+                        local(file, Kind::Record, item, &at)?;
+                        bare(Kind::Record, item, &at).map(|key| json!(key))
+                    })
                     .collect::<Result<_, _>>()?,
             )
         } else {
@@ -940,6 +997,9 @@ pub fn calls(file: &TableFile, command: &str, params: &Value) -> Result<Vec<(Str
             if let Some(kind) = params.get("kind") {
                 body["kind"] = kind.clone();
             }
+            // The settings name fields by id: each must name one of the table's live fields now,
+            // as for tableView.set (the view they go to is made when the command runs).
+            settings_calls(file, table, 0, params)?;
             one("tableView.add", body)
         }
         "tableView.set" => {

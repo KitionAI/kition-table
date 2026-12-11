@@ -1194,7 +1194,23 @@ impl TableDocument {
 
     /// What an agent's command rests on: its requests' [`place::under`], one after the other.
     fn agent_under(&self, command: &str, params: &Value) -> Result<Option<kition_kit::Under>, String> {
+        // A call that names an object no longer here (deleted, or moved to another table since
+        // the agent read it), as its target or inside a value (a sort's field, a link's record),
+        // rests on every object it names, whole: the host then refuses it naming what changed
+        // (`deleted`, `relocated`) instead of the kit's "no such id".
+        let everything_named = |error: String| {
+            let premises: Vec<kition_kit::Premise> = agent_ids::named(params).into_iter().map(|id| kition_kit::Premise::on(json!(id))).collect();
+            if premises.is_empty() {
+                return Err(error);
+            }
+            Ok(Some(kition_kit::Under { premises, ..Default::default() }))
+        };
         if command == common::IMPORT_COMMAND {
+            if let Some(table) = params.get("table")
+                && let Err(error) = agent_ids::local(&self.file, agent_ids::Kind::Table, table, "table")
+            {
+                return everything_named(error);
+            }
             let Some(run) = self.internal_command("file.runImport") else { return Ok(None) };
             return place::under(
                 &self.file,
@@ -1204,16 +1220,7 @@ impl TableDocument {
         }
         let calls = match agent_write::calls(&self.file, command, params) {
             Ok(calls) => calls,
-            // A call that names an object no longer here (deleted, or moved to another table since
-            // the agent read it) rests on every object it names, whole: the host then refuses it
-            // naming what changed (`deleted`, `relocated`) instead of the kit's "no such id".
-            Err(error) => {
-                let premises: Vec<kition_kit::Premise> = agent_ids::named(params).into_iter().map(|id| kition_kit::Premise::on(json!(id))).collect();
-                if premises.is_empty() {
-                    return Err(error);
-                }
-                return Ok(Some(kition_kit::Under { premises, ..Default::default() }));
-            }
+            Err(error) => return everything_named(error),
         };
         let mut merged: Option<kition_kit::Under> = None;
         for (method, body) in calls {

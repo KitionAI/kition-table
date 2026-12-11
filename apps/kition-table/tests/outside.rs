@@ -23,6 +23,8 @@ mod handler_dependencies;
 mod id_windows;
 #[path = "outside/inline_seeds.rs"]
 mod inline_seeds;
+#[path = "outside/named_objects.rs"]
+mod named_objects;
 #[path = "outside/prefix_windows.rs"]
 mod prefix_windows;
 #[path = "outside/premise_scopes.rs"]
