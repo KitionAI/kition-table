@@ -1,0 +1,22 @@
+format: 1
+id: table.agent.one-way/closed-commands
+feature: table.agent.one-way
+intent: >-
+  Every command and parameter agent.editorOnly closes is refused to an agent naming the one way it uses instead; a part, on, or an integer id is refused in one sentence.
+layer: gate
+source:
+  kind: synthetic
+  from: apps/kition-table/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-table
+      test: one_way
+      filter: every_closed_command_is_refused_naming_the_one_an_agent_uses
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

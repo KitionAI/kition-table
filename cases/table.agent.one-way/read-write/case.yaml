@@ -1,0 +1,22 @@
+format: 1
+id: table.agent.one-way/read-write
+feature: table.agent.one-way
+intent: >-
+  Every table, field, view, record and dashboard of the corpus read through table_inspect and written back as read with its set command leaves the file as it was: the read's names are the write's.
+layer: gate
+source:
+  kind: synthetic
+  from: apps/kition-table/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-table
+      test: one_way
+      filter: an_object_read_and_written_back_is_the_same
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

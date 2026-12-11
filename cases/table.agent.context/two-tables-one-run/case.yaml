@@ -23,25 +23,23 @@ expected:
   - actual: out:after
     compare: values
     value:
-      details.tables.1.records.rows.0.cells.1: true
-      details.tables.1.records.rows.1.cells.1: true
-      details.tables.0.records.rows.1.cells.1: Done
+      details.tables.1.records.records.0.values.field:01a264bc-8e1a-7306-9ded-afaa7b7fcb57: true
+      details.tables.1.records.records.1.values.field:01a264bc-8e1a-7306-9ded-afaa7b7fcb57: true
+      details.tables.0.records.records.1.values.field:01a264bc-8e04-75b6-a6fd-858a654fd55c: Done
   - actual: out:after
     compare: values
     collateral: true
     value:
       details.tables.1.records.total: 3
-      details.tables.1.records.rows.2.cells.0: Boots
+      details.tables.1.records.records.2.values.field:01a264bc-8e1a-7306-9ded-afa97c3947b1: Boots
       details.tables.0.records.total: 2
-      details.tables.0.records.rows.0.cells.0: Ask about visas
+      details.tables.0.records.records.0.values.field:01a264bc-8e04-75b6-a6fd-85895eb7b4fe: Ask about visas
 solution:
   - tool: table_run
     args:
       path: trip.ktable
-      target: { table: 2 }
       steps:
-        - { command: record.set, on: [3], params: { tableId: 2, values: { packed: true } } }
-        - { command: record.set, on: [4], params: { tableId: 2, values: { packed: true } } }
-        - { command: record.set, at: { part: { table: 1 } }, on: [2], params: { tableId: 1, values: { status: Done } } }
+        - {"command": "record.set", "params": {"records": [{"id": "record:01a264bc-8e21-7054-9e03-796a02230a31", "values": {"field:01a264bc-8e1a-7306-9ded-afaa7b7fcb57": true}}, {"id": "record:01a264bc-8e29-75ed-b6a9-8eb686cb825a", "values": {"field:01a264bc-8e1a-7306-9ded-afaa7b7fcb57": true}}]}}
+        - {"command": "record.set", "params": {"records": [{"id": "record:01a264bc-8e19-76d5-8ed5-ff19894119a9", "values": {"field:01a264bc-8e04-75b6-a6fd-858a654fd55c": "Done"}}]}}
 since: "2026-11-16"
 timeout_s: 600

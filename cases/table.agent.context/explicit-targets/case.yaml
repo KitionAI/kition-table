@@ -2,7 +2,7 @@ format: 1
 id: table.agent.context/explicit-targets
 feature: table.agent.context
 intent: >-
-  An agent's command leaves the person's picture as it was, also when it fails; only preview.show keeps its effect.
+  An agent's command leaves the person's picture as it was, also when it fails; moving the picture (preview.show) is the editor's: refused to an agent, kept by the person.
 layer: gate
 source:
   kind: synthetic

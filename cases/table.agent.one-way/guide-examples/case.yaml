@@ -1,0 +1,22 @@
+format: 1
+id: table.agent.one-way/guide-examples
+feature: table.agent.one-way
+intent: >-
+  The agent guide's start section is at most 3,500 characters and names no tool an agent lacks, and every example in the guide runs as written through the agent's tools from a new file, ending with the records, view, link field and dashboard it describes.
+layer: gate
+source:
+  kind: synthetic
+  from: apps/kition-table/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-table
+      test: one_way
+      filter: the_guides_examples_run_as_written_from_a_new_file
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

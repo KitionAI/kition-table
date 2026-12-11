@@ -2,7 +2,7 @@ format: 1
 id: table.agent.context/published-commands
 feature: table.agent.context
 intent: >-
-  No command publishes editor state it reads (x-khp-reads), the record or field parameter on fills is marked (x-khp-role: targets), and the render command publishes the view members it draws (table, view, path, sheet, rows).
+  No command publishes editor state it reads (x-khp-reads) or a parameter on fills (x-khp-role: targets); the ids a command names are marked as objects, and the render command's target takes objectId and path alone.
 layer: gate
 source:
   kind: synthetic

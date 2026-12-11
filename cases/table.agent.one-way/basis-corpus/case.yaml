@@ -1,0 +1,22 @@
+format: 1
+id: table.agent.one-way/basis-corpus
+feature: table.agent.one-way
+intent: >-
+  On every file of the corpus, a call with basis of two steps (a view renamed, a record changed or added) runs without a conflict.
+layer: gate
+source:
+  kind: synthetic
+  from: apps/kition-table/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-table
+      test: one_way
+      filter: a_call_with_basis_of_two_steps_runs_on_every_file_of_the_corpus
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

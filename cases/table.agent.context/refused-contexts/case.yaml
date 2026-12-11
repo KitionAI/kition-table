@@ -2,7 +2,7 @@ format: 1
 id: table.agent.context/refused-contexts
 feature: table.agent.context
 intent: >-
-  A table or view the file lacks, a view of another table, another kit's part, a table by title, and an on id that is no record or field of the part's table or both are invalid-params; a time or a selection is not available; nothing moves.
+  Every context a table file could be given (a part by any member, on, a time) is refused in one sentence naming the one way, and nothing moves.
 layer: gate
 source:
   kind: synthetic

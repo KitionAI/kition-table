@@ -1,6 +1,6 @@
 format: 1
 kit: table
-updated: "2026-12-02"
+updated: "2026-12-11"
 gate_budget_s: 600
 protected: []
 features:
@@ -48,7 +48,7 @@ features:
     status: partial
     paths: [model/schema.json, crates/engine/file/src/kdm/project.rs, bindings/wasm/src/params.rs, bindings/wasm/tests/object_params.rs, apps/kition-table/tests/premise.rs]
     requirements: [AX13]
-    gap: "Reads retain local integer addresses and expose stable toolId UUIDs."
+    gap: "Receipts and the object model (table_query) name objects by the replica's own ids, without the type the reads and commands give them (`record:<id>`)."
     cases: [table.agent.ids/field-rename-receipt, table.agent.ids/guard-others, table.agent.ids/new-server, regressions/issue-object-params, regressions/issue-outside-id-windows, regressions/issue-stable-read-addresses]
     since: "2026-11-16"
   - id: table.agent.premises
@@ -68,6 +68,20 @@ features:
     paths: [apps/kition-table/tests/outside/assignment_footprints.rs, model/schema.json]
     cases: [regressions/issue-assignment-footprints, regressions/issue-receipt-edits-schema]
     since: "2026-11-16"
+  - id: table.agent.one-way
+    title: One way per thing for agents
+    dimension: [ai]
+    priority: P0
+    status: has
+    paths: [bindings/wasm/src/agent_*.rs, bindings/wasm/src/query_words.rs, agent/guide.md, kit.json]
+    cases:
+      - table.agent.one-way/guide-examples
+      - table.agent.one-way/written-forms
+      - table.agent.one-way/read-write
+      - table.agent.one-way/closed-commands
+      - table.agent.one-way/basis-corpus
+      - table.agent.one-way/save-unchanged
+    since: "2026-12-11"
   - id: table.agent.conversation
     title: An agent builds and refines a view over a conversation
     dimension: [ai]

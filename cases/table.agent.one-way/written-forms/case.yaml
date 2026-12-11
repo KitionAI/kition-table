@@ -1,0 +1,22 @@
+format: 1
+id: table.agent.one-way/written-forms
+feature: table.agent.one-way
+intent: >-
+  Each written type (a field's options, a view's settings and columns, a record) takes every member its schema lists and refuses others and other spellings (fieldId, asc, choiceTones, a bare choice name) naming the one form; every agent command refuses a member it does not list.
+layer: gate
+source:
+  kind: synthetic
+  from: apps/kition-table/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-table
+      test: one_way
+      filter: every_written_type_takes_the_members_it_lists_and_refuses_others
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

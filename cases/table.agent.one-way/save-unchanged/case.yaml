@@ -1,0 +1,22 @@
+format: 1
+id: table.agent.one-way/save-unchanged
+feature: table.agent.one-way
+intent: >-
+  Every file of the corpus, written by the editor's path, opened and saved unchanged keeps its bytes, and reopened keeps every table's, field's, view's and record's id.
+layer: gate
+source:
+  kind: synthetic
+  from: apps/kition-table/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-table
+      test: one_way
+      filter: a_corpus_file_opened_and_saved_unchanged_keeps_its_bytes_and_ids
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

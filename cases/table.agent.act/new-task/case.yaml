@@ -26,16 +26,16 @@ expected:
     value:
       total: 3
       objects:
-        any: { fields.cells.01a169aa-ff23-7691-b372-5f1eec0dcd5e: Book the venue, fields.cells.01a169aa-ff23-7691-b372-5f1f53a79ace: In progress, fields.cells.01a169aa-ff23-7691-b372-5f20579c9f54: Call on Monday }
+        any: { fields.values.01a169aa-ff23-7691-b372-5f1eec0dcd5e: Book the venue, fields.values.01a169aa-ff23-7691-b372-5f1f53a79ace: In progress, fields.values.01a169aa-ff23-7691-b372-5f20579c9f54: Call on Monday }
   - actual: out:after
     compare: values
     collateral: true
     value:
-      objects.0.fields.cells.01a169aa-ff23-7691-b372-5f1eec0dcd5e: Write the plan
-      objects.0.fields.cells.01a169aa-ff23-7691-b372-5f1f53a79ace: To do
-      objects.1.fields.cells.01a169aa-ff23-7691-b372-5f1eec0dcd5e: Review the plan
-      objects.1.fields.cells.01a169aa-ff23-7691-b372-5f1f53a79ace: Done
-      objects.1.fields.cells.01a169aa-ff23-7691-b372-5f20579c9f54: Looks good
+      objects.0.fields.values.01a169aa-ff23-7691-b372-5f1eec0dcd5e: Write the plan
+      objects.0.fields.values.01a169aa-ff23-7691-b372-5f1f53a79ace: To do
+      objects.1.fields.values.01a169aa-ff23-7691-b372-5f1eec0dcd5e: Review the plan
+      objects.1.fields.values.01a169aa-ff23-7691-b372-5f1f53a79ace: Done
+      objects.1.fields.values.01a169aa-ff23-7691-b372-5f20579c9f54: Looks good
   - actual: out:diagnostics
     compare: diagnostics
     value: { max_errors: 0 }
@@ -44,6 +44,6 @@ solution:
     args:
       path: tasks.ktable
       steps:
-        - { command: record.add, params: { tableId: 1, values: { title: Book the venue, status: In progress, notes: Call on Monday } } }
+        - { command: record.add, params: {"table": "table:01a264bc-8d16-74c7-8f57-1b24c231e856", "records": [{"values": {"field:01a169aa-ff23-7691-b372-5f1eec0dcd5e": "Book the venue", "field:01a169aa-ff23-7691-b372-5f1f53a79ace": "In progress", "field:01a169aa-ff23-7691-b372-5f20579c9f54": "Call on Monday"}}]} }
 since: "2026-11-16"
 timeout_s: 600

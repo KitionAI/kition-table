@@ -2,7 +2,7 @@ format: 1
 id: table.agent.context/on-and-part
 feature: table.agent.context
 intent: >-
-  Through the agent's tools, a step with on and at.part updates exactly the record on names in the part's table; the request's change and the receipt name that record alone, with its cells before and after.
+  Through the agent's tools, a step that names its record in its own parameters (record.set {records: [{id, values}]}) updates exactly that record; the receipt names that record alone, with its value before and after (one way per thing: no on, no at.part).
 layer: gate
 source:
   kind: synthetic

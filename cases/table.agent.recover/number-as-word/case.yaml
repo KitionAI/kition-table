@@ -26,18 +26,18 @@ expected:
   - actual: out:after
     compare: values
     value:
-      objects.0.fields.cells.01a169aa-ff42-7189-b76e-6dac6ca3cda0: 3
+      objects.0.fields.values.01a169aa-ff42-7189-b76e-6dac6ca3cda0: 3
   - actual: out:after
     compare: values
     collateral: true
     value:
       total: 1
-      objects.0.fields.cells.01a169aa-ff41-7257-9248-148cc2984ea0: Write the plan
+      objects.0.fields.values.01a169aa-ff41-7257-9248-148cc2984ea0: Write the plan
 solution:
   - tool: table_run
     args:
       path: effort.ktable
       steps:
-        - { command: record.set, params: { tableId: 1, recordId: 1, values: { effort: 3 } } }
+        - { command: record.set, params: {"records": [{"id": "record:01a264bc-8ddd-75b1-ae55-b4336ac23358", "values": {"field:01a169aa-ff42-7189-b76e-6dac6ca3cda0": 3}}]} }
 since: "2026-11-16"
 timeout_s: 600
