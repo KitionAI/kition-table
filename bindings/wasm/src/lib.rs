@@ -51,6 +51,7 @@ use serde_json::{Value, json};
 pub mod acts;
 mod address;
 pub mod agent;
+mod agent_gate;
 pub mod agent_ids;
 pub mod agent_read;
 pub mod agent_write;
@@ -1360,6 +1361,10 @@ impl KitDocument for TableDocument {
     /// person's commands run as they always did.
     fn execute(&mut self, command: &str, params: Value) -> Result<Value, String> {
         let agent = kition_kit::dispatch::role() == Some(kition_kit::dispatch::Role::Agent);
+        // An agent runs only its own commands and the shared ones it is listed ([`agent_gate`]).
+        if agent {
+            agent_gate::refuse_outside(command)?;
+        }
         if !agent || command == context::MOVES_THE_EDITOR {
             return self.run_command(command, params);
         }

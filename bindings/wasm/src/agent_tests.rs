@@ -357,3 +357,65 @@ fn every_command_is_described() {
     let doc = TableDocument::create("Tasks.ktable", 640, 420).unwrap();
     kition_kit::testing::check_commands(&doc.editor_commands(), &[]).unwrap();
 }
+
+/// The kit's own check is an allow-list (`kition-plan/standards/agent-interface.md`, section 4):
+/// every engine command is in exactly one of the agent's commands, the shared commands
+/// (`agent_gate::SHARED`, listed by name) and `agent.editorOnly`; an agent's call of anything
+/// else is refused by the kit, naming the one way where `agent.editorOnly` names it.
+#[test]
+fn every_engine_command_is_in_exactly_one_of_three_sets_and_the_kit_refuses_an_agent_the_rest() {
+    use std::sync::Arc;
+
+    use kition_kit::dispatch::{Gate, Refusal, Role, with_gate};
+
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    let closed: Vec<(String, String)> = manifest["agent"]["editorOnly"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .filter(|(key, _)| !key.contains('#'))
+        .map(|(key, instead)| (key.clone(), instead.as_str().unwrap().to_owned()))
+        .collect();
+    let mut doc = TableDocument::create("Tasks.ktable", 640, 420).unwrap();
+    let commands: Vec<String> = doc.commands().into_iter().map(|command| command.id).collect();
+    for id in &commands {
+        let sets = [
+            crate::agent_write::COMMANDS.contains(&id.as_str()),
+            crate::agent_gate::SHARED.contains(&id.as_str()),
+            closed.iter().any(|(key, _)| key == id),
+        ];
+        assert_eq!(sets.iter().filter(|listed| **listed).count(), 1, "`{id}` is in {sets:?} (agent's, shared, editorOnly)");
+    }
+    let listed = crate::agent_write::COMMANDS
+        .iter()
+        .copied()
+        .chain(crate::agent_gate::SHARED.iter().copied())
+        .chain(closed.iter().map(|(key, _)| key.as_str()));
+    for id in listed {
+        assert!(commands.iter().any(|command| command == id), "`{id}` is listed but is no command");
+    }
+
+    // An agent's call, gated as a host gates it (this gate lets everything through: the kit's
+    // own check is what refuses).
+    struct Agent;
+    impl Gate for Agent {
+        fn role(&self) -> Role {
+            Role::Agent
+        }
+        fn check(&self, _command: &str, _params: &Value) -> Result<(), Refusal> {
+            Ok(())
+        }
+    }
+    with_gate(Arc::new(Agent), || {
+        for (id, instead) in &closed {
+            let before = doc.save(None).unwrap();
+            let error = doc.execute(id, json!({})).unwrap_err();
+            assert!(error.contains("editor's") && error.contains(instead.as_str()), "{id}: {error}");
+            assert_eq!(doc.save(None).unwrap(), before, "{id}");
+        }
+        let error = doc.execute("table.someLaterCommand", json!({})).unwrap_err();
+        assert!(error.contains("unknown command") && error.contains("table_commands"), "{error}");
+        doc.execute("file.inspect", json!({})).unwrap();
+        doc.execute("table.add", json!({ "title": "Added" })).unwrap();
+    });
+}

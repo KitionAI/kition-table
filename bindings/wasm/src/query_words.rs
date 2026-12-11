@@ -279,6 +279,11 @@ mod tests {
         assert!(condition(json!({ "kind": "condition", "field": "field:a", "operator": "is" })).contains("no `value`"));
         let sort = parse_sorts(&json!([{ "field": "field:a", "direction": "asc" }]), "sorts").unwrap_err();
         assert!(sort.contains("`ascending`, `descending`"), "{sort}");
+        // The whole word in its one case: any other case is another spelling.
+        for direction in ["Ascending", "DESCENDING", " ascending"] {
+            let sort = parse_sorts(&json!([{ "field": "field:a", "direction": direction }]), "sorts").unwrap_err();
+            assert!(sort.contains("`ascending`, `descending`"), "{direction}: {sort}");
+        }
         assert!(parse_aggregation(&json!("avg"), "aggregation", &AGGREGATIONS).unwrap_err().contains("`average`"));
     }
 }

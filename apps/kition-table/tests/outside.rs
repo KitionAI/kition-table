@@ -17,6 +17,8 @@ mod assignment_footprints;
 mod command_families;
 #[path = "outside/derived_values.rs"]
 mod derived_values;
+#[path = "outside/guard_protects.rs"]
+mod guard_protects;
 #[path = "outside/handler_dependencies.rs"]
 mod handler_dependencies;
 #[path = "outside/id_windows.rs"]
