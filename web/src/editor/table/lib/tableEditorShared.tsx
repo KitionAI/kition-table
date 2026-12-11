@@ -90,27 +90,26 @@ export const selectToneColors: Record<(typeof selectPalette)[number], string> = 
   purple: 'var(--tint-lavender)',
   gray: 'var(--tint-gray)',
 }
+/** A column's colours: the same palette as the choices' (`{"preset": "<name>"}`, the shared kdm.Color names). */
 export const fieldColorTones = [
-  { value: 'slate', label: 'Slate', labelKey: 'colorTones.slate' },
-  { value: 'amber', label: 'Amber', labelKey: 'colorTones.amber' },
-  { value: 'sky', label: 'Sky', labelKey: 'colorTones.sky' },
-  { value: 'violet', label: 'Violet', labelKey: 'colorTones.violet' },
-  { value: 'emerald', label: 'Emerald', labelKey: 'colorTones.emerald' },
-  { value: 'cyan', label: 'Cyan', labelKey: 'colorTones.cyan' },
+  { value: 'gray', label: 'Gray', labelKey: 'colorTones.gray' },
+  { value: 'yellow', label: 'Yellow', labelKey: 'colorTones.yellow' },
   { value: 'blue', label: 'Blue', labelKey: 'colorTones.blue' },
-  { value: 'rose', label: 'Rose', labelKey: 'colorTones.rose' },
+  { value: 'purple', label: 'Purple', labelKey: 'colorTones.purple' },
+  { value: 'green', label: 'Green', labelKey: 'colorTones.green' },
+  { value: 'red', label: 'Red', labelKey: 'colorTones.red' },
 ] as const
 
 const fieldToneByType: Partial<Record<DataFieldType, string>> = {
-  text: 'slate',
-  longText: 'slate',
-  number: 'amber',
-  date: 'sky',
-  datetime: 'sky',
-  singleSelect: 'violet',
-  multiSelect: 'violet',
-  checkbox: 'emerald',
-  url: 'cyan',
+  text: 'gray',
+  longText: 'gray',
+  number: 'yellow',
+  date: 'blue',
+  datetime: 'blue',
+  singleSelect: 'purple',
+  multiSelect: 'purple',
+  checkbox: 'green',
+  url: 'blue',
   documentLink: 'blue',
 }
 
@@ -441,7 +440,7 @@ export function getFieldTone(field: DataField) {
   const preset = columnTone && typeof columnTone === 'object' ? (columnTone as Partial<ChoiceTone>).preset : undefined
   const optionTone = typeof preset === 'string' ? preset : ''
   if (fieldColorTones.some((item) => item.value === optionTone)) return optionTone
-  return fieldToneByType[field.kind] || 'slate'
+  return fieldToneByType[field.kind] || 'gray'
 }
 
 export function parsePastedTable(text: string) {

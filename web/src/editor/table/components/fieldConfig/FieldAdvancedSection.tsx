@@ -3,14 +3,12 @@ import { fieldColorTones } from '../../lib/tableEditorShared'
 import { ColorGrid, Select } from '@kition/sdk/editor'
 
 const TONE_BG: Record<string, string> = {
-  slate: 'var(--secondary)',
-  amber: 'rgb(253, 230, 138)',
-  sky: 'rgb(186, 230, 253)',
-  violet: 'var(--tint-lavender)',
-  emerald: 'rgb(167, 243, 208)',
-  cyan: 'rgb(165, 243, 252)',
+  gray: 'var(--secondary)',
+  yellow: 'rgb(253, 230, 138)',
   blue: 'var(--tint-sky)',
-  rose: 'rgb(254, 205, 211)',
+  purple: 'var(--tint-lavender)',
+  green: 'rgb(167, 243, 208)',
+  red: 'rgb(254, 205, 211)',
 }
 
 export function FieldAdvancedSection({

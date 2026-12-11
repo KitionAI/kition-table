@@ -35,14 +35,12 @@
     "formula": "Calcular um valor a partir de outros campos"
   },
   "colorTones": {
-    "slate": "Ardósia",
+    "green": "Verde",
     "blue": "Azul",
-    "sky": "Céu",
-    "cyan": "Ciano",
-    "emerald": "Esmeralda",
-    "amber": "Âmbar",
-    "rose": "Rosa",
-    "violet": "Violeta"
+    "yellow": "Amarelo",
+    "red": "Vermelho",
+    "purple": "Roxo",
+    "gray": "Cinza"
   },
   "viewTypes": {
     "grid": "Grade",

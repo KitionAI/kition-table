@@ -35,14 +35,12 @@
     "formula": "Compute a value from other fields"
   },
   "colorTones": {
-    "slate": "Slate",
+    "green": "Green",
     "blue": "Blue",
-    "sky": "Sky",
-    "cyan": "Cyan",
-    "emerald": "Emerald",
-    "amber": "Amber",
-    "rose": "Rose",
-    "violet": "Violet"
+    "yellow": "Yellow",
+    "red": "Red",
+    "purple": "Purple",
+    "gray": "Gray"
   },
   "viewTypes": {
     "grid": "Grid",

@@ -3,7 +3,7 @@ import type { KitView } from '@kition/sdk/editor'
 /**
  * What the editor shows: one of the document's tables or dashboards. A host names it with a view
  * (Kit UI protocol `document.view` and `document/reveal`): `{ "path": "tables/<id>" }` or
- * `{ "path": "dashboards/<id>" }`, the ids `inspect()` lists.
+ * `{ "path": "dashboards/<id>" }`, the places `file.outline` lists.
  */
 export type Shown = { kind: 'table'; id: number } | { kind: 'dashboard'; id: string }
 

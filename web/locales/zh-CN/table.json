@@ -35,14 +35,12 @@
     "formula": "根据其他字段计算值"
   },
   "colorTones": {
-    "slate": "石板灰",
+    "green": "绿色",
     "blue": "蓝色",
-    "sky": "天蓝",
-    "cyan": "青色",
-    "emerald": "翠绿",
-    "amber": "琥珀",
-    "rose": "玫红",
-    "violet": "紫罗兰"
+    "yellow": "黄色",
+    "red": "红色",
+    "purple": "紫色",
+    "gray": "灰色"
   },
   "viewTypes": {
     "grid": "表格",
