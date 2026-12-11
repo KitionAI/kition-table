@@ -9,7 +9,10 @@ async fn derived_receipt_edits_match_the_published_schema() {
     let f = Fixture::new(Guard::Premise);
     let basis = f.basis().await;
     f.colleague("record.set", json!({"tableId":1,"recordId":2,"values":{"notes":"Unrelated"}}));
-    let answer = f.write(basis, "record.add", json!({"tableId":1,"values":{"title":"Created"}})).await.unwrap();
+    // The whole receipt (`changes: "all"`): a summary, the default, names a created object
+    // without its values.
+    let steps = f.steps("record.add", &json!({"tableId":1,"values":{"title":"Created"}}));
+    let answer = f.call("run", json!({"basis":basis,"steps":steps,"check":false,"changes":"all"})).await.unwrap();
     let schemas = tools::schemas::tool_schemas();
     let run = schemas["tools"].as_object().unwrap().iter().find(|(name, _)| name.ends_with("_run")).unwrap().1;
     let required = &run["output"]["properties"]["changes"]["properties"]["changed"]["items"]["properties"]["edits"]["items"]["required"];
