@@ -10571,7 +10571,7 @@
       "command": "file.import",
       "tool": "table_file_import",
       "title": "Import a CSV, TSV or workbook file",
-      "description": "Brings a CSV, TSV or workbook file into the document: a new table, or the records of an existing one (added, or replacing its records).",
+      "description": "Brings a CSV, TSV or workbook file into the document: without `table`, as a new table made from its columns; with `table` and `writeMode: append` (the default), its rows are added after the table's records, and the table's fields and records stay (a column no field has the title of becomes a new field); with `writeMode: replace`, the table's records are deleted first, and only a table still in the starter shape (Title, Status, Notes) takes the file's columns as its fields.",
       "mutates": true,
       "inputSchema": {
         "type": "object",
@@ -10583,7 +10583,7 @@
           },
           "table": {
             "type": "string",
-            "description": "The table whose records it adds to or replaces, by its id (`table:…`); its columns go into the fields of the same title or name, and a column no field has becomes a new field. Left out: a new table, titled with the file's name (change it with table.set)."
+            "description": "The table whose records it adds to or replaces, by its id (`table:…`); each column goes into the field of the same title (any case), and a column no field has becomes a new field at the end. Left out: a new table, titled with the file's name (change it with table.set), its fields made from the columns."
           },
           "writeMode": {
             "type": "string",
@@ -10591,7 +10591,7 @@
               "append",
               "replace"
             ],
-            "description": "With `table`: `append` adds the file's rows as new records (left out), `replace` deletes the table's records first."
+            "description": "With `table`: `append` (left out) adds the file's rows as new records after the table's records; the table's fields and records stay as they are. `replace` deletes the table's records, then adds the file's rows; the fields stay, except in a table still in the starter shape (Title, Status, Notes), whose fields take the file's columns' titles and kinds in order (a starter field the file has no column for is deleted, the primary field stays)."
           },
           "sheet": {
             "type": "string",

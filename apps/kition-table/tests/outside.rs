@@ -125,7 +125,15 @@ impl Fixture {
             if existing {
                 let doc = seen.unwrap_or_else(|| self.disk());
                 import["table"] = respell::table(&doc, &target["tableId"]);
-                import["writeMode"] = params["writeMode"].clone();
+                // The editor's `schemaMode: auto` into a table still in the starter shape replaces
+                // its fields and so its records (the engine makes that append a replace): an
+                // agent's `replace`. Otherwise the agent's mode is the editor's.
+                let inspect = doc.inspect().unwrap();
+                let fields = inspect["tables"].as_array().unwrap().iter().find(|table| table["id"] == import["table"]).unwrap()["fields"].clone();
+                let shape: Vec<(&str, &str)> =
+                    fields.as_array().unwrap().iter().map(|field| (field["title"].as_str().unwrap(), field["kind"].as_str().unwrap())).collect();
+                let starter = shape == [("Title", "text"), ("Status", "singleSelect"), ("Notes", "longText")];
+                import["writeMode"] = if params["schemaMode"] == "auto" && starter { json!("replace") } else { params["writeMode"].clone() };
             }
             return json!([{ "command": "file.import", "params": import }]);
         }

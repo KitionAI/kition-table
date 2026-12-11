@@ -425,7 +425,7 @@ pub fn describe(command: &str) -> Option<&'static str> {
         }
         "file.read" => "Reads the records of a table (in order) or of a view (those its filter keeps, in its order), whole, a page at a time.",
         "file.import" => {
-            "Brings a CSV, TSV or workbook file into the document: a new table, or the records of an existing one (added, or replacing its records)."
+            "Brings a CSV, TSV or workbook file into the document: without `table`, as a new table made from its columns; with `table` and `writeMode: append` (the default), its rows are added after the table's records, and the table's fields and records stay (a column no field has the title of becomes a new field); with `writeMode: replace`, the table's records are deleted first, and only a table still in the starter shape (Title, Status, Notes) takes the file's columns as its fields."
         }
         "attachment.add" => "Stores a file's bytes in the document; answers the value to put in an attachment field's list.",
         "attachment.get" => "Reads an attachment's bytes (base64), name and type.",

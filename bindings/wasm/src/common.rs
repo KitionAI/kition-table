@@ -118,8 +118,8 @@ pub fn properties(file: &TableFile, params: &Value) -> Result<Value, String> {
 pub fn import_input_schema() -> Value {
     json!({
         "path": { "type": "file", "access": "read", "accept": IMPORT_EXTENSIONS, "required": true, "description": "The CSV, TSV or workbook (XLSX, XLSM, XLS, ODS) file to bring in." },
-        "table": { "type": "string", "description": "The table whose records it adds to or replaces, by its id (`table:…`); its columns go into the fields of the same title or name, and a column no field has becomes a new field. Left out: a new table, titled with the file's name (change it with table.set)." },
-        "writeMode": { "type": "string", "enum": ["append", "replace"], "description": "With `table`: `append` adds the file's rows as new records (left out), `replace` deletes the table's records first." },
+        "table": { "type": "string", "description": "The table whose records it adds to or replaces, by its id (`table:…`); each column goes into the field of the same title (any case), and a column no field has becomes a new field at the end. Left out: a new table, titled with the file's name (change it with table.set), its fields made from the columns." },
+        "writeMode": { "type": "string", "enum": ["append", "replace"], "description": "With `table`: `append` (left out) adds the file's rows as new records after the table's records; the table's fields and records stay as they are. `replace` deletes the table's records, then adds the file's rows; the fields stay, except in a table still in the starter shape (Title, Status, Notes), whose fields take the file's columns' titles and kinds in order (a starter field the file has no column for is deleted, the primary field stays)." },
         "sheet": { "type": "string", "description": "The sheet of a workbook; left out, its first visible one." },
     })
 }
@@ -127,6 +127,18 @@ pub fn import_input_schema() -> Value {
 /// The table `file.import` names (`table`, a typed id), if any.
 fn import_table(file: &TableFile, params: &Value) -> Result<Option<i64>, String> {
     params.get("table").map(|value| crate::agent_ids::local(file, crate::agent_ids::Kind::Table, value, "table")).transpose()
+}
+
+/// The engine's `schemaMode` for an agent's import: a new table takes its fields from the file
+/// (`auto`); `append` into a table never changes its fields or its records (`preserve`: a column
+/// no field has the title of becomes a new field, nothing else changes); `replace` deletes the
+/// table's records first, and a table still in the starter shape (Title, Status, Notes) takes the
+/// file's columns as its fields (`auto`, the one mode that changes existing fields).
+fn schema_mode(table: Option<i64>, mode: &str) -> &'static str {
+    match (table, mode) {
+        (Some(_), "append") => "preserve",
+        _ => "auto",
+    }
 }
 
 /// What `file.runImport` takes for `file.import {path, table?, writeMode?, sheet?}`: the file's
@@ -159,7 +171,7 @@ pub fn import_request(file: &TableFile, params: &Value, document_id: i64) -> Res
         "fileName": file_name,
         "content": base64::engine::general_purpose::STANDARD.encode(bytes),
         "writeMode": mode,
-        "schemaMode": "auto",
+        "schemaMode": schema_mode(table, mode),
     });
     request["target"] = match table {
         Some(table) => json!({ "kind": "existingTable", "tableId": table }),
@@ -182,7 +194,7 @@ pub fn import_declared(file: &TableFile, params: &Value, document_id: i64) -> Va
     }
     let mode = params.get("writeMode").and_then(Value::as_str).unwrap_or("append");
     if let Ok(Some(table)) = import_table(file, params) {
-        return json!({ "target": { "kind": "existingTable", "tableId": table }, "writeMode": mode, "schemaMode": "auto" });
+        return json!({ "target": { "kind": "existingTable", "tableId": table }, "writeMode": mode, "schemaMode": schema_mode(Some(table), mode) });
     }
     let path = params.get("path").and_then(Value::as_str).unwrap_or_default();
     let named = (!path.is_empty() && !kition_kit::host::is_handle(path)).then(|| path.rsplit(['/', '\\']).next().unwrap_or(path));
