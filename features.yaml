@@ -73,7 +73,7 @@ features:
     dimension: [ai]
     priority: P0
     status: has
-    paths: [bindings/wasm/src/agent_*.rs, bindings/wasm/src/query_words.rs, agent/guide.md, kit.json]
+    paths: [bindings/wasm/src/agent_*.rs, bindings/wasm/src/query_words.rs, agent/guide.md, kit.json, apps/kition-table/tests/outside/guard_protects.rs]
     cases:
       - table.agent.one-way/guide-examples
       - table.agent.one-way/written-forms
@@ -81,6 +81,8 @@ features:
       - table.agent.one-way/closed-commands
       - table.agent.one-way/basis-corpus
       - table.agent.one-way/save-unchanged
+      - table.agent.one-way/guard-protects
+      - table.agent.one-way/allow-list
     since: "2026-12-11"
   - id: table.agent.conversation
     title: An agent builds and refines a view over a conversation

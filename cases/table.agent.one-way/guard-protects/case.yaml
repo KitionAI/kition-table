@@ -1,0 +1,22 @@
+format: 1
+id: table.agent.one-way/guard-protects
+feature: table.agent.one-way
+intent: >-
+  Concurrency protection still holds for every kept write through the agent's tools with basis: when another writer changed what the write reads of an object, the write is refused as a conflict naming that object by the id the guard reads changes by, and the file is unchanged; when another writer changed something unrelated, the write applies and the file holds both changes.
+layer: gate
+source:
+  kind: synthetic
+  from: apps/kition-table/tests/outside/guard_protects.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-table
+      test: outside
+      filter: every_kept_write_is_refused_naming_the_typed_id_another_writer_changed_and_applies_beside_an_unrelated_change
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

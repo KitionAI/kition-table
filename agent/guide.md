@@ -46,7 +46,7 @@ table_run {"path": "Trip.ktable", "basis": "<revision>", "steps": [
 
 | You see | Do |
 |---|---|
-| `` is named by its id, `field:<id>` `` | copy the id from table_inspect or the answer |
+| `` is named by its id, `field:<id>` `` | copy the id from table_inspect or the answer; `"$t"` is a value, never a `values` key: key by the field's id in the next call |
 | `is the editor's, not an agent's` | use the command or member it names |
 | `` `target` … not taken``, `` `on` … not taken`` | name objects in the command's parameters |
 | a value refused | write it as table_inspect reads it (a choice's name, `YYYY-MM-DD`, a link's `["record:…"]`) |

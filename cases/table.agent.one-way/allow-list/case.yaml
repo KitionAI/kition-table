@@ -1,0 +1,21 @@
+format: 1
+id: table.agent.one-way/allow-list
+feature: table.agent.one-way
+intent: >-
+  The kit's own check of an agent's call is an allow-list: every engine command is in exactly one of the agent's commands, the shared commands listed by name, and agent.editorOnly; the kit refuses an agent any other command, a later one included, before it runs, and the file is unchanged.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/src/agent_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-table-kit
+      filter: every_engine_command_is_in_exactly_one_of_three_sets_and_the_kit_refuses_an_agent_the_rest
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

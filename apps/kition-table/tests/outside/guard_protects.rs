@@ -94,6 +94,19 @@ fn rows() -> Vec<Row> {
             both: |doc| doc.file().get_table(1).unwrap().title == "Mine" && doc.file().get_table(2).unwrap().title == "Theirs",
         },
         Row {
+            what: "table.add",
+            step: |i| {
+                (
+                    "table.add",
+                    json!({"title": "Linked", "fields": [{"title": "Title", "name": "title"}, {"title": "Other", "name": "other", "kind": "linkToRecord", "options": {"targetTable": i.other}}]}),
+                )
+            },
+            related: ("table.delete", r#"{"tableId":2}"#),
+            names: |i| i.other.clone(),
+            unrelated: unrelated_cell,
+            both: |doc| doc.file().list_tables().unwrap().len() == 3 && theirs_kept(doc),
+        },
+        Row {
             what: "table.delete",
             step: |i| ("table.delete", json!({"id": i.other})),
             related: ("table.set", r#"{"tableId":2,"title":"Theirs"}"#),
