@@ -80,7 +80,7 @@ fn every_value() -> (TableDocument, Value) {
         ("summary", "ai", json!({ "aiConfig": { "kind": "summarize", "sourceField": title, "maxWords": 40 } })),
         ("stars", "rating", json!({ "max": 5, "icon": "heart" })),
         ("assignee", "user", json!({})),
-        ("owner_name", "lookup", json!({ "linkField": owner, "targetField": name, "multiValueMode": "concat" })),
+        ("owner_name", "lookup", json!({ "linkField": owner, "targetField": name, "multiValueMode": "concatenate" })),
         ("owner_age", "rollup", json!({ "linkField": owner, "targetField": age, "aggregation": "sum" })),
         ("open", "button", json!({ "label": "Open", "action": { "kind": "openUrl", "url": "https://kition.ai" } })),
         ("made", "createdTime", json!({})),
@@ -124,8 +124,8 @@ fn every_value() -> (TableDocument, Value) {
             { "condition": { "fieldId": title, "operator": "isNotEmpty", "value": null } },
         ] } })),
     );
-    run(&mut doc, "tableView.setSorts", at(json!({ "items": [{ "fieldId": points, "direction": "desc" }] })));
-    run(&mut doc, "tableView.setGroups", at(json!({ "items": [{ "fieldId": stage, "direction": "asc" }] })));
+    run(&mut doc, "tableView.setSorts", at(json!({ "items": [{ "fieldId": points, "direction": "descending" }] })));
+    run(&mut doc, "tableView.setGroups", at(json!({ "items": [{ "fieldId": stage, "direction": "ascending" }] })));
     run(&mut doc, "tableView.setField", at(json!({ "fieldId": points, "hidden": true, "width": 120 })));
     run(&mut doc, "tableView.setField", at(json!({ "fieldId": title, "position": 0, "frozen": true })));
     run(
@@ -206,8 +206,8 @@ fn a_document_using_every_value_stores_them_by_the_stored_value_rules() {
         assert_eq!(created, kition_table_file::kdm::times::text(millis), "an ISO 8601 UTC time");
     }
 
-    let task = of_type("Record").find(|record| record["cells"].as_object().unwrap().len() > 5).unwrap();
-    let cells: Vec<&Value> = task["cells"].as_object().unwrap().values().collect();
+    let task = of_type("Record").find(|record| record["values"].as_object().unwrap().len() > 5).unwrap();
+    let cells: Vec<&Value> = task["values"].as_object().unwrap().values().collect();
     let files = cells.iter().find(|cell| cell.as_array().is_some_and(|items| items.len() == 2 && items.iter().all(Value::is_object))).unwrap();
     let held_hash = held["sha256"].as_str().unwrap();
     assert_eq!(
@@ -247,7 +247,7 @@ fn a_document_using_every_value_conforms_to_the_schema() {
         ("Widget", "query"),
         ("Widget", "settings"),
         ("Widget", "layout"),
-        ("Record", "cells"),
+        ("Record", "values"),
     ] {
         assert!(held(ty, field), "a {ty} with `{field}`");
     }
@@ -381,13 +381,13 @@ fn as_on_the_page(stored: &Value, page: &Value) -> Value {
                     _ => {}
                 }
             }
-            if object.contains_key("cells") {
+            if object.contains_key("values") {
                 records.push((left, right));
             }
         }
         for (left, right) in std::mem::take(&mut records) {
-            let theirs_cells = &theirs[&right]["cells"];
-            for (field, value) in ours[&left]["cells"].as_object().into_iter().flatten() {
+            let theirs_cells = &theirs[&right]["values"];
+            for (field, value) in ours[&left]["values"].as_object().into_iter().flatten() {
                 let Some(field) = ids.get(field) else { continue };
                 match value {
                     Value::Array(items) => {

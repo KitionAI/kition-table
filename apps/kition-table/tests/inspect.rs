@@ -71,7 +71,7 @@ fn fixture() -> TableDocument {
     result(
         &mut doc,
         "tableView.setSorts",
-        json!({ "tableId": projects_id, "viewId": view_id, "items": [{ "fieldId": title, "direction": "desc" }] }),
+        json!({ "tableId": projects_id, "viewId": view_id, "items": [{ "fieldId": title, "direction": "descending" }] }),
     );
     doc
 }
@@ -125,10 +125,10 @@ fn field<'a>(table: &'a Value, name: &str) -> &'a Value {
     table["fields"].as_array().unwrap().iter().find(|field| field["name"] == name).unwrap_or_else(|| panic!("no field {name}: {table}"))
 }
 
-/// A record's cell under `column`.
-fn cell<'a>(records: &'a Value, row: usize, column: &str) -> &'a Value {
-    let at = records["columns"].as_array().unwrap().iter().position(|name| name == column).unwrap_or_else(|| panic!("no column {column}"));
-    &records["rows"][row]["cells"][at]
+/// A record's value of the field named `name` (as the read gives it, keyed by the field's id).
+fn cell<'a>(table: &Value, records: &'a Value, row: usize, name: &str) -> &'a Value {
+    let id = field(table, name)["id"].as_str().unwrap().to_owned();
+    &records["records"][row]["values"][id]
 }
 
 #[test]
@@ -138,43 +138,42 @@ fn inspect_answers_tables_fields_views_and_records_with_the_ids_the_commands_tak
     let inspected = w.inspect(&id);
 
     let people = table(&inspected, "people");
-    assert_eq!(people["label"], "People");
+    assert_eq!(people["title"], "People");
     assert_eq!(people["recordCount"], 3);
     let projects = table(&inspected, "projects");
-    assert_eq!(projects["label"], "Projects");
+    assert_eq!(projects["title"], "Projects");
     assert_eq!(projects["recordCount"], 30);
-    assert_eq!(field(projects, "title")["label"], "Title");
-    assert_eq!(field(projects, "title")["primary"], true);
+    assert_eq!(field(projects, "title")["title"], "Title");
+    assert_eq!(projects["primaryField"], field(projects, "title")["id"]);
     assert_eq!(field(projects, "status")["kind"], "singleSelect");
-    assert_eq!(field(projects, "status")["options"]["choices"], json!(["Open", "Done"]));
+    assert_eq!(field(projects, "status")["options"]["choices"], json!([{ "name": "Open" }, { "name": "Done" }]));
     assert_eq!(field(projects, "lead")["kind"], "linkToRecord");
     assert_eq!(field(projects, "lead")["options"]["targetTable"], people["id"]);
-    let view = &projects["views"].as_array().unwrap().iter().find(|view| view["label"] == "Open work").unwrap_or_else(|| panic!("{projects}"));
+    let view = &projects["views"].as_array().unwrap().iter().find(|view| view["title"] == "Open work").unwrap_or_else(|| panic!("{projects}"));
     assert_eq!(view["kind"], "grid");
-    assert_eq!(view["filter"], "status isNot \"Done\"");
-    assert_eq!(view["sorts"], json!(["title desc"]));
+    let status = field(projects, "status")["id"].clone();
+    assert_eq!(
+        view["filter"],
+        json!({ "kind": "group", "conjunction": "and", "children": [{ "kind": "condition", "field": status, "operator": "isNot", "value": "Done" }] })
+    );
+    assert_eq!(view["sorts"], json!([{ "field": field(projects, "title")["id"], "direction": "descending" }]));
 
-    // The records, under the field names the commands key values by, with their record ids; a
-    // link's records by record id, the id People lists them by.
+    // The records, `{id, values}` with values keyed by field id; a link's records by the id
+    // People lists them by.
     let records = &projects["records"];
-    assert_eq!(records["columns"], json!(["title", "status", "lead"]));
-    assert_eq!(cell(records, 0, "title"), "Project 01");
-    assert_eq!(cell(records, 0, "status"), "Open");
-    let lead = cell(records, 0, "lead")[0].clone();
-    assert_eq!(lead["display"], "Ada");
-    assert_eq!(lead["id"], people["records"]["rows"][0]["id"], "a link names a record by its record id");
-    assert_eq!(cell(&people["records"], 0, "name"), "Ada");
+    assert_eq!(cell(projects, records, 0, "title"), "Project 01");
+    assert_eq!(cell(projects, records, 0, "status"), "Open");
+    let lead = cell(projects, records, 0, "lead")[0].clone();
+    assert_eq!(lead, people["records"]["records"][0]["id"], "a link names a record by its record id");
+    assert_eq!(cell(people, &people["records"], 0, "name"), "Ada", "the linked record is Ada");
 
     // The ids work in the commands as they are.
-    let (table_id, record_id) = (projects["id"].clone(), records["rows"][1]["id"].clone());
-    let updated = w.run(&id, "record.set", json!({ "tableId": table_id, "recordId": record_id, "values": { "status": "Done" } }));
-    assert_eq!(updated["result"]["values"]["title"], "Project 02");
-    let view_id = view["id"].clone();
-    w.run(
-        &id,
-        "tableView.setSorts",
-        json!({ "tableId": table_id, "viewId": view_id, "items": [{ "fieldId": field(projects, "status")["id"], "direction": "asc" }] }),
-    );
+    let record_id = records["records"][1]["id"].clone();
+    let updated = w.run(&id, "record.set", json!({ "records": [{ "id": record_id, "values": { status.as_str().unwrap(): "Done" } }] }));
+    assert_eq!(updated["ids"], json!([record_id]));
+    let reread = w.inspect(&id);
+    assert_eq!(cell(table(&reread, "projects"), &table(&reread, "projects")["records"], 1, "status"), "Done");
+    w.run(&id, "tableView.set", json!({ "id": view["id"], "sorts": [{ "field": status, "direction": "ascending" }] }));
 }
 
 #[test]
@@ -184,30 +183,30 @@ fn inspect_cuts_the_records_and_table_read_lists_the_rest_a_page_at_a_time() {
     let inspected = w.inspect(&id);
     let projects = table(&inspected, "projects");
     let records = &projects["records"];
-    assert_eq!(records["rows"].as_array().unwrap().len(), 20, "a table's records are cut: {records}");
+    assert_eq!(records["records"].as_array().unwrap().len(), 20, "a table's records are cut: {records}");
     assert_eq!((records["from"].clone(), records["to"].clone(), records["total"].clone()), (json!(1), json!(20), json!(30)));
     let next = records["next"].clone();
     assert_eq!(next["command"], "file.read", "the cut answer names the step for the rest: {records}");
     assert!(table(&inspected, "people")["records"].get("next").is_none(), "nothing is cut of People");
 
     // The step, run as it is, lists the rest; the last page names no next.
-    let page = w.run(&id, next["command"].as_str().unwrap(), next["params"].clone())["result"].clone();
-    assert_eq!(page["rows"].as_array().unwrap().len(), 10);
+    let page = w.run(&id, next["command"].as_str().unwrap(), next["params"].clone());
+    assert_eq!(page["records"].as_array().unwrap().len(), 10);
     assert_eq!((page["from"].clone(), page["to"].clone(), page["total"].clone()), (json!(21), json!(30), json!(30)));
-    assert_eq!(cell(&page, 0, "title"), "Project 21");
+    assert_eq!(cell(projects, &page, 0, "title"), "Project 21");
     assert!(page.get("next").is_none(), "{page}");
 
     // One view's records: those its filter keeps, in its order, `limit` at a time.
-    let view_id = projects["views"].as_array().unwrap().iter().find(|view| view["label"] == "Open work").unwrap()["id"].clone();
-    let first = w.run(&id, "file.read", json!({ "viewId": view_id, "limit": 5 }))["result"].clone();
+    let view_id = projects["views"].as_array().unwrap().iter().find(|view| view["title"] == "Open work").unwrap()["id"].clone();
+    let first = w.run(&id, "file.read", json!({ "view": view_id, "limit": 5 }));
     assert_eq!(first["total"], 20, "30 projects, 10 done");
-    assert_eq!(first["rows"].as_array().unwrap().len(), 5);
-    assert_eq!(cell(&first, 0, "title"), "Project 29");
-    assert_eq!(cell(&first, 1, "title"), "Project 28");
-    let second = w.run(&id, "file.read", first["next"]["params"].clone())["result"].clone();
-    assert_eq!(cell(&second, 0, "title"), "Project 22");
-    assert!(w.kit.execute(&id, "file.read", params(json!({ "viewId": 999 })), Origin::Agent).is_err());
-    assert!(w.kit.execute(&id, "file.read", params(json!({ "tableId": 1, "limit": 0 })), Origin::Agent).is_err());
+    assert_eq!(first["records"].as_array().unwrap().len(), 5);
+    assert_eq!(cell(projects, &first, 0, "title"), "Project 29");
+    assert_eq!(cell(projects, &first, 1, "title"), "Project 28");
+    let second = w.run(&id, "file.read", first["next"]["params"].clone());
+    assert_eq!(cell(projects, &second, 0, "title"), "Project 22");
+    assert!(w.kit.execute(&id, "file.read", params(json!({ "view": "view:none" })), Origin::Agent).is_err());
+    assert!(w.kit.execute(&id, "file.read", params(json!({ "table": projects["id"], "limit": 0 })), Origin::Agent).is_err());
 }
 
 #[test]
@@ -216,15 +215,15 @@ fn an_edit_changes_the_answer_and_survives_a_save_and_a_reopen() {
     let id = w.open();
     let before = w.inspect(&id);
     let projects = table(&before, "projects");
-    let (table_id, status) = (projects["id"].clone(), field(projects, "status")["id"].clone());
-    let record = projects["records"]["rows"][0]["id"].clone();
-    w.run(&id, "field.set", json!({ "tableId": table_id, "fieldId": status, "title": "Stage" }));
-    w.run(&id, "record.set", json!({ "tableId": table_id, "recordId": record, "values": { "title": "Renamed project" } }));
+    let (status, title) = (field(projects, "status")["id"].clone(), field(projects, "title")["id"].clone());
+    let record = projects["records"]["records"][0]["id"].clone();
+    w.run(&id, "field.set", json!({ "id": status, "title": "Stage" }));
+    w.run(&id, "record.set", json!({ "records": [{ "id": record, "values": { title.as_str().unwrap(): "Renamed project" } }] }));
     let edited = w.inspect(&id);
     assert_ne!(edited, before);
     let projects = table(&edited, "projects");
-    assert_eq!(field(projects, "status")["label"], "Stage");
-    assert_eq!(cell(&projects["records"], 0, "title"), "Renamed project");
+    assert_eq!(field(projects, "status")["title"], "Stage");
+    assert_eq!(cell(projects, &projects["records"], 0, "title"), "Renamed project");
 
     w.kit.save(&id, None, None).unwrap();
     w.kit.close(&id, false).unwrap();

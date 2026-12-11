@@ -310,7 +310,7 @@ impl<'a> ModelView<'a> {
             .map(|id| {
                 self.expect(&id, DASHBOARD)?;
                 let (config, widgets) = super::widgets::assemble(self.replica, &id)?;
-                Ok(DashboardData { name: self.string(&id, "name")?, config, widgets, id })
+                Ok(DashboardData { name: self.string(&id, "title")?, config, widgets, id })
             })
             .collect()
     }
@@ -409,7 +409,7 @@ impl<'a> ModelView<'a> {
         self.expect(record, RECORD)?;
         Ok(self
             .replica
-            .map_entries(record, "cells")?
+            .map_entries(record, "values")?
             .into_iter()
             .filter(|(key, _)| keep(key))
             .map(|(key, raw)| (key, cells::decode(self.replica, &raw)))

@@ -6,49 +6,47 @@
 //! so the in-page editor, which runs the same `execute`, gets the same refusal.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
 
-use kition_headless::{Headless, HostFolder, KitInfo};
-use kition_kit_server::protocol::Origin;
-use kition_kit_server::{ErrorReason, KitBackend, OpenRequest};
 use kition_table_kit::{KitDocument, TableDocument};
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
-const MANIFEST: &str = include_str!("../../../kit.json");
-
-fn params(value: Value) -> Map<String, Value> {
-    value.as_object().cloned().unwrap_or_default()
+/// An `invalid_params` refusal as a host answers it: its `detail` and `data.errors`.
+struct Refusal {
+    #[allow(dead_code)]
+    detail: String,
+    data: Value,
 }
 
 /// The headless kit with a new document holding the issue's `Contacts` table (table 2: the
 /// starter table is 1), its fields titled `Primary channel` and `Email`.
-fn contacts(name: &str) -> (Headless<TableDocument>, String, HostFolder) {
-    let root = std::env::temp_dir().join(format!("kition-table-values-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).unwrap();
-    let folder = HostFolder::new(&std::fs::canonicalize(&root).unwrap()).unwrap();
-    let mut kit = Headless::<TableDocument>::new(KitInfo::from_manifest(MANIFEST, &[], kition_table_kit::EDITOR_STATE).unwrap());
-    kit.set_host(folder.host());
-    let file = folder.file(&format!("{name}.ktable")).unwrap();
-    let id = kit.open(OpenRequest { file: &file, read_only: false, create: Some(("ktable", None)) }).unwrap().id;
+fn contacts(name: &str) -> (TableDocument, String, ()) {
+    // The editor's own path (no host's gate): an agent writes the one way `table_run` offers,
+    // values keyed by field id, and these names and keys are the editor's.
+    let mut kit = TableDocument::create(&format!("{name}.ktable"), 0, 0).unwrap();
+    let id = String::new();
     let fields = json!([{ "title": "Primary channel", "kind": "text", "primary": true }, { "title": "Email", "kind": "text" }]);
     let table = run(&mut kit, &id, "table.add", json!({ "title": "Contacts", "fields": fields }));
     assert_eq!(table["result"]["id"], 2);
     let names: Vec<&str> = table["result"]["fields"].as_array().unwrap().iter().map(|field| field["name"].as_str().unwrap()).collect();
     assert_eq!(names, ["primary_channel", "email"], "the names derived from the titles");
-    (kit, id, folder)
+    (kit, id, ())
 }
 
-fn run(kit: &mut Headless<TableDocument>, id: &str, command: &str, call: Value) -> Value {
-    kit.execute(id, command, params(call), Origin::Agent).unwrap().result.unwrap()
+fn run(kit: &mut TableDocument, _id: &str, command: &str, call: Value) -> Value {
+    kit.execute(command, call).unwrap_or_else(|error| panic!("{command}: {error}"))
 }
 
 /// The `invalid_params` answer's `detail` and `data.errors` as `(path, message)` pairs.
-fn refused(kit: &mut Headless<TableDocument>, id: &str, command: &str, call: Value) -> (String, Vec<(String, String)>) {
-    let error = match kit.execute(id, command, params(call), Origin::Agent) {
-        Ok(answer) => panic!("{command} ran: {:?}", answer.result),
-        Err(error) => error,
+fn refused(kit: &mut TableDocument, _id: &str, command: &str, call: Value) -> (String, Vec<(String, String)>) {
+    let message = match kit.execute(command, call) {
+        Ok(answer) => panic!("{command} ran: {answer}"),
+        Err(message) => message,
     };
-    assert_eq!(error.reason(), Some(ErrorReason::InvalidParams), "{command}: {error:?}");
-    let data = error.data.clone().unwrap();
+    let (detail, errors) = kition_kit::schema::parse_refusal(&message).unwrap_or_else(|| panic!("{command}: not invalid params: {message}"));
+    let error = Refusal {
+        detail: detail.to_owned(),
+        data: json!({ "errors": errors.iter().map(|error| serde_json::to_value(error).unwrap()).collect::<Vec<_>>() }),
+    };
+    let data = error.data.clone();
     let errors = data["errors"]
         .as_array()
         .unwrap_or_else(|| panic!("{command}: no data.errors: {data}"))
@@ -58,10 +56,10 @@ fn refused(kit: &mut Headless<TableDocument>, id: &str, command: &str, call: Val
             (entry["path"].as_str().unwrap().to_owned(), entry["message"].as_str().unwrap().to_owned())
         })
         .collect();
-    (data["detail"].as_str().unwrap_or_default().to_owned(), errors)
+    (error.detail, errors)
 }
 
-fn records(kit: &mut Headless<TableDocument>, id: &str) -> Vec<Value> {
+fn records(kit: &mut TableDocument, id: &str) -> Vec<Value> {
     run(kit, id, "record.list", json!({ "tableId": 2 }))["result"]["items"].as_array().unwrap().clone()
 }
 

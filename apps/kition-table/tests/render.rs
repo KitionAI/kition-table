@@ -82,6 +82,18 @@ fn decode(bytes: &[u8]) -> Image {
 }
 
 impl Kit {
+    /// What the agent reads of the file (`view.describe`).
+    fn state(&mut self) -> Value {
+        Value::Object(self.kit.describe(&self.id).unwrap().state)
+    }
+
+    /// The second record's `status` value, as a target: the record and the value's path in it.
+    fn cell(&mut self) -> Value {
+        let state = self.state();
+        let table = &state["tables"][0];
+        json!({ "objectId": table["records"]["records"][1]["id"], "path": format!("values.{}", table["fields"][1]["id"].as_str().unwrap()) })
+    }
+
     fn run(&mut self, command: &str, value: Value) -> Result<Value, String> {
         self.kit
             .execute(&self.id, command, params(value), Origin::Agent)
@@ -117,10 +129,11 @@ fn expected(name: &str) -> Image {
 fn the_render_command_draws_the_expected_previews_with_the_embedded_faces() {
     let mut k = open("expected");
     assert_eq!(k.command, "file.render");
+    let cell = k.cell();
     for (name, value) in [
         ("basic.png", json!({ "scale": 1 })),
         ("basic-scale-2.png", json!({ "scale": 2 })),
-        ("basic-target.png", json!({ "target": { "sheet": "Table", "path": "tables/1/records/2/fields/2" }, "scale": 1 })),
+        ("basic-target.png", json!({ "target": cell, "scale": 1 })),
     ] {
         let (image, expected) = (k.render(value), expected(name));
         assert_eq!((image.width, image.height), (expected.width, expected.height), "{name}");
@@ -135,39 +148,36 @@ fn scale_size_and_parts() {
     assert_eq!((whole.width, whole.height), (772, 276));
     let small = k.render(json!({ "scale": 2, "maxSize": 120 }));
     assert_eq!((small.width, small.height), (120, 43));
-    assert_eq!(k.render(json!({ "target": { "slide": 1 } })).rgba, whole.rgba, "a host's part preview: the first table");
-    assert_eq!(k.render(json!({ "target": { "path": "tables/1" } })).rgba, whole.rgba);
+    let state = k.state();
+    let (table, status, title) =
+        (state["tables"][0]["id"].clone(), state["tables"][0]["fields"][1]["id"].clone(), state["tables"][0]["fields"][0]["id"].clone());
+    assert_eq!(k.render(json!({ "target": { "objectId": table } })).rgba, whole.rgba, "the first table, by its id");
 
     // A view: the records it keeps (one of the two is not done).
-    let view = k.run("tableView.add", json!({ "tableId": 1, "title": "Open", "kind": "grid" })).unwrap()["result"]["id"].clone();
-    k.run(
-        "tableView.setFilterTree",
-        json!({ "tableId": 1, "viewId": view, "tree": { "conjunction": "and", "children": [{ "condition": { "fieldId": 2, "operator": "isNot", "value": "Done" } }] } }),
-    )
-    .unwrap();
-    let open_work = k.render(json!({ "target": { "path": format!("tables/1/views/{view}") } }));
+    let view = k
+        .run("tableView.add", json!({ "table": table, "title": "Open", "kind": "grid",
+            "filter": { "kind": "group", "conjunction": "and", "children": [{ "kind": "condition", "field": status, "operator": "isNot", "value": "Done" }] } }))
+        .unwrap()["id"]
+        .clone();
+    let open_work = k.render(json!({ "target": { "objectId": view } }));
     assert_eq!((open_work.width, open_work.height), (772, 236), "one row of 40 fewer");
 
-    // A range of rows, counted from 1: rows 3 to 5 of 12.
-    for n in 0..10 {
-        k.run("record.add", json!({ "tableId": 1, "values": { "title": format!("Task {n}") } })).unwrap();
-    }
+    let records: Vec<Value> = (0..10).map(|n| json!({ "values": { title.as_str().unwrap(): format!("Task {n}") } })).collect();
+    k.run("record.add", json!({ "table": table, "records": records })).unwrap();
     let all = k.render(json!({}));
     assert_eq!(all.height, 276 + 10 * 40);
-    let range = k.render(json!({ "target": { "path": "tables/1", "rows": [3, 5] } }));
-    assert_eq!((range.width, range.height), (772, 276 + 40), "three rows");
-    assert_ne!(range.rgba, k.render(json!({ "target": { "path": "tables/1", "rows": [1, 3] } })).rgba);
 
+    // No record and no table is named by its place (one way per thing, decision P6): a range of
+    // rows and a table's position are refused, naming the one way.
     for (bad, says) in [
         (json!({ "scale": 3 }), "scale"),
         (json!({ "maxSize": 5000 }), "maxSize"),
         (json!({ "target": "tables/1" }), "target"),
-        (json!({ "target": { "path": "tables/99" } }), "not found"),
-        (json!({ "target": { "path": "tables/1/views/99" } }), "not found"),
-        (json!({ "target": { "path": "tables/1", "rows": [0, 2] } }), "rows"),
-        (json!({ "target": { "path": "tables/1", "rows": [5, 3] } }), "rows"),
-        (json!({ "target": { "path": "tables/1", "rows": [40, 50] } }), "rows"),
-        (json!({ "target": { "slide": 10 } }), "slide"),
+        (json!({ "target": { "objectId": "table:none" } }), "no table"),
+        (json!({ "target": { "objectId": "view:none" } }), "no view"),
+        (json!({ "target": { "objectId": table, "rows": [3, 5] } }), "rows"),
+        (json!({ "target": { "path": "tables/1" } }), "objectId"),
+        (json!({ "target": { "slide": 1 } }), "objectId"),
     ] {
         let error = k.refused(bad.clone());
         assert!(error.contains(says), "{bad}: {error}");

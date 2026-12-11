@@ -42,7 +42,7 @@ async fn creation_receipts_replay_with_required_defaults() {
         ("Field", format!("{table}.fields"), json!({"name":"review","title":"Review","kind":"text","required":false,"readonly":false,"formula":""})),
         ("View", format!("{table}.views"), json!({"title":"Review","kind":"grid","locked":false})),
         ("Record", format!("{table}.records"), json!({})),
-        ("Dashboard", "root.dashboards".to_owned(), json!({"name":"Review"})),
+        ("Dashboard", "root.dashboards".to_owned(), json!({"title":"Review"})),
     ] {
         let source = format!("Source{ty}.ktable");
         let target = format!("Replay{ty}.ktable");

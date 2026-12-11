@@ -35,7 +35,7 @@ pub use computed::formula_references;
 pub use dashboards::Dashboard;
 pub use file::{CreateOptions, FORMAT, FORMAT_VERSION, Info, SCHEMA_VERSION, TableFile};
 pub use history::{HistoryAction, HistoryEntry};
-pub use index::TableChange;
+pub use index::{DEFAULT_WIDTH as DEFAULT_COLUMN_WIDTH, TableChange};
 pub use json::internal_name;
 pub use kdm::changes::{RecordChange, RecordChanges};
 pub use kdm::commit::ReplicaImport;

@@ -45,7 +45,12 @@ fn int(value: &Value) -> i64 {
 }
 
 fn tool(value: &Value) -> String {
-    value["toolId"].as_str().or_else(|| value["rowKey"].as_str()).unwrap_or_else(|| panic!("no tool id in {value}")).to_owned()
+    value["toolId"]
+        .as_str()
+        .or_else(|| value["rowKey"].as_str())
+        .or_else(|| value["id"].as_str().and_then(|id| id.split_once(':')).map(|(_, id)| id))
+        .unwrap_or_else(|| panic!("no tool id in {value}"))
+        .to_owned()
 }
 
 /// One object of the fixture: its role, tool id, local integer id, and name (tables, fields).
@@ -105,8 +110,8 @@ fn fixture() -> (TableDocument, Vec<Role>) {
     let r2 = run(&mut doc, "record.add", json!({"tableId":1,"values":{"title":"Two","status":"Done","notes":"N2","est":2,"owner":[tool(&p2)]}}));
     let r3 = run(&mut doc, "record.add", json!({"tableId":1,"values":{"title":"Three"}}));
     let k = run(&mut doc, "tableView.add", json!({"tableId":1,"title":"Board","kind":"kanban"}));
-    run(&mut doc, "tableView.setGroups", json!({"tableId":1,"viewId":int(&k),"items":[{"fieldId":2,"direction":"asc"}]}));
-    run(&mut doc, "tableView.setSorts", json!({"tableId":1,"viewId":1,"items":[{"fieldId":int(&est),"direction":"desc"}]}));
+    run(&mut doc, "tableView.setGroups", json!({"tableId":1,"viewId":int(&k),"items":[{"fieldId":2,"direction":"ascending"}]}));
+    run(&mut doc, "tableView.setSorts", json!({"tableId":1,"viewId":1,"items":[{"fieldId":int(&est),"direction":"descending"}]}));
     run(
         &mut doc,
         "tableView.setFilterTree",
@@ -118,8 +123,9 @@ fn fixture() -> (TableDocument, Vec<Role>) {
         json!({"dashboardId":"d1","title":"Overview","order":1,"sourceTable":1,"layout":[],"widgets":[{"id":"w1","kind":"metric"}]}),
     );
     let bytes = doc.saved_bytes().unwrap();
-    let doc = TableDocument::open("Read.ktable", &bytes).unwrap();
-    let inspect = doc.inspect().unwrap();
+    let mut doc = TableDocument::open("Read.ktable", &bytes).unwrap();
+    // The editor's read of the document: its integers and stable ids, which this test pins.
+    let inspect = doc.call("file.get", &json!({})).unwrap()["result"].clone();
     let mut roles = Vec::new();
     let base = doc.file().replica().objects_of_type("Base")[0].as_str().to_owned();
     roles.push(Role { role: "$Base", tool: base, local: None, name: None });
@@ -152,7 +158,7 @@ fn fixture() -> (TableDocument, Vec<Role>) {
         }
     }
     for (record, role) in [("$R1", "$N1"), ("$R2", "$N2")] {
-        let raw = doc.file().replica().map_get(&kition_kit::kdm::ObjectId::from_string(tool_of(record)), "cells", &tool_of("$Notes")).unwrap();
+        let raw = doc.file().replica().map_get(&kition_kit::kdm::ObjectId::from_string(tool_of(record)), "values", &tool_of("$Notes")).unwrap();
         held.push(Role { role, tool: raw.as_str().unwrap().to_owned(), local: None, name: None });
     }
     roles.extend(held);
@@ -271,7 +277,7 @@ fn held(doc: &TableDocument, command: &KitCommand, params: &Value, roles: &[Role
     for path in command.objects.iter().filter(|path| path.contains('.') || path.contains("[]")) {
         others.extend(ids_at(params, path));
     }
-    let under = doc.under(&command.id, params).unwrap_or_else(|e| panic!("{}: {e}", command.id));
+    let under = doc.editor_under(&command.id, params).unwrap_or_else(|e| panic!("{}: {e}", command.id));
     let mut windows = BTreeSet::new();
     let placed = command.places.iter().any(|place| params.get(*place).is_some_and(|value| !value.is_null()));
     if let Some(under) = under.as_ref().filter(|_| placed) {
@@ -460,7 +466,7 @@ const ROWS: &[Row] = &[
         &[
             ("$T", "-", "-"),
             ("$Notes", "*", "-"),
-            ("records($T)", "cells.$Notes", "-"),
+            ("records($T)", "values.$Notes", "-"),
             ("$N1", "text", "-"),
             ("$N2", "text", "-"),
             ("$Base", "~linkCells:*.$Notes,~rowIds:$T", "-"),
@@ -469,7 +475,7 @@ const ROWS: &[Row] = &[
     r(
         "field.delete",
         r#"{"tableId":"$T","fieldId":"$Owner"}"#,
-        &[("$T", "-", "-"), ("$Owner", "*", "-"), ("records($T)", "cells.$Owner", "-"), ("$Base", "~linkCells:*.$Owner,~rowIds:$T", "-")],
+        &[("$T", "-", "-"), ("$Owner", "*", "-"), ("records($T)", "values.$Owner", "-"), ("$Base", "~linkCells:*.$Owner,~rowIds:$T", "-")],
     ),
     // field.duplicate: the source's settings, its index (the copy goes right after it), and
     // the generated name's candidates. pinned: the source whole (its `name` cannot change by a
@@ -480,7 +486,7 @@ const ROWS: &[Row] = &[
     r("tableView.add", r#"{"tableId":"$T","title":"Mine","kind":"grid"}"#, &[("$T", "-", "-")]),
     r(
         "tableView.add",
-        r#"{"tableId":"$T","title":"Mine","kind":"grid","config":{"sorts":[{"fieldId":"$Est","direction":"asc"}]}}"#,
+        r#"{"tableId":"$T","title":"Mine","kind":"grid","config":{"sorts":[{"fieldId":"$Est","direction":"ascending"}]}}"#,
         &[("$T", "-", "-"), ("$Est", "~owner", "-")],
     ),
     // tableView.set: title and type replaced; a config replaces the whole config (sorts and groups
@@ -501,12 +507,12 @@ const ROWS: &[Row] = &[
     r("tableView.setFilterTree", r#"{"tableId":"$T","viewId":"$V","tree":null}"#, &[("$T", "-", "-"), ("$V", "~filterTree,~owner", "-")]),
     r(
         "tableView.setSorts",
-        r#"{"tableId":"$T","viewId":"$V","items":[{"fieldId":"$Est","direction":"asc"}]}"#,
+        r#"{"tableId":"$T","viewId":"$V","items":[{"fieldId":"$Est","direction":"ascending"}]}"#,
         &[("$T", "-", "-"), ("$V", "~sorts,~owner", "-"), ("$Est", "name,~owner", "-")],
     ),
     r(
         "tableView.setGroups",
-        r#"{"tableId":"$T","viewId":"$K","items":[{"fieldId":"$Status","direction":"desc"}]}"#,
+        r#"{"tableId":"$T","viewId":"$K","items":[{"fieldId":"$Status","direction":"descending"}]}"#,
         &[("$T", "-", "-"), ("$K", "~groups,~owner", "-"), ("$Status", "name,~owner", "-")],
     ),
     // setConfig: the view of the table; each of the three settings given. pinned: `~owner`.
@@ -565,7 +571,7 @@ const ROWS: &[Row] = &[
     r(
         "record.set",
         r#"{"tableId":"$T","recordId":"$R1","values":{"notes":"x"}}"#,
-        &[("$T", "~names:notes", "-"), ("$R1", "cells.$Notes,~owner", "-"), ("$Notes", "kind,name", "-"), ("$N1", "text", "-")],
+        &[("$T", "~names:notes", "-"), ("$R1", "values.$Notes,~owner", "-"), ("$Notes", "kind,name", "-"), ("$N1", "text", "-")],
     ),
     rw("record.set", r#"{"tableId":"$T","recordId":"$R3","order":1}"#, &[("$T", "-", "-"), ("$R3", "~owner", "records")], &["$T.records[0..0]"]),
     r(
@@ -573,7 +579,7 @@ const ROWS: &[Row] = &[
         r#"{"tableId":"$T","recordId":"$R1","values":{"owner":["$P2"]}}"#,
         &[
             ("$T", "~names:owner", "-"),
-            ("$R1", "cells.$Owner,~owner", "-"),
+            ("$R1", "values.$Owner,~owner", "-"),
             ("$Owner", "kind,name,options", "-"),
             ("$PTasks", "kind,options,~owner", "-"),
             ("$P2", "~owner", "-"),
@@ -598,12 +604,12 @@ const ROWS: &[Row] = &[
     r(
         "record.bulkCopy",
         r#"{"tableId":"$T","rowKeys":["$R1"]}"#,
-        &[("$T", "-", "-"), ("$R1", "cells,~owner", "-"), ("$N1", "text", "-"), ("fields($T)", "kind", "-")],
+        &[("$T", "-", "-"), ("$R1", "values,~owner", "-"), ("$N1", "text", "-"), ("fields($T)", "kind", "-")],
     ),
     rw(
         "record.bulkCopy",
         r#"{"tableId":"$T","rowKeys":["$R1"],"targetPosition":1}"#,
-        &[("$T", "-", "-"), ("$R1", "cells,~owner", "-"), ("$N1", "text", "-"), ("fields($T)", "kind", "-")],
+        &[("$T", "-", "-"), ("$R1", "values,~owner", "-"), ("$N1", "text", "-"), ("fields($T)", "kind", "-")],
         &["$T.records[0..0]"],
     ),
     // recordLink.replace / recordLink.delete: the record's links of the field replaced; the field's type
@@ -639,7 +645,7 @@ const ROWS: &[Row] = &[
     rw(
         "edit.transact",
         r#"{"ops":[{"op":"cells.set","tableId":"@T","records":[{"rowKey":"$R1","values":{"notes":"x"}}]}]}"#,
-        &[("$T", "~names:notes", "-"), ("$R1", "cells.$Notes,~owner", "-"), ("$Notes", "kind,name", "-"), ("$N1", "text", "-")],
+        &[("$T", "~names:notes", "-"), ("$R1", "values.$Notes,~owner", "-"), ("$Notes", "kind,name", "-"), ("$N1", "text", "-")],
         &["$Base.tables[0..1]"],
     ),
     rw(
@@ -715,10 +721,10 @@ const ROWS: &[Row] = &[
             ("$T", "~names:calc,~names:est,~names:look,~names:notes,~names:owner,~names:status,~names:summary,~names:tags,~names:title", "-"),
             ("fields($T)", "kind,name,title", "-"),
             ("$Owner", "options", "-"),
-            ("$R1", "cells.$Notes,cells.$Title,~owner", "-"),
+            ("$R1", "values.$Notes,values.$Title,~owner", "-"),
             ("$N1", "text", "-"),
-            ("$R2", "cells.$Title,~owner", "-"),
-            ("$R3", "cells.$Title,~owner", "-"),
+            ("$R2", "values.$Title,~owner", "-"),
+            ("$R3", "values.$Title,~owner", "-"),
             ("$Base", "~lists:$T.fields,~rowIds:$T", "-"),
         ],
     ),
@@ -740,7 +746,7 @@ const ROWS: &[Row] = &[
             ("$T", "~names:notes", "-"),
             ("$Summary", "aiPrompt,kind,name,options,title,~owner", "-"),
             ("$Notes", "kind,name,title", "-"),
-            ("$R1", "cells.$Notes,cells.$Summary,~owner", "-"),
+            ("$R1", "values.$Notes,values.$Summary,~owner", "-"),
             ("$N1", "text", "-"),
         ],
         &["$T.records[0..1]"],
@@ -858,7 +864,7 @@ struct Counts {
 }
 
 fn compare(doc: &TableDocument, roles: &[Role], integer: bool, counts: &mut Counts) -> (Vec<String>, BTreeSet<&'static str>) {
-    let commands = doc.commands();
+    let commands = doc.editor_commands();
     let mut wrong = Vec::new();
     let mut differing = BTreeSet::new();
     for row in ROWS {
@@ -897,7 +903,7 @@ fn compare(doc: &TableDocument, roles: &[Role], integer: bool, counts: &mut Coun
 #[test]
 fn every_write_rests_on_what_its_handler_reads() {
     let (doc, roles) = fixture();
-    let commands = doc.commands();
+    let commands = doc.editor_commands();
     let mut counts = Counts::default();
     let (mut wrong, mut differing) = compare(&doc, &roles, false, &mut counts);
     let (integer, integer_differing) = compare(&doc, &roles, true, &mut counts);
@@ -937,20 +943,20 @@ fn the_raw_cell_contract_rests_on_its_cell_and_its_field() {
     let (doc, roles) = fixture();
     let tool = |role: &str| roles.iter().find(|r| r.role == role).unwrap().tool.clone();
     let (record, field) = (tool("$R1"), tool("$Notes"));
-    let under = doc.under("model.cell", &json!({"target":record,"key":field})).unwrap().unwrap();
+    let under = doc.editor_under("model.cell", &json!({"target":record,"key":field})).unwrap().unwrap();
     type Facts = (Option<Vec<String>>, Option<Vec<String>>);
     let holds: BTreeMap<String, Facts> =
         under.premises.iter().map(|p| (p.id.as_str().unwrap().to_owned(), (p.fields.clone(), p.positions.clone()))).collect();
     let expected = BTreeMap::from([
-        (record.clone(), (Some(vec![format!("cells.{field}")]), Some(vec![]))),
+        (record.clone(), (Some(vec![format!("values.{field}")]), Some(vec![]))),
         (field.clone(), (Some(vec!["options".to_owned(), "kind".to_owned()]), Some(vec![]))),
         (tool("$N1"), (Some(vec!["text".to_owned()]), Some(vec![]))),
     ]);
     assert_eq!(holds, expected);
     assert!(under.objects.is_empty() && under.within.is_empty() && under.covers.is_none());
-    let under = doc.under("model.cell", &json!({"target":record,"key":"no-such-field"})).unwrap().unwrap();
+    let under = doc.editor_under("model.cell", &json!({"target":record,"key":"no-such-field"})).unwrap().unwrap();
     assert_eq!(under.premises.len(), 1);
-    assert_eq!(under.premises[0].fields, Some(vec!["cells.no-such-field".to_owned()]));
+    assert_eq!(under.premises[0].fields, Some(vec!["values.no-such-field".to_owned()]));
 }
 
 /// Fixed: (`crates/engine/api/src/dispatch.rs`, `Params::view`;
@@ -964,8 +970,8 @@ fn a_view_setting_lands_only_on_a_view_of_the_table_it_names() {
     let other = with_roles(&json!("@PV"), &roles);
     let est = with_roles(&json!("@Est"), &roles);
     for (command, params) in [
-        ("tableView.setSorts", json!({"tableId":1,"viewId":other,"items":[{"fieldId":est,"direction":"asc"}]})),
-        ("tableView.setGroups", json!({"tableId":1,"viewId":other,"items":[{"fieldId":est,"direction":"asc"}]})),
+        ("tableView.setSorts", json!({"tableId":1,"viewId":other,"items":[{"fieldId":est,"direction":"ascending"}]})),
+        ("tableView.setGroups", json!({"tableId":1,"viewId":other,"items":[{"fieldId":est,"direction":"ascending"}]})),
         ("tableView.setFilterTree", json!({"tableId":1,"viewId":other,"tree":null})),
         ("tableView.setField", json!({"tableId":1,"viewId":other,"fieldId":est,"width":300})),
         ("tableView.setField", json!({"tableId":1,"viewId":1,"fieldId":with_roles(&json!("@Name"), &roles),"width":300})),
@@ -980,11 +986,11 @@ fn a_view_setting_lands_only_on_a_view_of_the_table_it_names() {
 #[test]
 fn the_path_classes_tell_less_from_more() {
     let held = |holds: &[(&str, &str, &str)]| Held { editor: String::new(), holds: expanded(holds), windows: BTreeSet::new() };
-    let reading = expanded(&[("$R1", "cells.$Notes", "-")]);
+    let reading = expanded(&[("$R1", "values.$Notes", "-")]);
     let none = BTreeSet::new();
-    assert_eq!(classes(&held(&[("$R1", "cells.$Notes", "-")]), &reading, &none, ""), (false, false));
+    assert_eq!(classes(&held(&[("$R1", "values.$Notes", "-")]), &reading, &none, ""), (false, false));
     assert_eq!(classes(&held(&[("$R1", "*", "-")]), &reading, &none, ""), (false, true));
     assert_eq!(classes(&held(&[("$R1", "-", "-")]), &reading, &none, ""), (true, false));
-    assert_eq!(classes(&held(&[("$R1", "cells.$Title", "*")]), &reading, &none, ""), (true, true));
+    assert_eq!(classes(&held(&[("$R1", "values.$Title", "*")]), &reading, &none, ""), (true, true));
     assert_eq!(classes(&held(&[]), &reading, &BTreeSet::from(["$T.records[0..1]".to_owned()]), ""), (true, false));
 }

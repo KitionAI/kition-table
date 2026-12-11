@@ -64,11 +64,27 @@ fn run(kit: &mut Headless<TableDocument>, id: &str, command: &str, value: Value,
     kit.execute(id, command, params(value), origin).unwrap_or_else(|error| panic!("{command}: {error:?}")).result.unwrap_or(Value::Null)
 }
 
-/// Each table's records' first cells, by table id.
-fn titles(kit: &mut Headless<TableDocument>, id: &str, table: i64) -> Vec<Value> {
+/// A table's records' titles, the table by its title.
+fn titles(kit: &mut Headless<TableDocument>, id: &str, table: &str) -> Vec<Value> {
     let state = kit.describe(id).unwrap().state;
-    let table = state["tables"].as_array().unwrap().iter().find(|t| t["id"] == json!(table)).unwrap().clone();
-    table["records"]["rows"].as_array().unwrap().iter().map(|row| row["cells"][0].clone()).collect()
+    let table = state["tables"].as_array().unwrap().iter().find(|t| t["title"] == json!(table)).unwrap().clone();
+    let title = table["primaryField"].as_str().unwrap().to_owned();
+    table["records"]["records"].as_array().unwrap().iter().map(|record| record["values"][&title].clone()).collect()
+}
+
+/// The ids the open file's tables give: of the table titled `table`, and of its field named
+/// `name` (`field`), or its record whose title is `name` (`record`), or the table itself.
+fn typed(kit: &mut Headless<TableDocument>, id: &str, table: &str, what: &str, name: &str) -> Value {
+    let state = kit.describe(id).unwrap().state;
+    let table = state["tables"].as_array().unwrap().iter().find(|t| t["title"] == json!(table)).unwrap().clone();
+    match what {
+        "field" => table["fields"].as_array().unwrap().iter().find(|field| field["name"] == json!(name)).unwrap()["id"].clone(),
+        "record" => {
+            let title = table["primaryField"].as_str().unwrap().to_owned();
+            table["records"]["records"].as_array().unwrap().iter().find(|record| record["values"][&title] == json!(name)).unwrap()["id"].clone()
+        }
+        _ => table["id"].clone(),
+    }
 }
 
 #[test]
@@ -86,22 +102,24 @@ fn what_an_agent_reads_of_the_file_leaves_out_what_the_picture_shows() {
     let _ = std::fs::remove_dir_all(root);
 }
 
-/// A run as `kition-kits` makes it (section 7a): the step's part is set, the command acts on the
-/// records its parameters and `on` name, and the person's picture comes back.
+/// A run as `kition-kits` makes it (section 7a): a part is refused in one sentence (a table
+/// command names its table in its own parameters), the command acts on the records its
+/// parameters name, and the person's picture stays.
 #[test]
 fn a_run_sets_each_steps_part_and_puts_the_editor_back() {
     let (mut kit, id, root) = open("run");
     run(&mut kit, &id, "preview.show", json!({ "tableId": 1 }), Origin::User);
     let saved = kit.context_get(&id).unwrap();
-    kit.context_set(&id, &params(json!({ "part": { "table": 2 } }))).unwrap();
-    assert_ne!(kit.context_get(&id).unwrap(), saved, "the part moved the editor for the step");
-    run(&mut kit, &id, "record.set", json!({ "tableId": 2, "recordId": 4, "values": { "title": "Pack light" } }), Origin::Agent);
-    kit.context_set(&id, &params(json!({ "part": { "view": 2 } }))).unwrap();
-    run(&mut kit, &id, "record.set", json!({ "tableId": 2, "recordId": 5, "values": { "done": true } }), Origin::Agent);
-    kit.context_restore(&id, &saved).unwrap();
-    assert_eq!(kit.context_get(&id).unwrap(), saved, "the picture shows the person's table again");
-    assert_eq!(titles(&mut kit, &id, 2), [json!("Book"), json!("Pack light"), json!("Go")]);
-    assert_eq!(titles(&mut kit, &id, 1), [json!("Write the plan"), json!("Review the plan")], "table 1 untouched");
+    let error = kit.context_set(&id, &params(json!({ "part": { "id": "table:any" } }))).unwrap_err();
+    assert!(format!("{error:?}").contains("not taken"), "{error:?}");
+    assert_eq!(kit.context_get(&id).unwrap(), saved, "a refused part moved the editor");
+    let (title, done) = (typed(&mut kit, &id, "Tasks", "field", "title"), typed(&mut kit, &id, "Tasks", "field", "done"));
+    let (pack, go) = (typed(&mut kit, &id, "Tasks", "record", "Pack"), typed(&mut kit, &id, "Tasks", "record", "Go"));
+    run(&mut kit, &id, "record.set", json!({ "records": [{ "id": pack, "values": { title.as_str().unwrap(): "Pack light" } }] }), Origin::Agent);
+    run(&mut kit, &id, "record.set", json!({ "records": [{ "id": go, "values": { done.as_str().unwrap(): true } }] }), Origin::Agent);
+    assert_eq!(kit.context_get(&id).unwrap(), saved, "the picture shows the person's table");
+    assert_eq!(titles(&mut kit, &id, "Tasks"), [json!("Book"), json!("Pack light"), json!("Go")]);
+    assert_eq!(titles(&mut kit, &id, "Table"), [json!("Write the plan"), json!("Review the plan")], "table 1 untouched");
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -110,59 +128,51 @@ fn a_context_the_file_lacks_or_cannot_mean_is_refused_and_moves_nothing() {
     let (mut kit, id, root) = open("refused");
     let saved = kit.context_get(&id).unwrap();
     for (given, says) in [
-        (json!({ "part": { "table": 9 } }), "no table 9"),
-        (json!({ "part": { "view": 9 } }), "no view 9"),
-        (json!({ "part": { "table": 1, "view": 2 } }), "view 2 is of table 2"),
-        (json!({ "part": { "sheet": 1 } }), "names no part of a table file"),
-        (json!({ "part": { "table": "Tasks" } }), "by its id"),
-        (json!({ "part": { "table": 2 }, "on": [99] }), "no record or field 99"),
-        (json!({ "part": { "table": 2 }, "on": [4] }), "both a record and a field"),
-        (json!({ "on": [4] }), "needs the part's table"),
+        (json!({ "part": { "table": 9 } }), "`target` and `at.part` are not taken"),
+        (json!({ "part": { "view": 2 } }), "`target` and `at.part` are not taken"),
+        (json!({ "part": { "id": "table:x" } }), "`target` and `at.part` are not taken"),
+        (json!({ "on": [4] }), "`on` is not taken"),
+        (json!({ "on": ["record:x"] }), "`on` is not taken"),
+        (json!({ "time": 1.5 }), "no timeline"),
     ] {
         let error = kit.context_set(&id, &params(given.clone())).unwrap_err();
-        assert_eq!(error.code, kition_kit_server::ErrorReason::InvalidParams.code(), "{given}: {error:?}");
         assert!(error.message.contains(says) || error.data.as_ref().is_some_and(|data| data.to_string().contains(says)), "{given}: {error:?}");
-        assert_eq!(kit.context_get(&id).unwrap(), saved, "{given} changed the editor");
-    }
-    // What a table file cannot set: a time, and a selection (it keeps none; `on` fills a
-    // command's record or field parameter instead).
-    for given in [json!({ "time": 1.5 }), json!({ "part": { "table": 2 }, "on": [3] })] {
-        let error = kit.context_set(&id, &params(given.clone())).unwrap_err();
-        assert_eq!(error.code, kition_kit_server::ErrorReason::CommandDisabled.code(), "{given}: {error:?}");
         assert_eq!(kit.context_get(&id).unwrap(), saved, "{given} changed the editor");
     }
     let _ = std::fs::remove_dir_all(root);
 }
 
-/// An agent's command leaves the person's picture as it was, also when it fails; only
-/// `preview.show`, whose work is moving the picture, keeps its effect.
+/// An agent's command leaves the person's picture as it was, also when it fails; moving the
+/// picture (`preview.show`) is the editor's, refused to an agent.
 #[test]
 fn an_agents_command_moves_nothing_but_preview_show() {
     let (mut kit, id, root) = open("named");
     let saved = kit.context_get(&id).unwrap();
-    run(&mut kit, &id, "record.add", json!({ "tableId": 2, "values": { "title": "Return" } }), Origin::Agent);
-    run(&mut kit, &id, "file.render", json!({ "target": { "table": 2 } }), Origin::Agent);
+    let title = typed(&mut kit, &id, "Tasks", "field", "title");
+    let table = typed(&mut kit, &id, "Tasks", "table", "");
+    run(&mut kit, &id, "record.add", json!({ "table": table, "records": [{ "values": { title.as_str().unwrap(): "Return" } }] }), Origin::Agent);
+    run(&mut kit, &id, "file.render", json!({ "target": { "objectId": table } }), Origin::Agent);
     assert_eq!(kit.context_get(&id).unwrap(), saved, "an agent's command moved the picture");
-    assert!(kit.execute(&id, "record.set", params(json!({ "tableId": 2, "recordId": 99, "values": {} })), Origin::Agent).is_err());
+    assert!(kit.execute(&id, "record.set", params(json!({ "records": [{ "id": "record:none", "values": {} }] })), Origin::Agent).is_err());
     assert_eq!(kit.context_get(&id).unwrap(), saved, "a failed command moved the picture");
-    run(&mut kit, &id, "preview.show", json!({ "tableId": 2 }), Origin::Agent);
-    assert_ne!(kit.context_get(&id).unwrap(), saved, "preview.show is the agent's move");
+    assert!(kit.execute(&id, "preview.show", params(json!({ "tableId": 2 })), Origin::Agent).is_err(), "preview.show is the editor's");
+    assert_eq!(kit.context_get(&id).unwrap(), saved);
+    run(&mut kit, &id, "preview.show", json!({ "tableId": 2 }), Origin::User);
+    assert_ne!(kit.context_get(&id).unwrap(), saved, "the person's preview.show moves the picture");
     kit.context_restore(&id, &saved).unwrap();
     assert_eq!(kit.context_get(&id).unwrap(), saved);
     let _ = std::fs::remove_dir_all(root);
 }
 
-/// `kition_kit::testing::check_context` with a context that really moves the editor: another
-/// table's view.
+/// `kition_kit::testing::check_context`: the empty context passes the SDK's contract check, and
+/// a part is refused without moving the editor.
 #[test]
 fn the_editor_state_hooks_pass_the_sdks_contract_check() {
     let mut doc = document();
-    let context = kition_kit::CallContext { on: Vec::new(), part: Some(json!({ "view": 2 })), time: None };
-    kition_kit::testing::check_context(&mut doc, &context, kition_table_kit::EDITOR_STATE).unwrap();
+    kition_kit::testing::check_context(&mut doc, &kition_kit::CallContext::default(), kition_table_kit::EDITOR_STATE).unwrap();
     let before = doc.editor_state();
-    doc.set_context(&context).unwrap();
-    assert_ne!(doc.editor_state(), before, "the context moved the editor");
-    doc.restore_editor_state(&before).unwrap();
+    let part = kition_kit::CallContext { on: Vec::new(), part: Some(json!({ "view": 2 })), time: None };
+    assert!(doc.set_context(&part).is_err());
     assert_eq!(doc.editor_state(), before);
 }
 
@@ -176,12 +186,16 @@ fn the_agents_commands_say_what_on_fills_and_read_no_editor_state() {
     for command in commands.iter() {
         assert!(command.params.get("x-khp-reads").is_none(), "{} reads {}", command.id, command.params["x-khp-reads"]);
     }
-    assert_eq!(params("record.set")["properties"]["recordId"]["x-khp-role"], "targets");
-    assert_eq!(params("record.delete")["properties"]["recordId"]["x-khp-role"], "targets");
-    assert_eq!(params("field.set")["properties"]["fieldId"]["x-khp-role"], "targets");
-    assert_eq!(params("tableView.set")["properties"]["viewId"]["x-khp-role"], "object", "a view is an explicit object, not what on names");
+    // `on` fills no parameter: every command names its objects in its own parameters.
+    for command in commands.iter() {
+        for (name, node) in command.params["properties"].as_object().into_iter().flatten() {
+            assert_ne!(node["x-khp-role"], "targets", "{}: `{name}` takes `on`", command.id);
+        }
+    }
+    assert_eq!(params("tableView.set")["properties"]["id"]["x-khp-role"], "object", "a view is an explicit object");
+    assert_eq!(params("record.delete")["properties"]["ids"]["x-khp-role"], "object");
     let mut view = params("file.render")["properties"]["target"]["properties"].as_object().unwrap().keys().cloned().collect::<Vec<_>>();
     view.sort();
-    assert_eq!(view, ["path", "rows", "sheet", "slide", "table", "view"]);
+    assert_eq!(view, ["objectId", "path"]);
     let _ = std::fs::remove_dir_all(root);
 }

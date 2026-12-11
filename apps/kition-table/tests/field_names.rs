@@ -4,42 +4,40 @@
 //! already taken, and the call changes nothing. Names derived from titles are as before.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
 
-use kition_headless::{Headless, HostFolder, KitInfo};
-use kition_kit_server::protocol::Origin;
-use kition_kit_server::{ErrorReason, KitBackend, OpenRequest};
-use kition_table_kit::TableDocument;
-use serde_json::{Map, Value, json};
+use kition_table_kit::{KitDocument, TableDocument};
+use serde_json::{Value, json};
 
-const MANIFEST: &str = include_str!("../../../kit.json");
-
-fn params(value: Value) -> Map<String, Value> {
-    value.as_object().cloned().unwrap_or_default()
+/// An `invalid_params` refusal as a host answers it: its `detail` and `data.errors`.
+struct Refusal {
+    #[allow(dead_code)]
+    detail: String,
+    data: Value,
 }
 
-fn document(name: &str) -> (Headless<TableDocument>, String, HostFolder) {
-    let root = std::env::temp_dir().join(format!("kition-table-names-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).unwrap();
-    let folder = HostFolder::new(&std::fs::canonicalize(&root).unwrap()).unwrap();
-    let mut kit = Headless::<TableDocument>::new(KitInfo::from_manifest(MANIFEST, &[], kition_table_kit::EDITOR_STATE).unwrap());
-    kit.set_host(folder.host());
-    let file = folder.file(&format!("{name}.ktable")).unwrap();
-    let id = kit.open(OpenRequest { file: &file, read_only: false, create: Some(("ktable", None)) }).unwrap().id;
-    (kit, id, folder)
+fn document(name: &str) -> (TableDocument, String, ()) {
+    // The editor's own path (no host's gate): an agent writes the one way `table_run` offers,
+    // values keyed by field id, and these names and keys are the editor's.
+    let kit = TableDocument::create(&format!("{name}.ktable"), 0, 0).unwrap();
+    let id = String::new();
+    (kit, id, ())
 }
 
-fn run(kit: &mut Headless<TableDocument>, id: &str, command: &str, call: Value) -> Value {
-    kit.execute(id, command, params(call), Origin::Agent).unwrap().result.unwrap()
+fn run(kit: &mut TableDocument, _id: &str, command: &str, call: Value) -> Value {
+    kit.execute(command, call).unwrap_or_else(|error| panic!("{command}: {error}"))
 }
 
 /// The `invalid_params` answer's `data.errors` as `(path, message)` pairs.
-fn refused(kit: &mut Headless<TableDocument>, id: &str, command: &str, call: Value) -> Vec<(String, String)> {
-    let error = match kit.execute(id, command, params(call), Origin::Agent) {
-        Ok(answer) => panic!("{command} ran: {:?}", answer.result),
-        Err(error) => error,
+fn refused(kit: &mut TableDocument, _id: &str, command: &str, call: Value) -> Vec<(String, String)> {
+    let message = match kit.execute(command, call) {
+        Ok(answer) => panic!("{command} ran: {answer}"),
+        Err(message) => message,
     };
-    assert_eq!(error.reason(), Some(ErrorReason::InvalidParams), "{command}: {error:?}");
-    let data = error.data.unwrap();
+    let (detail, errors) = kition_kit::schema::parse_refusal(&message).unwrap_or_else(|| panic!("{command}: not invalid params: {message}"));
+    let error = Refusal {
+        detail: detail.to_owned(),
+        data: json!({ "errors": errors.iter().map(|error| serde_json::to_value(error).unwrap()).collect::<Vec<_>>() }),
+    };
+    let data = error.data;
     data["errors"]
         .as_array()
         .unwrap_or_else(|| panic!("no data.errors: {data}"))
@@ -51,7 +49,7 @@ fn refused(kit: &mut Headless<TableDocument>, id: &str, command: &str, call: Val
         .collect()
 }
 
-fn table_count(kit: &mut Headless<TableDocument>, id: &str) -> usize {
+fn table_count(kit: &mut TableDocument, id: &str) -> usize {
     let answer = run(kit, id, "table.list", json!({}));
     answer["result"]["items"].as_array().map(Vec::len).unwrap_or_else(|| panic!("table.list: {answer}"))
 }
@@ -107,7 +105,7 @@ fn fields_create_refuses_a_name_in_use_or_out_of_form() {
     let (mut kit, id, _folder) = document("field");
     let table = run(&mut kit, &id, "table.add", json!({ "title": "Contacts", "fields": [{ "title": "Email", "name": "email", "primary": true }] }));
     let table_id = table["result"]["id"].clone();
-    let fields = |kit: &mut Headless<TableDocument>| {
+    let fields = |kit: &mut TableDocument| {
         let answer = run(kit, &id, "field.list", json!({ "tableId": table_id }));
         answer["result"]["items"].as_array().or_else(|| answer["result"].as_array()).map(Vec::len).unwrap_or_else(|| panic!("field.list: {answer}"))
     };

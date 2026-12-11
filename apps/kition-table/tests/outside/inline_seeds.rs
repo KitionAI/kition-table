@@ -10,7 +10,7 @@ async fn inline_link_seed_holds_target_schema_and_local_address_window() {
             let f = Fixture::new(Guard::Premise);
             f.colleague("table.add", json!({"title":"Second"}));
             let doc = f.disk();
-            let table = doc.inspect().unwrap()["tables"][0]["toolId"].clone();
+            let table = doc.inspect().unwrap()["tables"][0]["id"].bare().clone();
             let base = doc.file().replica().objects_of_type("Base")[0].to_string();
             let target = if numeric { json!(1) } else { table };
             let basis = f.basis().await;

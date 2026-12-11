@@ -5,9 +5,9 @@ async fn ai_source_names_are_scoped_to_the_target_table() {
     for related in [true, false] {
         let f = Fixture::new(Guard::Premise);
         f.colleague("table.add", json!({"title":"Other","fields":[{"name":"title","title":"Title","kind":"text"}]}));
-        let table = f.disk().inspect().unwrap()["tables"][0]["toolId"].clone();
+        let table = f.disk().inspect().unwrap()["tables"][0]["id"].bare().clone();
         let basis = f.basis().await;
-        let target = f.disk().inspect().unwrap()["tables"][if related { 0 } else { 1 }]["fields"][0]["toolId"].clone();
+        let target = f.disk().inspect().unwrap()["tables"][if related { 0 } else { 1 }]["fields"][0]["id"].bare().clone();
         f.colleague_model(json!([{"op":"set","target":target,"field":"name","value":"renamed"}]));
         let answer = f
             .write(
@@ -32,7 +32,7 @@ async fn layout_paths_are_independent_when_null_becomes_an_object() {
         let (table, view, field) = {
             let doc = f.disk();
             let table = &doc.inspect().unwrap()["tables"][0];
-            (table["toolId"].clone(), table["views"][0]["toolId"].clone(), table["fields"][2]["toolId"].clone())
+            (table["id"].bare().clone(), table["views"][0]["id"].bare().clone(), table["fields"][2]["id"].bare().clone())
         };
         let basis = f.basis().await;
         f.colleague("tableView.setField", json!({"tableId":1,"viewId":1,"fieldId":if related {3} else {2},"position":7}));
@@ -52,10 +52,10 @@ async fn link_target_content_is_an_existence_premise_only() {
         let f = Fixture::new(Guard::Premise);
         f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTable":1}}));
         let doc = f.disk();
-        let table = doc.inspect().unwrap()["tables"][0]["toolId"].clone();
+        let table = doc.inspect().unwrap()["tables"][0]["id"].bare().clone();
         let record = doc.file().get_record(1, 1).unwrap().row_key;
         let target = doc.file().get_record(1, 2).unwrap().row_key;
-        let field = doc.inspect().unwrap()["tables"][0]["fields"][3]["toolId"].clone();
+        let field = doc.inspect().unwrap()["tables"][0]["fields"][3]["id"].bare().clone();
         let basis = f.basis().await;
         if related {
             f.colleague("record.delete", json!({"tableId":1,"recordId":2}));

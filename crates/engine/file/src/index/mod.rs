@@ -43,6 +43,7 @@ pub use self::dump::dump;
 use self::graph::Graph;
 pub use self::ids::IdMap;
 pub use self::objects::TableChange;
+pub use self::read::DEFAULT_WIDTH;
 pub use self::rows::{FieldRow, LinkRow, RecordRow, TableRow, ViewRow};
 
 /// See the module documentation.

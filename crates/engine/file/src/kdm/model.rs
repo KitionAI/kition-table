@@ -419,7 +419,7 @@ fn convert_cells(tx: &mut Tx<'_>, field: &ObjectId, kind: CellKind, texts: &Text
     let key = field.as_str();
     let mut encoder = Encoder::default();
     for record in Listing::read(tx, &table, "records")?.ids() {
-        let current = tx.map_get(&record, "cells", key)?;
+        let current = tx.map_get(&record, "values", key)?;
         if current.is_null() {
             continue;
         }
@@ -432,7 +432,7 @@ fn convert_cells(tx: &mut Tx<'_>, field: &ObjectId, kind: CellKind, texts: &Text
         let keep = if kind == CellKind::LongText { current.clone() } else { Value::Null };
         let stored = encoder.encode(tx, &record, field, kind, &keep, &plain, texts)?;
         if !json::equal(&current, &stored) {
-            tx.map_set(&record, "cells", key, stored)?;
+            tx.map_set(&record, "values", key, stored)?;
             if let Some(old) = old_text {
                 tx.delete(&old)?;
             }
@@ -733,7 +733,7 @@ pub fn create_records(
             {
                 let field = ObjectId::from_string(key.clone());
                 let value = encoder.encode(tx, &id, &field, kind, &Value::Null, value, &Texts::default())?;
-                tx.map_set(&id, "cells", key, value)?;
+                tx.map_set(&id, "values", key, value)?;
             }
         }
         ids.push(id);
@@ -803,11 +803,11 @@ pub fn set_cells_known(tx: &mut Tx<'_>, table: &ObjectId, edits: &[(ObjectId, Ma
             let Some(kind) = stored.get(key.as_str()).copied() else {
                 continue;
             };
-            let current = tx.map_get(record, "cells", key)?;
+            let current = tx.map_get(record, "values", key)?;
             let old_text = cells::cell_text_in(tx, &current);
             if value.is_null() {
                 if !current.is_null() {
-                    tx.map_delete(record, "cells", key)?;
+                    tx.map_delete(record, "values", key)?;
                 }
                 if let Some(old) = old_text {
                     tx.delete(&old)?;
@@ -817,7 +817,7 @@ pub fn set_cells_known(tx: &mut Tx<'_>, table: &ObjectId, edits: &[(ObjectId, Ma
             let field = ObjectId::from_string(key.clone());
             let value = encoder.encode(tx, record, &field, kind, &current, value, texts)?;
             if !json::equal(&current, &value) {
-                tx.map_set(record, "cells", key, value)?;
+                tx.map_set(record, "values", key, value)?;
                 if let Some(old) = old_text {
                     tx.delete(&old)?;
                 }
@@ -851,7 +851,7 @@ pub fn delete_records(tx: &mut Tx<'_>, table: &ObjectId, records: &[ObjectId]) -
     let mut count = 0;
     for record in &deleted {
         if tx.exists(record) {
-            for (_, raw) in tx.map_entries(record, "cells")? {
+            for (_, raw) in tx.map_entries(record, "values")? {
                 if let Some(text) = cells::cell_text_in(tx, &raw) {
                     tx.delete(&text)?;
                 }
@@ -1095,12 +1095,12 @@ pub fn upsert_dashboard(
     let dashboard = match id {
         Some(id) if tx.exists(id) => {
             require(tx, id, DASHBOARD)?;
-            set_if_changed(tx, id, "name", json!(name))?;
+            set_if_changed(tx, id, "title", json!(name))?;
             set_if_changed(tx, id, "config", config)?;
             id.clone()
         }
         chosen => {
-            let mut values = registers(json!({ "name": name }));
+            let mut values = registers(json!({ "title": name }));
             if !config.is_null() {
                 values.insert("config".into(), config);
             }

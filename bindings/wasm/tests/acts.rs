@@ -66,7 +66,7 @@ fn what_each_command_reads_and_the_parameter_on_fills_follow_from_the_code() {
     let lib = source("bindings/wasm/src/lib.rs");
     let preview = source("bindings/wasm/src/preview.rs");
     let handle = arms(&source("crates/engine/api/src/dispatch.rs"), "handle");
-    let run = arms(&lib, "run");
+    let run = arms(&lib, "dispatch");
     let doc = TableDocument::create("Work.ktable", 0, 0).unwrap();
     let mut problems = Vec::new();
     // The render command's and the export's branches, and the functions they call.
@@ -77,7 +77,7 @@ fn what_each_command_reads_and_the_parameter_on_fills_follow_from_the_code() {
     let render = format!("{}\n{}", branch("preview::RENDER_COMMAND"), &preview[preview.find("pub fn render(").unwrap()..]);
     let render = &render[..render.find("\n}\n").unwrap_or(render.len())];
     let mut targets = 0;
-    for command in doc.commands() {
+    for command in doc.editor_commands() {
         let id = command.id.as_str();
         let text = match id {
             "file.render" => render.to_owned(),
@@ -129,17 +129,40 @@ fn what_each_command_reads_and_the_parameter_on_fills_follow_from_the_code() {
 /// file and fail without each (kition-sdk `testing::check_required`).
 #[test]
 fn five_commands_publish_their_required_parameters() {
-    let fresh = || {
-        let mut doc = TableDocument::create("Work.ktable", 0, 0).unwrap();
-        doc.execute("record.add", json!({ "tableId": 1, "values": { "title": "First" } })).unwrap();
-        doc
-    };
+    let mut made = TableDocument::create("Work.ktable", 0, 0).unwrap();
+    made.execute("record.add", json!({ "tableId": 1, "values": { "title": "First" } })).unwrap();
+    let bytes = made.saved_bytes().unwrap();
+    // The same file each time, so the ids the calls name are its ids.
+    let fresh = || TableDocument::open("Work.ktable", &bytes).unwrap();
+    let doc = fresh();
+    let id = |kind: kition_table_file::ObjectKind, word: &str, local: i64| json!(format!("{word}:{}", doc.file().tool_id(kind, local).unwrap()));
+    let (table, record, field) = (
+        id(kition_table_file::ObjectKind::Table, "table", 1),
+        id(kition_table_file::ObjectKind::Record, "record", 1),
+        id(kition_table_file::ObjectKind::Field, "field", 2),
+    );
+    // As an agent calls them, through a host's gate: the form the catalogue publishes.
     let calls = [
-        ("record.set", json!({ "tableId": 1, "recordId": 1 })),
-        ("record.delete", json!({ "tableId": 1, "recordId": 1 })),
-        ("field.add", json!({ "tableId": 1 })),
-        ("field.set", json!({ "tableId": 1, "fieldId": 2 })),
-        ("tableView.add", json!({ "tableId": 1 })),
+        ("record.set", json!({ "records": [{ "id": record, "values": {} }] })),
+        ("record.delete", json!({ "ids": [record] })),
+        ("field.add", json!({ "table": table })),
+        ("field.set", json!({ "id": field })),
+        ("tableView.add", json!({ "table": table, "title": "Added" })),
     ];
-    kition_kit::testing::check_required(fresh, &calls, |id| acts::REQUIRED_PUBLISHED.contains(&id)).unwrap();
+    kition_kit::dispatch::with_gate(std::sync::Arc::new(Agent), || {
+        kition_kit::testing::check_required(fresh, &calls, |id| acts::REQUIRED_PUBLISHED.contains(&id)).unwrap();
+    });
+}
+
+/// The gate a host sets for an agent's calls: everything may run.
+struct Agent;
+
+impl kition_kit::dispatch::Gate for Agent {
+    fn role(&self) -> kition_kit::dispatch::Role {
+        kition_kit::dispatch::Role::Agent
+    }
+
+    fn check(&self, _command: &str, _params: &serde_json::Value) -> Result<(), kition_kit::dispatch::Refusal> {
+        Ok(())
+    }
 }

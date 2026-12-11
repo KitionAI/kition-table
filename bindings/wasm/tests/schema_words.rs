@@ -10,7 +10,7 @@ fn schema_words_match_the_tables_domain() {
     for ty in ["Base", "Table", "Field", "View"] {
         assert_eq!(schema["types"][ty]["label"], "title");
     }
-    assert_eq!(schema["types"]["Dashboard"]["label"], "name");
+    assert_eq!(schema["types"]["Dashboard"]["label"], "title");
     for ty in ["Table", "Field"] {
         assert_eq!(schema["types"][ty]["fields"]["name"]["sample"], false);
     }

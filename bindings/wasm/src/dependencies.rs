@@ -286,7 +286,7 @@ fn source_value(file: &TableFile, needs: &mut Needs, selected: &mut Selection, f
         return;
     }
     let Some(id) = definition(file, needs, field) else { return };
-    needs.add(record.to_owned(), vec![format!("cells.{id}")]);
+    needs.add(record.to_owned(), vec![format!("values.{id}")]);
     selected.owners.insert(record.to_owned());
     let fields = file.list_fields(field.table_id).unwrap_or_default();
     if field.field_type == "formula" {
@@ -328,7 +328,7 @@ fn source_value(file: &TableFile, needs: &mut Needs, selected: &mut Selection, f
                 if let Some(target) = &target {
                     source_value(file, needs, selected, target, to, seen);
                 } else if field.field_type == "rollup"
-                    && field.options.get("aggregation").and_then(Value::as_str) == Some("concat")
+                    && field.options.get("aggregation").and_then(Value::as_str) == Some("concatenate")
                     && let Some(table) = link.options.get("targetTable").and_then(Value::as_i64)
                 {
                     for source in table_schema(file, needs, selected, table) {
@@ -562,11 +562,11 @@ pub(crate) fn refine(file: &TableFile, method: &str, params: &Value, needs: &mut
                 }
                 for id in crate::params::values(params, "results[].recordId").into_iter().chain(params.get("recordId")) {
                     if let Some(record) = resolve(file, "Record", id) {
-                        let mut cells = vec![format!("cells.{}", resolve(file, "Field", &json!(field.id)).unwrap_or_default())];
+                        let mut cells = vec![format!("values.{}", resolve(file, "Field", &json!(field.id)).unwrap_or_default())];
                         if let Some(source) = &source {
                             if let Some(id) = definition(file, needs, source) {
                                 needs.add(id.clone(), vec!["title".into()]);
-                                cells.push(format!("cells.{id}"));
+                                cells.push(format!("values.{id}"));
                                 if source.field_type == "linkToRecord" {
                                     selected.links.insert((record.clone(), id));
                                 }
@@ -605,7 +605,7 @@ pub(crate) fn refine(file: &TableFile, method: &str, params: &Value, needs: &mut
         selected.row_tables.insert(table);
         selected.field_links.insert(field.clone());
         for record in file.list_records(params["tableId"].as_i64().unwrap_or_default()).unwrap_or_default() {
-            needs.add(record.row_key, vec![format!("cells.{field}")]);
+            needs.add(record.row_key, vec![format!("values.{field}")]);
         }
     }
     if matches!(method, "record.delete" | "record.bulkDelete") {

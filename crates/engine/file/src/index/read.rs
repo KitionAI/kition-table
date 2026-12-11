@@ -22,7 +22,7 @@ use crate::view_config::ViewField;
 use crate::{Result, TableFileError, json};
 
 /// The width a column has when its view holds nothing for it.
-const DEFAULT_WIDTH: i64 = 180;
+pub const DEFAULT_WIDTH: i64 = 180;
 
 impl Index {
     fn table_api(&self, row: &TableRow) -> Table {

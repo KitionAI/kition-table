@@ -29,7 +29,7 @@ pub const RAW_CELL: &str = "model.cell";
 pub fn raw_cell(file: &TableFile, params: &Value) -> Result<Under, String> {
     let record = params["target"].as_str().ok_or("a raw cell write names its record by id")?;
     let key = params["key"].as_str().ok_or("a raw cell write names its field by its id, as the map key")?;
-    let mut premises = vec![Premise::on(json!(record)).fields([format!("cells.{key}")]).positions(Vec::<String>::new())];
+    let mut premises = vec![Premise::on(json!(record)).fields([format!("values.{key}")]).positions(Vec::<String>::new())];
     let field = ObjectId::from_string(key);
     if file.replica().object_type(&field).is_ok_and(|ty| ty == "Field") {
         let select = is_select(file, &field);
@@ -54,9 +54,9 @@ fn with_texts(file: &TableFile, mut premises: Vec<Premise>) -> Vec<Premise> {
         if !file.replica().object_type(&record).is_ok_and(|ty| ty == "Record") {
             continue;
         }
-        let cells = file.replica().map_entries(&record, "cells").unwrap_or_default();
+        let cells = file.replica().map_entries(&record, "values").unwrap_or_default();
         for (key, raw) in cells {
-            let held = premise.fields.as_ref().is_none_or(|fields| fields.iter().any(|field| field == "cells" || *field == format!("cells.{key}")));
+            let held = premise.fields.as_ref().is_none_or(|fields| fields.iter().any(|field| field == "values" || *field == format!("values.{key}")));
             if held && let Some(text) = kition_table_file::kdm::cells::cell_text_of(file.replica(), &raw) {
                 texts.push(text.to_string());
             }
@@ -221,7 +221,7 @@ fn cells(file: &TableFile, needs: &mut Needs, table: i64, record: Option<String>
                 needs.add(choice.to_string(), strings(&["name"]));
             }
         }
-        held.push(format!("cells.{id}"));
+        held.push(format!("values.{id}"));
         if field.field_type == "linkToRecord" {
             for value in values[&field.name].as_array().into_iter().flatten() {
                 let value = value.get("rowKey").unwrap_or(value);
@@ -388,7 +388,7 @@ pub fn under(file: &TableFile, command: &KitCommand, params: &Value) -> Result<O
         "record.bulkCopy" => {
             for value in params::values(params, "rowKeys") {
                 if let Some(id) = resolve(file, "Record", value) {
-                    needs.set(id, strings(&["cells"]), Vec::new());
+                    needs.set(id, strings(&["values"]), Vec::new());
                 }
             }
             if let (Some(table), Some(position)) = (table, params["targetPosition"].as_i64().filter(|v| *v > 0)) {

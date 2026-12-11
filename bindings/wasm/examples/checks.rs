@@ -73,13 +73,27 @@ fn main() -> Result<(), String> {
     let dir = std::path::PathBuf::from(first);
     let only: Vec<String> = std::env::args().skip(2).collect();
     std::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
-    for (name, bytes) in fixtures()? {
+    let all = fixtures()?;
+    for (name, bytes) in &all {
         if only.is_empty() || only.iter().any(|wanted| wanted == name) {
             std::fs::write(dir.join(name), bytes).map_err(|error| error.to_string())?;
         }
     }
     if only.is_empty() || only.iter().any(|wanted| wanted == "edit.json") {
-        let edit = json!({ "steps": [{ "command": "record.add", "params": { "tableId": TASKS, "values": { "title": "Ship the plan", "status": "In progress" } } }] });
+        // As an agent writes it: the table and its fields by their typed ids.
+        // The basic fixture of this run, whose ids the steps name.
+        let basic = all.iter().find(|(name, _)| *name == "basic.ktable").ok_or("no basic fixture")?.1.clone();
+        let doc = TableDocument::open("basic.ktable", &basic)?;
+        let table = format!("table:{}", doc.file().tool_id(kition_table_file::ObjectKind::Table, TASKS).ok_or("no tasks table")?);
+        let fields = doc.file().list_fields(TASKS).map_err(|error| error.to_string())?;
+        let field = |name: &str| {
+            fields
+                .iter()
+                .find(|field| field.name == name)
+                .map(|field| format!("field:{}", doc.file().tool_id(kition_table_file::ObjectKind::Field, field.id).unwrap_or_default()))
+        };
+        let (title, status) = (field("title").ok_or("no title")?, field("status").ok_or("no status")?);
+        let edit = json!({ "steps": [{ "command": "record.add", "params": { "table": table, "records": [{ "values": { title: "Ship the plan", status: "In progress" } }] } }] });
         let text = serde_json::to_string_pretty(&edit).map_err(|error| error.to_string())?;
         std::fs::write(dir.join("edit.json"), format!("{text}\n")).map_err(|error| error.to_string())?;
     }

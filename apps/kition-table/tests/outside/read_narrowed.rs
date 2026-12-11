@@ -8,8 +8,8 @@ use base64::Engine as _;
 fn ids(f: &Fixture, field: &str, record: i64) -> (Value, Value, Value) {
     let inspect = f.disk().inspect().unwrap();
     let table = &inspect["tables"][0];
-    let field = table["fields"].as_array().unwrap().iter().find(|item| item["name"] == field).unwrap()["toolId"].clone();
-    (table["toolId"].clone(), field, json!(f.disk().file().get_record(1, record).unwrap().row_key))
+    let field = table["fields"].as_array().unwrap().iter().find(|item| item["name"] == field).unwrap()["id"].bare().clone();
+    (table["id"].bare().clone(), field, json!(f.disk().file().get_record(1, record).unwrap().row_key))
 }
 
 /// Where it is, for a call that does not depend on it: a delete by id after the record moved.
@@ -43,17 +43,18 @@ async fn a_sort_rests_on_its_field_name_not_its_title() {
     for necessary in [false, true] {
         let f = Fixture::new(Guard::Premise);
         let (table, notes, _) = ids(&f, "notes", 1);
-        let view = f.disk().inspect().unwrap()["tables"][0]["views"][0]["toolId"].clone();
+        let view = f.disk().inspect().unwrap()["tables"][0]["views"][0]["id"].bare().clone();
         let basis = f.basis().await;
         if necessary {
             f.colleague("field.delete", json!({"tableId":1,"fieldId":3}));
             conflict(
-                f.write(basis, "tableView.setSorts", json!({"tableId":table,"viewId":view,"items":[{"fieldId":notes,"direction":"desc"}]})).await,
+                f.write(basis, "tableView.setSorts", json!({"tableId":table,"viewId":view,"items":[{"fieldId":notes,"direction":"descending"}]}))
+                    .await,
                 "deleted",
             );
         } else {
             f.colleague("field.set", json!({"tableId":1,"fieldId":3,"title":"Remarks"}));
-            f.write(basis, "tableView.setSorts", json!({"tableId":table,"viewId":view,"items":[{"fieldId":notes,"direction":"desc"}]}))
+            f.write(basis, "tableView.setSorts", json!({"tableId":table,"viewId":view,"items":[{"fieldId":notes,"direction":"descending"}]}))
                 .await
                 .unwrap();
             let sorts = f.disk().file().get_view(1, 1).unwrap().config["sorts"].clone();

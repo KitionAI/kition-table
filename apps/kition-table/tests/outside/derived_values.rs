@@ -8,7 +8,7 @@ const ROWS: [(&str, &str); 5] =
     [("formula", "CAAAAAAA"), ("lookup", "ACRDAAAA"), ("rollup", "ACRDAAAA"), ("count", "AARDAAAA"), ("link display", "AARDCAAA")];
 
 fn table(f: &Fixture) -> Value {
-    f.disk().inspect().unwrap()["tables"][0]["toolId"].clone()
+    f.disk().inspect().unwrap()["tables"][0]["id"].bare().clone()
 }
 fn row(f: &Fixture, id: i64) -> Value {
     json!(f.disk().file().get_record(1, id).unwrap().row_key)
@@ -43,7 +43,7 @@ async fn derived_value_matrix() {
                 } else if kind == "formula" {
                     json!({})
                 } else {
-                    json!({"linkField":6,"targetField":5,"aggregation":"concat"})
+                    json!({"linkField":6,"targetField":5,"aggregation":"concatenate"})
                 };
                 f.colleague(
                     "field.add",

@@ -1,7 +1,7 @@
 //! The commands every kit answers with the same id and parameters (KitCommon 1.0, section 3) that
 //! the table file adds: `file.inspect` reads the whole file, `file.properties` its facts (and no
 //! metadata to change), `file.import` a CSV, TSV or XLSX file the host lends as a new table, and
-//! `file.render` takes a table by its position as `target.slide`. Only the import changes the
+//! `file.render` takes a table by its id, never by its position. Only the import changes the
 //! document, as one undo step.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
@@ -59,13 +59,15 @@ fn inspect_reads_the_whole_file() {
 }
 
 #[test]
-fn render_takes_a_table_by_its_position_in_target() {
+fn render_takes_a_table_by_its_id_and_never_by_its_position() {
     let mut doc = two_tables();
-    let second = doc.execute("file.render", json!({ "target": { "slide": 2 }, "maxSize": 200 })).unwrap();
-    let places = doc.execute("file.get", json!({})).unwrap()["result"]["tables"][1]["id"].clone();
-    assert_eq!(second["tableId"], places);
-    let error = doc.execute("file.render", json!({ "target": { "slide": 3 } })).unwrap_err();
-    assert!(error.contains("slide"), "{error}");
+    let places = doc.execute("file.get", json!({})).unwrap()["result"]["tables"][1]["toolId"].clone();
+    let places = json!(format!("table:{}", places.as_str().unwrap()));
+    let second = doc.execute("file.render", json!({ "target": { "objectId": places }, "maxSize": 200 })).unwrap();
+    assert_eq!(second["table"], places);
+    // A table's place among the tables names no table (one way per thing, decision P6).
+    let error = doc.execute("file.render", json!({ "target": { "slide": 2 } })).unwrap_err();
+    assert!(error.contains("`target.slide` is not taken") && error.contains("objectId"), "{error}");
     let error = doc.execute("file.render", json!({ "slide": 1 })).unwrap_err();
     assert!(error.contains("slide"), "the part is in target: {error}");
 }
@@ -80,10 +82,12 @@ fn import_brings_a_lent_file_in_as_a_new_table_in_one_step() {
     // A granted file, by its handle (the editor's File ▸ Import…): the bytes say it is CSV.
     set_handles(Some(Box::new(HandleTable::default().grant("fh_1", dir.join("People.csv")))));
     let mut doc = two_tables();
-    let answer = doc.execute("file.import", json!({ "path": "fh_1", "title": "People" })).unwrap();
+    // `file.import {path}` alone (decision P4): a granted file names nothing, so the new table
+    // takes the default title; table.set renames it.
+    let answer = doc.execute("file.import", json!({ "path": "fh_1" })).unwrap();
     assert!(answer["result"]["tableId"].is_i64(), "{answer}");
     let tables = doc.execute("file.get", json!({})).unwrap()["result"]["tables"].clone();
-    let people = tables.as_array().unwrap().iter().find(|table| table["title"] == "People").unwrap_or_else(|| panic!("{tables}"));
+    let people = tables.as_array().unwrap().iter().find(|table| table["title"] == "Imported table").unwrap_or_else(|| panic!("{tables}"));
     let records = doc.execute("record.list", json!({ "tableId": people["id"] })).unwrap()["result"].to_string();
     assert!(records.contains("Ada") && records.contains("Grace"), "{records}");
     assert!(doc.dirty());

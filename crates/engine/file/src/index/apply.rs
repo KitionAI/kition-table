@@ -612,7 +612,7 @@ impl<'a> Apply<'a> {
     /// The cells written in `record` and their values now, when they are all that changed in it.
     fn written_cells(&self, record: &ObjectId) -> Option<&'a BTreeMap<String, Option<Value>>> {
         let fields = self.changes?.map_writes(record)?;
-        match fields.get("cells") {
+        match fields.get("values") {
             Some(keys) if fields.len() == 1 => Some(keys),
             _ => None,
         }

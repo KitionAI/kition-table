@@ -2,15 +2,17 @@
 //! target and a fix command. The codes are catalogued in `agent/checks.json`, each with a fixture
 //! in `conformance/` that reports it.
 //!
-//! Targets name a table by its title (`sheet`) and the object by `path`:
-//! `tables/<tableId>/fields/<fieldId>`, `tables/<tableId>/records/<recordId>/fields/<fieldId>`, or
-//! `dashboards/<dashboardId>`. Fixes are engine commands as `<prefix>_run` takes them; where the
+//! Targets name the object by its typed id (`objectId`: `field:…`, `record:…`, `dashboard:…`),
+//! a record's value with the value's path in it too (`path: "values.field:…"`), as the reads and
+//! the commands name them. Fixes are an agent's commands as `<prefix>_run` takes them; where the
 //! right value is the author's to choose, the params name the object and the message says which
-//! key to set.
+//! value to set.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use kition_kit::diagnostics::{Diagnostic, Severity, Target};
+use kition_kit::diagnostics::{Diagnostic, ObjectRef, Severity, Target};
+
+use crate::agent_ids::{Kind, of_local, typed};
 use kition_table_file::{Field, Record, Table, TableFile, formula_references};
 use serde_json::{Map, Value, json};
 
@@ -19,16 +21,27 @@ const FORMULA_ERROR: &str = "#ERROR:";
 /// Field types whose values the engine derives; their values are never the author's.
 const DERIVED: [&str; 8] = ["formula", "lookup", "rollup", "linkToRecord", "createdTime", "lastModifiedTime", "createdBy", "lastModifiedBy"];
 
-fn field_target(table: &Table, field: &Field) -> Target {
-    Target { sheet: Some(table.title.clone()), path: Some(format!("tables/{}/fields/{}", table.id, field.id)), ..Target::default() }
+/// A typed id, as a diagnostic's `objectId`.
+fn object(id: Value) -> Option<ObjectRef> {
+    id.as_str().map(|id| ObjectRef::Text(id.to_owned()))
 }
 
-fn cell_target(table: &Table, record: &Record, field: &Field) -> Target {
+fn field_target(file: &TableFile, field: &Field) -> Target {
+    Target { object_id: object(of_local(file, Kind::Field, field.id)), ..Target::default() }
+}
+
+/// A record's value of a field: the record, and the value's path in it (`values.field:…`), as
+/// the read and `record.set` name it.
+fn cell_target(file: &TableFile, record: &Record, field: &Field) -> Target {
     Target {
-        sheet: Some(table.title.clone()),
-        path: Some(format!("tables/{}/records/{}/fields/{}", table.id, record.id, field.id)),
+        object_id: Some(ObjectRef::Text(typed(Kind::Record, &record.row_key))),
+        path: of_local(file, Kind::Field, field.id).as_str().map(|id| format!("values.{id}")),
         ..Target::default()
     }
+}
+
+fn record_id(record: &Record) -> String {
+    typed(Kind::Record, &record.row_key)
 }
 
 fn label(field: &Field) -> &str {
@@ -96,12 +109,30 @@ fn choices(field: &Field) -> Vec<String> {
 }
 
 struct Checker<'f> {
+    file: &'f TableFile,
     tables: &'f [Table],
     fields: &'f BTreeMap<i64, Vec<Field>>,
     found: Vec<Diagnostic>,
 }
 
 impl Checker<'_> {
+    /// A field's typed id.
+    fn field(&self, field: &Field) -> Value {
+        of_local(self.file, Kind::Field, field.id)
+    }
+
+    /// A field's typed id as a key of a record's `values`.
+    fn field_key(&self, field: &Field) -> String {
+        self.field(field).as_str().unwrap_or_default().to_owned()
+    }
+
+    /// The field's options as an agent writes them, with `key` set to `value`.
+    fn options_with(&self, field: &Field, key: &str, value: Value) -> Value {
+        let mut options = crate::agent_read::options_json(self.file, &field.options);
+        options.insert(key.to_owned(), value);
+        Value::Object(options)
+    }
+
     fn field_by_id(&self, field_id: i64) -> Option<&Field> {
         self.fields.values().flatten().find(|field| field.id == field_id)
     }
@@ -131,8 +162,8 @@ impl Checker<'_> {
                                 table.title
                             ),
                         )
-                        .on(field_target(table, field))
-                        .fix("field.set", Some(json!({ "tableId": table.id, "fieldId": field.id, "options": { "targetTable": fallback } }))),
+                        .on(field_target(self.file, field))
+                        .fix("field.set", Some(json!({ "id": self.field(field), "options": self.options_with(field, "targetTable", of_local(self.file, Kind::Table, fallback)) }))),
                     );
                 }
                 "lookup" | "rollup" => self.lookup(table, field),
@@ -150,8 +181,8 @@ impl Checker<'_> {
                                     unknown.join(", ")
                                 ),
                             )
-                            .on(field_target(table, field))
-                            .fix("field.set", Some(json!({ "tableId": table.id, "fieldId": field.id, "formula": field.formula }))),
+                            .on(field_target(self.file, field))
+                            .fix("field.set", Some(json!({ "id": self.field(field), "formula": field.formula }))),
                         );
                     }
                 }
@@ -191,14 +222,14 @@ impl Checker<'_> {
                         table.title
                     ),
                 )
-                .on(field_target(table, field))
-                .fix("field.delete", Some(json!({ "tableId": table.id, "fieldId": field.id }))),
+                .on(field_target(self.file, field))
+                .fix("field.delete", Some(json!({ "id": self.field(field) }))),
             );
         }
     }
 
     fn records(&mut self, table: &Table, fields: &[Field], records: &[Record]) {
-        let mut primaries: BTreeMap<String, i64> = BTreeMap::new();
+        let mut primaries: BTreeMap<String, String> = BTreeMap::new();
         let primary = fields.iter().find(|field| field.is_primary);
         for record in records {
             for field in fields {
@@ -214,11 +245,11 @@ impl Checker<'_> {
                                     "The formula of \"{}\" in \"{}\" fails on record {}:{message}; rewrite its formula.",
                                     label(field),
                                     table.title,
-                                    record.id
+                                    record_id(record)
                                 ),
                             )
-                            .on(cell_target(table, record, field))
-                            .fix("field.set", Some(json!({ "tableId": table.id, "fieldId": field.id, "formula": field.formula }))),
+                            .on(cell_target(self.file, record, field))
+                            .fix("field.set", Some(json!({ "id": self.field(field), "formula": field.formula }))),
                         );
                     }
                     continue;
@@ -233,15 +264,15 @@ impl Checker<'_> {
                             Severity::Error,
                             format!(
                                 "Record {} of \"{}\" holds {} in the {} field \"{}\".",
-                                record.id,
+                                record_id(record),
                                 table.title,
                                 value.map(Value::to_string).unwrap_or_default(),
                                 field.field_type,
                                 label(field)
                             ),
                         )
-                        .on(cell_target(table, record, field))
-                        .fix("record.set", Some(json!({ "tableId": table.id, "recordId": record.id, "values": { field.name.clone(): fixed } }))),
+                        .on(cell_target(self.file, record, field))
+                        .fix("record.set", Some(json!({ "records": [{ "id": record_id(record), "values": { self.field_key(field): fixed } }] }))),
                     );
                     continue;
                 }
@@ -256,22 +287,24 @@ impl Checker<'_> {
                     if !missing.is_empty() {
                         let mut all = known.clone();
                         all.extend(missing.iter().map(|value| (*value).to_owned()));
-                        let mut options = field.options.clone();
-                        options.insert("choices".into(), json!(all));
+                        let mut options = crate::agent_read::options_json(self.file, &field.options);
+                        let mut listed: Vec<Value> = options.get("choices").and_then(Value::as_array).cloned().unwrap_or_default();
+                        listed.extend(missing.iter().map(|value| json!({ "name": value })));
+                        options.insert("choices".into(), Value::Array(listed));
                         self.found.push(
                             Diagnostic::new(
                                 "table.select-option-missing",
                                 Severity::Warning,
                                 format!(
                                     "Record {} of \"{}\" selects {} in \"{}\", which is not one of its options.",
-                                    record.id,
+                                    record_id(record),
                                     table.title,
                                     missing.join(", "),
                                     label(field)
                                 ),
                             )
-                            .on(cell_target(table, record, field))
-                            .fix("field.set", Some(json!({ "tableId": table.id, "fieldId": field.id, "options": options }))),
+                            .on(cell_target(self.file, record, field))
+                            .fix("field.set", Some(json!({ "id": self.field(field), "options": options }))),
                         );
                     }
                 }
@@ -281,15 +314,15 @@ impl Checker<'_> {
                             "table.required-empty",
                             Severity::Warning,
                             format!(
-                                "Record {} of \"{}\" leaves the required field \"{}\" empty; set values.{}.",
-                                record.id,
+                                "Record {} of \"{}\" leaves the required field \"{}\" empty; set its value, values[\"{}\"].",
+                                record_id(record),
                                 table.title,
                                 label(field),
-                                field.name
+                                self.field_key(field)
                             ),
                         )
-                        .on(cell_target(table, record, field))
-                        .fix("record.set", Some(json!({ "tableId": table.id, "recordId": record.id }))),
+                        .on(cell_target(self.file, record, field))
+                        .fix("record.set", Some(json!({ "records": [{ "id": record_id(record), "values": {} }] }))),
                     );
                 }
             }
@@ -303,18 +336,18 @@ impl Checker<'_> {
                                 "table.duplicate-primary",
                                 Severity::Warning,
                                 format!(
-                                    "Records {first} and {} of \"{}\" have the same {} {key}, so links and lookups cannot tell them apart; set values.{} of one.",
-                                    record.id,
+                                    "Records {first} and {} of \"{}\" have the same {} {key}, so links and lookups cannot tell them apart; set values[\"{}\"] of one.",
+                                    record_id(record),
                                     table.title,
                                     label(primary),
-                                    primary.name
+                                    self.field_key(primary)
                                 ),
                             )
-                            .on(cell_target(table, record, primary))
-                            .fix("record.set", Some(json!({ "tableId": table.id, "recordId": record.id }))),
+                            .on(cell_target(self.file, record, primary))
+                            .fix("record.set", Some(json!({ "records": [{ "id": record_id(record), "values": {} }] }))),
                         );
                     } else {
-                        primaries.insert(key, record.id);
+                        primaries.insert(key, record_id(record));
                     }
                 }
             }
@@ -328,7 +361,7 @@ pub fn check(file: &TableFile) -> Vec<Diagnostic> {
         return vec![Diagnostic::new("table.unreadable", Severity::Error, "The document's tables cannot be read.")];
     };
     let fields: BTreeMap<i64, Vec<Field>> = tables.iter().map(|table| (table.id, file.list_fields(table.id).unwrap_or_default())).collect();
-    let mut checker = Checker { tables: &tables, fields: &fields, found: Vec::new() };
+    let mut checker = Checker { file, tables: &tables, fields: &fields, found: Vec::new() };
     for table in &tables {
         let table_fields = fields.get(&table.id).map(Vec::as_slice).unwrap_or_default();
         checker.fields(table, table_fields);
@@ -345,15 +378,12 @@ pub fn check(file: &TableFile) -> Vec<Diagnostic> {
             Severity::Error,
             format!("The dashboard \"{}\" reads a table that does not exist; set its sourceTable to a table.", dashboard.name),
         )
-        .on(Target { path: Some(format!("dashboards/{}", dashboard.id)), ..Target::default() });
+        .on(Target { object_id: Some(ObjectRef::Text(typed(Kind::Dashboard, &dashboard.id))), ..Target::default() });
         if let Some(first) = tables.first() {
-            let mut body = kition_table_api::dashboards::dashboard_json(&dashboard);
-            if let Some(body) = body.as_object_mut() {
-                body.remove("id");
-                body.insert("dashboardId".into(), json!(dashboard.id));
-                body.insert("sourceTable".into(), json!(first.id));
-            }
-            found = found.fix("dashboard.set", Some(body));
+            found = found.fix(
+                "dashboard.set",
+                Some(json!({ "id": typed(Kind::Dashboard, &dashboard.id), "sourceTable": of_local(file, Kind::Table, first.id) })),
+            );
         }
         checker.found.push(found);
     }

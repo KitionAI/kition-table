@@ -51,8 +51,8 @@ fn every_fixture_reports_its_code() {
                 if serde_json::to_value(diagnostic.severity).unwrap() != entry["severity"] {
                     failures.push(format!("{name}: {code} is not {severity}"));
                 }
-                if diagnostic.target.path.is_none() || diagnostic.fix.is_none() {
-                    failures.push(format!("{name}: {code} has no target path or no fix: {diagnostic:?}"));
+                if diagnostic.target.object_id.is_none() || diagnostic.fix.is_none() {
+                    failures.push(format!("{name}: {code} has no target object or no fix: {diagnostic:?}"));
                 }
             }
         }
@@ -73,19 +73,38 @@ fn the_basic_fixture_and_a_new_document_are_clean() {
     assert_eq!(codes(&TableDocument::create("Tasks.ktable", 0, 0).unwrap().check()), Vec::<String>::new());
 }
 
-/// The fix's params, with the value the diagnostic's message asks for where it is the author's.
-fn completed(code: &str, params: &Value) -> Value {
+/// The fix's params, with the value the diagnostic's message asks for where it is the author's:
+/// the record's value its target names (`path`, `values.field:…`).
+fn completed(code: &str, params: &Value, target: &kition_kit::diagnostics::Target) -> Value {
     let mut params = params.clone();
-    let set = |params: &mut Value, key: &str, value: Value| {
-        params.as_object_mut().unwrap().insert(key.to_owned(), value);
-    };
+    let field = target.path.as_deref().and_then(|path| path.strip_prefix("values.")).unwrap_or_default().to_owned();
     match code {
-        "table.formula-error" | "table.formula-unknown-field" => set(&mut params, "formula", json!("1 + 1")),
-        "table.required-empty" => set(&mut params, "values", json!({ "notes": "Due Friday" })),
-        "table.duplicate-primary" => set(&mut params, "values", json!({ "title": "Write the plan again" })),
+        "table.formula-error" | "table.formula-unknown-field" => {
+            params.as_object_mut().unwrap().insert("formula".into(), json!("1 + 1"));
+        }
+        "table.required-empty" => params["records"][0]["values"][&field] = json!("Due Friday"),
+        "table.duplicate-primary" => params["records"][0]["values"][&field] = json!("Write the plan again"),
         _ => {}
     }
     params
+}
+
+/// The gate a host sets for an agent's calls: everything may run.
+struct Agent;
+
+impl kition_kit::dispatch::Gate for Agent {
+    fn role(&self) -> kition_kit::dispatch::Role {
+        kition_kit::dispatch::Role::Agent
+    }
+
+    fn check(&self, _command: &str, _params: &Value) -> Result<(), kition_kit::dispatch::Refusal> {
+        Ok(())
+    }
+}
+
+/// Runs `command` as an agent's call, as a host runs it.
+fn as_agent(doc: &mut TableDocument, command: &str, params: Value) -> Result<Value, String> {
+    kition_kit::dispatch::with_gate(std::sync::Arc::new(Agent), || doc.execute(command, params))
 }
 
 #[test]
@@ -96,15 +115,17 @@ fn each_fix_is_a_valid_command_and_clears_its_code() {
         let name = entry["fixture"].as_str().unwrap();
         let mut doc = fixture(name);
         let found = doc.check();
-        let fix = found.iter().find(|diagnostic| diagnostic.code == code).and_then(|diagnostic| diagnostic.fix.clone()).unwrap();
-        assert!(doc.commands().iter().any(|command| command.id == fix.command), "{code}: {} is not a command", fix.command);
-        let params = completed(code, &fix.params.clone().unwrap_or(Value::Null));
-        let schema = kition_table_kit::agent::input_json_schema(&fix.command).unwrap();
+        let diagnostic = found.iter().find(|diagnostic| diagnostic.code == code).unwrap();
+        let fix = diagnostic.fix.clone().unwrap();
+        assert!(kition_table_kit::agent_write::offered(&fix.command), "{code}: {} is not an agent's command", fix.command);
+        let params = completed(code, &fix.params.clone().unwrap_or(Value::Null), &diagnostic.target);
+        let spec = doc.commands().into_iter().find(|command| command.id == fix.command).unwrap().schema.unwrap();
+        let schema = kition_table_kit::agent::to_json_schema(&json!({ "type": "object", "additionalProperties": false, "properties": spec }));
         let validator = jsonschema::validator_for(&schema).unwrap();
         if let Err(error) = validator.validate(&params) {
             failures.push(format!("{code}: the fix params do not match {}'s schema: {error}", fix.command));
         }
-        if let Err(error) = doc.execute(&fix.command, params) {
+        if let Err(error) = as_agent(&mut doc, &fix.command, params) {
             failures.push(format!("{code}: the fix fails: {error}"));
             continue;
         }
@@ -134,7 +155,7 @@ fn the_edit_steps_change_the_basic_fixture() {
     let edit: Value = serde_json::from_str(&std::fs::read_to_string(repo().join("conformance/edit.json")).unwrap()).unwrap();
     let mut doc = fixture("basic.ktable");
     for step in edit["steps"].as_array().unwrap() {
-        doc.execute(step["command"].as_str().unwrap(), step["params"].clone()).unwrap();
+        as_agent(&mut doc, step["command"].as_str().unwrap(), step["params"].clone()).unwrap();
     }
     assert!(doc.dirty());
     assert_eq!(codes(&doc.check()), Vec::<String>::new());

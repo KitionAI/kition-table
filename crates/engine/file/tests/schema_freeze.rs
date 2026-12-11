@@ -131,7 +131,7 @@ fn an_option_renamed_on_one_side_renames_the_cell_set_on_the_other() {
     assert_eq!(record.get("status"), Some(&json!("Finished")), "the cell holds the option, not its name");
     // The cell stores the choice's id.
     let row_key = ok(c.here.get_record(c.table, c.record)).row_key;
-    let stored = ok(c.here.replica().map_get(&ObjectId::from_string(row_key), "cells", &status_object(&c.here)));
+    let stored = ok(c.here.replica().map_get(&ObjectId::from_string(row_key), "values", &status_object(&c.here)));
     let choice = ObjectId::from_string(stored.as_str().unwrap_or_default());
     assert_eq!(ok(c.here.replica().object_type(&choice)), CHOICE);
 }
@@ -185,7 +185,7 @@ fn typing_in_two_places_of_one_long_text_keeps_both() {
         .into_iter()
         .find(|id| c.here.replica().get(id, "name").ok().and_then(|name| name.as_str().map(str::to_owned)).as_deref() == Some("notes"))
         .unwrap_or_else(|| panic!("no notes field"));
-    let stored = ok(c.here.replica().map_get(&ObjectId::from_string(row_key), "cells", notes.as_str()));
+    let stored = ok(c.here.replica().map_get(&ObjectId::from_string(row_key), "values", notes.as_str()));
     let text = ObjectId::from_string(stored.as_str().unwrap_or_default());
     assert_eq!(ok(c.here.replica().object_type(&text)), CELL_TEXT);
     assert_eq!(ok(c.here.replica().text(&text, "text")), "hello brave world!");
@@ -225,7 +225,7 @@ fn a_view_config_names_fields_by_id_and_never_stores_the_search() {
     let view = ok(here.get_table(c.table)).views.first().map(|view| view.id).unwrap_or_default();
     let config = json!({
         "searchQuery": "secret words",
-        "sorts": [{ "fieldName": "status", "direction": "desc" }],
+        "sorts": [{ "fieldName": "status", "direction": "descending" }],
         "coverFieldName": "status",
         "hiddenFieldNames": ["notes"],
         "filterTree": { "kind": "group", "conjunction": "and", "children": [
@@ -237,7 +237,7 @@ fn a_view_config_names_fields_by_id_and_never_stores_the_search() {
     assert_eq!(updated.config.get("searchQuery"), None);
     let sorts = updated.config["sorts"].as_array().cloned().unwrap_or_default();
     assert_eq!(sorts.len(), 1, "{sorts:?}");
-    assert_eq!((&sorts[0]["fieldName"], &sorts[0]["direction"]), (&json!("status"), &json!("desc")), "{sorts:?}");
+    assert_eq!((&sorts[0]["fieldName"], &sorts[0]["direction"]), (&json!("status"), &json!("descending")), "{sorts:?}");
     assert_eq!(updated.config["coverFieldName"], json!("status"));
     assert_eq!(updated.config["hiddenFieldNames"], json!(["notes"]));
     assert_eq!(updated.config["filterTree"]["children"][0]["fieldName"], json!("title"));
@@ -246,7 +246,7 @@ fn a_view_config_names_fields_by_id_and_never_stores_the_search() {
     let register = ok(here.replica().get(&object, "config"));
     let stored = ok(kition_table_file::kdm::view_store::assemble(here.replica(), &object));
     let status = status_object(&here);
-    assert_eq!(stored["sorts"], json!([{ "field": status, "direction": "desc" }]));
+    assert_eq!(stored["sorts"], json!([{ "field": status, "direction": "descending" }]));
     assert_eq!(ok(here.replica().list(&object, "sorts")).len(), 1, "the sorts are Sort objects");
     assert!(register.get("sorts").is_none(), "not in the config register: {register}");
     assert_eq!(register["coverField"], json!(status));
@@ -254,8 +254,8 @@ fn a_view_config_names_fields_by_id_and_never_stores_the_search() {
     assert!(!String::from_utf8_lossy(&ok(here.replica().snapshot())).contains("secret words"), "the search is in no byte of the replica");
     // The API's sorts name the field by its integer id; the document does not.
     let est = ok(here.create_field(c.table, &field("Est", "number"))).id;
-    ok(here.replace_view_sorts(view, &[kition_table_file::ViewSort { field_id: est, direction: "asc".into() }]));
-    assert_eq!(ok(here.list_view_sorts(view)), vec![kition_table_file::ViewSort { field_id: est, direction: "asc".into() }]);
+    ok(here.replace_view_sorts(view, &[kition_table_file::ViewSort { field_id: est, direction: "ascending".into() }]));
+    assert_eq!(ok(here.list_view_sorts(view)), vec![kition_table_file::ViewSort { field_id: est, direction: "ascending".into() }]);
     let stored = ok(kition_table_file::kdm::view_store::assemble(here.replica(), &object));
     assert!(stored["sorts"][0].get("fieldId").is_none() && stored["sorts"][0]["field"].is_string(), "{stored}");
 }
@@ -316,7 +316,7 @@ fn filters_added_on_both_sides_are_both_kept() {
 fn sorts_reordered_on_one_side_and_added_on_the_other_merge() {
     let mut c = copies();
     let items = |names: &[&str]| {
-        json!(names.iter().map(|name| json!({ "id": format!("s-{name}"), "fieldName": name, "direction": "asc" })).collect::<Vec<_>>())
+        json!(names.iter().map(|name| json!({ "id": format!("s-{name}"), "fieldName": name, "direction": "ascending" })).collect::<Vec<_>>())
     };
     edit_view(&mut c.here, c.table, |config| {
         config.insert("sorts".into(), items(&["title", "status"]));

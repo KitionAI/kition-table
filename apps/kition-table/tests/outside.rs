@@ -29,6 +29,8 @@ mod prefix_windows;
 mod premise_scopes;
 #[path = "outside/read_narrowed.rs"]
 mod read_narrowed;
+#[path = "support/respell.rs"]
+mod respell;
 #[path = "outside/table_creation.rs"]
 mod table_creation;
 #[path = "outside/write_addresses.rs"]
@@ -38,6 +40,9 @@ struct Fixture {
     dir: tempfile::TempDir,
     kits: KitManager,
     options: CallOptions,
+    /// The file as the agent read it at its last basis: the editor's integers the tests name
+    /// objects by are that read's, whatever a colleague changed since.
+    seen: std::cell::RefCell<Option<Vec<u8>>>,
 }
 
 impl Fixture {
@@ -50,7 +55,7 @@ impl Fixture {
         std::fs::write(dir.path().join("Work.ktable"), doc.saved_bytes().unwrap()).unwrap();
         let kit = KitDefinition::from_manifest_text(include_str!("../../../kit.json")).unwrap();
         let kits = KitManager::new(Some(dir.path().to_owned()), vec![(kit, Some(PathBuf::from(env!("CARGO_BIN_EXE_kition-table"))))]);
-        Self { dir, kits, options: CallOptions { guard, ..Default::default() } }
+        Self { dir, kits, options: CallOptions { guard, ..Default::default() }, seen: std::cell::RefCell::new(None) }
     }
 
     fn disk(&self) -> TableDocument {
@@ -82,11 +87,58 @@ impl Fixture {
     }
 
     async fn basis(&self) -> Value {
+        *self.seen.borrow_mut() = Some(self.bytes());
         self.call("inspect", json!({})).await.unwrap()["revision"].clone()
     }
 
+    /// The editor's call `command` with `params`, spelled as an agent writes it ([`respell`]).
+    fn steps(&self, command: &str, params: &Value) -> Value {
+        let seen = self.seen.borrow().clone().map(|bytes| TableDocument::open("Work.ktable", &bytes).unwrap());
+        // The editor's import of bytes, without the members only it has (`uniqueBy`, `fieldOverrides`).
+        let plain_import = params.as_object().is_some_and(|map| {
+            map.keys().all(|key| matches!(key.as_str(), "fileName" | "content" | "target" | "writeMode" | "schemaMode" | "uniqueBy"))
+                && map.get("uniqueBy").is_none_or(|unique| unique.as_array().is_some_and(Vec::is_empty))
+                && matches!(map.get("writeMode").and_then(Value::as_str), Some("append" | "replace"))
+        });
+        if command == "file.runImport" && plain_import {
+            // An agent imports a file by its path (decision P4): the editor's bytes are written
+            // beside the document first, named after the new table's title (the title an import
+            // takes from the file's name) or the editor's file name.
+            use base64::Engine as _;
+            let target = &params["target"];
+            let existing = target["kind"] == "existingTable";
+            let name =
+                if existing { params["fileName"].as_str().unwrap().to_owned() } else { format!("{}.csv", target["tableTitle"].as_str().unwrap()) };
+            let bytes = base64::engine::general_purpose::STANDARD.decode(params["content"].as_str().unwrap()).unwrap();
+            std::fs::write(self.dir.path().join(&name), bytes).unwrap();
+            let mut import = json!({ "path": name });
+            if existing {
+                let doc = seen.unwrap_or_else(|| self.disk());
+                import["table"] = respell::table(&doc, &target["tableId"]);
+                import["writeMode"] = params["writeMode"].clone();
+            }
+            return json!([{ "command": "file.import", "params": import }]);
+        }
+        Value::Array(respell::steps(&seen.unwrap_or_else(|| self.disk()), command, params))
+    }
+
     async fn write(&self, basis: Value, command: &str, params: Value) -> Result<Value, Value> {
-        self.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}],"check":false})).await
+        self.call("run", json!({"basis":basis,"steps":self.steps(command, &params),"check":false})).await
+    }
+}
+
+/// The replica's own id inside a typed id (`table:<id>` → `<id>`): what receipts and the object
+/// model name an object by.
+trait Bare {
+    fn bare(&self) -> Value;
+}
+
+impl Bare for Value {
+    fn bare(&self) -> Value {
+        match self.as_str().and_then(|text| text.split_once(':')) {
+            Some((_, id)) => json!(id),
+            None => self.clone(),
+        }
     }
 }
 
@@ -161,7 +213,7 @@ async fn a_field_renamed_away_is_refused_before_invalid_params() {
 async fn a_title_write_by_id_survives_record_and_parent_list_moves() {
     let f = Fixture::new(Guard::Premise);
     f.colleague("table.add", json!({"title":"Second"}));
-    let table = f.disk().inspect().unwrap()["tables"][0]["toolId"].clone();
+    let table = f.disk().inspect().unwrap()["tables"][0]["id"].bare().clone();
     let record = f.disk().file().get_record(1, 1).unwrap().row_key;
     let basis = f.basis().await;
     f.colleague("record.set", json!({"tableId":1,"recordId":1,"order":3}));
@@ -289,7 +341,7 @@ async fn fixed_seed_mixed_table() {
         let kind = (seed % 10) as usize;
         for (form, tallies) in counts[kind].iter_mut().enumerate() {
             let f = Fixture::new(Guard::Premise);
-            let table = f.disk().inspect().unwrap()["tables"][0]["toolId"].clone();
+            let table = f.disk().inspect().unwrap()["tables"][0]["id"].bare().clone();
             let record = f.disk().file().get_record(1, 1).unwrap().row_key;
             let basis = f.basis().await;
             let (command, params) = match kind {

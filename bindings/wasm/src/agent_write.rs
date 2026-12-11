@@ -1,0 +1,1275 @@
+//! The commands an agent runs, each the one way to do its thing (one way per thing,
+//! `kition-plan/standards/agent-interface.md`): what each takes ([`input_schema`]), what it
+//! answers, and how it runs on the engine's requests (the editor's path, `kition-table-api`,
+//! which keeps its integer ids and field names).
+//!
+//! An agent names every object by its typed id ([`crate::agent_ids`]) in the command's own
+//! parameters: `id` for the one object a command changes, `ids` for several, `table` (or `view`)
+//! for where a new object goes, `before` for the neighbour a new or moved object goes before.
+//! Record values are keyed by the field's id, as `table_inspect` and `file.read` read them.
+//! Every other command of the kit is the editor's (`agent.editorOnly` in `kit.json`, each with
+//! the command here that does it).
+
+use std::sync::OnceLock;
+
+use kition_table_file::{ObjectKind, TableFile};
+use serde_json::{Map, Value, json};
+
+use crate::TableDocument;
+use crate::agent_ids::{Kind, bare, local, of_local, owner, typed};
+use crate::agent_read::{OPTION_IDS, dashboard_json, field_json, table_json, view_json};
+use crate::query_words::{self, Group, Node};
+
+/// The commands an agent runs.
+pub const COMMANDS: &[&str] = &[
+    "edit.undo",
+    "edit.redo",
+    "table.add",
+    "table.set",
+    "table.delete",
+    "field.add",
+    "field.set",
+    "field.delete",
+    "field.duplicate",
+    "field.move",
+    "tableView.add",
+    "tableView.set",
+    "tableView.delete",
+    "record.add",
+    "record.set",
+    "record.delete",
+    "record.move",
+    "record.duplicate",
+    "record.history",
+    "file.read",
+    "file.import",
+    "attachment.add",
+    "attachment.get",
+    "dashboard.add",
+    "dashboard.set",
+    "dashboard.delete",
+];
+
+/// The commands this module adds to the engine's requests.
+pub const NEW_COMMANDS: &[&str] = &["field.move", "record.move", "record.duplicate", "dashboard.add"];
+
+/// Whether `command` is one an agent runs (and so takes the agent's form).
+pub fn offered(command: &str) -> bool {
+    COMMANDS.contains(&command)
+}
+
+/// A view's row heights.
+pub const ROW_HEIGHTS: [&str; 4] = ["short", "medium", "tall", "extraTall"];
+
+/// The kinds of a dashboard's widgets, and what their queries count.
+const WIDGET_KINDS: [&str; 5] = ["metric", "bar", "line", "pie", "table"];
+const WIDGET_AGGREGATIONS: [&str; 2] = ["count", "countTrue"];
+
+fn id_param(kind: Kind, what: &str, required: bool) -> Value {
+    let mut node = json!({ "type": "string", "description": format!("{what}, by its id (`{}:…`).", kind.word()) });
+    if required {
+        node["required"] = json!(true);
+    }
+    node
+}
+
+fn ids_param(kind: Kind, what: &str) -> Value {
+    json!({ "type": "array", "required": true, "items": { "type": "string" }, "description": format!("{what}, by their ids (`{}:…`).", kind.word()) })
+}
+
+fn before_param(kind: Kind) -> Value {
+    json!({ "type": "string", "description": format!("The {} it goes before, by its id (`{}:…`); left out, at the end.", kind.word(), kind.word()) })
+}
+
+fn text(description: &str, required: bool) -> Value {
+    let mut node = json!({ "type": "string", "description": description });
+    if required {
+        node["required"] = json!(true);
+    }
+    node
+}
+
+const COLOR: &str = "A colour, `{\"preset\": \"<name>\"}` with a name of green, blue, yellow, red, purple or gray.";
+
+fn color_schema(what: &str) -> Value {
+    json!({
+        "type": "object",
+        "additionalProperties": false,
+        "description": format!("{what} {COLOR}"),
+        "properties": { "preset": { "type": "string", "required": true, "enum": kition_table_file::kdm::cells::TONES } },
+    })
+}
+
+/// A field's `options`, member by member (R10).
+fn options_schema() -> Value {
+    let field = |text: &str| json!({ "type": "string", "description": format!("{text}, by its id (`field:…`).") });
+    json!({
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The settings of the field's kind; only the members its kind reads matter. Written as table_inspect reads them; a new `options` replaces the old whole.",
+        "properties": {
+            "choices": {
+                "type": "array",
+                "description": "singleSelect, multiSelect: the values to choose from, in order, each `{name, color?}`. A choice renamed in place keeps its records' values.",
+                "items": { "type": "object", "additionalProperties": false, "properties": {
+                    "name": { "type": "string", "required": true, "description": "The value." },
+                    "color": color_schema("Its colour; left out, one by its name."),
+                } },
+            },
+            "columnTone": color_schema("Every kind: the column's colour in the editor; left out, one by the field's kind."),
+            "targetTable": { "type": "string", "description": "linkToRecord: the table whose records it links to, by its id (`table:…`)." },
+            "allowMultiple": { "type": "boolean", "description": "linkToRecord: false links one record per value; left out, several." },
+            "symmetricField": field("linkToRecord: the link field of the target table that links back"),
+            "linkField": field("lookup, rollup: the linkToRecord field of this table to follow"),
+            "targetField": field("lookup, rollup: the field of the linked records to read; a rollup without it counts the linked records"),
+            "multiValueMode": { "type": "string", "enum": ["list", "concatenate"], "description": "lookup: `list` reads the values as a list (left out), `concatenate` as one text." },
+            "aggregation": { "type": "string", "enum": query_words::AGGREGATIONS, "description": "rollup: how the linked values combine." },
+            "max": { "type": "integer", "description": "rating: the highest rating, 1 to 10; left out, 5." },
+            "icon": { "type": "string", "enum": ["star", "heart", "thumbs"], "description": "rating: the symbol; left out, star." },
+            "dateFormat": { "type": "string", "enum": [
+                "yearMonthDaySlash", "yearMonthDayTimeSlash", "yearMonthDayTimeZoneSlash", "yearMonthDayDash", "yearMonthDayTimeDash",
+                "yearMonthDayTimeZoneDash", "monthDayDash", "monthDayYearSlash", "dayMonthYearSlash",
+            ], "description": "date, datetime: how the editor shows the value; the value itself does not change." },
+            "showAs": { "type": "string", "enum": ["text", "markdown"], "description": "longText: shown as plain text or as rendered Markdown." },
+            "label": { "type": "string", "description": "button: its text; left out, the field's title." },
+            "action": { "type": "json", "description": "button: what it does, {\"kind\": \"openUrl\", \"url\"} or {\"kind\": \"runWorkflow\", \"workflowId\"}." },
+            "description": { "type": "string", "description": "Every kind: a note about the field the editor shows." },
+            "aiConfig": {
+                "type": "object",
+                "additionalProperties": true,
+                "description": "ai (and text, longText or attachment fields a model fills): what the model does: `kind` (summarize, translate, extract, improve, customize, classify, textGeneration, imageGeneration, imageCustomization), `sourceField` (the field it reads, by its id), `prompt`, `targetLanguage`, `categories`, and the instructions of its kind.",
+                "properties": { "sourceField": field("The field the model reads") },
+            },
+        },
+    })
+}
+
+fn field_kind_schema() -> Value {
+    json!({ "type": "string", "enum": kition_table_file::FIELD_TYPES, "description": "The field's kind; left out, text. There is no email or phone kind: use text, or url for a link to open." })
+}
+
+fn view_settings(params: &mut Map<String, Value>) {
+    params.insert("filter".into(), query_words::group_schema("The records the view shows: an empty group (`children: []`) shows them all."));
+    params.insert("sorts".into(), query_words::sorts_schema("The order the view shows its records in."));
+    params.insert("groups".into(), query_words::sorts_schema("How the view groups its records (a kanban view's columns are its first group)."));
+    params.insert("rowHeight".into(), json!({ "type": "string", "enum": ROW_HEIGHTS, "description": "The rows' height in a grid view." }));
+    params.insert(
+        "frozenColumnCount".into(),
+        json!({ "type": "integer", "description": "How many columns, from the first, stay in view while scrolling sideways; 0 for none." }),
+    );
+    params.insert(
+        "columns".into(),
+        json!({
+            "type": "array",
+            "description": "The columns' settings, as table_inspect reads them: a listed column takes exactly what its entry says (left out: shown, the default width), a column not listed keeps its settings. The columns' order is the table's fields' order (field.move).",
+            "items": { "type": "object", "additionalProperties": false, "properties": {
+                "field": { "type": "string", "required": true, "description": "The column's field, by its id (`field:…`)." },
+                "hidden": { "type": "boolean", "description": "true hides the column in this view; left out, shown." },
+                "width": { "type": "integer", "unit": "px", "description": "The column's width, 40 to 1200; left out, the default (180)." },
+            } },
+        }),
+    );
+}
+
+fn values_schema(required: bool) -> Value {
+    let mut node = json!({
+        "type": "object",
+        "additionalProperties": true,
+        "description": "The record's values, keyed by the field's id (`field:…`), each as table_inspect reads it: text, a number, true or false, a date `YYYY-MM-DD`, a select's choice name (a list of names for multiSelect), a link's records as a list of record ids (`[]` unlinks), an attachment as the values attachment.add answers. `null` clears a value (record.set). Computed fields (formula, lookup, rollup) are not written.",
+    });
+    if required {
+        node["required"] = json!(true);
+    }
+    node
+}
+
+fn new_field_properties() -> Map<String, Value> {
+    let mut params = Map::new();
+    params.insert("title".into(), text("The field's title, the name people see.", true));
+    params.insert("name".into(), text("The field's key in formulas (`{name}`): lowercase ASCII letters, digits and `_`, starting with a letter; left out, made from the title. It is set once.", false));
+    params.insert("kind".into(), field_kind_schema());
+    params.insert("required".into(), json!({ "type": "boolean", "description": "A record needs a value." }));
+    params.insert("readonly".into(), json!({ "type": "boolean", "description": "Values are not written by hand." }));
+    params.insert("options".into(), options_schema());
+    params.insert("formula".into(), text("formula: the expression, naming fields by their `name` in braces (`{price} * {quantity}`).", false));
+    params
+}
+
+/// The parameters of an agent's command (a `ParameterSchemaSpec`, KHP A5), or `None` for a
+/// command an agent does not run.
+pub fn input_schema(command: &str) -> Option<Value> {
+    static SCHEMAS: OnceLock<std::collections::HashMap<&'static str, Value>> = OnceLock::new();
+    SCHEMAS.get_or_init(|| COMMANDS.iter().map(|command| (*command, build_schema(command))).collect()).get(command).cloned()
+}
+
+fn build_schema(command: &str) -> Value {
+    let mut params = Map::new();
+    match command {
+        "edit.undo" | "edit.redo" => {
+            // The host gives it: an agent's step undoes and redoes only the agent's own steps
+            // (`edit.undo#scope` is closed to an agent, which never writes it).
+            params.insert(
+                "scope".into(),
+                json!({ "type": "string", "enum": ["agent", "person"], "description": "Whose steps: the host gives `agent` for an agent's call." }),
+            );
+        }
+        "table.add" => {
+            params.insert("title".into(), text("The table's title.", true));
+            params.insert("name".into(), text("The table's key: lowercase ASCII letters, digits and `_`, starting with a letter; left out, made from the title. It is set once.", false));
+            params.insert("description".into(), text("What the table holds.", false));
+            params.insert(
+                "fields".into(),
+                json!({ "type": "array", "description": "Its fields, in order; the first names the records (the primary field). Left out: one text field, Title.", "items": { "type": "object", "additionalProperties": false, "properties": new_field_properties() } }),
+            );
+            params.insert(
+                "views".into(),
+                json!({ "type": "array", "description": "Its views; left out, one grid view, All. Give their settings with tableView.set.", "items": { "type": "object", "additionalProperties": false, "properties": {
+                    "title": text("The view's title.", true),
+                    "kind": { "type": "string", "enum": kition_table_file::VIEW_TYPES, "description": "grid (left out), kanban, calendar or gallery." },
+                } } }),
+            );
+        }
+        "table.set" => {
+            params.insert("id".into(), id_param(Kind::Table, "The table", true));
+            params.insert("title".into(), text("Its new title.", false));
+            params.insert("description".into(), text("Its new description.", false));
+            params.insert("primaryField".into(), id_param(Kind::Field, "The field of the table that names its records", false));
+        }
+        "table.delete" => {
+            params.insert("id".into(), id_param(Kind::Table, "The table, with its fields, views and records", true));
+        }
+        "field.add" => {
+            params.insert("table".into(), id_param(Kind::Table, "The table it goes in", true));
+            params.extend(new_field_properties());
+            params.insert("title".into(), text("The field's title, the name people see; left out, one the engine gives.", false));
+            params.insert("before".into(), before_param(Kind::Field));
+        }
+        "field.set" => {
+            params.insert("id".into(), id_param(Kind::Field, "The field", true));
+            let mut changed = new_field_properties();
+            changed.remove("name");
+            changed.insert("title".into(), text("Its new title.", false));
+            params.extend(changed);
+        }
+        "field.delete" => {
+            params.insert("id".into(), id_param(Kind::Field, "The field, with its values", true));
+        }
+        "field.duplicate" => {
+            params.insert(
+                "id".into(),
+                id_param(
+                    Kind::Field,
+                    "The field whose kind, options and formula the copy takes (it goes after it, titled with \"copy\", without values)",
+                    true,
+                ),
+            );
+        }
+        "field.move" => {
+            params.insert("ids".into(), ids_param(Kind::Field, "The fields to move, of one table, in the order they take"));
+            params.insert("before".into(), before_param(Kind::Field));
+        }
+        "tableView.add" => {
+            params.insert("table".into(), id_param(Kind::Table, "The table it shows", true));
+            params.insert("title".into(), text("The view's title.", true));
+            params.insert(
+                "kind".into(),
+                json!({ "type": "string", "enum": kition_table_file::VIEW_TYPES, "description": "grid (left out), kanban, calendar or gallery." }),
+            );
+            view_settings(&mut params);
+        }
+        "tableView.set" => {
+            params.insert("id".into(), id_param(Kind::View, "The view", true));
+            params.insert("title".into(), text("Its new title.", false));
+            params.insert(
+                "kind".into(),
+                json!({ "type": "string", "enum": kition_table_file::VIEW_TYPES, "description": "grid, kanban, calendar or gallery." }),
+            );
+            view_settings(&mut params);
+        }
+        "tableView.delete" => {
+            params.insert("id".into(), id_param(Kind::View, "The view (the records stay)", true));
+        }
+        "record.add" => {
+            params.insert("table".into(), id_param(Kind::Table, "The table they go in", true));
+            params.insert(
+                "records".into(),
+                json!({ "type": "array", "required": true, "description": "The new records, in order, each `{values}`.", "items": { "type": "object", "additionalProperties": false, "properties": { "values": values_schema(true) } } }),
+            );
+            params.insert("before".into(), before_param(Kind::Record));
+        }
+        "record.set" => {
+            params.insert(
+                "records".into(),
+                json!({ "type": "array", "required": true, "description": "The records to change, each `{id, values}` as table_inspect and file.read read them; values not given stay.", "items": { "type": "object", "additionalProperties": false, "properties": {
+                    "id": id_param(Kind::Record, "The record", true),
+                    "values": values_schema(true),
+                } } }),
+            );
+        }
+        "record.delete" => {
+            params.insert("ids".into(), ids_param(Kind::Record, "The records, with their links"));
+        }
+        "record.move" => {
+            params.insert("ids".into(), ids_param(Kind::Record, "The records to move, of one table, in the order they take"));
+            params.insert("before".into(), before_param(Kind::Record));
+        }
+        "record.duplicate" => {
+            params.insert("ids".into(), ids_param(Kind::Record, "The records to copy, of one table; the copies go in this order"));
+            params.insert("before".into(), before_param(Kind::Record));
+        }
+        "record.history" => {
+            params.insert("id".into(), id_param(Kind::Record, "The record", true));
+            params.insert("limit".into(), json!({ "type": "integer", "description": "How many entries, 1 to 200; left out, 50." }));
+            params.insert("cursor".into(), text("Where to go on: the `cursor` of a previous answer's `next`.", false));
+        }
+        "file.read" => {
+            params.insert("table".into(), id_param(Kind::Table, "The table whose records to read, in order", false));
+            params.insert(
+                "view".into(),
+                id_param(Kind::View, "Instead of `table`: the view whose records to read, those its filter keeps, in its order", false),
+            );
+            params.insert("limit".into(), json!({ "type": "integer", "description": "How many records, 1 to 200; left out, 50." }));
+            params.insert("cursor".into(), text("Where to go on: the `cursor` of a previous answer's `next`.", false));
+        }
+        "file.import" => return crate::common::import_input_schema(),
+        "attachment.add" => {
+            params.insert("table".into(), id_param(Kind::Table, "The table whose records will hold it", true));
+            params.insert("name".into(), text("The file's name.", true));
+            params.insert("mimeType".into(), text("The file's media type, such as image/png.", true));
+            params.insert("data".into(), text("The file's bytes, base64.", true));
+        }
+        "attachment.get" => {
+            params.insert("hash".into(), text("The attachment's SHA-256, as its `url` names it after `kition-blob:`.", true));
+        }
+        "dashboard.add" | "dashboard.set" => {
+            if command == "dashboard.set" {
+                params.insert("id".into(), id_param(Kind::Dashboard, "The dashboard; members not given stay", true));
+            }
+            params.insert("title".into(), text("The dashboard's title.", command == "dashboard.add"));
+            params.insert("sourceTable".into(), id_param(Kind::Table, "The table its widgets count", false));
+            params.insert("widgets".into(), widgets_schema());
+            params.insert(
+                "layout".into(),
+                json!({ "type": "array", "description": "Where each widget is, on a grid counted from 0: `{widgetId, x, y, width, height}`, the widget by its id.", "items": { "type": "object", "additionalProperties": false, "properties": {
+                    "widgetId": { "type": "string", "required": true, "description": "The widget, by its id (`widget:…`)." },
+                    "x": { "type": "integer", "required": true }, "y": { "type": "integer", "required": true },
+                    "width": { "type": "integer", "required": true }, "height": { "type": "integer", "required": true },
+                    "minWidth": { "type": "integer" }, "minHeight": { "type": "integer" },
+                } } }),
+            );
+        }
+        "dashboard.delete" => {
+            params.insert("id".into(), id_param(Kind::Dashboard, "The dashboard (the tables stay)", true));
+        }
+        _ => {}
+    }
+    Value::Object(params)
+}
+
+fn widgets_schema() -> Value {
+    let field = |text: &str| json!({ "type": "string", "description": format!("{text}, by its id (`field:…`).") });
+    json!({
+        "type": "array",
+        "description": "Its widgets (the whole list: a widget left out is removed).",
+        "items": { "type": "object", "additionalProperties": false, "properties": {
+            "id": { "type": "string", "required": true, "description": "The widget's id, `widget:<key>`: a new widget's key is yours to choose (letters, digits, `-`, `_`)." },
+            "title": { "type": "string", "required": true },
+            "description": { "type": "string" },
+            "kind": { "type": "string", "required": true, "enum": WIDGET_KINDS },
+            "query": { "type": "object", "required": true, "additionalProperties": false, "description": "What it counts, in the dashboard's sourceTable.", "properties": {
+                "aggregation": { "type": "string", "required": true, "enum": WIDGET_AGGREGATIONS, "description": "`count` counts records; `countTrue` the records whose `field` (a checkbox) is true." },
+                "field": field("The field it reads"),
+                "groupByField": field("The field whose values make its bars, lines or slices"),
+                "filters": { "type": "array", "description": "The records it counts.", "items": { "type": "object", "additionalProperties": false, "properties": {
+                    "field": field("The field compared"),
+                    "operator": { "type": "string", "required": true, "enum": kition_table_file::WIDGET_FILTER_OPERATORS },
+                    "value": { "type": "json", "description": "What it compares with; left out for isEmpty and isNotEmpty." },
+                } } },
+                "columns": { "type": "array", "items": { "type": "string" }, "description": "A table widget's columns, by field id." },
+                "limit": { "type": "integer", "description": "A table widget's most rows." },
+            } },
+            "config": { "type": "object", "additionalProperties": false, "properties": {
+                "valueLabel": { "type": "string" },
+                "color": color_schema("Its colour."),
+                "categoryOrder": { "type": "array", "items": { "type": "string" } },
+            } },
+        } },
+    })
+}
+
+/// What each agent command does, for people and models choosing one.
+pub fn describe(command: &str) -> Option<&'static str> {
+    Some(match command {
+        "edit.undo" => "Takes back your own last step; a person's later steps stay.",
+        "edit.redo" => "Puts back your own last undone step.",
+        "table.add" => "Creates a table with its fields (the first names the records) and views; answers it as table_inspect reads it, with the ids.",
+        "table.set" => "Changes a table's title, description or primary field.",
+        "table.delete" => "Deletes a table with its fields, views and records, and every link to its records.",
+        "field.add" => "Adds a field to a table, at the end or before another; answers it with its id.",
+        "field.set" => "Changes a field's title, kind, options, formula or flags; values stored stay when the kind changes.",
+        "field.delete" => "Deletes a field and its values.",
+        "field.duplicate" => "Adds a copy of a field's kind, options and formula after it, titled with \"copy\", without values; answers the copy.",
+        "field.move" => "Moves fields of a table before another field, or to the end; the columns of every view follow.",
+        "tableView.add" => "Creates a view of a table with its filter, sorts, groups and column settings; answers it with its id.",
+        "tableView.set" => {
+            "Changes a view's title, kind, filter, sorts, groups, row height, frozen columns or columns' settings; members not given stay."
+        }
+        "tableView.delete" => "Deletes a view; the records stay.",
+        "record.add" => "Adds records to a table, at the end or before another record; answers their ids.",
+        "record.set" => "Changes values of records, each by its id, as one step; values not given stay.",
+        "record.delete" => "Deletes records and their links, as one step.",
+        "record.move" => "Moves records of a table before another record, or to the end.",
+        "record.duplicate" => "Adds copies of records with their values, at the end or before another record; answers the copies' ids.",
+        "record.history" => {
+            "Reads a record's changes, newest first: its creation and each value changed, with the values before and after, who and when."
+        }
+        "file.read" => "Reads the records of a table (in order) or of a view (those its filter keeps, in its order), whole, a page at a time.",
+        "file.import" => {
+            "Brings a CSV, TSV or workbook file into the document: a new table, or the records of an existing one (added, or replacing its records)."
+        }
+        "attachment.add" => "Stores a file's bytes in the document; answers the value to put in an attachment field's list.",
+        "attachment.get" => "Reads an attachment's bytes (base64), name and type.",
+        "dashboard.add" => "Creates a dashboard of widgets that count a table's records; answers it with its id.",
+        "dashboard.set" => "Changes a dashboard's title, source table, widgets or layout; members not given stay.",
+        "dashboard.delete" => "Deletes a dashboard; the tables stay.",
+        _ => return None,
+    })
+}
+
+/// What a command's parameters name, for the guard (`KitCommand::object_types`).
+pub fn object_types(command: &str) -> &'static [(&'static str, &'static [&'static str])] {
+    const TABLE: &[&str] = &["Table"];
+    const FIELD: &[&str] = &["Field"];
+    const VIEW: &[&str] = &["View"];
+    const RECORD: &[&str] = &["Record"];
+    match command {
+        "table.set" => &[("id", TABLE), ("primaryField", FIELD)],
+        "table.delete" => &[("id", TABLE)],
+        "field.add" => &[("table", TABLE), ("before", FIELD)],
+        "field.set" | "field.delete" | "field.duplicate" => &[("id", FIELD)],
+        "field.move" => &[("ids", FIELD), ("before", FIELD)],
+        "tableView.add" => &[("table", TABLE), ("sorts[].field", FIELD), ("groups[].field", FIELD), ("columns[].field", FIELD)],
+        "tableView.set" => &[("id", VIEW), ("sorts[].field", FIELD), ("groups[].field", FIELD), ("columns[].field", FIELD)],
+        "tableView.delete" => &[("id", VIEW)],
+        "record.add" => &[("table", TABLE), ("before", RECORD)],
+        "record.set" => &[("records[].id", RECORD)],
+        "record.delete" => &[("ids", RECORD)],
+        "record.move" | "record.duplicate" => &[("ids", RECORD), ("before", RECORD)],
+        "record.history" => &[("id", RECORD)],
+        "file.read" => &[("table", TABLE), ("view", VIEW)],
+        "file.import" => &[("table", TABLE)],
+        "attachment.add" => &[("table", TABLE)],
+        "dashboard.add" | "dashboard.set" => &[("sourceTable", TABLE)],
+        _ => &[],
+    }
+}
+
+/// `body` (an engine request an agent's command makes) with every object its parameters name by
+/// the editor's integer named by its stable id instead, as the agent named it: what the request
+/// rests on is that object wherever it is, never a place in a list. Record values stay as they are.
+pub fn stable(file: &TableFile, body: &Value) -> Value {
+    match body {
+        Value::Object(map) => Value::Object(
+            map.iter()
+                .map(|(key, value)| {
+                    let value = match crate::params::kind(key).and_then(|types| types.first()) {
+                        Some(ty) if key != "before" && key != "after" => match value {
+                            Value::Array(items) => Value::Array(items.iter().map(|item| stable_id(file, ty, item)).collect()),
+                            other => stable_id(file, ty, other),
+                        },
+                        _ if key == "values" => value.clone(),
+                        _ => stable(file, value),
+                    };
+                    (key.clone(), value)
+                })
+                .collect(),
+        ),
+        Value::Array(items) => Value::Array(items.iter().map(|item| stable(file, item)).collect()),
+        other => other.clone(),
+    }
+}
+
+fn stable_id(file: &TableFile, ty: &str, value: &Value) -> Value {
+    if value.as_i64().is_none() {
+        return value.clone();
+    }
+    crate::address::tool(file, ty, value).as_str().map_or_else(|| value.clone(), |id| json!(id))
+}
+
+/// The parameters of `command` that name objects ([`object_types`]'s paths).
+pub fn objects(command: &str) -> &'static [&'static str] {
+    static OBJECTS: OnceLock<std::collections::HashMap<&'static str, &'static [&'static str]>> = OnceLock::new();
+    OBJECTS
+        .get_or_init(|| {
+            COMMANDS
+                .iter()
+                .map(|command| (*command, &*Box::leak(object_types(command).iter().map(|(path, _)| *path).collect::<Vec<_>>().into_boxed_slice())))
+                .collect()
+        })
+        .get(command)
+        .copied()
+        .unwrap_or_default()
+}
+
+fn obj(params: &Value) -> &Map<String, Value> {
+    static EMPTY: OnceLock<Map<String, Value>> = OnceLock::new();
+    params.as_object().unwrap_or_else(|| EMPTY.get_or_init(Map::new))
+}
+
+fn required<'v>(params: &'v Value, key: &str) -> Result<&'v Value, String> {
+    params.get(key).ok_or_else(|| format!("`{key}` is missing"))
+}
+
+/// Typed ids of `kind` in `params[key]` (a list), as the editor's integers, every one of the
+/// same table; answers the table too.
+fn ids_of(file: &TableFile, kind: Kind, params: &Value, key: &str) -> Result<(i64, Vec<i64>), String> {
+    let items = required(params, key)?.as_array().ok_or_else(|| format!("`{key}` is a list of ids (`{}:…`)", kind.word()))?;
+    if items.is_empty() {
+        return Err(format!("`{key}` is empty: name at least one {}", kind.word()));
+    }
+    let mut table = None;
+    let mut locals = Vec::new();
+    for (index, item) in items.iter().enumerate() {
+        let at = format!("{key}[{index}]");
+        let id = local(file, kind, item, &at)?;
+        let of = owner(file, kind, id).ok_or_else(|| format!("`{at}`: the {} has no table", kind.word()))?;
+        if table.is_some_and(|table| table != of) {
+            return Err(format!("`{key}` names {}s of two tables: one step acts in one table", kind.word()));
+        }
+        table = Some(of);
+        if locals.contains(&id) {
+            return Err(format!("`{at}` names {item} twice"));
+        }
+        locals.push(id);
+    }
+    Ok((table.unwrap_or_default(), locals))
+}
+
+/// A record's values as the engine takes them: keyed by the field's name, a link's records by
+/// row key. `adding` refuses `null` (a new record's value left out is empty).
+fn values_in(file: &TableFile, table: i64, values: &Value, at: &str, adding: bool) -> Result<Value, String> {
+    let map = values.as_object().ok_or_else(|| format!("`{at}` is {values}: values keyed by the field's id, `{{\"field:…\": value}}`"))?;
+    let fields = file.list_fields(table).map_err(|error| error.to_string())?;
+    let mut out = Map::new();
+    for (key, value) in map {
+        let here = format!("{at}.{key}");
+        let id = local(file, Kind::Field, &json!(key), &here)?;
+        let field = fields.iter().find(|field| field.id == id).ok_or_else(|| format!("`{here}`: the field is not one of the record's table"))?;
+        if value.is_null() && adding {
+            return Err(format!("`{here}` is null: a new record's value left out is empty; leave the field out"));
+        }
+        let value = if field.field_type == "linkToRecord" && !value.is_null() {
+            let items = value
+                .as_array()
+                .ok_or_else(|| format!("`{here}` is {value}: a link's value is a list of record ids (`[\"record:…\"]`; `[]` unlinks)"))?;
+            Value::Array(
+                items
+                    .iter()
+                    .enumerate()
+                    .map(|(index, item)| bare(Kind::Record, item, &format!("{here}[{index}]")).map(|key| json!(key)))
+                    .collect::<Result<_, _>>()?,
+            )
+        } else {
+            value.clone()
+        };
+        out.insert(field.name.clone(), value);
+    }
+    Ok(Value::Object(out))
+}
+
+/// Field options as the engine takes them (the agent's [`options_schema`]).
+fn options_in(file: &TableFile, options: &Value) -> Result<Value, String> {
+    let Some(map) = options.as_object() else { return Err(format!("`options` is {options}: an object of the kind's settings")) };
+    let listed = obj(&options_schema()["properties"]).clone();
+    let mut out = Map::new();
+    for (key, value) in map {
+        let at = format!("options.{key}");
+        if !listed.contains_key(key) {
+            return Err(format!(
+                "`{at}` is not a field option: the options are {}",
+                listed.keys().map(|key| format!("`{key}`")).collect::<Vec<_>>().join(", ")
+            ));
+        }
+        let value = match key.as_str() {
+            "choices" => {
+                let items = value.as_array().ok_or_else(|| format!("`{at}` is a list of `{{name, color?}}`"))?;
+                for (index, item) in items.iter().enumerate() {
+                    let choice = item
+                        .as_object()
+                        .ok_or_else(|| format!("`{at}[{index}]` is {item}: a choice is `{{\"name\": \"Open\"}}`, with `color` if it has one"))?;
+                    if let Some(other) = choice.keys().find(|key| !matches!(key.as_str(), "name" | "color")) {
+                        return Err(format!("`{at}[{index}]` has `{other}`: a choice is `{{name, color?}}`"));
+                    }
+                    if !choice.get("name").is_some_and(Value::is_string) {
+                        return Err(format!("`{at}[{index}].name` is the choice's value, a text"));
+                    }
+                }
+                value.clone()
+            }
+            "aggregation" => {
+                json!(query_words::parse_aggregation(value, &at, &query_words::AGGREGATIONS)?)
+            }
+            "aiConfig" => {
+                let mut config = value.as_object().cloned().ok_or_else(|| format!("`{at}` is an object"))?;
+                if let Some(source) = config.get("sourceField").cloned() {
+                    config.insert("sourceField".into(), json!(local(file, Kind::Field, &source, &format!("{at}.sourceField"))?));
+                }
+                if config.contains_key("sourceFieldName") {
+                    return Err(format!("`{at}.sourceFieldName` is not taken: name the field by its id in `sourceField`"));
+                }
+                Value::Object(config)
+            }
+            other => match OPTION_IDS.iter().find(|(name, _)| *name == other) {
+                Some((_, kind)) => json!(local(file, *kind, value, &at)?),
+                None => value.clone(),
+            },
+        };
+        out.insert(key.clone(), value);
+    }
+    Ok(Value::Object(out))
+}
+
+/// The members of a new or changed field, as the engine's request takes them.
+fn field_body(file: &TableFile, params: &Value, out: &mut Map<String, Value>) -> Result<(), String> {
+    for key in ["title", "name", "kind", "required", "readonly", "formula"] {
+        if let Some(value) = params.get(key) {
+            out.insert(key.into(), value.clone());
+        }
+    }
+    if let Some(options) = params.get("options") {
+        out.insert("options".into(), options_in(file, options)?);
+    }
+    Ok(())
+}
+
+/// The table, view and field ids `id` names.
+fn field_of(file: &TableFile, value: &Value, at: &str) -> Result<(i64, i64), String> {
+    let field = local(file, Kind::Field, value, at)?;
+    Ok((owner(file, Kind::Field, field).ok_or("the field has no table")?, field))
+}
+
+fn view_of(file: &TableFile, value: &Value, at: &str) -> Result<(i64, i64), String> {
+    let view = local(file, Kind::View, value, at)?;
+    Ok((owner(file, Kind::View, view).ok_or("the view has no table")?, view))
+}
+
+/// A view's settings as the engine's requests set them, for the view `view` of table `table`.
+fn settings_calls(file: &TableFile, table: i64, view: i64, params: &Value) -> Result<Vec<(String, Value)>, String> {
+    let base = json!({ "tableId": table, "viewId": view });
+    let fields = file.list_fields(table).map_err(|error| error.to_string())?;
+    let field_of_table = |value: &str, at: &str| -> Result<i64, String> {
+        let id = local(file, Kind::Field, &json!(value), at)?;
+        if fields.iter().any(|field| field.id == id) { Ok(id) } else { Err(format!("`{at}` names a field of another table")) }
+    };
+    let mut calls = Vec::new();
+    if let Some(filter) = params.get("filter") {
+        let group = query_words::parse_group(filter, "filter")?;
+        fn tree(group: &Group, at: &str, field: &dyn Fn(&str, &str) -> Result<i64, String>) -> Result<Value, String> {
+            let children = group
+                .children
+                .iter()
+                .enumerate()
+                .map(|(index, child)| {
+                    let at = format!("{at}.children[{index}]");
+                    Ok(match child {
+                        Node::Group(group) => json!({ "group": tree(group, &at, field)? }),
+                        Node::Condition(condition) => json!({ "condition": {
+                            "fieldId": field(&condition.field, &format!("{at}.field"))?,
+                            "operator": condition.operator,
+                            "value": condition.value.clone().unwrap_or(Value::Null),
+                        } }),
+                    })
+                })
+                .collect::<Result<Vec<_>, String>>()?;
+            Ok(json!({ "conjunction": group.conjunction, "children": children }))
+        }
+        let mut call = base.clone();
+        call["tree"] = if group.children.is_empty() { Value::Null } else { tree(&group, "filter", &field_of_table)? };
+        calls.push(("tableView.setFilterTree".to_owned(), call));
+    }
+    for (key, method) in [("sorts", "tableView.setSorts"), ("groups", "tableView.setGroups")] {
+        if let Some(value) = params.get(key) {
+            let items = query_words::parse_sorts(value, key)?
+                .iter()
+                .enumerate()
+                .map(|(index, item)| {
+                    Ok(json!({ "fieldId": field_of_table(&item.field, &format!("{key}[{index}].field"))?, "direction": item.direction }))
+                })
+                .collect::<Result<Vec<_>, String>>()?;
+            let mut call = base.clone();
+            call["items"] = Value::Array(items);
+            calls.push((method.to_owned(), call));
+        }
+    }
+    let mut config = base.clone();
+    if let Some(height) = params.get("rowHeight") {
+        if !height.as_str().is_some_and(|height| ROW_HEIGHTS.contains(&height)) {
+            return Err(format!("`rowHeight` is {height}: one of `short`, `medium`, `tall`, `extraTall`"));
+        }
+        config["rowHeight"] = height.clone();
+    }
+    if let Some(count) = params.get("frozenColumnCount") {
+        if !count.as_u64().is_some_and(|count| count <= fields.len() as u64) {
+            return Err(format!("`frozenColumnCount` is {count}: a whole number from 0 to the table's {} columns", fields.len()));
+        }
+        config["frozenColumnCount"] = count.clone();
+    }
+    if config.as_object().is_some_and(|config| config.len() > 2) {
+        calls.push(("tableView.setConfig".to_owned(), config));
+    }
+    if let Some(columns) = params.get("columns") {
+        let items = columns.as_array().ok_or("`columns` is a list of `{field, hidden?, width?}`")?;
+        let mut seen = Vec::new();
+        for (index, item) in items.iter().enumerate() {
+            let at = format!("columns[{index}]");
+            let column = item.as_object().ok_or_else(|| format!("`{at}` is {item}: a column is `{{field, hidden?, width?}}`"))?;
+            if let Some(other) = column.keys().find(|key| !matches!(key.as_str(), "field" | "hidden" | "width")) {
+                return Err(format!("`{at}` has `{other}`: a column is `{{field, hidden?, width?}}`"));
+            }
+            let field = column.get("field").and_then(Value::as_str).ok_or_else(|| format!("`{at}.field` names the column's field by its id"))?;
+            let field = field_of_table(field, &format!("{at}.field"))?;
+            if seen.contains(&field) {
+                return Err(format!("`{at}` names a column listed before it"));
+            }
+            seen.push(field);
+            let hidden = match column.get("hidden") {
+                None => false,
+                Some(Value::Bool(hidden)) => *hidden,
+                Some(other) => return Err(format!("`{at}.hidden` is {other}: true or false")),
+            };
+            let width = match column.get("width") {
+                None => kition_table_file::DEFAULT_COLUMN_WIDTH,
+                Some(value) => value
+                    .as_i64()
+                    .filter(|width| (40..=1200).contains(width))
+                    .ok_or_else(|| format!("`{at}.width` is {value}: a whole number of pixels from 40 to 1200"))?,
+            };
+            let mut call = base.clone();
+            call["fieldId"] = json!(field);
+            call["hidden"] = json!(hidden);
+            call["width"] = json!(width);
+            calls.push(("tableView.setField".to_owned(), call));
+        }
+    }
+    Ok(calls)
+}
+
+/// A dashboard as the engine's `dashboard.set` takes it, from the agent's form; `current` is the
+/// dashboard as the agent reads it now (members not given stay).
+fn dashboard_body(file: &TableFile, key: &str, params: &Value, current: Option<Value>) -> Result<Value, String> {
+    let mut merged = current.unwrap_or_else(|| json!({ "layout": [], "widgets": [] }));
+    for member in ["title", "sourceTable", "widgets", "layout"] {
+        if let Some(value) = params.get(member) {
+            merged[member] = value.clone();
+        }
+    }
+    let source = match merged.get("sourceTable") {
+        Some(value) if !value.is_null() => Some(local(file, Kind::Table, value, "sourceTable")?),
+        _ => None,
+    };
+    let fields = source.map(|table| file.list_fields(table)).transpose().map_err(|error| error.to_string())?.unwrap_or_default();
+    let name = |value: &Value, at: &str| -> Result<Value, String> {
+        let id = local(file, Kind::Field, value, at)?;
+        fields
+            .iter()
+            .find(|field| field.id == id)
+            .map(|field| json!(field.name))
+            .ok_or_else(|| format!("`{at}` names a field that is not one of the sourceTable's"))
+    };
+    let mut widgets = Vec::new();
+    for (index, widget) in merged["widgets"].as_array().into_iter().flatten().enumerate() {
+        let at = format!("widgets[{index}]");
+        let mut out = widget.as_object().cloned().ok_or_else(|| format!("`{at}` is a widget object"))?;
+        let id = bare(Kind::Widget, out.get("id").unwrap_or(&Value::Null), &format!("{at}.id"))?.to_owned();
+        out.insert("id".into(), json!(id));
+        if let Some(query) = out.get("query").cloned() {
+            let mut query = query.as_object().cloned().ok_or_else(|| format!("`{at}.query` is an object"))?;
+            for (kept, stored) in [("field", "fieldName"), ("groupByField", "groupByFieldName")] {
+                if let Some(value) = query.remove(kept) {
+                    query.insert(stored.into(), name(&value, &format!("{at}.query.{kept}"))?);
+                }
+            }
+            if let Some(Value::Array(filters)) = query.get_mut("filters") {
+                for (at_filter, filter) in filters.iter_mut().enumerate() {
+                    if let Some(filter) = filter.as_object_mut()
+                        && let Some(value) = filter.remove("field")
+                    {
+                        filter.insert("fieldName".into(), name(&value, &format!("{at}.query.filters[{at_filter}].field"))?);
+                    }
+                }
+            }
+            if let Some(Value::Array(columns)) = query.get_mut("columns") {
+                for (at_column, column) in columns.iter_mut().enumerate() {
+                    *column = name(column, &format!("{at}.query.columns[{at_column}]"))?;
+                }
+            }
+            out.insert("query".into(), Value::Object(query));
+        }
+        widgets.push(Value::Object(out));
+    }
+    let layout = merged["layout"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .map(|(index, item)| {
+            let mut item = item.clone();
+            let key = bare(Kind::Widget, item.get("widgetId").unwrap_or(&Value::Null), &format!("layout[{index}].widgetId"))?.to_owned();
+            item["widgetId"] = json!(key);
+            Ok(item)
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    let mut body = json!({ "dashboardId": key, "title": merged.get("title").cloned().unwrap_or(json!("")), "widgets": widgets, "layout": layout });
+    if let Some(table) = source {
+        body["sourceTable"] = json!(table);
+    }
+    Ok(body)
+}
+
+/// Where a record or field goes before `before`, refusing one of another table.
+fn before_in(file: &TableFile, kind: Kind, table: i64, params: &Value) -> Result<Option<i64>, String> {
+    let Some(value) = params.get("before") else { return Ok(None) };
+    let id = local(file, kind, value, "before")?;
+    if owner(file, kind, id) != Some(table) {
+        return Err(format!("`before` names a {} of another table", kind.word()));
+    }
+    Ok(Some(id))
+}
+
+/// The index `ids` (a table's fields) go to so they come before `before` (or at the end).
+fn field_index(file: &TableFile, table: i64, moving: &[i64], before: Option<i64>) -> Result<usize, String> {
+    let fields: Vec<i64> =
+        file.list_fields(table).map_err(|error| error.to_string())?.into_iter().map(|field| field.id).filter(|id| !moving.contains(id)).collect();
+    Ok(match before {
+        Some(before) => fields.iter().position(|id| *id == before).ok_or("`before` is one of the fields moved: name a field that stays")?,
+        None => fields.len(),
+    })
+}
+
+fn row_key(file: &TableFile, record: i64) -> String {
+    file.tool_id(ObjectKind::Record, record).unwrap_or_default()
+}
+
+/// The engine's requests an agent's command makes, in order, as far as they are known before it
+/// runs: what its premises rest on (`under`), and the whole command for those that make one
+/// request. A command that reads makes none.
+/// An undo or redo request's scope, as the host gave it.
+fn scoped(params: &Value) -> Value {
+    params.get("scope").map_or_else(|| json!({}), |scope| json!({ "scope": scope }))
+}
+
+pub fn calls(file: &TableFile, command: &str, params: &Value) -> Result<Vec<(String, Value)>, String> {
+    let one = |method: &str, body: Value| Ok(vec![(method.to_owned(), body)]);
+    match command {
+        "edit.undo" => one("history.undo", scoped(params)),
+        "edit.redo" => one("history.redo", scoped(params)),
+        "table.add" => {
+            let mut body = Map::new();
+            for key in ["title", "name", "description"] {
+                if let Some(value) = params.get(key) {
+                    body.insert(key.into(), value.clone());
+                }
+            }
+            if let Some(fields) = params.get("fields") {
+                let items = fields.as_array().ok_or("`fields` is a list of fields")?;
+                let mut out = Vec::new();
+                for (index, item) in items.iter().enumerate() {
+                    let mut field = Map::new();
+                    field_body(file, item, &mut field).map_err(|error| error.replacen('`', &format!("`fields[{index}]."), 1))?;
+                    if index == 0 {
+                        field.insert("primary".into(), json!(true));
+                    }
+                    out.push(Value::Object(field));
+                }
+                body.insert("fields".into(), Value::Array(out));
+            }
+            if let Some(views) = params.get("views") {
+                body.insert("views".into(), views.clone());
+            }
+            one("table.add", Value::Object(body))
+        }
+        "table.set" => {
+            let mut body = json!({ "tableId": local(file, Kind::Table, required(params, "id")?, "id")? });
+            for key in ["title", "description"] {
+                if let Some(value) = params.get(key) {
+                    body[key] = value.clone();
+                }
+            }
+            if let Some(field) = params.get("primaryField") {
+                let (table, field) = field_of(file, field, "primaryField")?;
+                if json!(table) != body["tableId"] {
+                    return Err("`primaryField` names a field of another table".into());
+                }
+                body["primaryField"] = json!(field);
+            }
+            one("table.set", body)
+        }
+        "table.delete" => one("table.delete", json!({ "tableId": local(file, Kind::Table, required(params, "id")?, "id")? })),
+        "field.add" => {
+            let table = local(file, Kind::Table, required(params, "table")?, "table")?;
+            let mut body = Map::new();
+            body.insert("tableId".into(), json!(table));
+            field_body(file, params, &mut body)?;
+            // Before a field: at its place among the table's fields, counted from 1.
+            if let Some(before) = before_in(file, Kind::Field, table, params)? {
+                body.insert("order".into(), json!(field_index(file, table, &[], Some(before))? + 1));
+            }
+            one("field.add", Value::Object(body))
+        }
+        "field.set" => {
+            let (table, field) = field_of(file, required(params, "id")?, "id")?;
+            let mut body = Map::new();
+            body.insert("tableId".into(), json!(table));
+            body.insert("fieldId".into(), json!(field));
+            field_body(file, params, &mut body)?;
+            one("field.set", Value::Object(body))
+        }
+        "field.delete" | "field.duplicate" => {
+            let (table, field) = field_of(file, required(params, "id")?, "id")?;
+            one(command, json!({ "tableId": table, "fieldId": field }))
+        }
+        "field.move" => {
+            let (table, fields) = ids_of(file, Kind::Field, params, "ids")?;
+            let before = before_in(file, Kind::Field, table, params)?;
+            let index = field_index(file, table, &fields, before)?;
+            one("edit.transact", json!({ "ops": [{ "op": "fields.move", "tableId": table, "fieldIds": fields, "toIndex": index }] }))
+        }
+        "tableView.add" => {
+            let table = local(file, Kind::Table, required(params, "table")?, "table")?;
+            let mut body = json!({ "tableId": table, "title": required(params, "title")? });
+            if let Some(kind) = params.get("kind") {
+                body["kind"] = kind.clone();
+            }
+            one("tableView.add", body)
+        }
+        "tableView.set" => {
+            let (table, view) = view_of(file, required(params, "id")?, "id")?;
+            let mut calls = Vec::new();
+            let mut body = json!({ "tableId": table, "viewId": view });
+            for key in ["title", "kind"] {
+                if let Some(value) = params.get(key) {
+                    body[key] = value.clone();
+                }
+            }
+            if body.as_object().is_some_and(|body| body.len() > 2) {
+                calls.push(("tableView.set".to_owned(), body));
+            }
+            calls.extend(settings_calls(file, table, view, params)?);
+            Ok(calls)
+        }
+        "tableView.delete" => {
+            let (table, view) = view_of(file, required(params, "id")?, "id")?;
+            one("tableView.delete", json!({ "tableId": table, "viewId": view }))
+        }
+        "record.add" => {
+            let table = local(file, Kind::Table, required(params, "table")?, "table")?;
+            before_in(file, Kind::Record, table, params)?;
+            let items = required(params, "records")?.as_array().ok_or("`records` is a list of `{values}`")?;
+            if items.is_empty() {
+                return Err("`records` is empty: give at least one `{values}`".into());
+            }
+            items
+                .iter()
+                .enumerate()
+                .map(|(index, item)| {
+                    let at = format!("records[{index}]");
+                    let record = item.as_object().ok_or_else(|| format!("`{at}` is {item}: a new record is `{{\"values\": {{…}}}}`"))?;
+                    if let Some(other) = record.keys().find(|key| key.as_str() != "values") {
+                        return Err(format!("`{at}` has `{other}`: a new record is `{{values}}`; the answer gives its id"));
+                    }
+                    let values = values_in(file, table, required(item, "values")?, &format!("{at}.values"), true)?;
+                    Ok(("record.add".to_owned(), json!({ "tableId": table, "values": values })))
+                })
+                .collect()
+        }
+        "record.set" => {
+            let items = required(params, "records")?.as_array().ok_or("`records` is a list of `{id, values}`")?;
+            if items.is_empty() {
+                return Err("`records` is empty: give at least one `{id, values}`".into());
+            }
+            let mut seen = Vec::new();
+            items
+                .iter()
+                .enumerate()
+                .map(|(index, item)| {
+                    let at = format!("records[{index}]");
+                    let record = item.as_object().ok_or_else(|| format!("`{at}` is {item}: a record is `{{id, values}}` as file.read reads it"))?;
+                    if let Some(other) = record.keys().find(|key| !matches!(key.as_str(), "id" | "values")) {
+                        return Err(format!("`{at}` has `{other}`: a record is `{{id, values}}`"));
+                    }
+                    let id = local(file, Kind::Record, required(item, "id")?, &format!("{at}.id"))?;
+                    if seen.contains(&id) {
+                        return Err(format!("`{at}.id` names a record given before it: give each record once"));
+                    }
+                    seen.push(id);
+                    let table = owner(file, Kind::Record, id).ok_or("the record has no table")?;
+                    let values = values_in(file, table, required(item, "values")?, &format!("{at}.values"), false)?;
+                    Ok(("record.set".to_owned(), json!({ "tableId": table, "recordId": id, "values": values })))
+                })
+                .collect()
+        }
+        "record.delete" => {
+            let (table, records) = ids_of(file, Kind::Record, params, "ids")?;
+            Ok(records.into_iter().map(|record| ("record.delete".to_owned(), json!({ "tableId": table, "recordId": record }))).collect())
+        }
+        "record.move" => {
+            let (table, records) = ids_of(file, Kind::Record, params, "ids")?;
+            let before = before_in(file, Kind::Record, table, params)?;
+            if before.is_some_and(|before| records.contains(&before)) {
+                return Err("`before` is one of the records moved: name a record that stays".into());
+            }
+            let keys: Vec<String> = records.iter().map(|record| row_key(file, *record)).collect();
+            let before = before.map(|before| json!(row_key(file, before))).unwrap_or(Value::Null);
+            one("edit.transact", json!({ "ops": [{ "op": "records.move", "tableId": table, "rowKeys": keys, "before": before }] }))
+        }
+        "record.duplicate" => {
+            let (table, records) = ids_of(file, Kind::Record, params, "ids")?;
+            let before = before_in(file, Kind::Record, table, params)?;
+            let position = match before {
+                Some(before) => file.get_record(table, before).map_err(|error| error.to_string())?.order,
+                None => 0,
+            };
+            let keys: Vec<String> = records.iter().map(|record| row_key(file, *record)).collect();
+            one("record.bulkCopy", json!({ "tableId": table, "rowKeys": keys, "targetPosition": position }))
+        }
+        "dashboard.add" => one("dashboard.set", dashboard_body(file, "new", params, None)?),
+        "dashboard.set" => {
+            let key = bare(Kind::Dashboard, required(params, "id")?, "id")?.to_owned();
+            let current = file.list_dashboards().map_err(|error| error.to_string())?.into_iter().find(|dashboard| dashboard.id == key);
+            let current = current.ok_or_else(|| format!("`id`: no dashboard has the id {}; table_inspect lists the ids", params["id"]))?;
+            one("dashboard.set", dashboard_body(file, &key, params, Some(dashboard_json(file, &current)))?)
+        }
+        "dashboard.delete" => {
+            let key = bare(Kind::Dashboard, required(params, "id")?, "id")?.to_owned();
+            if !file.list_dashboards().map_err(|error| error.to_string())?.iter().any(|dashboard| dashboard.id == key) {
+                return Err(format!("`id`: no dashboard has the id {}; table_inspect lists the ids", params["id"]));
+            }
+            one("dashboard.delete", json!({ "dashboardId": key }))
+        }
+        "attachment.add" => {
+            let table = local(file, Kind::Table, required(params, "table")?, "table")?;
+            let mut body = json!({ "tableId": table });
+            for key in ["name", "mimeType", "data"] {
+                body[key] = required(params, key)?.clone();
+            }
+            one("attachment.add", body)
+        }
+        _ => Ok(Vec::new()),
+    }
+}
+
+impl TableDocument {
+    /// Runs an agent's command ([`COMMANDS`]) on the engine's requests and answers what it read or
+    /// made, in the agent's form. A command that makes several requests is one undo step, and a
+    /// failed one leaves the document as it was.
+    pub(crate) fn run_agent(&mut self, command: &str, params: &Value) -> Result<Value, String> {
+        if !params.is_object() {
+            return Err(format!("the params of `{command}` are an object"));
+        }
+        match command {
+            "file.read" => return crate::agent_read::read(&self.file, params),
+            "record.history" => return self.agent_history(params),
+            "attachment.get" => return self.dispatch("attachment.get", params),
+            // The edit history's own bookkeeping (what is saved) follows the step taken back.
+            "edit.undo" | "edit.redo" => {
+                let method = if command == "edit.undo" { "history.undo" } else { "history.redo" };
+                let answer = self.call(method, &scoped(params))?;
+                return Ok(json!({ "done": answer["result"]["done"] }));
+            }
+            "file.import" => {
+                let request = crate::common::import_request(&self.file, params, self.doc.document_id)?;
+                let answer = self.call("file.runImport", &request)?;
+                let result = &answer["result"];
+                return Ok(json!({
+                    "table": of_local(&self.file, Kind::Table, result["tableId"].as_i64().unwrap_or_default()),
+                    "rowsCreated": result["rowsCreated"], "rowsUpdated": result["rowsUpdated"], "rowsSkipped": result["rowsSkipped"],
+                    "fieldsCreated": result["fieldsCreated"], "warnings": result["warnings"],
+                }));
+            }
+            _ => {}
+        }
+        let planned = calls(&self.file, command, params)?;
+        let several = planned.len() > 1 || matches!(command, "record.add" | "tableView.add" | "dashboard.add");
+        let command = command.to_owned();
+        let params = params.clone();
+        self.run_steps(several, move |doc| doc.agent_steps(&command, &params, planned))
+    }
+
+    fn agent_steps(&mut self, command: &str, params: &Value, planned: Vec<(String, Value)>) -> Result<Value, String> {
+        match command {
+            "edit.undo" | "edit.redo" => {
+                let (method, body) = planned.into_iter().next().ok_or("nothing to run")?;
+                let answer = self.dispatch(&method, &body)?;
+                Ok(json!({ "done": answer["done"] }))
+            }
+            "table.add" | "table.set" => {
+                let (method, body) = planned.into_iter().next().ok_or("nothing to run")?;
+                let answer = self.dispatch(&method, &body)?;
+                let table = self.file.get_table(answer["id"].as_i64().unwrap_or_default()).map_err(|error| error.to_string())?;
+                table_json(&self.file, &table)
+            }
+            "field.add" => {
+                let (method, body) = planned.into_iter().next().ok_or("nothing to run")?;
+                let table = body["tableId"].as_i64().unwrap_or_default();
+                let answer = self.dispatch(&method, &body)?;
+                self.field_answer(table, answer["id"].as_i64().unwrap_or_default())
+            }
+            "field.set" | "field.duplicate" => {
+                let (method, body) = planned.into_iter().next().ok_or("nothing to run")?;
+                let table = body["tableId"].as_i64().unwrap_or_default();
+                let answer = self.dispatch(&method, &body)?;
+                self.field_answer(table, answer["id"].as_i64().unwrap_or_default())
+            }
+            "tableView.add" => {
+                let (method, body) = planned.into_iter().next().ok_or("nothing to run")?;
+                let table = body["tableId"].as_i64().unwrap_or_default();
+                let answer = self.dispatch(&method, &body)?;
+                let view = answer["id"].as_i64().unwrap_or_default();
+                for (method, body) in settings_calls(&self.file, table, view, params)? {
+                    self.dispatch(&method, &body)?;
+                }
+                self.view_answer(table, view)
+            }
+            "tableView.set" => {
+                let (table, view) = view_of(&self.file, &params["id"], "id")?;
+                for (method, body) in planned {
+                    self.dispatch(&method, &body)?;
+                }
+                self.view_answer(table, view)
+            }
+            "record.add" => {
+                let table = local(&self.file, Kind::Table, &params["table"], "table")?;
+                let mut keys = Vec::new();
+                for (method, body) in planned {
+                    let answer = self.dispatch(&method, &body)?;
+                    keys.push(answer["rowKey"].as_str().unwrap_or_default().to_owned());
+                }
+                if let Some(before) = before_in(&self.file, Kind::Record, table, params)? {
+                    let before = row_key(&self.file, before);
+                    self.dispatch(
+                        "edit.transact",
+                        &json!({ "ops": [{ "op": "records.move", "tableId": table, "rowKeys": keys, "before": before }] }),
+                    )?;
+                }
+                Ok(json!({ "ids": keys.iter().map(|key| typed(Kind::Record, key)).collect::<Vec<_>>() }))
+            }
+            "record.set" => {
+                let mut ids = Vec::new();
+                for (method, body) in planned {
+                    let answer = self.dispatch(&method, &body)?;
+                    ids.push(typed(Kind::Record, answer["rowKey"].as_str().unwrap_or_default()));
+                }
+                Ok(json!({ "ids": ids }))
+            }
+            "record.duplicate" => {
+                let (method, body) = planned.into_iter().next().ok_or("nothing to run")?;
+                let answer = self.dispatch(&method, &body)?;
+                let ids: Vec<String> =
+                    answer["newRowKeys"].as_array().into_iter().flatten().filter_map(Value::as_str).map(|key| typed(Kind::Record, key)).collect();
+                Ok(json!({ "ids": ids }))
+            }
+            "dashboard.add" | "dashboard.set" => {
+                let (method, mut body) = planned.into_iter().next().ok_or("nothing to run")?;
+                if command == "dashboard.add" {
+                    body["dashboardId"] = json!(kition_table_file::ids::uuid().to_string());
+                }
+                let answer = self.dispatch(&method, &body)?;
+                let key = answer["id"].as_str().unwrap_or_default().to_owned();
+                let dashboard = self
+                    .file
+                    .list_dashboards()
+                    .map_err(|error| error.to_string())?
+                    .into_iter()
+                    .find(|dashboard| dashboard.id == key)
+                    .ok_or("the dashboard is gone")?;
+                Ok(dashboard_json(&self.file, &dashboard))
+            }
+            "attachment.add" => {
+                let (method, body) = planned.into_iter().next().ok_or("nothing to run")?;
+                self.dispatch(&method, &body)
+            }
+            _ => {
+                for (method, body) in planned {
+                    self.dispatch(&method, &body)?;
+                }
+                Ok(json!({}))
+            }
+        }
+    }
+
+    fn field_answer(&self, table: i64, field: i64) -> Result<Value, String> {
+        let field = self.file.get_field(table, field).map_err(|error| error.to_string())?;
+        Ok(field_json(&self.file, &field))
+    }
+
+    fn view_answer(&self, table: i64, view: i64) -> Result<Value, String> {
+        let table = self.file.get_table(table).map_err(|error| error.to_string())?;
+        let view = table.views.iter().find(|candidate| candidate.id == view).ok_or("the view is gone")?;
+        view_json(&self.file, &table, view)
+    }
+
+    /// `record.history {id, limit?, cursor?}`: the record's changes, newest first, with the
+    /// fields and values by the agent's ids.
+    fn agent_history(&mut self, params: &Value) -> Result<Value, String> {
+        let record = local(&self.file, Kind::Record, required(params, "id")?, "id")?;
+        let table = owner(&self.file, Kind::Record, record).ok_or("the record has no table")?;
+        let limit = match params.get("limit") {
+            None => 50,
+            Some(value) => {
+                value.as_i64().filter(|limit| (1..=200).contains(limit)).ok_or_else(|| format!("`limit` is {value}: a whole number from 1 to 200"))?
+            }
+        };
+        let offset = match params.get("cursor") {
+            None => 0,
+            Some(value) => value
+                .as_str()
+                .and_then(|cursor| cursor.parse::<i64>().ok())
+                .ok_or_else(|| format!("`cursor` is {value}: the `cursor` of a previous answer's `next`"))?,
+        };
+        let answer = self.dispatch("record.history", &json!({ "tableId": table, "recordId": record, "limit": limit, "offset": offset }))?;
+        let fields = self.file.list_fields(table).map_err(|error| error.to_string())?;
+        let by_name = |values: &Value| -> Value {
+            match values.as_object() {
+                Some(map) => Value::Object(
+                    map.iter()
+                        .filter_map(|(name, value)| {
+                            let field = fields.iter().find(|field| field.name == *name)?;
+                            Some((of_local(&self.file, Kind::Field, field.id).as_str()?.to_owned(), value.clone()))
+                        })
+                        .collect(),
+                ),
+                None => values.clone(),
+            }
+        };
+        let entries: Vec<Value> = answer["items"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|item| {
+                let mut entry = json!({ "action": item["action"], "actor": item["actor"], "createdAt": item["createdAt"] });
+                let whole = item.get("fieldId").and_then(Value::as_i64).is_none();
+                if let Some(field) = item.get("fieldId").and_then(Value::as_i64) {
+                    entry["field"] = of_local(&self.file, Kind::Field, field);
+                }
+                for key in ["before", "after"] {
+                    if let Some(value) = item.get(key) {
+                        entry[key] = if whole { by_name(value) } else { value.clone() };
+                    }
+                }
+                entry
+            })
+            .collect();
+        let total = answer["total"].as_i64().unwrap_or_default();
+        let mut out = json!({ "entries": entries, "total": total });
+        let after = offset + i64::try_from(out["entries"].as_array().map_or(0, Vec::len)).unwrap_or_default();
+        if after < total {
+            out["next"] = json!({ "command": "record.history", "params": { "id": params["id"], "cursor": after.to_string() } });
+        }
+        Ok(out)
+    }
+}
+
+/// Every parameter of every agent command an agent may leave out or give, as `obj`, for tests.
+pub fn members(command: &str) -> Vec<String> {
+    input_schema(command).as_ref().map(obj).map(|params| params.keys().cloned().collect()).unwrap_or_default()
+}

@@ -23,9 +23,12 @@ async fn an_agent_run_saves_sealed_content() {
     let executable = Some(PathBuf::from(env!("CARGO_BIN_EXE_kition-table")));
     let kits = KitManager::new(Some(dir.path().to_owned()), vec![(definition, executable)]);
     let options = CallOptions { guard: Guard::Off, ..Default::default() };
+    // As an agent writes it: the table and its field by id, the new record by the step's name.
+    let table = json!(format!("table:{}", doc.file().tool_id(kition_table_file::ObjectKind::Table, 1).unwrap()));
+    let title = format!("field:{}", doc.file().tool_id(kition_table_file::ObjectKind::Field, 1).unwrap());
     let steps = json!([
-        { "command": "record.add", "params": { "tableId": 1, "values": { "title": OVERWRITTEN } } },
-        { "command": "record.set", "params": { "tableId": 1, "recordId": 1, "values": { "title": "From the agent" } } }
+        { "command": "record.add", "as": "new", "params": { "table": table, "records": [{ "values": { title.clone(): OVERWRITTEN } }] } },
+        { "command": "record.set", "params": { "records": [{ "id": "$new", "values": { title: "From the agent" } }] } }
     ]);
     tools::call_as(&kits, "table_run", &json!({ "path": "Work.ktable", "steps": steps, "check": false }), options, "agent").await.unwrap().unwrap();
     kits.shutdown().await;

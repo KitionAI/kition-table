@@ -58,14 +58,14 @@ impl Address {
         let rank = field("rank");
         let link = field("friends");
         let out = Self {
-            table: doc.inspect().unwrap()["tables"][0]["toolId"].clone(),
+            table: doc.inspect().unwrap()["tables"][0]["id"].bare().clone(),
             record: json!(doc.file().get_record(1, 2).unwrap().row_key),
-            field: doc.inspect().unwrap()["tables"][0]["fields"][2]["toolId"].clone(),
+            field: doc.inspect().unwrap()["tables"][0]["fields"][2]["id"].bare().clone(),
             linked: json!(doc.file().list_records(2).unwrap()[0].row_key),
             rank,
         };
         f.colleague("recordLink.replace", json!({"tableId":1,"recordId":2,"fieldId":link,"targetRowKeys":[out.linked]}));
-        f.colleague("tableView.setSorts", json!({"tableId":1,"viewId":1,"items":[{"fieldId":rank,"direction":"asc"}]}));
+        f.colleague("tableView.setSorts", json!({"tableId":1,"viewId":1,"items":[{"fieldId":rank,"direction":"ascending"}]}));
         f.colleague(
             "tableView.setFilterTree",
             json!({"tableId":1,"viewId":1,"tree":{"conjunction":"and","children":[{"condition":{"fieldId":2,"operator":"isNot","value":"Done"}}]}}),
@@ -86,14 +86,14 @@ impl Address {
             6 => f.colleague("record.set", json!({"tableId":1,"recordId":1,"order":3})),
             7 => {
                 let doc = f.disk();
-                let id = doc.inspect().unwrap()["tables"][0]["fields"][(field - 1) as usize]["toolId"].clone();
+                let id = doc.inspect().unwrap()["tables"][0]["fields"][(field - 1) as usize]["id"].bare().clone();
                 f.colleague_model(json!([{"op":"set","target":id,"field":"name","value":"renamed"}]));
             }
             8 => f.colleague("field.set", json!({"tableId":1,"fieldId":field,"kind":"text"})),
             9 => f.colleague("field.delete", json!({"tableId":1,"fieldId":field})),
             10 => f.colleague("tableView.setFilterTree", json!({"tableId":1,"viewId":1,"tree":null})),
             11 => f.colleague("tableView.setSorts", json!({"tableId":1,"viewId":1,"items":[]})),
-            12 => f.colleague("tableView.setGroups", json!({"tableId":1,"viewId":1,"items":[{"fieldId":self.rank,"direction":"asc"}]})),
+            12 => f.colleague("tableView.setGroups", json!({"tableId":1,"viewId":1,"items":[{"fieldId":self.rank,"direction":"ascending"}]})),
             13..=14 | 20 => f.colleague("field.set", json!({"tableId":1,"fieldId":2,"options":{"choices":match column {13 => json!(["Renamed","In progress","Done"]),14 => json!(["In progress","Done"]),_ => json!(["To do","In progress","Finished"])}}})),
             15 => f.colleague("record.set", json!({"tableId":1,"recordId":2,"values":{"title":"Primary changed"}})),
             16 => f.colleague("record.set", json!({"tableId":2,"recordId":4,"values":{"title":"Target renamed"}})),
@@ -135,7 +135,7 @@ async fn select_labels_hold_membership_without_holding_other_choices_or_order() 
                 f.colleague("field.set", json!({"tableId":1,"fieldId":2,"kind":"multiSelect"}));
             }
             let doc = f.disk();
-            let table = doc.inspect().unwrap()["tables"][0]["toolId"].clone();
+            let table = doc.inspect().unwrap()["tables"][0]["id"].bare().clone();
             let record = doc.file().get_record(1, 1).unwrap().row_key;
             let basis = f.basis().await;
             f.colleague("field.set", json!({"tableId":1,"fieldId":2,"options":{"choices":choices}}));
@@ -243,7 +243,7 @@ async fn raw_cell_address_matrix() {
         let basis = f.basis().await;
         address.change(&f, column, false);
         let before = f.bytes();
-        let answer = f.call("batch", json!({"basis":basis,"ops":[{"op":"map.set","target":address.record,"field":"cells","key":address.field,"value":"Mine"}],"check":false})).await;
+        let answer = f.call("batch", json!({"basis":basis,"ops":[{"op":"map.set","target":address.record,"field":"values","key":address.field,"value":"Mine"}],"check":false})).await;
         let got = outcome(&answer);
         counts[0] += 1;
         if got != expected {
@@ -261,7 +261,7 @@ async fn raw_cell_address_matrix() {
         } else {
             let doc = f.disk();
             let record = kition_kit::kdm::ObjectId::from_string(address.record.as_str().unwrap());
-            assert_eq!(doc.file().replica().map_get(&record, "cells", address.field.as_str().unwrap()).unwrap(), "Mine", "{change}");
+            assert_eq!(doc.file().replica().map_get(&record, "values", address.field.as_str().unwrap()).unwrap(), "Mine", "{change}");
         }
         f.kits.shutdown().await;
     }
@@ -295,7 +295,7 @@ async fn a_raw_cell_rests_on_its_fields_type_and_options() {
         }
         let before = f.bytes();
         let answer = f
-            .call("batch", json!({"basis":basis,"ops":[{"op":"map.set","target":record,"field":"cells","key":field,"value":"To do"}],"check":false}))
+            .call("batch", json!({"basis":basis,"ops":[{"op":"map.set","target":record,"field":"values","key":field,"value":"To do"}],"check":false}))
             .await;
         let got = outcome(&answer);
         if got != expected {
@@ -305,7 +305,7 @@ async fn a_raw_cell_rests_on_its_fields_type_and_options() {
             assert_eq!(before, f.bytes(), "{change}");
         } else {
             let record = kition_kit::kdm::ObjectId::from_string(record.as_str().unwrap());
-            assert_eq!(f.disk().file().replica().map_get(&record, "cells", field.as_str().unwrap()).unwrap(), "To do", "{change}");
+            assert_eq!(f.disk().file().replica().map_get(&record, "values", field.as_str().unwrap()).unwrap(), "To do", "{change}");
         }
         f.kits.shutdown().await;
     }

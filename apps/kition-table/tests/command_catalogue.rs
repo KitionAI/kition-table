@@ -41,7 +41,8 @@ fn typed(node: &Value) -> bool {
 fn every_listed_command_has_a_description_and_a_typed_output() {
     let (mut kit, id, _folder) = new_document("described");
     let listed = kit.commands(Some(&id)).unwrap();
-    assert_eq!(listed.len(), 58);
+    // The engine's 58, and the four an agent writes with: field.move, record.move, record.duplicate, dashboard.add.
+    assert_eq!(listed.len(), 62);
     let mut problems = Vec::new();
     for command in &listed {
         let description = command.description.as_deref().unwrap_or_default();
@@ -76,7 +77,8 @@ fn the_answer_nests_the_routes_answer_in_result_as_the_output_says() {
     assert!(description.contains("`result`") && description.contains("`change`"), "the output says where the answer is: {description}");
     let result = &output["properties"]["result"];
     assert_eq!(result["properties"]["items"]["type"], "array");
-    let executed = kit.execute(&id, "table.list", params(json!({})), Origin::Agent).unwrap();
+    // `table.list` is the editor's (agent.editorOnly): the person runs it.
+    let executed = kit.execute(&id, "table.list", params(json!({})), Origin::User).unwrap();
     let answer = executed.result.unwrap();
     assert_eq!(answer["change"], Value::Null, "a read changes nothing");
     assert_eq!(answer["result"]["total"], 1);
@@ -86,8 +88,10 @@ fn the_answer_nests_the_routes_answer_in_result_as_the_output_says() {
 #[test]
 fn an_unknown_field_type_is_invalid_params_naming_type_and_the_valid_values() {
     let (mut kit, id, _folder) = new_document("types");
+    let listed = kit.execute(&id, "table.list", params(json!({})), Origin::User).unwrap().result.unwrap();
+    let table = json!(format!("table:{}", listed["result"]["items"][0]["toolId"].as_str().unwrap()));
     for (command, call, at) in [
-        ("field.add", json!({ "tableId": 1, "title": "Email", "kind": "no-such-type" }), "`kind`"),
+        ("field.add", json!({ "table": table, "title": "Email", "kind": "no-such-type" }), "`kind`"),
         ("table.add", json!({ "title": "Contacts", "fields": [{ "title": "Email", "kind": "email" }] }), "`fields[0].kind`"),
     ] {
         let error = kit.execute(&id, command, params(call), Origin::System).unwrap_err();
@@ -95,7 +99,7 @@ fn an_unknown_field_type_is_invalid_params_naming_type_and_the_valid_values() {
         let detail = error.data.as_ref().and_then(|data| data["detail"].as_str()).unwrap_or_default().to_owned();
         assert!(detail.contains(at) && detail.contains("\"singleSelect\"") && detail.contains("\"url\""), "{command}: {detail}");
     }
-    let tables = kit.execute(&id, "table.list", params(json!({})), Origin::Agent).unwrap().result.unwrap();
+    let tables = kit.execute(&id, "table.list", params(json!({})), Origin::User).unwrap().result.unwrap();
     assert_eq!(tables["result"]["total"], 1, "nothing was made");
 }
 

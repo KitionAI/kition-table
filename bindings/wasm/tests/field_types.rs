@@ -66,7 +66,7 @@ fn the_options_a_type_reads_are_in_the_schema() {
             assert_eq!(properties[key]["oneOf"], json!([{ "type": "integer" }, { "type": "string" }]), "{at}: {key}");
         }
         assert_eq!(properties["max"]["type"], "integer", "{at}: max");
-        assert_eq!(properties["aggregation"]["enum"], json!(["count", "sum", "avg", "max", "min", "and", "or", "concat"]), "{at}");
+        assert_eq!(properties["aggregation"]["enum"], json!(["count", "sum", "average", "maximum", "minimum", "and", "or", "concatenate"]), "{at}");
         for (key, node) in properties.as_object().unwrap() {
             let description = node["description"].as_str().unwrap_or_default();
             let names_a_type = FIELD_TYPES.iter().any(|id| description.starts_with(id) || description.contains(&format!(", {id}")));
@@ -123,10 +123,7 @@ fn a_new_document_holds_the_documented_starter_table_and_a_host_removes_it() {
     for documented in ["starter table", "`title` (text, primary)", "`status` (singleSelect", "`notes` (longText)"] {
         assert!(GUIDE.contains(documented), "agent/guide.md describes the starter table: {documented}");
     }
-    assert!(
-        GUIDE.contains(r#"{"command": "table.delete", "params": {"tableId": 1, "asOrigin": "system:"#),
-        "agent/guide.md shows a host removing it"
-    );
+    assert!(GUIDE.contains(r#"{"command": "table.delete", "params": {"id": "<Table>"}}"#), "agent/guide.md shows removing it, as an agent writes it");
     let manifest: Value = serde_json::from_str(MANIFEST).unwrap();
     assert!(manifest["agent"]["describe"]["covers"].as_str().unwrap().contains("starter table"), "kit.json names the starter table");
 

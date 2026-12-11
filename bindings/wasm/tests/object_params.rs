@@ -27,7 +27,7 @@ fn walk(node: &Value, path: &str, visit: &mut impl FnMut(&str, &Value)) {
 #[test]
 fn every_id_parameter_is_marked_and_typed() {
     let doc = TableDocument::create("Tasks.ktable", 0, 0).unwrap();
-    let commands = doc.commands();
+    let commands = doc.editor_commands();
     kition_kit::testing::check_id_params(&commands, ALLOW).unwrap();
     let mut count = 0;
     for command in &commands {
@@ -54,7 +54,7 @@ fn every_id_parameter_is_marked_and_typed() {
 fn name_inputs_are_creation_names_or_have_a_declaration() {
     let doc = TableDocument::create("Tasks.ktable", 0, 0).unwrap();
     let mut found = Vec::new();
-    for command in doc.commands() {
+    for command in doc.editor_commands() {
         let Some(properties) = command.schema.as_ref().and_then(Value::as_object) else { continue };
         for (key, node) in properties {
             walk(node, key, &mut |path, node| {
@@ -80,7 +80,7 @@ fn name_inputs_are_creation_names_or_have_a_declaration() {
 #[test]
 fn nested_references_follow_the_resolver() {
     let doc = TableDocument::create("Tasks.ktable", 0, 0).unwrap();
-    let commands = doc.commands();
+    let commands = doc.editor_commands();
     for (id, path, ty) in [
         ("ai.apply", "results[].recordId", "Record"),
         ("field.add", "options.targetTable", "Table"),
@@ -100,7 +100,7 @@ fn nested_references_follow_the_resolver() {
 fn source_field_names_are_declared_as_names_not_new_labels() {
     let doc = TableDocument::create("Tasks.ktable", 0, 0).unwrap();
     for id in ["field.add", "field.set"] {
-        let command = doc.commands().into_iter().find(|c| c.id == id).unwrap();
+        let command = doc.editor_commands().into_iter().find(|c| c.id == id).unwrap();
         assert!(command.name_params.contains(&("options.aiConfig.sourceFieldName", "name")), "{id}");
     }
 }

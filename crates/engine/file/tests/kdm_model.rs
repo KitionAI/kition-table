@@ -159,7 +159,7 @@ fn every_field_type_and_view_type_round_trips() {
         .map(|ty| ViewSpec {
             title: format!("View {ty}"),
             view_type: (*ty).into(),
-            config: json!({ "rowHeight": "tall", "sorts": [{ "field": null, "direction": "desc" }] }),
+            config: json!({ "rowHeight": "tall", "sorts": [{ "field": null, "direction": "descending" }] }),
         })
         .collect();
     let ids = table_with(
@@ -420,7 +420,7 @@ fn deleting_a_field_refuses_the_primary_and_hides_its_cells() {
     assert_eq!(ok(read.fields(&ids.table)).len(), 1);
     assert_eq!(ok(read.cells(&record)), object(json!({ name.as_str(): "a" })));
     // The stored cell stays, so a concurrent edit of it still merges.
-    assert_eq!(ok(replica.map_get(&record, "cells", notes.as_str())), json!("b"));
+    assert_eq!(ok(replica.map_get(&record, "values", notes.as_str())), json!("b"));
 }
 
 #[test]
@@ -469,7 +469,7 @@ fn set_cells_writes_only_what_differs() {
         model::set_cells(tx, &ids.table, &record, &object(json!({ name.as_str(): "a", count.as_str(): 2, total.as_str(): 9, "unknown": 1 })))
     });
     assert_eq!(ok(ModelView::new(&replica).cells(&record)), object(json!({ name.as_str(): "a", count.as_str(): 2 })));
-    assert_eq!(ok(replica.map_get(&record, "cells", total.as_str())), Value::Null);
+    assert_eq!(ok(replica.map_get(&record, "values", total.as_str())), Value::Null);
     // The same values (2.0 equals 2) write nothing at all.
     let version = replica.version();
     write(&mut replica, |tx| model::set_cells(tx, &ids.table, &record, &object(json!({ name.as_str(): "a", count.as_str(): 2.0 }))));
@@ -757,7 +757,7 @@ fn repair_fixes_lists_primary_fields_and_links() {
                 "readonly": false, "formula": "" })),
         )?;
         let table = tx.create("Table", object(json!({ "name": "lost", "title": "Lost", "description": "" })))?;
-        let dashboard = tx.create("Dashboard", object(json!({ "name": "lost" })))?;
+        let dashboard = tx.create("Dashboard", object(json!({ "title": "lost" })))?;
         // The other table's list removed from the base: the table and its contents are orphans.
         let index = tx.list_items(&base, "tables")?.iter().position(|id| *id == other.table).unwrap_or_default();
         tx.list_remove(&base, "tables", index)?;

@@ -25,11 +25,11 @@ use crate::Result;
 const OWN: [&str; 3] = ["title", "kind", "query"];
 
 /// Refuses widgets whose `config.color` is not `{"preset": "<tone>"}` with one of the kit's tones
-/// ([`super::cells::CHOICE_TONES`]; `null` is none).
+/// ([`super::cells::TONES`]; `null` is none).
 pub fn check_colors(widgets: &Map<String, Value>) -> Result<()> {
     for (key, widget) in widgets {
         if let Some(color) = widget.get("config").and_then(|config| config.get("color")) {
-            super::cells::named_tone(color, &format!("widget {}: config.color", json!(key)), "a widget's", &super::cells::CHOICE_TONES)?;
+            super::cells::named_tone(color, &format!("widget {}: config.color", json!(key)), "a widget's", &super::cells::TONES)?;
         }
     }
     Ok(())

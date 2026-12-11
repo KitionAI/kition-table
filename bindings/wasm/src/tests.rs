@@ -432,12 +432,17 @@ fn inspect_lists_the_tables_and_dashboards_a_view_can_name() {
     doc.execute("dashboard.set", json!({ "dashboardId": "overview", "title": "Overview", "sourceTable": table_id, "layout": [], "widgets": [] }))
         .unwrap();
     let inspected = doc.inspect().unwrap();
-    assert_eq!(inspected["tables"][0]["id"], table_id);
+    let typed = format!("table:{}", doc.file().tool_id(kition_table_file::ObjectKind::Table, table_id).unwrap());
+    assert_eq!(inspected["tables"][0]["id"], json!(typed));
     let dashboards = inspected["dashboards"].as_array().unwrap();
     assert_eq!(dashboards.len(), 1);
     assert_eq!(dashboards[0]["title"], "Overview");
     let listed = doc.call("dashboard.list", &Value::Null).unwrap()["result"].clone();
-    assert_eq!(dashboards[0]["id"], listed["items"][0]["id"], "the id the editor opens it by: {listed}");
+    assert_eq!(
+        dashboards[0]["id"],
+        json!(format!("dashboard:{}", listed["items"][0]["id"].as_str().unwrap())),
+        "the id the editor opens it by: {listed}"
+    );
 }
 
 /// Engine contract 2: a peer's snapshot opens as the same document with no file (empty bytes),

@@ -108,7 +108,7 @@ impl Runner {
 #[test]
 fn every_command_has_a_valid_parameter_and_output_schema() {
     let doc = TableDocument::create("Tasks.ktable", 640, 420).unwrap();
-    for command in doc.commands() {
+    for command in doc.editor_commands() {
         let schema = command.schema.clone().unwrap_or_else(|| panic!("{} has no schema", command.id));
         assert_eq!(Some(&schema), input_schema(&command.id).as_ref());
         kition_kit::schema::validate(&schema).unwrap_or_else(|error| panic!("{}: {error}", command.id));
@@ -170,7 +170,7 @@ fn the_shipped_commands_file_is_the_generated_one() {
 #[test]
 fn empty_params_answer_a_result_or_an_error_and_leave_the_file() {
     // A36: every command called with `{}` answers a typed error or a result, never a crash.
-    let ids: Vec<String> = TableDocument::create("Tasks.ktable", 640, 420).unwrap().commands().into_iter().map(|command| command.id).collect();
+    let ids: Vec<String> = TableDocument::create("Tasks.ktable", 640, 420).unwrap().editor_commands().into_iter().map(|command| command.id).collect();
     for id in ids {
         let mut runner = Runner { doc: TableDocument::create("Tasks.ktable", 640, 420).unwrap(), ran: BTreeSet::new() };
         let input = input_json_schema(&id).unwrap();
@@ -222,9 +222,9 @@ fn real_answers_and_errors_of_every_command_match_their_schemas() {
         json!({ "tableId": table, "viewId": view, "tree": { "conjunction": "and", "children": [{ "condition": { "fieldId": primary, "operator": "isNotEmpty", "value": null } }] } }),
     );
     r.ok("tableView.getSorts", json!({ "tableId": table, "viewId": view }));
-    r.ok("tableView.setSorts", json!({ "tableId": table, "viewId": view, "items": [{ "fieldId": primary, "direction": "asc" }] }));
+    r.ok("tableView.setSorts", json!({ "tableId": table, "viewId": view, "items": [{ "fieldId": primary, "direction": "ascending" }] }));
     r.ok("tableView.getGroups", json!({ "tableId": table, "viewId": view }));
-    r.ok("tableView.setGroups", json!({ "tableId": table, "viewId": view, "items": [{ "fieldId": primary, "direction": "desc" }] }));
+    r.ok("tableView.setGroups", json!({ "tableId": table, "viewId": view, "items": [{ "fieldId": primary, "direction": "descending" }] }));
     r.ok("tableView.setConfig", json!({ "tableId": table, "viewId": view, "rowHeight": "short", "frozenColumnCount": 1 }));
     r.ok("tableView.listFields", json!({ "tableId": table, "viewId": view }));
     r.ok("tableView.setField", json!({ "tableId": table, "viewId": view, "fieldId": score, "hidden": true, "width": 120 }));
@@ -278,7 +278,8 @@ fn real_answers_and_errors_of_every_command_match_their_schemas() {
     r.ok("change.list", json!({ "version": "" }));
     r.ok("file.read", json!({ "tableId": table, "limit": 1 }));
     assert!(r.run("file.read", json!({ "viewId": 999 })).is_err());
-    r.ok("file.render", json!({ "target": { "path": format!("tables/{table}") }, "scale": 2 }));
+    let typed = format!("table:{}", r.doc.file().tool_id(kition_table_file::ObjectKind::Table, table).unwrap());
+    r.ok("file.render", json!({ "target": { "objectId": typed }, "scale": 2 }));
     r.ok("file.outline", json!({}));
     r.ok("file.inspect", json!({}));
     r.ok("file.properties", json!({}));
@@ -294,7 +295,7 @@ fn real_answers_and_errors_of_every_command_match_their_schemas() {
     assert!(r.run("record.set", json!({ "tableId": table, "recordId": 999, "values": {} })).is_err());
     assert!(r.run("edit.transact", json!({ "ops": [] })).is_err());
     assert!(r.run("change.list", json!({ "version": "not base64!" })).is_err());
-    assert!(r.run("file.render", json!({ "target": { "path": "tables/999" } })).is_err());
+    assert!(r.run("file.render", json!({ "target": { "objectId": "table:none" } })).is_err());
 
     let spare = r.ok("record.add", json!({ "tableId": table, "values": { title.clone(): "Spare" } }))["rowKey"].as_str().unwrap().to_owned();
     r.ok("record.bulkDelete", json!({ "tableId": table, "rowKeys": [spare] }));
@@ -302,7 +303,7 @@ fn real_answers_and_errors_of_every_command_match_their_schemas() {
     r.ok("tableView.delete", json!({ "tableId": table, "viewId": view }));
     r.ok("table.delete", json!({ "tableId": other }));
 
-    let all: BTreeSet<String> = r.doc.commands().into_iter().map(|command| command.id).collect();
+    let all: BTreeSet<String> = r.doc.editor_commands().into_iter().map(|command| command.id).collect();
     let missing: Vec<&String> = all.difference(&r.ran).collect();
     assert!(missing.is_empty(), "commands never run: {missing:?}");
 }
@@ -354,5 +355,5 @@ fn link_ai_and_import_answers_match_their_schemas_key_by_key() {
 #[test]
 fn every_command_is_described() {
     let doc = TableDocument::create("Tasks.ktable", 640, 420).unwrap();
-    kition_kit::testing::check_commands(&doc.commands(), &[]).unwrap();
+    kition_kit::testing::check_commands(&doc.editor_commands(), &[]).unwrap();
 }

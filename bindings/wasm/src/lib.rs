@@ -51,6 +51,9 @@ use serde_json::{Value, json};
 pub mod acts;
 mod address;
 pub mod agent;
+pub mod agent_ids;
+pub mod agent_read;
+pub mod agent_write;
 mod bands;
 mod check;
 mod collaboration;
@@ -67,6 +70,7 @@ pub mod outline;
 mod params;
 mod place;
 mod preview;
+pub mod query_words;
 #[cfg(target_arch = "wasm32")]
 mod web;
 
@@ -438,13 +442,9 @@ impl TableDocument {
         answer
     }
 
-    /// [`TableDocument::call`] as the file's current origin.
-    fn run(&mut self, method: &str, params: &Value) -> Result<Value, String> {
-        let before = self.file.replica_version();
-        self.file.take_last_change();
-        let undo_or_redo = matches!(method, "history.undo" | "history.redo");
-        let grouped = !undo_or_redo && !READ_METHODS.contains(&method) && self.file.begin_undo_group().is_ok();
-        let result = match method {
+    /// One request by method name, without the bookkeeping of [`TableDocument::run`]: its answer.
+    pub(crate) fn dispatch(&mut self, method: &str, params: &Value) -> Result<Value, String> {
+        match method {
             "file.get" => Ok(self.document()),
             "file.previewImport" => kition_table_import::preview(params).map_err(error),
             "file.runImport" => kition_table_import::run(&mut self.file, self.doc.document_id, &self.name, params).map_err(error),
@@ -458,7 +458,52 @@ impl TableDocument {
                 answer
             }),
             _ => kition_table_api::handle(&mut self.file, &self.doc, method, params).map_err(api_error),
-        };
+        }
+    }
+
+    /// The work of an agent's command (`work`, one or several requests through
+    /// [`TableDocument::dispatch`]) as one undo step, with the bookkeeping of
+    /// [`TableDocument::run`]; when it makes `several` requests, a failure puts the document back
+    /// as it was before the first.
+    pub(crate) fn run_steps(&mut self, several: bool, work: impl FnOnce(&mut Self) -> Result<Value, String>) -> Result<Value, String> {
+        let before = self.file.replica_version();
+        self.file.take_last_change();
+        let backup = if several { Some((self.file.session_copy().map_err(error)?, self.history.clone())) } else { None };
+        let grouped = self.file.begin_undo_group().is_ok();
+        let result = work(self);
+        if grouped {
+            self.file.end_undo_group();
+        }
+        if result.is_err()
+            && let Some((mut file, history)) = backup
+            && self.file.replica_version() != before
+        {
+            file.set_origin(self.file.origin().clone());
+            self.file = file;
+            self.history = history;
+            self.grid.replaced();
+            return result;
+        }
+        self.file.take_last_change();
+        let after = self.file.replica_version();
+        self.grid.note(&before, &after, None);
+        if after != before {
+            self.revision += 1;
+            let persons = self.file.undo_scope() == UndoScope::Person;
+            let passed = self.file.take_passed_steps();
+            let _ = passed;
+            if persons && undoable(self.file.origin()) { self.history.edited() } else { self.history.left() }
+        }
+        result
+    }
+
+    /// [`TableDocument::call`] as the file's current origin.
+    fn run(&mut self, method: &str, params: &Value) -> Result<Value, String> {
+        let before = self.file.replica_version();
+        self.file.take_last_change();
+        let undo_or_redo = matches!(method, "history.undo" | "history.redo");
+        let grouped = !undo_or_redo && !READ_METHODS.contains(&method) && self.file.begin_undo_group().is_ok();
+        let result = self.dispatch(method, params);
         if grouped {
             self.file.end_undo_group();
         }
@@ -692,10 +737,14 @@ impl TableDocument {
     #[doc(hidden)]
     pub fn covered_facts(&self, command: &str, params: &Value) -> Result<Vec<(String, String)>, String> {
         if command == common::IMPORT_COMMAND {
-            let Some(run) = self.commands().into_iter().find(|c| c.id == "file.runImport") else { return Ok(Vec::new()) };
-            return place::facts(&self.file, &run, &common::import_declared(params, self.doc.document_id));
+            let Some(run) = self.internal_command("file.runImport") else { return Ok(Vec::new()) };
+            return place::facts(
+                &self.file,
+                &run,
+                &agent_write::stable(&self.file, &common::import_declared(&self.file, params, self.doc.document_id)),
+            );
         }
-        let Some(command) = self.commands().into_iter().find(|c| c.id == command) else { return Ok(Vec::new()) };
+        let Some(command) = self.internal_command(command) else { return Ok(Vec::new()) };
         place::facts(&self.file, &command, params)
     }
 
@@ -902,6 +951,24 @@ fn title(method: &str) -> &'static str {
     }
 }
 
+/// An agent command's title.
+fn agent_title(id: &str) -> &'static str {
+    match id {
+        "edit.undo" => "Undo",
+        "edit.redo" => "Redo",
+        "field.move" => "Move fields",
+        "record.add" => "Create records",
+        "record.set" => "Update records",
+        "record.delete" => "Delete records",
+        "record.move" => "Move records",
+        "record.duplicate" => "Duplicate records",
+        "dashboard.add" => "Create a dashboard",
+        "dashboard.set" => "Update a dashboard",
+        "file.import" => "Import a CSV, TSV or workbook file",
+        other => title(other),
+    }
+}
+
 /// What a command does, for people and models choosing one (kition-sdk `check_commands`); `method`
 /// is the command id.
 fn describe(method: &str) -> &'static str {
@@ -1052,7 +1119,123 @@ impl TableDocument {
     /// command's parameters do not change with the document.
     fn parameter_schemas(&self) -> &'static std::collections::HashMap<String, Value> {
         static SCHEMAS: std::sync::OnceLock<std::collections::HashMap<String, Value>> = std::sync::OnceLock::new();
-        SCHEMAS.get_or_init(|| self.commands().into_iter().filter_map(|command| Some((command.id, command.schema?))).collect())
+        SCHEMAS.get_or_init(|| self.internal_commands().into_iter().filter_map(|command| Some((command.id, command.schema?))).collect())
+    }
+
+    /// The engine's commands as the editor runs them: its integer ids and field names, the schema
+    /// of each request ([`agent::input_schema`]).
+    pub(crate) fn internal_commands(&self) -> Vec<KitCommand> {
+        let mut commands = vec![command("edit.undo", "Undo", None, true), command("edit.redo", "Redo", None, true)];
+        for (method, route) in DOCUMENT_METHODS.iter().chain(METHODS) {
+            let mut params = format!("the params of the data-document route {route}: its ids (tableId, …), query values, and body fields");
+            if !READ_METHODS.contains(method) {
+                params.push_str("; asOrigin? (system:<name>) writes as a host feature, outside the undo history");
+            }
+            commands.push(command(method, title(method), Some(params), !READ_METHODS.contains(method)));
+        }
+        for (method, params) in ENGINE_PARAMS {
+            let mut params = (*params).to_owned();
+            if !READ_METHODS.contains(method) {
+                params.push_str("; asOrigin? (system:<name>) writes as a host feature");
+            }
+            commands.push(command(method, title(method), Some(params), !READ_METHODS.contains(method)));
+        }
+        // Its parameters are in its schema alone: kition-headless once read a `target` named in a
+        // command's notes as a file.
+        commands.push(command(preview::RENDER_COMMAND, "Render a preview image", None, false));
+        commands.push(command(outline::OUTLINE_COMMAND, "List the file's tables and dashboards as its outline", None, false));
+        commands.push(command(
+            export::EXPORT_COMMAND,
+            "Export a table as a CSV or Markdown file",
+            Some("{format (csv or md), tableId?}: one table as CSV or Markdown, base64, for the host to write".into()),
+            false,
+        ));
+        commands.push(command(common::INSPECT_COMMAND, "Read the whole file", None, false));
+        commands.push(command(common::PROPERTIES_COMMAND, "Read the file's facts", None, false));
+        commands.push(command(common::IMPORT_COMMAND, "Import a CSV, TSV or workbook file as a new table", None, true));
+        kition_kit::files::declare(&mut commands, files::FILES);
+        params::declare(&mut commands);
+        commands
+    }
+
+    /// The engine's commands as the editor runs them ([`TableDocument::internal_commands`]), for
+    /// the tests of what each request rests on.
+    #[doc(hidden)]
+    pub fn editor_commands(&self) -> Vec<KitCommand> {
+        self.internal_commands()
+    }
+
+    /// What the editor's request `command` with `params` rests on ([`place::under`]): what an
+    /// agent's command rests on is made of these.
+    #[doc(hidden)]
+    pub fn editor_under(&self, command: &str, params: &Value) -> Result<Option<kition_kit::Under>, String> {
+        if command == place::RAW_CELL {
+            return place::raw_cell(&self.file, params).map(Some);
+        }
+        if command == common::IMPORT_COMMAND {
+            // `file.import` is one request, the same on every path: the `file.runImport` it makes.
+            return self.agent_under(command, params);
+        }
+        let Some(command) = self.internal_command(command) else { return Ok(None) };
+        place::under(&self.file, &command, params)
+    }
+
+    /// [`TableDocument::editor_under`]'s `covered`.
+    #[doc(hidden)]
+    pub fn editor_covered(&self, command: &str, params: &Value, objects: &[kition_kit::CoveredAsk]) -> Result<Option<kition_kit::CoveredAt>, String> {
+        let Some(command) = self.internal_command(command) else { return Ok(None) };
+        place::covered(&self.file, &command, params, objects)
+    }
+
+    /// The engine's command `id` as the editor runs it.
+    fn internal_command(&self, id: &str) -> Option<KitCommand> {
+        self.internal_commands().into_iter().find(|command| command.id == id)
+    }
+
+    /// What an agent's command rests on: its requests' [`place::under`], one after the other.
+    fn agent_under(&self, command: &str, params: &Value) -> Result<Option<kition_kit::Under>, String> {
+        if command == common::IMPORT_COMMAND {
+            let Some(run) = self.internal_command("file.runImport") else { return Ok(None) };
+            return place::under(
+                &self.file,
+                &run,
+                &agent_write::stable(&self.file, &common::import_declared(&self.file, params, self.doc.document_id)),
+            );
+        }
+        let calls = match agent_write::calls(&self.file, command, params) {
+            Ok(calls) => calls,
+            // A call that names an object no longer here (deleted, or moved to another table since
+            // the agent read it) rests on every object it names, whole: the host then refuses it
+            // naming what changed (`deleted`, `relocated`) instead of the kit's "no such id".
+            Err(error) => {
+                let premises: Vec<kition_kit::Premise> = agent_ids::named(params).into_iter().map(|id| kition_kit::Premise::on(json!(id))).collect();
+                if premises.is_empty() {
+                    return Err(error);
+                }
+                return Ok(Some(kition_kit::Under { premises, ..Default::default() }));
+            }
+        };
+        let mut merged: Option<kition_kit::Under> = None;
+        for (method, body) in calls {
+            let Some(spec) = self.internal_command(&method) else { continue };
+            // An agent names objects by their stable ids, never by a place: the requests rest on
+            // those ids, not on the windows an editor's integer would name.
+            let body = agent_write::stable(&self.file, &body);
+            let Some(under) = place::under(&self.file, &spec, &body)? else { continue };
+            merged = Some(match merged {
+                None => under,
+                Some(mut all) => {
+                    all.objects.extend(under.objects);
+                    all.premises.extend(under.premises);
+                    all.within.extend(under.within);
+                    if all.covers.is_none() {
+                        all.covers = under.covers;
+                    }
+                    all
+                }
+            });
+        }
+        Ok(merged)
     }
 }
 
@@ -1066,11 +1249,19 @@ impl TableDocument {
 
 impl TableDocument {
     fn run_command(&mut self, command: &str, params: Value) -> Result<Value, String> {
+        // A call through a host (an agent's, or anyone's through the headless kit) takes the
+        // commands in the form the catalogue publishes; the editor's own calls keep theirs.
+        if agent_write::NEW_COMMANDS.contains(&command) || (kition_kit::dispatch::role().is_some() && agent_write::offered(command)) {
+            if let Some(schema) = agent_write::input_schema(command) {
+                kition_kit::schema::refuse_unknown(command, &schema, &params)?;
+            }
+            return self.run_agent(command, &params);
+        }
         // A key the command's schema does not name is refused, naming it (platform rule E7a).
         if let Some(schema) = self.parameter_schemas().get(command) {
             kition_kit::schema::refuse_unknown(command, schema, &params)?;
         }
-        let params = if let Some(declared) = self.commands().iter().find(|c| c.id == command) {
+        let params = if let Some(declared) = self.internal_commands().iter().find(|c| c.id == command) {
             address::normalize(&self.file, declared, &params)?
         } else {
             params
@@ -1091,7 +1282,7 @@ impl TableDocument {
             return common::properties(&self.file, &params);
         }
         if command == common::IMPORT_COMMAND {
-            let request = common::import_request(&params, self.doc.document_id)?;
+            let request = common::import_request(&self.file, &params, self.doc.document_id)?;
             return self.call("file.runImport", &request);
         }
         let method = match command {
@@ -1187,16 +1378,16 @@ impl KitDocument for TableDocument {
         self.set_call_context(context)
     }
 
+    /// What a call rests on. The host asks it of the commands it runs for an agent, in the
+    /// form the catalogue publishes ([`agent_write`]); the others in the editor's.
     fn under(&self, command: &str, params: &Value) -> Result<Option<kition_kit::Under>, String> {
         if command == place::RAW_CELL {
             return place::raw_cell(&self.file, params).map(Some);
         }
-        // The import rests on what the `file.runImport` it makes rests on.
-        if command == common::IMPORT_COMMAND {
-            let Some(run) = self.commands().into_iter().find(|c| c.id == "file.runImport") else { return Ok(None) };
-            return place::under(&self.file, &run, &common::import_declared(params, self.doc.document_id));
+        if agent_write::offered(command) {
+            return self.agent_under(command, params);
         }
-        let Some(command) = self.commands().into_iter().find(|c| c.id == command) else { return Ok(None) };
+        let Some(command) = self.internal_command(command) else { return Ok(None) };
         place::under(&self.file, &command, params)
     }
 
@@ -1206,17 +1397,36 @@ impl KitDocument for TableDocument {
 
     fn covered(&self, command: &str, params: &Value, objects: &[kition_kit::CoveredAsk]) -> Result<Option<kition_kit::CoveredAt>, String> {
         if command == common::IMPORT_COMMAND {
-            let Some(run) = self.commands().into_iter().find(|c| c.id == "file.runImport") else { return Ok(None) };
-            return place::covered(&self.file, &run, &common::import_declared(params, self.doc.document_id), objects);
+            let Some(run) = self.internal_command("file.runImport") else { return Ok(None) };
+            return place::covered(
+                &self.file,
+                &run,
+                &agent_write::stable(&self.file, &common::import_declared(&self.file, params, self.doc.document_id)),
+                objects,
+            );
         }
-        let Some(command) = self.commands().into_iter().find(|c| c.id == command) else { return Ok(None) };
+        if agent_write::offered(command) {
+            // The request whose place the host asks about: the first that names one.
+            // A call that names an object no longer here rests on every object it names, whole
+            // (`agent_under`): its place covers nothing more.
+            let Ok(calls) = agent_write::calls(&self.file, command, params) else { return Ok(None) };
+            for (method, body) in calls {
+                let Some(spec) = self.internal_command(&method) else { continue };
+                let body = agent_write::stable(&self.file, &body);
+                if let Some(covered) = place::covered(&self.file, &spec, &body, objects)? {
+                    return Ok(Some(covered));
+                }
+            }
+            return Ok(None);
+        }
+        let Some(command) = self.internal_command(command) else { return Ok(None) };
         place::covered(&self.file, &command, params, objects)
     }
 
     /// The document's content for agents and the editor's shell ([`inspect::overview`]): its tables
     /// with their fields, views, record counts and first records, and its dashboards.
     fn inspect(&self) -> Result<Value, String> {
-        let mut answer = inspect::overview(&self.file)?;
+        let mut answer = agent_read::overview(&self.file)?;
         answer["canUndo"] = Value::Bool(self.file.can_undo());
         answer["canRedo"] = Value::Bool(self.file.can_redo());
         if let Some(reason) = self.file.read_only() {
@@ -1229,50 +1439,49 @@ impl KitDocument for TableDocument {
         inspect::summary(&self.file)
     }
 
+    /// The commands as the catalogue publishes them: an agent's ([`agent_write::COMMANDS`]) in
+    /// the form an agent writes, each other command the editor's (closed to agents in
+    /// `agent.editorOnly`) as the editor runs it.
     fn commands(&self) -> Vec<KitCommand> {
-        let mut commands = vec![
-            KitCommand {
-                menu: Some(vec!["Edit".into()]),
-                shortcut: Some("Cmd+Z".into()),
-                enabled: self.can_step(true),
-                ..command("edit.undo", "Undo", None, true)
-            },
-            KitCommand {
-                menu: Some(vec!["Edit".into()]),
-                shortcut: Some("Cmd+Shift+Z".into()),
-                enabled: self.can_step(false),
-                ..command("edit.redo", "Redo", None, true)
-            },
-        ];
-        for (method, route) in DOCUMENT_METHODS.iter().chain(METHODS) {
-            let mut params = format!("the params of the data-document route {route}: its ids (tableId, …), query values, and body fields");
-            if !READ_METHODS.contains(method) {
-                params.push_str("; asOrigin? (system:<name>) writes as a host feature, outside the undo history");
-            }
-            commands.push(command(method, title(method), Some(params), !READ_METHODS.contains(method)));
+        let mut commands = self.internal_commands();
+        for added in agent_write::NEW_COMMANDS {
+            commands.push(command(added, "", None, true));
         }
-        for (method, params) in ENGINE_PARAMS {
-            let mut params = (*params).to_owned();
-            if !READ_METHODS.contains(method) {
-                params.push_str("; asOrigin? (system:<name>) writes as a host feature");
+        for command in &mut commands {
+            if !agent_write::offered(&command.id) {
+                continue;
             }
-            commands.push(command(method, title(method), Some(params), !READ_METHODS.contains(method)));
+            let id = command.id.clone();
+            command.title = agent_title(&id).to_owned();
+            command.params = None;
+            command.schema = agent_write::input_schema(&id);
+            command.description = agent_write::describe(&id).unwrap_or_default().into();
+            command.output_schema = Some(
+                json!({ "type": "json", "description": "What the command answers: the object it made or changed as table_inspect reads it, `ids`, or `{}`." }),
+            );
+            command.mutates = !matches!(id.as_str(), "file.read" | "record.history" | "attachment.get");
+            command.targets = None;
+            command.notation_required = acts::REQUIRED_PUBLISHED.contains(&id.as_str());
+            command.index_numbers = false;
+            command.object_types = agent_write::object_types(&id);
+            command.objects = agent_write::objects(&id);
+            command.places = match id.as_str() {
+                "table.add" => &["title", "name"],
+                "file.import" => &["path"],
+                _ => &[],
+            };
+            command.name_params = &[];
         }
-        // Its parameters are in its schema alone: kition-headless once read a `target` named in a
-        // command's notes as a file.
-        commands.push(command(preview::RENDER_COMMAND, "Render a preview image", None, false));
-        commands.push(command(outline::OUTLINE_COMMAND, "List the file's tables and dashboards as its outline", None, false));
-        commands.push(command(
-            export::EXPORT_COMMAND,
-            "Export a table as a CSV or Markdown file",
-            Some("{format (csv or md), tableId?}: one table as CSV or Markdown, base64, for the host to write".into()),
-            false,
-        ));
-        commands.push(command(common::INSPECT_COMMAND, "Read the whole file", None, false));
-        commands.push(command(common::PROPERTIES_COMMAND, "Read the file's facts", None, false));
-        commands.push(command(common::IMPORT_COMMAND, "Import a CSV, TSV or workbook file as a new table", None, true));
-        kition_kit::files::declare(&mut commands, files::FILES);
-        params::declare(&mut commands);
+        if let Some(undo) = commands.iter_mut().find(|command| command.id == "edit.undo") {
+            undo.menu = Some(vec!["Edit".into()]);
+            undo.shortcut = Some("Cmd+Z".into());
+            undo.enabled = self.can_step(true);
+        }
+        if let Some(redo) = commands.iter_mut().find(|command| command.id == "edit.redo") {
+            redo.menu = Some(vec!["Edit".into()]);
+            redo.shortcut = Some("Cmd+Shift+Z".into());
+            redo.enabled = self.can_step(false);
+        }
         commands
     }
 

@@ -43,12 +43,26 @@ fn render(doc: &mut TableDocument, params: Value) -> Value {
     doc.execute("file.render", params.clone()).unwrap_or_else(|error| panic!("{params}: {error}"))
 }
 
+/// The typed id of the table or view at the editor's integer `local`.
+fn id(doc: &TableDocument, kind: kition_table_file::ObjectKind, local: i64) -> Value {
+    let word = if kind == kition_table_file::ObjectKind::Table { "table" } else { "view" };
+    json!(format!("{word}:{}", doc.file().tool_id(kind, local).unwrap()))
+}
+
+fn table(doc: &TableDocument, local: i64) -> Value {
+    id(doc, kition_table_file::ObjectKind::Table, local)
+}
+
+fn view(doc: &TableDocument, local: i64) -> Value {
+    id(doc, kition_table_file::ObjectKind::View, local)
+}
+
 #[test]
 fn it_never_reads_or_moves_what_the_picture_shows_and_answers_the_same_bytes() {
     let mut doc = document();
     let default = render(&mut doc, json!({}));
-    assert_eq!((default["tableId"].clone(), default["viewId"].clone()), (json!(1), json!(1)), "the first table's first view: {default:?}");
-    let call = json!({ "target": { "table": 2 }, "scale": 1 });
+    assert_eq!((default["table"].clone(), default["view"].clone()), (table(&doc, 1), view(&doc, 1)), "the first table's first view: {default:?}");
+    let call = json!({ "target": { "objectId": table(&doc, 2) }, "scale": 1 });
     let first = render(&mut doc, call.clone());
     let (revision, dirty, state) = (doc.revision(), doc.dirty(), doc.editor_state());
     assert_eq!(render(&mut doc, call.clone()), first, "the same call answers the same bytes");
@@ -65,18 +79,19 @@ fn it_never_reads_or_moves_what_the_picture_shows_and_answers_the_same_bytes() {
 #[test]
 fn a_table_or_a_view_is_named_by_its_id() {
     let mut doc = document();
-    let table = render(&mut doc, json!({ "target": { "table": 2 } }));
-    assert_eq!((table["tableId"].clone(), table["viewId"].clone()), (json!(2), json!(2)), "a table shows its first view");
-    let open = render(&mut doc, json!({ "target": { "view": 3 } }));
-    assert_eq!((open["tableId"].clone(), open["viewId"].clone()), (json!(2), json!(3)), "a view names its table");
+    let (tasks, open_view) = (self::table(&doc, 2), view(&doc, 3));
+    let table = render(&mut doc, json!({ "target": { "objectId": tasks } }));
+    assert_eq!((table["table"].clone(), table["view"].clone()), (tasks.clone(), view(&doc, 2)), "a table shows its first view");
+    let open = render(&mut doc, json!({ "target": { "objectId": open_view } }));
+    assert_eq!((open["table"].clone(), open["view"].clone()), (tasks.clone(), open_view.clone()), "a view names its table");
     assert_ne!(open["png"], table["png"], "the Open view hides a record");
     assert!(open["pixelHeight"].as_u64() < table["pixelHeight"].as_u64(), "{open:?}");
-    assert_eq!(render(&mut doc, json!({ "target": { "table": 2, "view": 3 } }))["png"], open["png"]);
-    assert_ne!(render(&mut doc, json!({ "target": { "table": 1 } }))["png"], table["png"]);
+    let first = self::table(&doc, 1);
+    assert_ne!(render(&mut doc, json!({ "target": { "objectId": first } }))["png"], table["png"]);
     let size = |answer: &Value| (answer["pixelWidth"].as_u64().unwrap(), answer["pixelHeight"].as_u64().unwrap());
-    let small = render(&mut doc, json!({ "target": { "table": 2 }, "scale": 2, "maxSize": 100 }));
+    let small = render(&mut doc, json!({ "target": { "objectId": tasks }, "scale": 2, "maxSize": 100 }));
     assert!(size(&small).0.max(size(&small).1) <= 100, "{small:?}");
-    let two = render(&mut doc, json!({ "target": { "table": 2 }, "scale": 2 }));
+    let two = render(&mut doc, json!({ "target": { "objectId": tasks }, "scale": 2 }));
     assert_eq!(size(&two), (size(&table).0 * 2, size(&table).1 * 2));
 }
 
@@ -85,11 +100,11 @@ fn a_table_or_view_the_file_lacks_is_refused_naming_it() {
     let mut doc = document();
     let before = (doc.revision(), doc.editor_state());
     for (target, says) in [
-        (json!({ "table": 9 }), "not found: table 9"),
-        (json!({ "view": 9 }), "not found: view 9"),
-        (json!({ "table": 1, "view": 3 }), "view 3 is of table 2"),
-        (json!({ "table": "Tasks" }), "is named by its id"),
-        (json!({ "table": 2, "path": "tables/1" }), "either"),
+        (json!({ "objectId": "table:none" }), "no table has the id"),
+        (json!({ "objectId": "view:none" }), "no view has the id"),
+        (json!({ "objectId": table(&doc, 1), "path": "values.field:x" }), "goes with a record"),
+        (json!({ "objectId": "Tasks" }), "by its id"),
+        (json!({ "table": 2 }), "`target.table` is not taken"),
     ] {
         let error = doc.execute("file.render", json!({ "target": target })).unwrap_err();
         assert!(error.contains(says), "{target}: {error}");

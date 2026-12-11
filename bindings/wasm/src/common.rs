@@ -117,52 +117,77 @@ pub fn properties(file: &TableFile, params: &Value) -> Result<Value, String> {
 /// `file.import`'s parameters: `path` is a typed file (KHP A28), as `files::FILES` declares it.
 pub fn import_input_schema() -> Value {
     json!({
-        "path": { "type": "file", "access": "read", "accept": IMPORT_EXTENSIONS, "required": true, "description": "The CSV, TSV or workbook (XLSX, XLSM, XLS, ODS) file to bring in as a new table." },
-        "title": { "type": "string", "description": "The new table's title; default the file's name without its extension." },
-        "sheet": { "type": "string", "description": "The sheet of a workbook; default its first visible one." },
+        "path": { "type": "file", "access": "read", "accept": IMPORT_EXTENSIONS, "required": true, "description": "The CSV, TSV or workbook (XLSX, XLSM, XLS, ODS) file to bring in." },
+        "table": { "type": "string", "description": "The table whose records it adds to or replaces, by its id (`table:…`); its columns go into the fields of the same title or name, and a column no field has becomes a new field. Left out: a new table, titled with the file's name (change it with table.set)." },
+        "writeMode": { "type": "string", "enum": ["append", "replace"], "description": "With `table`: `append` adds the file's rows as new records (left out), `replace` deletes the table's records first." },
+        "sheet": { "type": "string", "description": "The sheet of a workbook; left out, its first visible one." },
     })
 }
 
-/// What `file.runImport` takes for `file.import`'s call: the file's bytes and a new table. A lent
-/// path names its format by its extension; a granted file's handle (`fh_…`) names nothing, so its
-/// bytes do (see `sniff`).
-pub fn import_request(params: &Value, document_id: i64) -> Result<Value, String> {
-    let path =
-        params.get("path").and_then(Value::as_str).filter(|path| !path.trim().is_empty()).ok_or("invalid params: path names the file to import")?;
+/// The table `file.import` names (`table`, a typed id), if any.
+fn import_table(file: &TableFile, params: &Value) -> Result<Option<i64>, String> {
+    params.get("table").map(|value| crate::agent_ids::local(file, crate::agent_ids::Kind::Table, value, "table")).transpose()
+}
+
+/// What `file.runImport` takes for `file.import {path, table?, writeMode?, sheet?}`: the file's
+/// bytes and a new table, or the table it names. A lent path names its format by its extension;
+/// a granted file's handle (`fh_…`) names nothing, so its bytes do (see `sniff`).
+pub fn import_request(file: &TableFile, params: &Value, document_id: i64) -> Result<Value, String> {
+    let path = params.get("path").and_then(Value::as_str).filter(|path| !path.trim().is_empty()).ok_or("`path` names the file to import")?;
+    let mode = match params.get("writeMode") {
+        None => "append",
+        Some(Value::String(mode)) if matches!(mode.as_str(), "append" | "replace") => mode.as_str(),
+        Some(other) => return Err(format!("`writeMode` is {other}: `append` (add the rows) or `replace` (replace the table's records)")),
+    };
+    let table = import_table(file, params)?;
+    if table.is_none() && params.get("writeMode").is_some() {
+        return Err("`writeMode` goes with `table`: a new table takes every row".into());
+    }
     let named = (!kition_kit::host::is_handle(path)).then(|| path.rsplit(['/', '\\']).next().unwrap_or(path));
     let extension = named.map(|name| name.rsplit_once('.').map(|(_, extension)| extension.to_ascii_lowercase()).unwrap_or_default());
     if let (Some(name), Some(extension)) = (named, &extension)
         && !IMPORT_EXTENSIONS.contains(&extension.as_str())
     {
-        return Err(format!("invalid params: cannot import `{name}`: the formats are csv, tsv or xlsx, and the workbooks xlsm, xls and ods"));
+        return Err(format!("cannot import `{name}`: the formats are csv, tsv or xlsx, and the workbooks xlsm, xls and ods"));
     }
     let bytes = kition_kit::host::read(path)?;
     let extension = extension.unwrap_or_else(|| sniff(&bytes).to_owned());
     let stem = named.map(|name| name.rsplit_once('.').map_or(name, |(stem, _)| stem));
-    let title = params.get("title").and_then(Value::as_str).map(str::trim).filter(|title| !title.is_empty()).or(stem).unwrap_or(DEFAULT_TITLE);
+    let title = stem.unwrap_or(DEFAULT_TITLE);
     let file_name = named.map_or_else(|| format!("{title}.{extension}"), str::to_owned);
     let mut request = json!({
         "fileName": file_name,
         "content": base64::engine::general_purpose::STANDARD.encode(bytes),
-        "target": { "kind": "newTable", "documentId": document_id, "tableTitle": title },
-        "writeMode": "append",
+        "writeMode": mode,
         "schemaMode": "auto",
     });
+    request["target"] = match table {
+        Some(table) => json!({ "kind": "existingTable", "tableId": table }),
+        None => json!({ "kind": "newTable", "documentId": document_id, "tableTitle": title }),
+    };
     if let Some(sheet) = params.get("sheet").and_then(Value::as_str) {
         request["sheet"] = json!(sheet);
     }
     Ok(request)
 }
 
-/// What `file.import` rests on, as the `file.runImport` call it makes declares it: a new table,
-/// titled as the import titles it (the `title`, else the lent file's name, else the default), so
-/// what it reads (the table names its new table's name is generated among) is known without the
-/// file's bytes.
-pub fn import_declared(params: &Value, document_id: i64) -> Value {
+/// What `file.import` rests on, as the `file.runImport` call it makes declares it: that call
+/// itself, with the file's bytes, when the lent file can be read (an import into a table reads the
+/// table's fields in order to map the file's columns, so it rests on them); else a new table,
+/// titled with the lent file's name (else the default), so what it reads (the table names its new
+/// table's name is generated among) is known without the file's bytes; or the table it names.
+pub fn import_declared(file: &TableFile, params: &Value, document_id: i64) -> Value {
+    if let Ok(request) = import_request(file, params, document_id) {
+        return request;
+    }
+    let mode = params.get("writeMode").and_then(Value::as_str).unwrap_or("append");
+    if let Ok(Some(table)) = import_table(file, params) {
+        return json!({ "target": { "kind": "existingTable", "tableId": table }, "writeMode": mode, "schemaMode": "auto" });
+    }
     let path = params.get("path").and_then(Value::as_str).unwrap_or_default();
     let named = (!path.is_empty() && !kition_kit::host::is_handle(path)).then(|| path.rsplit(['/', '\\']).next().unwrap_or(path));
     let stem = named.map(|name| name.rsplit_once('.').map_or(name, |(stem, _)| stem));
-    let title = params.get("title").and_then(Value::as_str).map(str::trim).filter(|title| !title.is_empty()).or(stem).unwrap_or(DEFAULT_TITLE);
+    let title = stem.unwrap_or(DEFAULT_TITLE);
     json!({
         "target": { "kind": "newTable", "documentId": document_id, "tableTitle": title },
         "writeMode": "append",

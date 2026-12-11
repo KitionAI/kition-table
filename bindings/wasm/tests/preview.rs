@@ -102,24 +102,44 @@ fn a_target_moves_the_preview_to_it() {
     let mut doc = basic();
     let (table, record, status) = ids(&mut doc);
     let (_, whole, _) = render(&mut doc, json!({}));
-    let (_, cell, _) = render(&mut doc, json!({ "target": { "path": format!("tables/{table}/records/{record}/fields/{status}") } }));
+    let target = cell_target(&doc, table, record, status);
+    let (_, cell, _) = render(&mut doc, json!({ "target": target }));
     assert_ne!(whole.rgba, cell.rgba);
     // The cell is outlined in the primary colour: column 2 (after the row heads and one column
     // of 200), row 2 (below the bars, the header row and the first record): its left edge.
     let at = |image: &Image, x: u32, y: u32| image.rgba[((y * image.width + x) * 4) as usize..][..4].to_vec();
     assert_eq!(at(&cell, 273, 188), vec![12, 131, 117, 255]);
     let sheet = title(&mut doc);
-    let (_, by_title, _) = render(&mut doc, json!({ "target": { "sheet": sheet } }));
-    assert_eq!(by_title.rgba, whole.rgba);
-    for missing in ["tables/99", format!("tables/{table}/records/99/fields/{status}").as_str(), "dashboards/none"] {
-        let error = doc.execute("file.render", json!({ "target": { "path": missing } })).unwrap_err();
-        assert!(error.contains("not found"), "{missing}: {error}");
+    let first = typed(&doc, kition_table_file::ObjectKind::Table, "table", table);
+    let (_, by_id, _) = render(&mut doc, json!({ "target": { "objectId": first } }));
+    assert_eq!(by_id.rgba, whole.rgba);
+    // A table's title names no table: one way, its id.
+    let error = doc.execute("file.render", json!({ "target": { "sheet": sheet } })).unwrap_err();
+    assert!(error.contains("`target.sheet` is not taken"), "{error}");
+    for missing in [
+        json!({ "objectId": "table:none" }),
+        json!({ "objectId": "record:none", "path": "values.field:none" }),
+        json!({ "objectId": "dashboard:none" }),
+    ] {
+        let error = doc.execute("file.render", json!({ "target": missing })).unwrap_err();
+        assert!(error.contains("no "), "{missing}: {error}");
     }
     // A diagnostic's target previews as it is: the fixture's own check targets.
     let fixture = std::fs::read(repo().join("conformance/check-field-type-mismatch.ktable")).unwrap();
     let mut broken = TableDocument::open("check-field-type-mismatch.ktable", &fixture).unwrap();
     let target = serde_json::to_value(&broken.check()[0].target).unwrap();
     render(&mut broken, json!({ "target": target }));
+}
+
+/// The typed id of the object at the editor's integer `local`.
+fn typed(doc: &TableDocument, kind: kition_table_file::ObjectKind, word: &str, local: i64) -> String {
+    format!("{word}:{}", doc.file().tool_id(kind, local).unwrap())
+}
+
+/// A record's value as a target: the record, and the value's path in it.
+fn cell_target(doc: &TableDocument, _table: i64, record: i64, field: i64) -> Value {
+    use kition_table_file::ObjectKind;
+    json!({ "objectId": typed(doc, ObjectKind::Record, "record", record), "path": format!("values.{}", typed(doc, ObjectKind::Field, "field", field)) })
 }
 
 fn expected(name: &str) -> PathBuf {
@@ -135,7 +155,7 @@ fn the_previews_equal_the_expected_previews() {
     let cases = [
         ("basic.png", json!({})),
         ("basic-scale-2.png", json!({ "scale": 2 })),
-        ("basic-target.png", json!({ "target": { "path": format!("tables/{table}/records/{record}/fields/{status}") } })),
+        ("basic-target.png", json!({ "target": cell_target(&doc, table, record, status) })),
     ];
     let write = std::env::var_os("KITION_TABLE_WRITE_EXPECTED").is_some();
     for (name, params) in cases {

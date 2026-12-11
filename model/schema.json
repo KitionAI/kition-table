@@ -144,7 +144,7 @@
       "fields": {
         "key": { "kind": "string", "optional": true },
         "field": { "kind": "ref", "of": "Field", "optional": true },
-        "direction": { "kind": "string" }
+        "direction": { "kind": "enum", "values": ["ascending", "descending"] }
       }
     },
     "Group": {
@@ -152,18 +152,18 @@
       "fields": {
         "key": { "kind": "string", "optional": true },
         "field": { "kind": "ref", "of": "Field", "optional": true },
-        "direction": { "kind": "string" }
+        "direction": { "kind": "enum", "values": ["ascending", "descending"] }
       }
     },
     "Record": {
       "batchOps": {
         "*": { "direct": true },
-        "map.set.cells": { "command": "model.cell", "params": { "target": "target", "key": "key" } },
-        "map.remove.cells": { "command": "model.cell", "params": { "target": "target", "key": "key" } }
+        "map.set.values": { "command": "model.cell", "params": { "target": "target", "key": "key" } },
+        "map.remove.values": { "command": "model.cell", "params": { "target": "target", "key": "key" } }
       },
       "derived": { "owner": { "description": "Owning table UUID", "premiseOnly": true } },
       "fields": {
-        "cells": { "kind": "map", "description": "The record's values: a field's object id to the record's value in that field.", "entries": { "*": { "type": "Cell", "optional": true } } },
+        "values": { "kind": "map", "description": "The record's values: a field's object id to the record's value in that field.", "entries": { "*": { "type": "Cell", "optional": true } } },
         "createdAt": { "kind": "string", "readOnly": true, "optional": true },
         "createdBy": { "kind": "string", "readOnly": true, "optional": true },
         "updatedAt": { "kind": "string", "readOnly": true, "optional": true, "bookkeeping": true }
@@ -187,9 +187,9 @@
     },
     "Dashboard": {
       "batchOps": { "*": { "direct": true } },
-      "label": "name",
+      "label": "title",
       "fields": {
-        "name": { "kind": "string" },
+        "title": { "kind": "string" },
         "config": { "kind": "json", "optional": true, "type": "DashboardConfig" },
         "widgets": { "kind": "list", "of": "Widget" }
       }
@@ -216,8 +216,8 @@
         "symmetricField": { "kind": "string", "optional": true, "description": "linkToRecord: the object id of the target table's link field that links back." },
         "linkField": { "kind": "string", "optional": true, "description": "lookup, rollup: the object id of this table's linkToRecord field to follow." },
         "targetField": { "kind": "string", "optional": true, "description": "lookup, rollup: the object id of the linked records' field to read; a rollup without it counts the linked records." },
-        "multiValueMode": { "values": ["list", "concat"], "optional": true, "description": "lookup: the values as a list (left out: `list`) or joined into one text." },
-        "aggregation": { "values": ["count", "sum", "avg", "max", "min", "and", "or", "concat"], "optional": true, "description": "rollup: how the linked values combine." },
+        "multiValueMode": { "values": ["list", "concatenate"], "optional": true, "description": "lookup: the values as a list (left out: `list`) or joined into one text." },
+        "aggregation": { "values": ["count", "sum", "average", "maximum", "minimum", "and", "or", "concatenate"], "optional": true, "description": "rollup: how the linked values combine." },
         "max": { "kind": "integer", "optional": true, "description": "rating: the highest rating, 1 to 10; left out, 5." },
         "icon": { "values": ["star", "heart", "thumbs"], "optional": true, "description": "rating: the symbol shown; left out, `star`." },
         "dateFormat": {

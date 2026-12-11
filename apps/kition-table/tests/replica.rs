@@ -16,10 +16,24 @@ fn params(value: Value) -> Map<String, Value> {
     value.as_object().cloned().unwrap_or_default()
 }
 
+/// The first table's id and its `title` field's, as an agent reads them.
+fn ids(kit: &mut Headless<TableDocument>, id: &str) -> (Value, String) {
+    let state = kit.describe(id).unwrap().state;
+    let table = &state["tables"][0];
+    (table["id"].clone(), table["primaryField"].as_str().unwrap().to_owned())
+}
+
 /// The first table's records, as an agent reads them (ids and values).
 fn records(kit: &mut Headless<TableDocument>, id: &str) -> Value {
-    let read = kit.execute(id, "file.read", params(json!({ "tableId": 1 })), Origin::Agent).unwrap();
-    read.result.unwrap_or_default()["result"]["rows"].clone()
+    let (table, _) = ids(kit, id);
+    let read = kit.execute(id, "file.read", params(json!({ "table": table })), Origin::Agent).unwrap();
+    read.result.unwrap_or_default()["records"].clone()
+}
+
+/// A record titled `title` in the first table, added as an agent adds it.
+fn add(kit: &mut Headless<TableDocument>, id: &str, title: &str) {
+    let (table, field) = ids(kit, id);
+    kit.execute(id, "record.add", params(json!({ "table": table, "records": [{ "values": { field: title } }] })), Origin::Agent).unwrap();
 }
 
 #[test]
@@ -43,7 +57,7 @@ fn a_table_opens_from_its_exported_replica_with_its_attachments() {
     let folder = HostFolder::new(&root).unwrap();
     kit.set_host(folder.host());
     let file = kit.open(OpenRequest { file: &folder.file("Tasks.ktable").unwrap(), read_only: false, create: None }).unwrap().id;
-    kit.execute(&file, "record.add", params(json!({ "tableId": 1, "values": { "title": "Second" } })), Origin::Agent).unwrap();
+    add(&mut kit, &file, "Second");
     let before = records(&mut kit, &file);
     assert_eq!(before.as_array().map(Vec::len), Some(2), "{before}");
 
@@ -57,11 +71,11 @@ fn a_table_opens_from_its_exported_replica_with_its_attachments() {
     assert_eq!(records(&mut kit, &replica), before, "the replica is the document");
     let hash = attachment["url"].as_str().unwrap().trim_start_matches("kition-blob:").to_owned();
     let read = kit.execute(&replica, "attachment.get", params(json!({ "hash": hash })), Origin::Agent).unwrap();
-    let read = read.result.unwrap_or_default()["result"]["data"].as_str().unwrap_or_default().to_owned();
+    let read = read.result.unwrap_or_default()["data"].as_str().unwrap_or_default().to_owned();
     assert_eq!(base64::engine::general_purpose::STANDARD.decode(read).unwrap(), bytes, "and holds the attachment's bytes");
 
     // The replica takes edits of its own and leaves the file's document alone.
-    kit.execute(&replica, "record.add", params(json!({ "tableId": 1, "values": { "title": "Only in the draft" } })), Origin::Agent).unwrap();
+    add(&mut kit, &replica, "Only in the draft");
     assert_eq!(records(&mut kit, &file), before);
     assert_ne!(records(&mut kit, &replica), before);
     let saved = kit.model("model.save", json!({ "documentId": replica })).unwrap();

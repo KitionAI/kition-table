@@ -99,10 +99,25 @@ impl Fixture {
         (seen["details"]["tables"].as_array().unwrap().clone(), seen["revision"].as_str().unwrap().to_owned())
     }
 
-    /// Record `id` of table `table` as `record.list` answers it.
+    /// The typed id of the object at the editor's integer `local` in the file (table 1, the
+    /// starter; table 2, Tasks: fields 4 title and 5 done, records 3 to 5, views 2 and 3).
+    fn id(&self, kind: kition_table_file::ObjectKind, local: i64) -> Value {
+        let word = match kind {
+            kition_table_file::ObjectKind::Table => "table",
+            kition_table_file::ObjectKind::Field => "field",
+            kition_table_file::ObjectKind::View => "view",
+            kition_table_file::ObjectKind::Record => "record",
+        };
+        let doc = TableDocument::open("Work.ktable", &self.bytes()).unwrap();
+        json!(format!("{word}:{}", doc.file().tool_id(kind, local).unwrap()))
+    }
+
+    /// Record `id` of table `table` as `file.read` answers it: `{id, values}`, values by field id.
     async fn record(&self, table: i64, id: i64) -> Value {
-        let ran = self.ok("run", json!({ "steps": [{ "command": "record.list", "params": { "tableId": table } }] })).await;
-        ran["completed"][0]["result"]["result"]["items"].as_array().unwrap().iter().find(|r| r["id"] == json!(id)).cloned().unwrap()
+        use kition_table_file::ObjectKind;
+        let ran = self.ok("run", json!({ "steps": [{ "command": "file.read", "params": { "table": self.id(ObjectKind::Table, table) } }] })).await;
+        let wanted = self.id(ObjectKind::Record, id);
+        ran["completed"][0]["result"]["records"].as_array().unwrap().iter().find(|r| r["id"] == wanted).cloned().unwrap()
     }
 
     async fn shutdown(self) {
@@ -117,29 +132,24 @@ fn ids(list: &Value) -> Vec<String> {
     list.as_array().map(|items| items.iter().filter_map(|item| item["id"].as_str().map(str::to_owned)).collect()).unwrap_or_default()
 }
 
+use kition_table_file::ObjectKind::{Field, Record, Table, View};
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_step_with_on_and_at_part_updates_exactly_that_record_and_the_receipt_names_it_with_before_and_after() {
     let f = Fixture::new();
-    let pack = f.record(2, 4).await;
-    let ran = f
-        .ok(
-            "run",
-            json!({ "steps": [{ "command": "record.set", "at": { "part": { "table": 2 } }, "on": [4], "params": { "tableId": 2, "values": { "title": "Pack light" } } }] }),
-        )
-        .await;
-    assert_eq!(ran["completed"][0]["result"]["result"]["id"], json!(4), "{ran}");
-    assert_eq!(ran["completed"][0]["result"]["change"]["recordsUpserted"], json!([[2, pack["rowKey"]]]), "{ran}");
-    // The receipt names that record alone, by its object id (its rowKey), and its cells before
+    let (pack, title) = (f.id(Record, 4), f.id(Field, 4));
+    let ran = f.ok("run", json!({ "steps": [{ "command": "record.set", "params": { "records": [{ "id": pack, "values": { title.as_str().unwrap(): "Pack light" } }] } }] })).await;
+    assert_eq!(ran["completed"][0]["result"]["ids"], json!([pack]), "{ran}");
+    // The receipt names that record alone, by its object id (its rowKey), and its value before
     // and after.
-    assert_eq!(ids(&ran["changes"]["changed"]), [pack["rowKey"].as_str().unwrap().to_owned()], "{ran}");
+    let key = pack.as_str().unwrap().trim_start_matches("record:").to_owned();
+    assert_eq!(ids(&ran["changes"]["changed"]), [key], "{ran}");
     let edit = &ran["changes"]["changed"][0]["edits"][0];
-    let saved = TableDocument::open("Work.ktable", &f.bytes()).unwrap();
-    let title: String = saved.file().tool_id(kition_table_file::ObjectKind::Field, 4).unwrap();
-    assert_eq!(edit["field"], format!("cells.{title}"), "{ran}");
+    assert_eq!(edit["field"], format!("values.{}", title.as_str().unwrap().trim_start_matches("field:")), "{ran}");
     assert_eq!((&edit["before"], &edit["after"]), (&json!("Pack"), &json!("Pack light")), "{ran}");
     for table in [1, 2] {
         for id in if table == 1 { [1, 2].to_vec() } else { [3, 5].to_vec() } {
-            assert_ne!(f.record(table, id).await["values"]["title"], json!("Pack light"));
+            assert_ne!(f.record(table, id).await["values"][title.as_str().unwrap()], json!("Pack light"));
         }
     }
     f.shutdown().await;
@@ -148,7 +158,7 @@ async fn a_step_with_on_and_at_part_updates_exactly_that_record_and_the_receipt_
 #[tokio::test(flavor = "multi_thread")]
 async fn a_field_rename_is_reported_with_its_title_before_and_after() {
     let f = Fixture::new();
-    let ran = f.ok("run", json!({ "steps": [{ "command": "field.set", "on": [5], "params": { "tableId": 2, "title": "Packed" } }] })).await;
+    let ran = f.ok("run", json!({ "steps": [{ "command": "field.set", "params": { "id": f.id(Field, 5), "title": "Packed" } }] })).await;
     let changed = ran["changes"]["changed"].as_array().unwrap();
     assert_eq!(changed.len(), 1, "{ran}");
     assert_eq!(
@@ -163,12 +173,13 @@ async fn a_field_rename_is_reported_with_its_title_before_and_after() {
 async fn a_failing_later_step_changes_nothing() {
     let f = Fixture::new();
     let before = f.bytes();
+    let title = f.id(Field, 4);
     let refused = f
         .refused(
             "run",
-            json!({ "target": { "table": 2 }, "steps": [
-                { "command": "record.set", "on": [4], "params": { "tableId": 2, "values": { "title": "kept?" } } },
-                { "command": "record.set", "on": [99], "params": { "tableId": 2, "values": {} } }
+            json!({ "steps": [
+                { "command": "record.set", "params": { "records": [{ "id": f.id(Record, 4), "values": { title.as_str().unwrap(): "kept?" } }] } },
+                { "command": "record.set", "params": { "records": [{ "id": "record:none", "values": {} }] } }
             ] }),
         )
         .await;
@@ -181,12 +192,18 @@ async fn a_failing_later_step_changes_nothing() {
 async fn a_part_the_file_lacks_a_time_or_a_stray_on_is_refused() {
     let f = Fixture::new();
     let before = f.bytes();
+    let (tasks, open) = (f.id(Table, 2), f.id(View, 3));
+    let read = json!({ "command": "file.read", "params": { "table": tasks } });
     for (input, says) in [
-        (json!({ "target": { "table": 9 }, "steps": [{ "command": "record.list", "params": { "tableId": 2 } }] }), "no table 9"),
-        (json!({ "steps": [{ "command": "record.list", "at": { "part": { "view": 9 } }, "params": { "tableId": 2 } }] }), "no view 9"),
-        (json!({ "steps": [{ "command": "record.list", "at": { "time": 1 }, "params": { "tableId": 2 } }] }), "no timeline"),
-        (json!({ "steps": [{ "command": "tableView.set", "on": [3], "params": { "tableId": 2, "viewId": 3, "title": "X" } }] }), "on"),
-        (json!({ "steps": [{ "command": "record.set", "on": [4], "params": { "tableId": 2, "recordId": 4, "values": {} } }] }), "recordId"),
+        (json!({ "target": { "table": 9 }, "steps": [read.clone()] }), "target"),
+        (json!({ "target": { "id": tasks }, "steps": [read.clone()] }), "target"),
+        (json!({ "steps": [{ "command": "file.read", "at": { "part": { "view": open } }, "params": { "table": tasks } }] }), "part"),
+        (json!({ "steps": [{ "command": "file.read", "at": { "time": 1 }, "params": { "table": tasks } }] }), "time"),
+        (json!({ "steps": [{ "command": "tableView.set", "on": [open], "params": { "id": open, "title": "X" } }] }), "on"),
+        (
+            json!({ "steps": [{ "command": "record.set", "params": { "tableId": 2, "recordId": 4, "values": {} } }] }),
+            "record.set {records: [{id, values}]}",
+        ),
     ] {
         let refused = f.refused("run", input.clone()).await;
         assert!(refused.to_string().contains(says), "{input}: {refused}");
@@ -199,12 +216,13 @@ async fn a_part_the_file_lacks_a_time_or_a_stray_on_is_refused() {
 async fn integer_ids_from_an_earlier_inspect_name_the_same_objects_after_a_new_server_opens_the_saved_file() {
     let f = Fixture::new();
     let (before, _) = f.tables().await;
+    let (title, done, go) = (f.id(Field, 4), f.id(Field, 5), f.id(Record, 5));
     f.ok(
         "run",
         json!({ "steps": [
-            { "command": "table.set", "params": { "tableId": 2, "title": "Trip" } },
-            { "command": "field.set", "on": [4], "params": { "tableId": 2, "title": "What" } },
-            { "command": "record.set", "on": [5], "params": { "tableId": 2, "values": { "title": "Leave" } } }
+            { "command": "table.set", "params": { "id": f.id(Table, 2), "title": "Trip" } },
+            { "command": "field.set", "params": { "id": title, "title": "What" } },
+            { "command": "record.set", "params": { "records": [{ "id": go, "values": { title.as_str().unwrap(): "Leave" } }] } }
         ] }),
     )
     .await;
@@ -217,15 +235,25 @@ async fn integer_ids_from_an_earlier_inspect_name_the_same_objects_after_a_new_s
             .iter()
             .map(|t| {
                 let list = |key: &str| t[key].as_array().unwrap().iter().map(|item| item["id"].clone()).collect::<Vec<_>>();
-                (t["id"].clone(), list("fields"), list("views"), t["records"]["rows"].as_array().unwrap().iter().map(|r| r["id"].clone()).collect())
+                (
+                    t["id"].clone(),
+                    list("fields"),
+                    list("views"),
+                    t["records"]["records"].as_array().unwrap().iter().map(|r| r["id"].clone()).collect(),
+                )
             })
             .collect()
     };
     assert_eq!(ids_of(&after), ids_of(&before), "every table, field, view and record keeps its id");
-    assert_eq!(after[1]["label"], "Trip");
-    assert_eq!(f.record(2, 5).await["values"]["title"], "Leave");
-    let ran = f.ok("run", json!({ "steps": [{ "command": "record.set", "on": [5], "params": { "tableId": 2, "values": { "done": true } } }] })).await;
-    assert_eq!(ran["completed"][0]["result"]["result"]["id"], json!(5), "{ran}");
+    assert_eq!(after[1]["title"], "Trip");
+    assert_eq!(f.record(2, 5).await["values"][title.as_str().unwrap()], "Leave");
+    let ran = f
+        .ok(
+            "run",
+            json!({ "steps": [{ "command": "record.set", "params": { "records": [{ "id": go, "values": { done.as_str().unwrap(): true } }] } }] }),
+        )
+        .await;
+    assert_eq!(ran["completed"][0]["result"]["ids"], json!([go]), "{ran}");
     f.shutdown().await;
 }
 
@@ -233,18 +261,16 @@ async fn integer_ids_from_an_earlier_inspect_name_the_same_objects_after_a_new_s
 async fn another_agents_edit_of_another_record_is_reported_and_my_write_applies() {
     let f = Fixture::new();
     let (_, basis) = f.tables().await;
-    let theirs = f.record(2, 3).await["rowKey"].as_str().unwrap().to_owned();
-    f.by(OTHER, "run", json!({ "steps": [{ "command": "record.set", "on": [3], "params": { "tableId": 2, "values": { "title": "Book early" } } }] }))
+    let (title, done, book, pack) = (f.id(Field, 4), f.id(Field, 5), f.id(Record, 3), f.id(Record, 4));
+    let theirs = book.as_str().unwrap().trim_start_matches("record:").to_owned();
+    f.by(OTHER, "run", json!({ "steps": [{ "command": "record.set", "params": { "records": [{ "id": book, "values": { title.as_str().unwrap(): "Book early" } }] } }] }))
         .await;
     let ran = f
-        .ok(
-            "run",
-            json!({ "basis": basis, "steps": [{ "command": "record.set", "on": [4], "params": { "tableId": 2, "values": { "done": true } } }] }),
-        )
+        .ok("run", json!({ "basis": basis, "steps": [{ "command": "record.set", "params": { "records": [{ "id": pack, "values": { done.as_str().unwrap(): true } }] } }] }))
         .await;
     assert_eq!(ids(&ran["others"]["changed"]), [theirs], "{ran}");
     assert_eq!(ran["others"]["by"], json!([OTHER]), "{ran}");
-    assert_eq!(ran["completed"][0]["result"]["result"]["id"], json!(4), "{ran}");
+    assert_eq!(ran["completed"][0]["result"]["ids"], json!([pack]), "{ran}");
     f.shutdown().await;
 }
 
@@ -253,9 +279,10 @@ async fn another_agents_edit_of_another_record_is_reported_and_my_write_applies(
 #[tokio::test(flavor = "multi_thread")]
 async fn a_preview_of_a_named_view_draws_that_view() {
     let f = Fixture::new();
-    let seen = f.ok("inspect", json!({ "target": { "view": 3 }, "preview": true })).await;
-    assert_eq!((seen["preview"]["tableId"].clone(), seen["preview"]["viewId"].clone()), (json!(2), json!(3)), "{seen}");
+    let open = f.id(View, 3);
+    let seen = f.ok("inspect", json!({ "target": { "objectId": open }, "preview": true })).await;
+    assert_eq!((seen["preview"]["table"].clone(), seen["preview"]["view"].clone()), (f.id(Table, 2), open), "{seen}");
     let default = f.ok("inspect", json!({ "preview": true })).await;
-    assert_eq!((default["preview"]["tableId"].clone(), default["preview"]["viewId"].clone()), (json!(1), json!(1)), "{default}");
+    assert_eq!((default["preview"]["table"].clone(), default["preview"]["view"].clone()), (f.id(Table, 1), f.id(View, 1)), "{default}");
     f.shutdown().await;
 }

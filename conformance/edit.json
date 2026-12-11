@@ -3,11 +3,15 @@
     {
       "command": "record.add",
       "params": {
-        "tableId": 1,
-        "values": {
-          "title": "Ship the plan",
-          "status": "In progress"
-        }
+        "table": "table:01a264bc-7682-771e-81b9-6eada9072b6b",
+        "records": [
+          {
+            "values": {
+              "field:01a264bc-7682-771e-81b9-6eae20816add": "Ship the plan",
+              "field:01a264bc-7682-771e-81b9-6eaf76a64705": "In progress"
+            }
+          }
+        ]
       }
     }
   ]

@@ -75,7 +75,7 @@ impl TableSchema {
 /// cell order (by field object id), as plain values ([`cells::decode`]).
 pub(crate) fn stored_values(replica: &Replica, schema: &TableSchema, record: &ObjectId) -> Result<Map<String, Value>> {
     let mut values = Map::new();
-    let Ok(cells) = replica.map_entries(record, "cells") else {
+    let Ok(cells) = replica.map_entries(record, "values") else {
         return Ok(values);
     };
     for (key, value) in cells {

@@ -11,8 +11,8 @@ async fn all_command_windows_and_move_destinations_refuse_outside_prefix_removal
                 f.colleague("field.add", json!({"tableId":1,"name":"five","title":"Five"}));
                 f.colleague("table.add", json!({"title":"Other"}));
                 let doc = f.disk();
-                let table = doc.inspect().unwrap()["tables"][0]["toolId"].clone();
-                let other = doc.inspect().unwrap()["tables"][1]["toolId"].clone();
+                let table = doc.inspect().unwrap()["tables"][0]["id"].bare().clone();
+                let other = doc.inspect().unwrap()["tables"][1]["id"].bare().clone();
                 let field = |name| {
                     json!(
                         doc.file()
@@ -65,10 +65,10 @@ async fn batch_index_guards_refuse_an_outside_prefix_change() {
             let f = Fixture::new(Guard::Premise);
             f.colleague("table.add", json!({"title":"Other"}));
             let doc = f.disk();
-            let table = doc.inspect().unwrap()["tables"][0]["toolId"].clone();
-            let other = doc.inspect().unwrap()["tables"][1]["toolId"].clone();
-            let notes = doc.inspect().unwrap()["tables"][0]["fields"][2]["toolId"].clone();
-            let status = doc.inspect().unwrap()["tables"][0]["fields"][1]["toolId"].clone();
+            let table = doc.inspect().unwrap()["tables"][0]["id"].bare().clone();
+            let other = doc.inspect().unwrap()["tables"][1]["id"].bare().clone();
+            let notes = doc.inspect().unwrap()["tables"][0]["fields"][2]["id"].bare().clone();
+            let status = doc.inspect().unwrap()["tables"][0]["fields"][1]["id"].bare().clone();
             let basis = f.basis().await;
             match change {
                 "move-out" => f.colleague_model(json!([
@@ -103,13 +103,13 @@ async fn batch_index_guards_refuse_an_outside_prefix_change() {
 #[tokio::test]
 async fn stable_id_ownership_holds_survive_an_unrelated_same_server_creation() {
     let f = Fixture::new(Guard::Premise);
-    let table = f.disk().inspect().unwrap()["tables"][0]["toolId"].clone();
+    let table = f.disk().inspect().unwrap()["tables"][0]["id"].bare().clone();
     let record = f.disk().file().get_record(1, 1).unwrap().row_key;
     let basis = f.basis().await;
     tools::call_as(
         &f.kits,
         "table_run",
-        &json!({"path":"Work.ktable","steps":[{"command":"record.add","params":{"tableId":table,"values":{"title":"Theirs"}}}],"check":false}),
+        &json!({"path":"Work.ktable","steps":f.steps("record.add", &json!({"tableId":table,"values":{"title":"Theirs"}})),"check":false}),
         f.options,
         "other-agent",
     )
@@ -133,12 +133,12 @@ async fn list_preimages_on_same_server_local_addresses() {
         f.colleague("table.add", json!({"title":"Other"}));
         let row_key = f.disk().file().get_record(1, 1).unwrap().row_key;
         let basis = f.basis().await;
-        let step = if related {
-            json!({"command":"edit.transact","params":{"ops":[{"op":"records.create","tableId":1,"at":{"before":row_key},"records":[{"title":"Theirs"}]}]}})
+        let steps = if related {
+            f.steps("edit.transact", &json!({"ops":[{"op":"records.create","tableId":1,"at":{"before":row_key},"records":[{"title":"Theirs"}]}]}))
         } else {
-            json!({"command":"record.add","params":{"tableId":2,"values":{"title":"Theirs"}}})
+            f.steps("record.add", &json!({"tableId":2,"values":{"title":"Theirs"}}))
         };
-        tools::call_as(&f.kits, "table_run", &json!({"path":"Work.ktable","steps":[step],"check":false}), f.options, "other-agent")
+        tools::call_as(&f.kits, "table_run", &json!({"path":"Work.ktable","steps":steps,"check":false}), f.options, "other-agent")
             .await
             .unwrap()
             .unwrap();
@@ -166,7 +166,7 @@ async fn a_schema_read_holds_its_own_tables_field_order() {
         for related in [false, true] {
             let f = Fixture::new(Guard::Premise);
             f.colleague("table.add", json!({"title":"Other"}));
-            let table = f.disk().inspect().unwrap()["tables"][0]["toolId"].clone();
+            let table = f.disk().inspect().unwrap()["tables"][0]["id"].bare().clone();
             let basis = f.basis().await;
             let (command, params) = if related {
                 ("edit.transact", json!({"ops":[{"op":"fields.move","tableId":1,"fieldIds":[3],"toIndex":1}]}))
@@ -177,7 +177,7 @@ async fn a_schema_read_holds_its_own_tables_field_order() {
                 tools::call_as(
                     &f.kits,
                     "table_run",
-                    &json!({"path":"Work.ktable","steps":[{"command":command,"params":params}],"check":false}),
+                    &json!({"path":"Work.ktable","steps":f.steps(command, &params),"check":false}),
                     f.options,
                     "other-agent",
                 )

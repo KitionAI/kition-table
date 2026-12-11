@@ -8,91 +8,77 @@ use kition_table_file::TableFile;
 use kition_table_picture::{Focus, Picture, Shown};
 use serde_json::{Value, json};
 
+use crate::agent_ids::{Kind, bare, local, of_local, owner};
+
 /// The largest scale and size `file.render` takes (A39).
 pub const MAX_SCALE: f64 = 2.0;
 pub const MAX_SIZE: u32 = 4096;
 /// The area around a focused cell a preview shows, at most.
 const FOCUS_AREA: (f64, f64) = (1280.0, 720.0);
 
-fn id_after<'p>(parts: &[&'p str], key: &str) -> Option<&'p str> {
-    parts.iter().position(|part| *part == key).and_then(|at| parts.get(at + 1)).copied()
-}
-
-fn parse_id(file: &TableFile, text: &str, what: &str) -> Result<i64, String> {
-    let ty = match what {
-        "table" => "Table",
-        "view" => "View",
-        "field" => "Field",
-        "record" => "Record",
-        _ => return Err(format!("invalid target: {what}")),
-    };
-    crate::address::local(file, ty, &json!(text)).ok().filter(|id| *id > 0).ok_or_else(|| format!("invalid target: {what} {text} is not an id"))
-}
-
 /// The render command (`kit.json` `agent.render`).
 pub const RENDER_COMMAND: &str = "file.render";
 
-/// What a `target` shows: a diagnostic's (A21) `path` (`tables/<id>`, `tables/<id>/fields/<id>`,
-/// `tables/<id>/records/<id>`, `tables/<id>/records/<id>/fields/<id>`, `dashboards/<id>`), or a
-/// view (`tables/<id>/views/<id>`), or `sheet`, a table's title, when it has no `path`; and
-/// `rows`, `[from, to]`, the records at those positions of the table or view (counted from 1). A
-/// table shows as the editor opens it, a view as it shows its records; a record or field is
-/// outlined in the table's every field and record, in order.
+/// The form of a target, for messages.
+const TARGET_FORM: &str =
+    "`{\"objectId\": \"view:…\"}`: a table, view, field, record or dashboard by its id, or a diagnostic's target as table_check gives it";
+
+/// What a `target` shows: `objectId`, an object's typed id (a table as the editor opens it, a view
+/// as it shows its records, a dashboard; a field or record outlined among the table's every
+/// field and record, the picture framed around it), and with a record `path`, `values.field:…`,
+/// one of its values outlined: a diagnostic's target as `table_check` gives it.
 pub fn target_of(file: &TableFile, target: &Value) -> Result<(Shown, Option<Focus>), String> {
-    let tables = file.list_tables().map_err(|error| error.to_string())?;
-    let named = target.get("table").is_some_and(|v| !v.is_null()) || target.get("view").is_some_and(|v| !v.is_null());
-    if named && (target.get("path").is_some_and(|v| !v.is_null()) || target.get("sheet").is_some_and(|v| !v.is_null())) {
-        return Err("invalid params: name the view either by table and view ids or by a diagnostic's path or sheet, not both".into());
+    let members = target.as_object().ok_or_else(|| format!("`target` is {target}: {TARGET_FORM}"))?;
+    if let Some(other) = members.keys().find(|key| !matches!(key.as_str(), "objectId" | "path")) {
+        return Err(format!("`target.{other}` is not taken: {TARGET_FORM}"));
     }
-    let rows = match target.get("rows") {
-        None | Some(Value::Null) => None,
-        Some(Value::Array(pair)) if pair.len() == 2 && pair.iter().all(Value::is_u64) => {
-            let at = |i: usize| pair.get(i).and_then(Value::as_u64).and_then(|n| usize::try_from(n).ok()).unwrap_or_default();
-            Some((at(0), at(1)))
-        }
-        Some(_) => return Err("invalid params: target.rows is [from, to], positions counted from 1".into()),
+    let id = members.get("objectId").ok_or_else(|| format!("`target` has no `objectId`: {TARGET_FORM}"))?;
+    let text = id.as_str().ok_or_else(|| format!("`target.objectId` is {id}: {TARGET_FORM}"))?;
+    let kind = match text.split_once(':').map(|(kind, _)| kind) {
+        Some("table") => Kind::Table,
+        Some("view") => Kind::View,
+        Some("field") => Kind::Field,
+        Some("record") => Kind::Record,
+        Some("dashboard") => Kind::Dashboard,
+        _ => return Err(format!("`target.objectId` is {id}: {TARGET_FORM}")),
     };
-    if let Some(path) = target.get("path").and_then(Value::as_str) {
-        let parts: Vec<&str> = path.split('/').collect();
-        if parts.first() == Some(&"dashboards") {
-            let id = parts.get(1).copied().unwrap_or_default();
-            return Ok((Shown { dashboard: Some(id.to_owned()), ..Shown::default() }, None));
-        }
-        let table = parse_id(file, id_after(&parts, "tables").ok_or_else(|| format!("invalid target: path {path}"))?, "table")?;
-        let found = tables.iter().find(|t| t.id == table).ok_or_else(|| format!("not found: table {table}"))?;
-        let view = id_after(&parts, "views").map(|view| parse_id(file, view, "view")).transpose()?;
-        if let Some(view) = view
-            && !found.views.iter().any(|v| v.id == view)
-        {
-            return Err(format!("not found: view {view} of table {table}"));
-        }
-        let field = id_after(&parts, "fields").map(|field| parse_id(file, field, "field")).transpose()?;
-        if let Some(field) = field
-            && !found.fields.iter().any(|f| f.id == field)
-        {
-            return Err(format!("not found: field {field}"));
-        }
-        let record = id_after(&parts, "records").map(|record| parse_id(file, record, "record")).transpose()?;
-        if let Some(record) = record {
-            file.get_record(table, record).map_err(|_| format!("not found: record {record}"))?;
-        }
-        // An outlined cell or field shows the table plain, so no filter of a view hides it.
-        let focus = (field.is_some() || record.is_some()).then_some(Focus { field, record });
-        return Ok((Shown { table: Some(table), view, plain: focus.is_some(), rows, ..Shown::default() }, focus));
+    let path = members.get("path");
+    if path.is_some() && kind != Kind::Record {
+        return Err("`target.path` goes with a record's `objectId`: `values.field:…` names one of its values".into());
     }
-    if named {
-        let fields = target.as_object().cloned().unwrap_or_default();
-        let (table, view) = crate::context::part_of(file, &fields, "target").map_err(|error| match error.strip_prefix("not found: no ") {
-            Some(rest) => format!("not found: {rest}"),
-            None => format!("invalid params: {error}"),
-        })?;
-        return Ok((Shown { table, view, rows, ..Shown::default() }, None));
+    if kind == Kind::Dashboard {
+        let key = bare(kind, id, "target.objectId")?;
+        if !file.list_dashboards().map_err(|error| error.to_string())?.iter().any(|dashboard| dashboard.id == key) {
+            return Err(format!("`target.objectId`: no dashboard has the id {id}"));
+        }
+        return Ok((Shown { dashboard: Some(key.to_owned()), ..Shown::default() }, None));
     }
-    if let Some(sheet) = target.get("sheet").and_then(Value::as_str) {
-        let table = tables.iter().find(|table| table.title == sheet).ok_or_else(|| format!("not found: table {sheet}"))?;
-        return Ok((Shown { table: Some(table.id), rows, ..Shown::default() }, None));
+    let local = local(file, kind, id, "target.objectId")?;
+    let table = if kind == Kind::Table { local } else { owner(file, kind, local).ok_or("the object has no table")? };
+    match kind {
+        Kind::Table => Ok((Shown { table: Some(table), ..Shown::default() }, None)),
+        Kind::View => Ok((Shown { table: Some(table), view: Some(local), ..Shown::default() }, None)),
+        _ => {
+            let (record, field) = if kind == Kind::Record { (Some(local), None) } else { (None, Some(local)) };
+            let field = match path {
+                None => field,
+                Some(path) => {
+                    let named = path
+                        .as_str()
+                        .and_then(|path| path.strip_prefix("values."))
+                        .ok_or_else(|| format!("`target.path` is {path}: `values.field:…`, one of the record's values"))?;
+                    let field = crate::agent_ids::local(file, Kind::Field, &json!(named), "target.path")?;
+                    if owner(file, Kind::Field, field) != Some(table) {
+                        return Err("`target.path` names a field of another table".into());
+                    }
+                    Some(field)
+                }
+            };
+            // An outlined cell or field shows the table plain, so no filter of a view hides it.
+            let focus = Focus { field, record };
+            Ok((Shown { table: Some(table), plain: true, ..Shown::default() }, Some(focus)))
+        }
     }
-    Ok((Shown { rows, ..Shown::default() }, None))
 }
 
 /// PNG bytes of RGBA8 pixels.
@@ -144,23 +130,8 @@ pub fn render(file: &TableFile, params: &Value) -> Result<Value, String> {
             .ok_or("invalid params: maxSize is an integer from 1 to 4096")?,
     };
     let (shown, focus) = match params.get("target") {
-        Some(target) if target.get("slide").is_some_and(|slide| !slide.is_null()) => {
-            if let Some(other) =
-                target.as_object().and_then(|members| members.iter().find(|(key, value)| key.as_str() != "slide" && !value.is_null()))
-            {
-                return Err(format!("invalid params: target.slide names a table by its position alone, without target.{}", other.0));
-            }
-            let slide = &target["slide"];
-            let tables = file.list_tables().map_err(|error| error.to_string())?;
-            let table =
-                slide.as_u64().and_then(|at| at.checked_sub(1)).and_then(|at| usize::try_from(at).ok()).and_then(|at| tables.get(at)).ok_or_else(
-                    || format!("invalid params: target.slide {slide} is no table's position (counted from 1, {} tables)", tables.len()),
-                )?;
-            (Shown { table: Some(table.id), ..Shown::default() }, None)
-        }
-        Some(target) if target.is_object() => target_of(file, target)?,
-        Some(target) if !target.is_null() => return Err("invalid params: target is an object, such as {\"path\": \"tables/1\"}".into()),
-        _ => (Shown::default(), None),
+        Some(target) => target_of(file, target)?,
+        None => (Shown::default(), None),
     };
     let picture = kition_table_picture::draw(file, &shown, focus)?;
     let (x, y, area_width, area_height) = area_of(&picture);
@@ -177,9 +148,9 @@ pub fn render(file: &TableFile, params: &Value) -> Result<Value, String> {
         "scale": scale,
     });
     // The table and view drawn; left out for a dashboard, and the view for a table without one.
-    for key in ["tableId", "viewId"] {
-        if let Some(id) = picture.shown.get(key) {
-            answer[key] = id.clone();
+    for (key, kind, member) in [("tableId", Kind::Table, "table"), ("viewId", Kind::View, "view")] {
+        if let Some(id) = picture.shown.get(key).and_then(Value::as_i64) {
+            answer[member] = of_local(file, kind, id);
         }
     }
     Ok(answer)
@@ -191,14 +162,10 @@ pub fn input_schema() -> Value {
         "target": {
             "type": "object",
             "additionalProperties": false,
-            "description": "What to draw: a table or a view by id (table, view), or a diagnostic's target as the check answered it. table is a table's id (its first view), view a view's id (the records it shows, filtered and in its order). path is tables/<id> (the table as the editor opens it), tables/<id>/views/<id> (a view, the records it shows), tables/<id>/fields/<id>, tables/<id>/records/<id> or tables/<id>/records/<id>/fields/<id> (every field and record of the table, that one outlined and the picture framed around it), or dashboards/<id>; sheet, a table's title, when there is no path. slide, alone, is a table by its position among the tables, counted from 1. rows [from, to] draws only the records at those positions of the table or view, counted from 1 as the grid numbers them. Default: the first table's first view, whatever the editor shows.",
+            "description": "What to draw: an object by its id (`objectId`): a table as the editor opens it, a view as it shows its records (filtered and in its order), a dashboard, or a field or record outlined among the table's every field and record; a record's `path` (`values.field:…`) outlines one of its values. A diagnostic's target as table_check gives it is such a target. Left out: the first table's first view.",
             "properties": {
-                "table": { "type": "integer", "description": "A table's id, as table_inspect lists it: the table as its first view shows it." },
-                "view": { "type": "integer", "description": "A view's id, as table_inspect lists it: the records it shows, in its order." },
-                "path": { "type": "string", "description": "tables/<id>[/views/<id> | /fields/<id> | /records/<id>[/fields/<id>]] or dashboards/<id>, with the ids table_inspect answers." },
-                "sheet": { "type": "string", "description": "A table's title (a diagnostic gives it beside path)." },
-                "rows": { "type": "array", "items": { "type": "integer" }, "description": "[from, to]: the records at these positions, counted from 1, both included." },
-                "slide": { "type": "integer", "description": "Alone: the table at this position among the tables, counted from 1 (a host's part preview), as its first view shows it." },
+                "objectId": { "type": "string", "required": true, "description": "`table:…`, `view:…`, `field:…`, `record:…` or `dashboard:…`, as table_inspect lists it." },
+                "path": { "type": "string", "description": "With a record: `values.field:…`, the value outlined." },
             },
         },
         "scale": { "type": "number", "description": "Device pixels per document pixel, above 0 and up to 2; default 1." },
@@ -217,8 +184,8 @@ pub fn output_schema(error_spec: Value) -> Value {
             "pixelWidth": { "type": "integer", "unit": "px", "description": "Its width in pixels." },
             "pixelHeight": { "type": "integer", "unit": "px", "description": "Its height in pixels." },
             "scale": { "type": "number", "description": "The scale it was drawn at." },
-            "tableId": { "type": "integer", "description": "The table drawn; left out for a dashboard." },
-            "viewId": { "type": "integer", "description": "The view drawn; left out without one." },
+            "table": { "type": "string", "description": "The table drawn, by its id; left out for a dashboard." },
+            "view": { "type": "string", "description": "The view drawn, by its id; left out without one." },
             "error": error_spec,
         },
     })

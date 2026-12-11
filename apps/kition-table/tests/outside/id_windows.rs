@@ -43,8 +43,8 @@ async fn nested_uuid_addresses_do_not_hold_numeric_windows() {
         let f = Fixture::new(Guard::Premise);
         let doc = f.disk();
         let table = &doc.inspect().unwrap()["tables"][0];
-        let stable_table = table["toolId"].clone();
-        let field = if numeric { json!(3) } else { table["fields"][2]["toolId"].clone() };
+        let stable_table = table["id"].bare().clone();
+        let field = if numeric { json!(3) } else { table["fields"][2]["id"].bare().clone() };
         f.colleague("dashboard.set", json!({"dashboardId":"review","title":"Review"}));
         let basis = f.basis().await;
         f.colleague("field.add", json!({"tableId":1,"name":"before","order":1}));

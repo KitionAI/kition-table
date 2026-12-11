@@ -9,8 +9,8 @@ async fn text_assignment_footprints_state_identical_assignments_once() {
         json!({"ops":[{"op":"records.create","tableId":1,"records":(3..200).map(|_|json!({"title":"Before"})).collect::<Vec<_>>()}]}),
     );
     let records = f.disk().file().list_records(1).unwrap();
-    let table = f.disk().inspect().unwrap()["tables"][0]["toolId"].clone();
-    let title = f.disk().inspect().unwrap()["tables"][0]["fields"][0]["toolId"].clone();
+    let table = f.disk().inspect().unwrap()["tables"][0]["id"].bare().clone();
+    let title = f.disk().inspect().unwrap()["tables"][0]["fields"][0]["id"].bare().clone();
     let edits = |value: Value| json!({"ops":[{"op":"cells.set","tableId":table,"records":records.iter().map(|r| json!({"rowKey":r.row_key,"values":{"title":value}})).collect::<Vec<_>>()}]});
     let basis = f.basis().await;
     let answer = f.write(basis, "edit.transact", edits(json!("Same edit"))).await.unwrap();
@@ -23,11 +23,11 @@ async fn text_assignment_footprints_state_identical_assignments_once() {
     let mut keys: Vec<_> = records.iter().map(|r| r.row_key.clone()).collect();
     keys.sort();
     assert_eq!(ids, keys);
-    assert_eq!(footprint[0]["edits"], json!([{"field":format!("cells.{}", title.as_str().unwrap()),"after":"Same edit"}]));
+    assert_eq!(footprint[0]["edits"], json!([{"field":format!("values.{}", title.as_str().unwrap()),"after":"Same edit"}]));
     println!("text receipt {} bytes for all 200 UUIDs", answer["changes"].to_string().len());
     let basis = f.basis().await;
     let answer = f
-        .call("run", json!({"basis":basis,"steps":[{"command":"edit.transact","params":edits(json!("Next edit"))}],"changes":"all","check":false}))
+        .call("run", json!({"basis":basis,"steps":f.steps("edit.transact", &edits(json!("Next edit"))),"changes":"all","check":false}))
         .await
         .unwrap();
     assert_eq!(answer["changes"]["changed"].as_array().unwrap().len(), 200);

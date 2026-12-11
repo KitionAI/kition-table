@@ -1,7 +1,7 @@
 use super::*;
 
 fn table(f: &Fixture) -> Value {
-    f.disk().inspect().unwrap()["tables"][0]["toolId"].clone()
+    f.disk().inspect().unwrap()["tables"][0]["id"].bare().clone()
 }
 fn field(f: &Fixture, name: &str) -> Value {
     let doc = f.disk();
@@ -36,7 +36,7 @@ async fn named_fields_moved_out_hold_their_previous_owner() {
         f.colleague("table.add", json!({"title":"Second"}));
         let source = field(&f, if related { "notes" } else { "status" });
         let doc = f.disk();
-        let second = doc.inspect().unwrap()["tables"][1]["toolId"].clone();
+        let second = doc.inspect().unwrap()["tables"][1]["id"].bare().clone();
         let first = table(&f);
         let listing = doc.file().replica().list(&kition_kit::kdm::ObjectId::from_string(first.as_str().unwrap()), "fields").unwrap();
         let index = listing.iter().position(|id| Some(id.as_str()) == source.as_str()).unwrap();
@@ -249,11 +249,11 @@ async fn nested_dashboard_field_names_and_ids_are_dependencies() {
 async fn view_config_names_hold_the_field_definition() {
     for related in [true, false] {
         let f = Fixture::new(Guard::Premise);
-        let (table, view) = (table(&f), f.disk().inspect().unwrap()["tables"][0]["views"][0]["toolId"].clone());
+        let (table, view) = (table(&f), f.disk().inspect().unwrap()["tables"][0]["views"][0]["id"].bare().clone());
         let basis = f.basis().await;
         f.colleague("field.set", json!({"tableId":1,"fieldId":if related {3} else {2},"kind":"text"}));
         let answer = f
-            .write(basis, "tableView.set", json!({"tableId":table,"viewId":view,"config":{"sorts":[{"fieldName":"notes","direction":"asc"}]}}))
+            .write(basis, "tableView.set", json!({"tableId":table,"viewId":view,"config":{"sorts":[{"fieldName":"notes","direction":"ascending"}]}}))
             .await;
         // A view config is stored as given: a field it names by name is a name's membership; the
         // source's type change is unrelated.
@@ -359,14 +359,14 @@ async fn view_filter_sort_and_group_ids_hold_field_definitions() {
     for method in ["setFilterTree", "setSorts", "setGroups"] {
         for related in [true, false] {
             let f = Fixture::new(Guard::Premise);
-            let (table, view, source) = (table(&f), f.disk().inspect().unwrap()["tables"][0]["views"][0]["toolId"].clone(), field(&f, "notes"));
+            let (table, view, source) = (table(&f), f.disk().inspect().unwrap()["tables"][0]["views"][0]["id"].bare().clone(), field(&f, "notes"));
             let basis = f.basis().await;
             f.colleague("field.set", json!({"tableId":1,"fieldId":if related {3} else {2},"kind":"text"}));
             let mut params = json!({"tableId":table,"viewId":view});
             if method == "setFilterTree" {
                 params["tree"] = json!({"conjunction":"and","children":[{"group":{"conjunction":"or","children":[{"condition":{"fieldId":source,"operator":"is","value":"N"}}]}}]});
             } else {
-                params["items"] = json!([{"fieldId":source,"direction":"asc"}]);
+                params["items"] = json!([{"fieldId":source,"direction":"ascending"}]);
             }
             let answer = f.write(basis, &format!("tableView.{method}"), params).await;
             // A filter, sort or group writes its field's name beside its id, not its type; the

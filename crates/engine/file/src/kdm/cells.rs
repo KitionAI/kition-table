@@ -91,22 +91,20 @@ pub fn tone_value(name: &str) -> Value {
     json!({ "preset": name })
 }
 
-/// The tones a choice may take (the editor's select palette): `{"preset": "<tone>"}`.
-pub const CHOICE_TONES: [&str; 6] = ["green", "blue", "yellow", "red", "purple", "gray"];
+/// The colours the kit's choices, columns and widgets take, `{"preset": "<name>"}`: one palette,
+/// each a name of the shared `kdm.Color` presets.
+pub const TONES: [&str; 6] = ["green", "blue", "yellow", "red", "purple", "gray"];
 
-/// A choice's color as writers give it, at `at`: [`tone_param`], one of [`CHOICE_TONES`].
+/// A choice's color as writers give it, at `at`: [`tone_param`], one of [`TONES`].
 fn choice_tone(value: &Value, at: &str) -> Result<Option<String>> {
-    named_tone(value, at, "a choice's", &CHOICE_TONES)
+    named_tone(value, at, "a choice's", &TONES)
 }
 
-/// The tones a field's column may take (the editor's column colours): `{"preset": "<tone>"}`.
-pub const COLUMN_TONES: [&str; 8] = ["slate", "amber", "sky", "violet", "emerald", "cyan", "blue", "rose"];
-
-/// Refuses options whose `columnTone` is not `{"preset": "<tone>"}` with one of [`COLUMN_TONES`]
+/// Refuses options whose `columnTone` is not `{"preset": "<name>"}` with one of [`TONES`]
 /// (`null` is none). Options are otherwise unchanged.
 pub fn check_column_tone(options: &Value) -> Result<()> {
     if let Some(tone) = options.get("columnTone") {
-        named_tone(tone, "options.columnTone", "a column's", &COLUMN_TONES)?;
+        named_tone(tone, "options.columnTone", "a column's", &TONES)?;
     }
     Ok(())
 }
@@ -264,7 +262,7 @@ impl Texts {
     pub fn of_records<'a>(replica: &Replica, records: impl IntoIterator<Item = &'a ObjectId>) -> Self {
         let mut texts = Self::default();
         for record in records {
-            for (_, raw) in replica.map_entries(record, "cells").unwrap_or_default() {
+            for (_, raw) in replica.map_entries(record, "values").unwrap_or_default() {
                 if let Some(id) = cell_text_of(replica, &raw) {
                     texts.read(replica, &id, "text");
                 }
@@ -582,7 +580,7 @@ pub(crate) fn prepare_live_texts(tx: &mut Tx<'_>, record: &ObjectId, values: &Ma
         if super::words::field_type_of(&tx.get(&field, "kind")?) != "longText" {
             continue;
         }
-        let current = tx.map_get(record, "cells", key)?;
+        let current = tx.map_get(record, "values", key)?;
         if own_text(tx, record, &field, &current).is_some() {
             continue;
         }
@@ -596,7 +594,7 @@ pub(crate) fn prepare_live_texts(tx: &mut Tx<'_>, record: &ObjectId, values: &Ma
         fields.insert("record".into(), json!(record.as_str()));
         fields.insert("field".into(), json!(key));
         tx.create_with_id(CELL_TEXT, &id, fields)?;
-        tx.map_set(record, "cells", key, json!(id.as_str()))?;
+        tx.map_set(record, "values", key, json!(id.as_str()))?;
     }
     Ok(())
 }
@@ -675,7 +673,7 @@ mod tests {
         assert!(bare.contains("options.choiceTones[\"Open\"]") && bare.contains(r#"{"preset": "red"}"#), "{bare}");
         let own = refused(json!({ "choices": [{ "name": "Done", "color": "green" }] }));
         assert!(own.contains("options.choices[0].color"), "{own}");
-        let unknown = refused(json!({ "choices": ["Open"], "choiceTones": { "Open": { "preset": "teal" } } }));
+        let unknown = refused(json!({ "choices": ["Open"], "choiceTones": { "Open": { "preset": "lime" } } }));
         assert!(unknown.contains("\"gray\""), "{unknown}");
         let (_, none) = split_choices(&json!({ "choices": ["Open"], "choiceTones": { "Open": null } })).unwrap();
         assert_eq!(none[0].color, None);
@@ -683,15 +681,15 @@ mod tests {
 
     #[test]
     fn a_column_tone_is_a_preset_of_the_column_palette() {
-        assert!(check_column_tone(&json!({ "columnTone": { "preset": "sky" } })).is_ok());
+        assert!(check_column_tone(&json!({ "columnTone": { "preset": "blue" } })).is_ok());
         assert!(check_column_tone(&json!({ "description": "no tone" })).is_ok());
         let refused = |options: Value| match check_column_tone(&options) {
             Err(TableFileError::Invalid(message)) => message,
             other => panic!("{options} was not refused: {other:?}"),
         };
-        let bare = refused(json!({ "columnTone": "sky" }));
-        assert!(bare.contains("options.columnTone") && bare.contains(r#"{"preset": "sky"}"#), "{bare}");
-        let unknown = refused(json!({ "columnTone": { "preset": "green" } }));
-        assert!(unknown.contains("\"rose\""), "{unknown}");
+        let bare = refused(json!({ "columnTone": "blue" }));
+        assert!(bare.contains("options.columnTone") && bare.contains(r#"{"preset": "blue"}"#), "{bare}");
+        let unknown = refused(json!({ "columnTone": { "preset": "lime" } }));
+        assert!(unknown.contains("\"gray\""), "{unknown}");
     }
 }

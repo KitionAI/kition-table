@@ -401,12 +401,12 @@ fn field_options_spec() -> Value {
             "targetField": id("lookup, rollup: the field of the linked records to read; a rollup without it aggregates the linked records themselves (count)."),
             "multiValueMode": {
                 "type": "string",
-                "enum": ["list", "concat"],
-                "description": "lookup: list answers the values as a list (default), concat as one string.",
+                "enum": ["list", "concatenate"],
+                "description": "lookup: list answers the values as a list (default), concatenate as one string.",
             },
             "aggregation": {
                 "type": "string",
-                "enum": ["count", "sum", "avg", "max", "min", "and", "or", "concat"],
+                "enum": ["count", "sum", "average", "maximum", "minimum", "and", "or", "concatenate"],
                 "description": "rollup: how the linked values combine.",
             },
             "max": id("rating: the highest rating, 1 to 10; default 5."),
@@ -781,7 +781,7 @@ fn sort_items() -> Value {
         json!({
             "items": list(shape("One field.", json!({
                 "fieldId": int("The field's id."),
-                "direction": { "type": "string", "enum": ["asc", "desc"], "description": "Ascending or descending." },
+                "direction": { "type": "string", "enum": ["ascending", "descending"], "description": "Ascending or descending." },
             }))),
         }),
     )
@@ -1242,8 +1242,8 @@ pub fn commands_json(commands: &[kition_kit::KitCommand]) -> Value {
                 "title": command.title,
                 "description": command.description,
                 "mutates": command.mutates,
-                "inputSchema": input_json_schema(&command.id)?,
-                "outputSchema": to_json_schema(&output_schema(&command.id)?),
+                "inputSchema": to_json_schema(&json!({ "type": "object", "additionalProperties": false, "properties": command.schema.clone()? })),
+                "outputSchema": to_json_schema(command.output_schema.as_ref()?),
             }))
         })
         .collect();

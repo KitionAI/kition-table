@@ -183,7 +183,7 @@ fn cells(replica: &Replica, id: &ObjectId) -> Result<HashMap<String, Value>> {
     if !replica.exists(id) {
         return Ok(HashMap::new());
     }
-    Ok(replica.map_entries(id, "cells")?.into_iter().map(|(key, raw)| (key, super::cells::decode(replica, &raw))).collect())
+    Ok(replica.map_entries(id, "values")?.into_iter().map(|(key, raw)| (key, super::cells::decode(replica, &raw))).collect())
 }
 
 /// The record's `(id, table id)`, live or deleted (the table it was last in), in the index.

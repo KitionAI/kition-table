@@ -4,9 +4,9 @@ use base64::Engine as _;
 fn ids(f: &Fixture) -> (Value, Value, Value) {
     let doc = f.disk();
     (
-        doc.inspect().unwrap()["tables"][0]["toolId"].clone(),
+        doc.inspect().unwrap()["tables"][0]["id"].bare().clone(),
         json!(doc.file().get_record(1, 1).unwrap().row_key),
-        doc.inspect().unwrap()["tables"][0]["fields"][2]["toolId"].clone(),
+        doc.inspect().unwrap()["tables"][0]["fields"][2]["id"].bare().clone(),
     )
 }
 
@@ -106,7 +106,7 @@ async fn outside_rereads_do_not_undo_or_redo_the_colleague() {
             // The session reconciles the outside reread and keeps its own undo history. The
             // step takes back
             // or puts again only the agent's own edit; the colleague's value stays.
-            assert_eq!(answer["completed"][0]["result"]["result"]["done"], true, "the reread keeps the session's undo history");
+            assert_eq!(answer["completed"][0]["result"]["done"], true, "the reread keeps the session's undo history");
             if !related {
                 assert_eq!(f.disk().file().get_record(1, 1).unwrap().values["notes"], if redo { "Mine" } else { "N" });
             }
