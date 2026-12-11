@@ -2,7 +2,10 @@ use super::*;
 use base64::Engine as _;
 
 #[tokio::test]
-async fn all_command_windows_and_move_destinations_refuse_outside_prefix_removal() {
+async fn field_integers_and_index_destinations_are_refused_naming_ids_and_before() {
+    // The windows these forms hold (a field removed from before the place refuses `relocated`)
+    // are the editor's own path: bindings/wasm/tests/editor_windows.rs,
+    // field_integers_and_field_destinations_hold_their_places.
     for moved_out in [false, true] {
         for form in 0..4 {
             for related in [true, false] {
@@ -36,20 +39,21 @@ async fn all_command_windows_and_move_destinations_refuse_outside_prefix_removal
                 } else {
                     f.colleague("field.set", json!({"tableId":2,"fieldId":6,"title":"Unrelated"}));
                 }
-                let (command, params) = match form {
-                    0 => ("field.add", json!({"tableId":table,"name":"mine","order":4})),
-                    1 => ("field.set", json!({"tableId":table,"fieldId":4,"title":"Mine"})),
-                    2 => ("edit.transact", json!({"ops":[{"op":"fields.move","tableId":table,"fieldIds":[5],"toIndex":3}]})),
-                    _ => ("edit.transact", json!({"ops":[{"op":"fields.move","tableId":table,"fieldIds":[five],"toIndex":3}]})),
+                let (command, params, kept) = match form {
+                    0 => ("field.add", json!({"tableId":table,"name":"mine","order":4}), "field.add {table"),
+                    1 => ("field.set", json!({"tableId":table,"fieldId":4,"title":"Mine"}), "field.set {id, …}"),
+                    2 => (
+                        "edit.transact",
+                        json!({"ops":[{"op":"fields.move","tableId":table,"fieldIds":[5],"toIndex":3}]}),
+                        "field.move {ids, before}",
+                    ),
+                    _ => (
+                        "edit.transact",
+                        json!({"ops":[{"op":"fields.move","tableId":table,"fieldIds":[five],"toIndex":3}]}),
+                        "field.move {ids, before}",
+                    ),
                 };
-                let before = f.bytes();
-                let answer = f.write(basis, command, params).await;
-                if related {
-                    conflict(answer, "relocated");
-                    assert_eq!(before, f.bytes());
-                } else {
-                    answer.unwrap();
-                }
+                closed(&f, basis, command, params, kept).await;
                 f.kits.shutdown().await;
             }
         }
@@ -123,11 +127,11 @@ async fn stable_id_ownership_holds_survive_an_unrelated_same_server_creation() {
 }
 
 #[tokio::test]
-async fn list_preimages_on_same_server_local_addresses() {
-    // The guard's list facts are per table and small, so the journal keeps
-    // their before. Another agent on the same server adding a record to table 2 leaves our
-    // local-integer write to table 1 independent; inserting a record above ours in table 1
-    // shifts what the integer names and refuses `relocated`.
+async fn a_record_integer_after_a_same_server_creation_is_refused_naming_its_id() {
+    // Another agent on the same server adds a record (above ours, or to table 2); our write by
+    // the editor's integer is refused naming the one form. The integer's window (an insertion
+    // above refuses `relocated`) is the editor's own path: bindings/wasm/tests/editor_windows.rs,
+    // a_record_integer_holds_its_place_and_a_row_key_holds_none.
     for related in [false, true] {
         let f = Fixture::new(Guard::Premise);
         f.colleague("table.add", json!({"title":"Other"}));
@@ -142,15 +146,7 @@ async fn list_preimages_on_same_server_local_addresses() {
             .await
             .unwrap()
             .unwrap();
-        let before = f.bytes();
-        let answer = f.write(basis, "record.set", json!({"tableId":1,"recordId":1,"values":{"title":"Mine"}})).await;
-        if related {
-            conflict(answer, "relocated");
-            assert_eq!(before, f.bytes());
-        } else {
-            answer.unwrap_or_else(|error| panic!("an unrelated same-server creation refused a local address: {error}"));
-            assert_eq!(f.disk().file().get_record(1, 1).unwrap().values["title"], "Mine");
-        }
+        closed(&f, basis, "record.set", json!({"tableId":1,"recordId":1,"values":{"title":"Mine"}}), "record.set {records: [{id, values}]}").await;
         f.kits.shutdown().await;
     }
 }

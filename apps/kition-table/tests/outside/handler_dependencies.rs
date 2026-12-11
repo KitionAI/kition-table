@@ -12,19 +12,18 @@ fn row(f: &Fixture, id: i64) -> Value {
 }
 
 #[tokio::test]
-async fn numeric_link_targets_hold_their_local_window() {
+async fn a_link_value_by_record_integer_is_refused_naming_record_ids() {
+    // A link's value is its records' ids (`record:…`). The integer's window (an insertion above
+    // record 2 refuses `relocated`) is the editor's own path: bindings/wasm/tests/editor_windows.rs,
+    // a_link_value_by_integer_holds_its_records_place.
     for before in [true, false] {
         let f = Fixture::new(Guard::Premise);
         f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTable":1}}));
         let (table, record, anchor) = (table(&f), row(&f, 1), row(&f, if before { 1 } else { 3 }));
         let basis = f.basis().await;
         f.colleague("edit.transact", json!({"ops":[{"op":"records.create","tableId":1,"at":{"before":anchor},"records":[{"title":"Theirs"}]}]}));
-        let answer = f.write(basis, "record.set", json!({"tableId":table,"recordId":record,"values":{"friends":[2]}})).await;
-        if before {
-            conflict(answer, "relocated");
-        } else {
-            answer.unwrap();
-        }
+        closed(&f, basis, "record.set", json!({"tableId":table,"recordId":record,"values":{"friends":[2]}}), "record.set {records: [{id, values}]}")
+            .await;
         f.kits.shutdown().await;
     }
 }
@@ -106,7 +105,11 @@ async fn symmetric_link_writes_hold_the_partner_membership() {
 }
 
 #[tokio::test]
-async fn ai_results_hold_the_source_cell() {
+async fn an_ai_answer_is_refused_naming_record_set() {
+    // `ai.apply` is the editor's; an agent writes a field's value with record.set. That the
+    // editor's answer rests on its source cell (a change of it refuses `changed`) is the editor's
+    // own path: bindings/wasm/tests/declarations_independent.rs, every_write_rests_on_what_its_handler_reads
+    // (the ai.apply row); what it writes: bindings/wasm/src/engine_tests.rs.
     for related in [true, false] {
         let f = Fixture::new(Guard::Premise);
         f.colleague(
@@ -116,18 +119,14 @@ async fn ai_results_hold_the_source_cell() {
         let (table, record, output) = (table(&f), row(&f, 1), field(&f, "summary"));
         let basis = f.basis().await;
         f.colleague("record.set", json!({"tableId":1,"recordId":1,"values":{if related {"title"} else {"notes"}:"Theirs"}}));
-        let answer = f
-            .write(
-                basis,
-                "ai.apply",
-                json!({"tableId":table,"fieldId":output,"recordId":record,"results":[{"recordId":record,"text":"Generated from One"}]}),
-            )
-            .await;
-        if related {
-            conflict(answer, "changed");
-        } else {
-            answer.unwrap();
-        }
+        closed(
+            &f,
+            basis,
+            "ai.apply",
+            json!({"tableId":table,"fieldId":output,"recordId":record,"results":[{"recordId":record,"text":"Generated from One"}]}),
+            "record.set {records: [{id, values}]}",
+        )
+        .await;
         f.kits.shutdown().await;
     }
 }
@@ -223,23 +222,25 @@ async fn duplicate_field_reads_settings_and_does_not_copy_cell_values() {
 }
 
 #[tokio::test]
-async fn nested_dashboard_field_names_and_ids_are_dependencies() {
+async fn a_widget_naming_fields_by_name_or_integer_is_refused_naming_the_dashboard_form() {
+    // An agent writes a dashboard with dashboard.add / dashboard.set {id, …}, a widget's field by
+    // id (`query.field`). What a widget's field by name or by integer rests on is the editor's own
+    // path: bindings/wasm/tests/declarations_independent.rs, every_write_rests_on_what_its_handler_reads
+    // (the dashboard.set rows with `query.fieldId` and `query.fieldName`).
     for by_name in [true, false] {
         for related in [true, false] {
             let f = Fixture::new(Guard::Premise);
             let basis = f.basis().await;
             f.colleague("field.set", json!({"tableId":1,"fieldId":if related {3} else {2},"kind":"text"}));
             let query = if by_name { json!({"fieldName":"notes"}) } else { json!({"fieldId":3}) };
-            let answer = f
-                .write(
-                    basis,
-                    "dashboard.set",
-                    json!({"dashboardId":"report","title":"Report","sourceTable":1,"widgets":[{"id":"w","kind":"metric","query":query}]}),
-                )
-                .await;
-            // A widget is stored as given: a field it names by id need only be there; the
-            // source's type change is unrelated.
-            answer.unwrap();
+            closed(
+                &f,
+                basis,
+                "dashboard.set",
+                json!({"dashboardId":"report","title":"Report","sourceTable":1,"widgets":[{"id":"w","kind":"metric","query":query}]}),
+                "dashboard.add {title, …}",
+            )
+            .await;
             f.kits.shutdown().await;
         }
     }
@@ -288,13 +289,16 @@ async fn link_targets_exist_for_scalar_and_array_cells() {
 }
 
 #[tokio::test]
-async fn computed_ai_sources_hold_their_inputs() {
+async fn an_ai_answer_on_a_computed_source_is_refused_naming_record_set() {
+    // `ai.apply` is the editor's; an agent writes a field's value with record.set. That the
+    // editor's answer rests on a formula, lookup or rollup source's inputs (a change of them
+    // refuses `changed`) is the editor's own path: bindings/wasm/tests/ai_sources.rs.
     for source_type in ["formula", "lookup", "rollup"] {
         for related in [true, false] {
             let f = Fixture::new(Guard::Premise);
             f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTable":1}}));
             f.colleague("record.set", json!({"tableId":1,"recordId":1,"values":{"friends":[row(&f,2)]}}));
-            f.colleague("field.add", json!({"tableId":1,"name":"input","kind":source_type,"formula":"{notes}","options":{"linkField":4,"targetField":3,"aggregation":"concat"}}));
+            f.colleague("field.add", json!({"tableId":1,"name":"input","kind":source_type,"formula":"{notes}","options":{"linkField":4,"targetField":3,"aggregation":"concatenate"}}));
             f.colleague(
                 "field.add",
                 json!({"tableId":1,"name":"summary","kind":"ai","options":{"aiConfig":{"kind":"summarize","sourceFieldName":"input"}}}),
@@ -305,25 +309,24 @@ async fn computed_ai_sources_hold_their_inputs() {
                 "record.set",
                 json!({"tableId":1,"recordId":if source_type == "formula" {1} else {2},"values":{if related {"notes"} else {"title"}:"Theirs"}}),
             );
-            let answer = f
-                .write(
-                    basis,
-                    "ai.apply",
-                    json!({"tableId":table,"fieldId":output,"recordId":record,"results":[{"recordId":record,"text":"Generated"}]}),
-                )
-                .await;
-            if related {
-                conflict(answer, "changed");
-            } else {
-                answer.unwrap();
-            }
+            closed(
+                &f,
+                basis,
+                "ai.apply",
+                json!({"tableId":table,"fieldId":output,"recordId":record,"results":[{"recordId":record,"text":"Generated"}]}),
+                "record.set {records: [{id, values}]}",
+            )
+            .await;
             f.kits.shutdown().await;
         }
     }
 }
 
 #[tokio::test]
-async fn whole_record_rollup_ai_sources_hold_linked_values() {
+async fn an_ai_answer_on_a_whole_record_rollup_is_refused_naming_record_set() {
+    // `ai.apply` is the editor's; an agent writes a field's value with record.set. That the
+    // editor's answer on a whole-record rollup rests on the linked records' values is the
+    // editor's own path: bindings/wasm/tests/ai_sources.rs.
     for related in [true, false] {
         let f = Fixture::new(Guard::Premise);
         f.colleague("table.add", json!({"title":"Other","fields":[{"name":"title","kind":"text","primary":true},{"name":"notes","kind":"text"}]}));
@@ -332,7 +335,7 @@ async fn whole_record_rollup_ai_sources_hold_linked_values() {
         f.colleague("field.add", json!({"tableId":1,"name":"friends","kind":"linkToRecord","options":{"targetTable":2}}));
         let link = f.disk().file().list_fields(1).unwrap().into_iter().find(|field| field.name == "friends").unwrap().id;
         f.colleague("record.set", json!({"tableId":1,"recordId":1,"values":{"friends":[target.row_key]}}));
-        f.colleague("field.add", json!({"tableId":1,"name":"input","kind":"rollup","options":{"linkField":link,"aggregation":"concat"}}));
+        f.colleague("field.add", json!({"tableId":1,"name":"input","kind":"rollup","options":{"linkField":link,"aggregation":"concatenate"}}));
         f.colleague(
             "field.add",
             json!({"tableId":1,"name":"summary","kind":"ai","options":{"aiConfig":{"kind":"summarize","sourceFieldName":"input"}}}),
@@ -340,16 +343,14 @@ async fn whole_record_rollup_ai_sources_hold_linked_values() {
         let (table, record, output) = (table(&f), row(&f, 1), field(&f, "summary"));
         let basis = f.basis().await;
         f.colleague("record.set", json!({"tableId":if related {2} else {1},"recordId":if related {target.id} else {3},"values":{"notes":"Theirs"}}));
-        let before = f.bytes();
-        let answer = f
-            .write(basis, "ai.apply", json!({"tableId":table,"fieldId":output,"recordId":record,"results":[{"recordId":record,"text":"Generated"}]}))
-            .await;
-        if related {
-            conflict(answer, "changed");
-            assert_eq!(before, f.bytes());
-        } else {
-            answer.unwrap();
-        }
+        closed(
+            &f,
+            basis,
+            "ai.apply",
+            json!({"tableId":table,"fieldId":output,"recordId":record,"results":[{"recordId":record,"text":"Generated"}]}),
+            "record.set {records: [{id, values}]}",
+        )
+        .await;
         f.kits.shutdown().await;
     }
 }

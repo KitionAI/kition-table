@@ -142,6 +142,19 @@ impl Bare for Value {
     }
 }
 
+/// The agent's call `command` with `params` as the editor writes it (a command the editor keeps,
+/// or an object named by the editor's integer), sent as it is: refused before anything runs, not
+/// as a conflict, in a message that names the one way an agent uses (`kept`); the file stays as
+/// it was. (Decision of 2026-12-11 on the tests of commands and forms closed to agents; their
+/// conflict tests are in git history, should one be reopened.)
+async fn closed(f: &Fixture, basis: Value, command: &str, params: Value, kept: &str) {
+    let before = f.bytes();
+    let error = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}],"check":false})).await.unwrap_err();
+    assert_ne!(error["error"]["code"], "conflict", "{error}");
+    assert!(error["error"]["message"].as_str().unwrap_or_default().contains(kept), "{command}: the refusal names `{kept}`: {error}");
+    assert_eq!(before, f.bytes(), "{command}");
+}
+
 fn conflict(answer: Result<Value, Value>, reason: &str) -> Value {
     let error = answer.unwrap_err();
     assert_eq!(error["error"]["code"], "conflict", "{error}");

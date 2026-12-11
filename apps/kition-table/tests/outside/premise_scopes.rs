@@ -1,7 +1,11 @@
 use super::*;
 
 #[tokio::test]
-async fn ai_source_names_are_scoped_to_the_target_table() {
+async fn an_ai_source_by_name_is_refused_naming_the_field_add_form() {
+    // An agent names an AI field's source by id (`options.aiConfig.sourceField`). The name's
+    // membership in the target table only is the editor's own path: bindings/wasm/tests/
+    // declarations_independent.rs, every_write_rests_on_what_its_handler_reads (field.add row
+    // with `sourceFieldName`).
     for related in [true, false] {
         let f = Fixture::new(Guard::Premise);
         f.colleague("table.add", json!({"title":"Other","fields":[{"name":"title","title":"Title","kind":"text"}]}));
@@ -9,24 +13,24 @@ async fn ai_source_names_are_scoped_to_the_target_table() {
         let basis = f.basis().await;
         let target = f.disk().inspect().unwrap()["tables"][if related { 0 } else { 1 }]["fields"][0]["id"].bare().clone();
         f.colleague_model(json!([{"op":"set","target":target,"field":"name","value":"renamed"}]));
-        let answer = f
-            .write(
-                basis,
-                "field.add",
-                json!({"tableId":table,"name":"summary","kind":"ai","options":{"aiConfig":{"kind":"summarize","sourceFieldName":"title"}}}),
-            )
-            .await;
-        if related {
-            conflict(answer, "relocated");
-        } else {
-            answer.unwrap();
-        }
+        closed(
+            &f,
+            basis,
+            "field.add",
+            json!({"tableId":table,"name":"summary","kind":"ai","options":{"aiConfig":{"kind":"summarize","sourceFieldName":"title"}}}),
+            "field.add {table",
+        )
+        .await;
         f.kits.shutdown().await;
     }
 }
 
 #[tokio::test]
-async fn layout_paths_are_independent_when_null_becomes_an_object() {
+async fn a_column_position_is_refused_naming_the_view_columns_form() {
+    // An agent sets a view's columns with tableView.set {id, columns}; a column's place in one
+    // view (`tableView.setField {position}`) is the editor's. That the place holds only its own
+    // layout entry is the editor's own path: bindings/wasm/tests/stable_addresses.rs,
+    // changed_layout_preimages_refuse_the_replaced_entry.
     for related in [true, false] {
         let f = Fixture::new(Guard::Premise);
         let (table, view, field) = {
@@ -36,12 +40,8 @@ async fn layout_paths_are_independent_when_null_becomes_an_object() {
         };
         let basis = f.basis().await;
         f.colleague("tableView.setField", json!({"tableId":1,"viewId":1,"fieldId":if related {3} else {2},"position":7}));
-        let answer = f.write(basis, "tableView.setField", json!({"tableId":table,"viewId":view,"fieldId":field,"position":2})).await;
-        if related {
-            assert_eq!(answer.unwrap_err()["error"]["code"], "conflict");
-        } else {
-            answer.unwrap();
-        }
+        closed(&f, basis, "tableView.setField", json!({"tableId":table,"viewId":view,"fieldId":field,"position":2}), "tableView.set {id, columns")
+            .await;
         f.kits.shutdown().await;
     }
 }

@@ -2,7 +2,11 @@
 use super::*;
 
 #[tokio::test]
-async fn inline_link_seed_holds_target_schema_and_local_address_window() {
+async fn inline_link_seed_holds_target_schema_and_refuses_a_table_integer() {
+    // A link seed names its target table by id (`table:…`): by the editor's integer it is refused
+    // naming that form. The integer's window (a table reorder refuses `relocated`) is the editor's
+    // own path: bindings/wasm/tests/editor_windows.rs,
+    // a_link_target_table_by_integer_holds_its_place_among_the_tables.
     let mut counts = [0; 4];
     let mut mismatches = Vec::new();
     for numeric in [false, true] {
@@ -20,18 +24,22 @@ async fn inline_link_seed_holds_target_schema_and_local_address_window() {
                 "table_reorder" => f.colleague_model(json!([{"op":"list.move","target":base,"field":"tables","from":0,"to":2}])),
                 _ => f.colleague("record.set", json!({"tableId":1,"recordId":1,"values":{"notes":"Unrelated"}})),
             }
+            if numeric {
+                let seed =
+                    json!({"title":"Linked","fields":[{"title":"Friends","name":"friends","kind":"linkToRecord","options":{"targetTable":target}}]});
+                closed(&f, basis, "table.add", seed, "table:").await;
+                f.kits.shutdown().await;
+                continue;
+            }
             // The target's primary field is read only by the cycle check, which refuses the
             // call itself; a link shows the primary live.
-            let expected = match change {
-                "table_reorder" if numeric => 'R',
-                _ => 'A',
-            };
+            let expected = 'A';
             let before = f.bytes();
             let answer = f
                 .write(
                     basis,
                     "table.add",
-                    json!({"title":"Linked","fields":[{"name":"friends","kind":"linkToRecord","options":{"targetTable":target}}]}),
+                    json!({"title":"Linked","fields":[{"title":"Friends","name":"friends","kind":"linkToRecord","options":{"targetTable":target}}]}),
                 )
                 .await;
             let got = super::write_addresses::outcome(&answer);

@@ -431,6 +431,14 @@ const ROWS: &[Row] = &[
         r#"{"tableId":"$T","title":"Who","kind":"lookup","options":{"linkField":"$Owner","targetField":"$Name"}}"#,
         &[("$T", "~names:who", "-"), ("$Owner", "~owner", "-"), ("$Name", "~owner", "-")],
     ),
+    // An AI field's source named by name (`aiConfig.sourceFieldName`, the editor's): the name's
+    // membership in the table the field is added to, never another table's (was the outside test
+    // premise_scopes::ai_source_names_are_scoped_to_the_target_table, now an agent's refusal).
+    r(
+        "field.add",
+        r#"{"tableId":"$T","title":"Brief","kind":"ai","options":{"aiConfig":{"kind":"summarize","sourceFieldName":"notes"}}}"#,
+        &[("$T", "~names:brief,~names:notes", "-"), ("$Notes", "name", "-")],
+    ),
     // field.set: each supplied property is replaced (readonly is re-derived from the values at
     // write time). A type change writes `kind` and stores the cells again in the new type's shape
     // from what they hold when it runs, so a cell written meanwhile is not lost. New options name
@@ -698,6 +706,20 @@ const ROWS: &[Row] = &[
             ("$T", "~names:calc,~names:est,~names:look,~names:notes,~names:owner,~names:status,~names:summary,~names:tags,~names:title", "-"),
             ("fields($T)", "kind,name,title", "-"),
             ("$Owner", "options", "-"),
+            ("$Base", "~lists:$T.fields", "-"),
+        ],
+    ),
+    // A column imported as a link (`fieldOverrides`, the editor's): the table it links to exists
+    // (was the outside test command_families::import_field_overrides_hold_external_schema_dependencies,
+    // now an agent's refusal).
+    r(
+        "file.runImport",
+        r#"{"fileName":"a.csv","content":"dGl0bGUsbm90ZXMKQSxCCg==","writeMode":"append","schemaMode":"auto","target":{"kind":"existingTable","tableId":"$T"},"fieldOverrides":[{"index":1,"kind":"linkToRecord","options":{"targetTable":"$P"}}]}"#,
+        &[
+            ("$T", "~names:calc,~names:est,~names:look,~names:notes,~names:owner,~names:status,~names:summary,~names:tags,~names:title", "-"),
+            ("fields($T)", "kind,name,title", "-"),
+            ("$Owner", "options", "-"),
+            ("$P", "-", "-"),
             ("$Base", "~lists:$T.fields", "-"),
         ],
     ),

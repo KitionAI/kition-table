@@ -1,11 +1,10 @@
-//! Stored AI answers consume live derived values; copies consume stored cells.
+//! AI answers (`ai.apply`, the editor's) are refused to an agent; copies consume stored cells.
 //! Every row's expected outcomes are fixed before running any writer.
 use super::*;
 
 const CHANGES: [&str; 8] =
     ["local source", "linked source", "membership", "delete linked", "linked display", "other local cell", "other record", "source reorder"];
-const ROWS: [(&str, &str); 5] =
-    [("formula", "CAAAAAAA"), ("lookup", "ACRDAAAA"), ("rollup", "ACRDAAAA"), ("count", "AARDAAAA"), ("link display", "AARDCAAA")];
+const ROWS: [&str; 5] = ["formula", "lookup", "rollup", "count", "link display"];
 
 fn table(f: &Fixture) -> Value {
     f.disk().inspect().unwrap()["tables"][0]["id"].bare().clone()
@@ -19,12 +18,14 @@ fn field(f: &Fixture, name: &str) -> Value {
 }
 
 #[tokio::test]
-async fn derived_value_matrix() {
-    let mut counts = [0; 4];
-    let mut mismatches = Vec::new();
-    for (kind, expected) in ROWS {
-        let mut actual = String::new();
-        for (column, (change, expected)) in CHANGES.iter().zip(expected.chars()).enumerate() {
+async fn an_ai_answer_on_a_derived_source_is_refused_naming_record_set() {
+    // An agent writes a field's value itself with record.set; `ai.apply` is the editor's. What the
+    // editor's answer rests on for each derived source (the matrix this test held: formula
+    // `CAAAAAAA`, lookup and rollup `ACRDAAAA`, count `AARDAAAA`, link display `AARDCAAA`) is
+    // the editor's own path: bindings/wasm/tests/ai_sources.rs and declarations_independent.rs
+    // (the ai.apply row); what it writes: bindings/wasm/src/engine_tests.rs.
+    for kind in ROWS {
+        for column in 0..CHANGES.len() {
             let f = Fixture::new(Guard::Premise);
             f.colleague(
                 "table.add",
@@ -67,38 +68,17 @@ async fn derived_value_matrix() {
                 7 => f.colleague("record.set", json!({"tableId":2,"recordId":4,"order":2})),
                 _ => unreachable!(),
             }
-            let before = f.bytes();
-            let answer = f
-                .write(
-                    basis,
-                    "ai.apply",
-                    json!({"tableId":table,"fieldId":output,"recordId":record,"results":[{"recordId":record,"text":"Prepared answer"}]}),
-                )
-                .await;
-            let got = super::write_addresses::outcome(&answer);
-            actual.push(got);
-            counts[0] += 1;
-            if got != expected {
-                counts[if got == 'A' {
-                    1
-                } else if expected == 'A' {
-                    2
-                } else {
-                    3
-                }] += 1;
-                mismatches.push(format!("{kind} / {change}: expected {expected}, got {got}: {answer:?}"));
-            }
-            if answer.is_err() {
-                assert_eq!(before, f.bytes());
-            } else {
-                assert_eq!(f.disk().file().get_record(1, 1).unwrap().values["summary"], "Prepared answer");
-            }
+            closed(
+                &f,
+                basis,
+                "ai.apply",
+                json!({"tableId":table,"fieldId":output,"recordId":record,"results":[{"recordId":record,"text":"Prepared answer"}]}),
+                "record.set {records: [{id, values}]}",
+            )
+            .await;
             f.kits.shutdown().await;
         }
-        println!("{kind}: {actual}");
     }
-    println!("derived cells/wrong/false/reason: {counts:?}");
-    assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
 }
 
 #[tokio::test]

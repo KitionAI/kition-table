@@ -55,7 +55,12 @@ async fn bulk_operations_hold_selected_sources_only() {
 }
 
 #[tokio::test]
-async fn imports_hold_schema_and_written_rows() {
+async fn imports_hold_schema_and_written_rows_and_an_upsert_is_refused() {
+    // Append and replace are an agent's file.import {path, table, writeMode} (the fixture writes
+    // the bytes to a file). An upsert by key columns (`uniqueBy`) is the editor's: refused naming
+    // file.import; what it rests on is the editor's own path: bindings/wasm/tests/
+    // declarations_independent.rs (the file.runImport upsert row); what it writes:
+    // crates/formats/import/src/tests.rs, run_upserts_by_key_and_adds_missing_fields.
     for mode in ["append", "replace", "upsert"] {
         for related in [true, false] {
             let f = Fixture::new(Guard::Premise);
@@ -68,7 +73,13 @@ async fn imports_hold_schema_and_written_rows() {
             } else {
                 f.colleague("record.set", json!({"tableId":1,"recordId":if related {1} else {2},"values":{"notes":"Theirs"}}));
             }
-            let answer = f.write(basis,"file.runImport",json!({"fileName":"in.csv","content":base64::engine::general_purpose::STANDARD.encode("Title,Notes\nOne,Mine\n"),"target":{"kind":"existingTable","tableId":table},"writeMode":mode,"schemaMode":"preserve","uniqueBy":if mode == "upsert" {json!(["Title"])} else {json!([])}})).await;
+            let params = json!({"fileName":"in.csv","content":base64::engine::general_purpose::STANDARD.encode("Title,Notes\nOne,Mine\n"),"target":{"kind":"existingTable","tableId":table},"writeMode":mode,"schemaMode":"preserve","uniqueBy":if mode == "upsert" {json!(["Title"])} else {json!([])}});
+            if mode == "upsert" {
+                closed(&f, basis, "file.runImport", params, "file.import {path, table?, writeMode?}").await;
+                f.kits.shutdown().await;
+                continue;
+            }
+            let answer = f.write(basis, "file.runImport", params).await;
             if related {
                 conflict(answer, "changed");
             } else {
@@ -181,25 +192,25 @@ async fn table_deletion_holds_child_cell_values() {
 }
 
 #[tokio::test]
-async fn import_field_overrides_hold_external_schema_dependencies() {
+async fn an_import_with_field_overrides_is_refused_naming_file_import() {
+    // An agent imports with file.import {path, table?, writeMode?}; a column imported as a link
+    // (`fieldOverrides`) is the editor's. That the override rests on its target table (deleted:
+    // refused `deleted`) is the editor's own path: bindings/wasm/tests/declarations_independent.rs,
+    // every_write_rests_on_what_its_handler_reads (the file.runImport row with `fieldOverrides`);
+    // what it writes: crates/formats/import/src/tests.rs,
+    // field_overrides_retitle_and_retype_but_never_into_computed_types.
     for related in [true, false] {
         let f = Fixture::new(Guard::Premise);
         f.colleague("table.add", json!({"title":"Other"}));
-        let table = f.disk().inspect().unwrap()["tables"][0]["toolId"].clone();
+        let table = f.disk().inspect().unwrap()["tables"][0]["id"].bare().clone();
         let basis = f.basis().await;
         if related {
             f.colleague("table.delete", json!({"tableId":2}));
         } else {
             f.colleague("record.set", json!({"tableId":1,"recordId":1,"values":{"notes":"Theirs"}}));
         }
-        let before = f.bytes();
-        let answer = f.write(basis,"file.runImport",json!({"fileName":"in.csv","content":base64::engine::general_purpose::STANDARD.encode("Title,Linked\nOne,\n"),"target":{"kind":"existingTable","tableId":table},"writeMode":"append","schemaMode":"preserve","fieldOverrides":[{"index":1,"kind":"linkToRecord","options":{"targetTable":2}}]})).await;
-        if related {
-            conflict(answer, "deleted");
-            assert_eq!(before, f.bytes());
-        } else {
-            answer.unwrap();
-        }
+        let params = json!({"fileName":"in.csv","content":base64::engine::general_purpose::STANDARD.encode("Title,Linked\nOne,\n"),"target":{"kind":"existingTable","tableId":table},"writeMode":"append","schemaMode":"preserve","fieldOverrides":[{"index":1,"kind":"linkToRecord","options":{"targetTable":2}}]});
+        closed(&f, basis, "file.runImport", params, "file.import {path, table?, writeMode?}").await;
         f.kits.shutdown().await;
     }
 }

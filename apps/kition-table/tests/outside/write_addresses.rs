@@ -1,4 +1,7 @@
-//! Expectations are declared before execution. A/C/D/R = apply/changed/deleted/relocated.
+//! Expectations are declared before execution. A/C/D/R = apply/changed/deleted/relocated; X =
+//! refused before anything runs, naming the one form (an agent names records and fields by id,
+//! never by the editor's integer; the integers' windows are the editor's own path:
+//! bindings/wasm/tests/editor_windows.rs).
 //! Local integers hold index windows, UUIDs hold identity, named cells hold name membership.
 use super::*;
 
@@ -30,10 +33,10 @@ const CHANGES: [&str; 21] = [
 // Field-id/position rows replace the field title, independently of its name and type.
 const ROWS: [(&str, &str); 7] = [
     ("record UUID", "CAAAD AARCD AAA AA AAA AAA"),
-    ("record integer", "CAAAD RRRCD AAA AA AAA AAA"),
+    ("record integer", "XXXXX XXXXX XXX XX XXX XXX"),
     ("field UUID", "AAAAA AA AAD AAA AA AAA AAA"),
     ("field name", "CAAAD AARCD AAA AA AAA AAA"),
-    ("field integer", "AAAAA AA AAD AAA AA AAA RRA"),
+    ("field integer", "XXXXX XX XXX XXX XX XXX XXX"),
     ("transaction cell", "CAAAD AARCD AAA AA AAA AAA"),
     ("select label", "CAAAD AARCD AAA CC AAA AAA"),
 ];
@@ -177,7 +180,7 @@ pub(super) fn outcome(answer: &Result<Value, Value>) -> char {
 }
 
 #[tokio::test]
-async fn address_matrix() {
+async fn address_matrix_refuses_the_integer_forms() {
     let mut counts = [0; 4]; // cells, wrong writes, false refusals, wrong reasons/kit errors
     let mut mismatches = Vec::new();
     for (form, (name, expected)) in ROWS.iter().enumerate() {
@@ -190,6 +193,14 @@ async fn address_matrix() {
             let (command, params) = address.write(form);
             let basis = f.basis().await;
             address.change(&f, column, form == 6);
+            if matches!(form, 1 | 4) {
+                let kept = if form == 1 { "record.set {records: [{id, values}]}" } else { "field.set {id, …}" };
+                closed(&f, basis, command, params, kept).await;
+                actual.push('X');
+                counts[0] += 1;
+                f.kits.shutdown().await;
+                continue;
+            }
             let before = f.bytes();
             let answer = f.write(basis, command, params).await;
             let got = outcome(&answer);
