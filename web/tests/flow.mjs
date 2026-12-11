@@ -336,7 +336,7 @@ try {
     // the end of the page, each row with the test id `${testId}-${field name}`.
     await field.click()
     await kit.getByTestId('ktable-sort-field-0-received_at').click()
-    await direction.locator('select[aria-label="Sort direction"]').selectOption('desc')
+    await direction.locator('select[aria-label="Sort direction"]').selectOption('descending')
     // The view keeps its sort (the editor saves a view's settings half a second after a change),
     // as a person sees the rows sorted before removing the rule again. Removed while that save is
     // under way, the rule came back with the save's answer, and the next steps found the rows

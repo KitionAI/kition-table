@@ -47,7 +47,7 @@ async function fixture() {
   call('tableView.setConfig', { tableId, viewId: grid, frozenColumnCount: 1 })
   const grouped = call('tableView.add', { tableId, title: 'Grouped', kind: 'grid' })
   const groupedId = grouped.id ?? grouped.view.id
-  call('tableView.setGroups', { tableId, viewId: groupedId, items: [{ fieldId: status.id, direction: 'asc' }] })
+  call('tableView.setGroups', { tableId, viewId: groupedId, items: [{ fieldId: status.id, direction: 'ascending' }] })
   doc.markSaved()
   const bytes = doc.save()
   doc.free()

@@ -232,7 +232,7 @@ test('gridOpen and gridSync answer the arrangement as axis bytes the editor read
     return Array.from({ length: view.getUint32(16, true) }, (_, index) => view.getFloat64(32 + index * 8, true))
   }
   const byTitle = Object.fromEntries(call(doc, 'record.list', { tableId: table.id }).result.items.map((record) => [record.values[primary], record.id]))
-  const sorted = doc.gridOpen(JSON.stringify({ tableId: table.id, viewId: table.views[0].id, config: { sorts: [{ id: 's', fieldName: primary, direction: 'asc' }] } }))
+  const sorted = doc.gridOpen(JSON.stringify({ tableId: table.id, viewId: table.views[0].id, config: { sorts: [{ id: 's', fieldName: primary, direction: 'ascending' }] } }))
   assert.ok(sorted instanceof Uint8Array)
   assert.deepEqual(ids(sorted), [byTitle.a, byTitle.b, byTitle.c])
   assert.equal(doc.gridSync().length, 0)
@@ -397,7 +397,7 @@ test('live history resolves field choices, view rules and dashboard widgets to t
     const table = firstTable(doc)
     const view = table.views[0]
     const status = table.fields.find(field => field.kind === 'singleSelect')
-    call(doc, 'tableView.setSorts', {tableId:table.id, viewId:view.id, items:[{fieldId:status.id,direction:'asc'}]})
+    call(doc, 'tableView.setSorts', {tableId:table.id, viewId:view.id, items:[{fieldId:status.id,direction:'ascending'}]})
     call(doc, 'dashboard.set', {dashboardId:'summary', title:'Summary', sourceTable:table.id, layout:[], widgets:[{id:'total',kind:'metric',title:'Total'}]})
     const {objects} = JSON.parse(new TextDecoder().decode(doc.snapshot()))
     const byType = kind => Object.keys(objects).find(id => objects[id].$type === kind)

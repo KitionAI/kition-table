@@ -23,7 +23,7 @@ struct Item {
 
 impl From<&ViewSort> for Item {
     fn from(sort: &ViewSort) -> Self {
-        Self { name: None, id: sort.field_id, descending: sort.direction == "desc" }
+        Self { name: None, id: sort.field_id, descending: sort.direction == "descending" }
     }
 }
 
@@ -37,7 +37,7 @@ fn engine_items(config: &Map<String, Value>, key: &str) -> Option<Vec<Item>> {
             .map(|item| Item {
                 name: item.get("fieldName").and_then(Value::as_str).map(str::to_owned),
                 id: item.get("fieldId").and_then(Value::as_i64).unwrap_or(0),
-                descending: item.get("direction").and_then(Value::as_str) == Some("desc"),
+                descending: item.get("direction").and_then(Value::as_str) == Some("descending"),
             })
             .collect(),
     )

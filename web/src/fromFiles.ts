@@ -457,7 +457,7 @@ export function viewSeeds(plan: TablePlan) {
           inert += 1
         }
         const group = type === 'kanban' ? fieldNamed(view.config.groupField, ['singleSelect', 'checkbox']) : undefined
-        if (group) kept.groups = [{ fieldName: group, direction: 'asc' }]
+        if (group) kept.groups = [{ fieldName: group, direction: 'ascending' }]
         const cover = type === 'gallery' ? fieldNamed(view.config.coverField, ['attachment', 'url']) : undefined
         if (cover) kept.coverFieldName = cover
         config = Object.keys(kept).length ? kept : null

@@ -134,7 +134,7 @@ fn every_mutation_is_one_write_and_one_undo_step() {
     ok(file.save_filter_tree(view.id, Some(&tree)));
     step(&file, true, "save_filter_tree");
     assert_eq!(ok(file.load_filter_tree(view.id)), Some(tree));
-    let sorts = vec![ViewSort { field_id: status.id, direction: "desc".into() }];
+    let sorts = vec![ViewSort { field_id: status.id, direction: "descending".into() }];
     ok(file.replace_view_sorts(view.id, &sorts));
     step(&file, true, "replace_view_sorts");
     assert_eq!(ok(file.list_view_sorts(view.id)), sorts);

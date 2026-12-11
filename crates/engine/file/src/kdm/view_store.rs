@@ -95,11 +95,11 @@ fn text(value: &Value, key: &str) -> Value {
 
 /// One sort or group as stored: its key, field and direction.
 fn ordering_of(value: &Value) -> (Value, Value, String) {
-    (text(value, "id"), text(value, "field"), value.get("direction").and_then(Value::as_str).unwrap_or("asc").to_owned())
+    (text(value, "id"), text(value, "field"), value.get("direction").and_then(Value::as_str).unwrap_or("ascending").to_owned())
 }
 
 fn stored_ordering(tx: &Tx<'_>, id: &ObjectId) -> Result<(Value, Value, String)> {
-    Ok((tx.get(id, "key")?, tx.get(id, "field")?, tx.get(id, "direction")?.as_str().unwrap_or("asc").to_owned()))
+    Ok((tx.get(id, "key")?, tx.get(id, "field")?, tx.get(id, "direction")?.as_str().unwrap_or("ascending").to_owned()))
 }
 
 /// Makes the list `field` of `view` hold `wanted` (`[{id?, field, direction}]`) in order: an item
@@ -334,7 +334,9 @@ pub fn assemble(replica: &Replica, view: &ObjectId) -> Result<Value> {
                 item.insert("field".into(), replica.get(id, "field").unwrap_or(Value::Null));
                 item.insert(
                     "direction".into(),
-                    json!(replica.get(id, "direction").ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "asc".into())),
+                    json!(
+                        replica.get(id, "direction").ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "ascending".into())
+                    ),
                 );
                 Value::Object(item)
             })

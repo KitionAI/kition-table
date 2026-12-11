@@ -132,7 +132,7 @@ fn rich() -> Replica {
             tx,
             &tasks.table,
             &FieldSpec {
-                options: json!({ "linkField": owner.as_str(), "targetField": team.as_str(), "multiValueMode": "concat" }),
+                options: json!({ "linkField": owner.as_str(), "targetField": team.as_str(), "multiValueMode": "concatenate" }),
                 ..field("Owner team", "lookup")
             },
         )

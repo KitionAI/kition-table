@@ -1902,9 +1902,9 @@ fn whole_record_rollups_of_their_own_table_stay_bounded() {
         &table,
         "Everything",
         "rollup",
-        json!({ "linkField": r.peers.as_str(), "aggregation": "concat", "targetField": nth(&r.table.fields, 0).as_str() }),
+        json!({ "linkField": r.peers.as_str(), "aggregation": "concatenate", "targetField": nth(&r.table.fields, 0).as_str() }),
     );
-    force_options(&mut r.replica, &rollup, json!({ "linkField": r.peers.as_str(), "aggregation": "concat" }));
+    force_options(&mut r.replica, &rollup, json!({ "linkField": r.peers.as_str(), "aggregation": "concatenate" }));
     project_bounded(r.dir.path(), &r.file, &mut r.replica, 3, "whole-record rollup");
     let values = record_values(&r.file, "nodes", &nth(&r.records, 0));
     let text = values.get("everything").and_then(Value::as_str).unwrap_or_default().to_owned();
@@ -2317,7 +2317,7 @@ fn run_cycles(seed: u64, steps: usize) {
                     force_options(
                         &mut p.replica,
                         &field.id,
-                        json!({ "linkField": link.as_str(), "targetField": target.map(|f| f.to_string()), "aggregation": "concat" }),
+                        json!({ "linkField": link.as_str(), "targetField": target.map(|f| f.to_string()), "aggregation": "concatenate" }),
                     );
                 }
             }

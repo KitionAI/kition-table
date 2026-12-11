@@ -51,7 +51,7 @@ fn document() -> (TableDocument, i64, i64, i64) {
     call(
         &mut doc,
         "tableView.setGroups",
-        json!({ "tableId": table_id, "viewId": grouped, "items": [{ "fieldId": status["id"], "direction": "asc" }] }),
+        json!({ "tableId": table_id, "viewId": grouped, "items": [{ "fieldId": status["id"], "direction": "ascending" }] }),
     );
     (doc, table_id, grid, grouped)
 }

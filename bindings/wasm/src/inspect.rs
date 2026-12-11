@@ -127,7 +127,10 @@ fn view_json(file: &TableFile, table: &Table, view: &View) -> Result<Value, Stri
         listed["filter"] = Value::String(filter_text(tree, &table.fields));
     }
     let ordered = |items: &[(Field, bool)]| -> Vec<Value> {
-        items.iter().map(|(field, descending)| Value::String(format!("{} {}", field.name, if *descending { "desc" } else { "asc" }))).collect()
+        items
+            .iter()
+            .map(|(field, descending)| Value::String(format!("{} {}", field.name, if *descending { "descending" } else { "ascending" })))
+            .collect()
     };
     if !arrangement.sorts.is_empty() {
         listed["sorts"] = Value::Array(ordered(&arrangement.sorts));

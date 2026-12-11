@@ -186,7 +186,7 @@ impl Deriver {
             .into_iter()
             .filter_map(|mut values| values.remove(&target.name).filter(|v| !v.is_null()))
             .collect();
-        if field.options.get("multiValueMode").and_then(Value::as_str) == Some("concat") {
+        if field.options.get("multiValueMode").and_then(Value::as_str) == Some("concatenate") {
             return Ok(Value::String(collected.iter().map(to_text).collect::<Vec<_>>().join(", ")));
         }
         Ok(Value::Array(collected))
@@ -218,18 +218,18 @@ fn aggregate(aggregation: &str, values: &[Value]) -> Value {
     match aggregation {
         "count" => number(values.len() as f64),
         "sum" => number(numbers().sum()),
-        "avg" => {
+        "average" => {
             if values.is_empty() {
                 number(0.0)
             } else {
                 number(numbers().sum::<f64>() / values.len() as f64)
             }
         }
-        "max" => number(numbers().reduce(f64::max).unwrap_or(0.0)),
-        "min" => number(numbers().reduce(f64::min).unwrap_or(0.0)),
+        "maximum" => number(numbers().reduce(f64::max).unwrap_or(0.0)),
+        "minimum" => number(numbers().reduce(f64::min).unwrap_or(0.0)),
         "and" => Value::Bool(!values.is_empty() && values.iter().all(to_bool)),
         "or" => Value::Bool(values.iter().any(to_bool)),
-        "concat" => Value::String(values.iter().map(to_text).collect::<Vec<_>>().join(", ")),
+        "concatenate" => Value::String(values.iter().map(to_text).collect::<Vec<_>>().join(", ")),
         _ => Value::Null,
     }
 }
@@ -527,11 +527,11 @@ mod tests {
         let values = [json!(1), json!("2"), json!(true)];
         assert_eq!(aggregate("count", &values), json!(3));
         assert_eq!(aggregate("sum", &values), json!(4));
-        assert_eq!(aggregate("max", &values), json!(2));
-        assert_eq!(aggregate("min", &[]), json!(0));
+        assert_eq!(aggregate("maximum", &values), json!(2));
+        assert_eq!(aggregate("minimum", &[]), json!(0));
         assert_eq!(aggregate("and", &values), json!(true));
         assert_eq!(aggregate("and", &[]), json!(false));
-        assert_eq!(aggregate("concat", &values), json!("1, 2, true"));
+        assert_eq!(aggregate("concatenate", &values), json!("1, 2, true"));
         assert_eq!(aggregate("nope", &values), Value::Null);
     }
 }

@@ -75,7 +75,7 @@ impl Table {
     }
 
     fn sorted_by_title(&self) -> Value {
-        json!({ "config": { "sorts": [{ "id": "s", "fieldName": self.title, "direction": "asc" }] } })
+        json!({ "config": { "sorts": [{ "id": "s", "fieldName": self.title, "direction": "ascending" }] } })
     }
 }
 
@@ -193,7 +193,7 @@ fn the_view_s_engine_sorts_and_a_changed_schema_arrange_again() {
     t.open(json!({ "config": {} }));
     let score_id = t.doc.file().get_table(t.table).unwrap().fields.iter().find(|field| field.name == t.score).unwrap().id;
     t.doc
-        .call("tableView.setSorts", &json!({ "tableId": t.table, "viewId": t.view, "items": [{ "fieldId": score_id, "direction": "asc" }] }))
+        .call("tableView.setSorts", &json!({ "tableId": t.table, "viewId": t.view, "items": [{ "fieldId": score_id, "direction": "ascending" }] }))
         .unwrap();
     assert_eq!(t.synced(), ["c", "b", "a"]);
     // A field the order reads, deleted: the order falls back to the table's.
@@ -223,7 +223,7 @@ fn changes_imported_from_another_replica_are_arranged() {
 #[test]
 fn collapsed_groups_are_marked_without_arranging_again() {
     let mut t = table();
-    let config = json!({ "config": { "groups": [{ "id": "g", "fieldName": t.score, "direction": "desc" }] } });
+    let config = json!({ "config": { "groups": [{ "id": "g", "fieldName": t.score, "direction": "descending" }] } });
     let open = t.open(config.clone());
     assert_eq!(t.titles(&open), ["a", "b", "c"]);
     assert_eq!(open.groups.iter().map(|group| group.id.as_str()).collect::<Vec<_>>(), ["g0:3", "g0:2", "g0:1"]);
@@ -247,7 +247,7 @@ fn the_agent_reads_a_view_in_the_editor_s_order() {
     let mut t = table();
     let score_id = t.doc.file().get_table(t.table).unwrap().fields.iter().find(|field| field.name == t.score).unwrap().id;
     t.doc
-        .call("tableView.setSorts", &json!({ "tableId": t.table, "viewId": t.view, "items": [{ "fieldId": score_id, "direction": "desc" }] }))
+        .call("tableView.setSorts", &json!({ "tableId": t.table, "viewId": t.view, "items": [{ "fieldId": score_id, "direction": "descending" }] }))
         .unwrap();
     let axis = t.open(json!({}));
     let read = t.doc.call("file.read", &json!({ "viewId": t.view })).unwrap()["result"].clone();

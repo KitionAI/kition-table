@@ -452,7 +452,7 @@ fn linked() -> Linked {
     ok(file.create_field(
         tasks.id,
         &FieldSpec {
-            options: json!({"linkField": link.id, "targetField": projects.fields[0].id, "multiValueMode": "concat"}),
+            options: json!({"linkField": link.id, "targetField": projects.fields[0].id, "multiValueMode": "concatenate"}),
             ..field("project_name", "lookup")
         },
     ));
@@ -604,12 +604,15 @@ fn view_configuration() {
         other => panic!("an unknown operator is refused: {other:?}"),
     }
 
-    ok(file.replace_view_sorts(view, &[ViewSort { field_id: n, direction: "DESC".into() }, ViewSort { field_id: name, direction: String::new() }]));
+    ok(file.replace_view_sorts(
+        view,
+        &[ViewSort { field_id: n, direction: "DESCENDING".into() }, ViewSort { field_id: name, direction: String::new() }],
+    ));
     let sorts = ok(file.list_view_sorts(view));
-    assert_eq!(sorts.iter().map(|s| s.direction.as_str()).collect::<Vec<_>>(), ["desc", "asc"]);
+    assert_eq!(sorts.iter().map(|s| s.direction.as_str()).collect::<Vec<_>>(), ["descending", "ascending"]);
     assert!(file.replace_view_sorts(view, &[ViewSort { field_id: n, direction: "up".into() }]).is_err());
-    assert!(file.replace_view_groups(view, &[ViewSort { field_id: 0, direction: "asc".into() }]).is_err());
-    ok(file.replace_view_groups(view, &[ViewSort { field_id: name, direction: "asc".into() }]));
+    assert!(file.replace_view_groups(view, &[ViewSort { field_id: 0, direction: "ascending".into() }]).is_err());
+    ok(file.replace_view_groups(view, &[ViewSort { field_id: name, direction: "ascending".into() }]));
     assert_eq!(ok(file.list_view_groups(view)).len(), 1);
     assert!(matches!(file.list_view_sorts(9999), Err(TableFileError::NotFound)));
 

@@ -161,7 +161,7 @@ export function useTableColumnHeaderActions({
     const next: DataInlineSortItem = {
       id: `sort_${Date.now().toString(36)}_${field.id}`,
       fieldName: field.name,
-      direction: 'asc',
+      direction: 'ascending',
     }
     setSortItems([...sortItems, next])
     setToolbarPanel('sort')
@@ -171,7 +171,7 @@ export function useTableColumnHeaderActions({
     setGroupItems([{
       id: `grp_${Date.now().toString(36)}_${field.id}`,
       fieldName: field.name,
-      direction: 'asc',
+      direction: 'ascending',
     }])
     setToolbarPanel('group')
   }

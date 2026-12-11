@@ -10,9 +10,10 @@ use std::sync::Arc;
 use kition_headless::{EmbeddedReplica, FileIdentity, Headless, KitInfo};
 use kition_kit_server::{ErrorReason, RpcError};
 
-/// Commands whose params name no file of the host's: `file.runImport`'s `target` is a table, and its
-/// bytes come in the params.
-const SANDBOXED: &[&str] = &["file.previewImport", "file.runImport"];
+/// Commands whose I/O is in memory or through lent files: `file.runImport`'s `target` is a table, and
+/// its bytes come in the params; `file.import` (an agent's one way to import, decision P4) reads the
+/// file its `path` names through the files the host lends.
+const SANDBOXED: &[&str] = &["file.previewImport", "file.runImport", "file.import"];
 
 /// Where a `.ktable` file keeps the table document's replica (`file.identity` and
 /// `file.fork`, Kit Process Protocol section 5.6): its `content.json`, the document's content. A

@@ -63,14 +63,14 @@ type reads, tables and fields by object id:
 
 ```json
 { "targetTable": "<table id>", "allowMultiple": false }
-{ "linkField": "<field id>", "targetField": "<field id>", "multiValueMode": "concat" }
+{ "linkField": "<field id>", "targetField": "<field id>", "multiValueMode": "concatenate" }
 { "max": 5, "icon": "heart" }
 { "dateFormat": "yearMonthDayDash" }
 { "label": "Open", "action": { "kind": "openUrl", "url": "https://kition.ai" } }
 { "aiConfig": { "kind": "summarize", "sourceField": "<field id>", "maxWords": 40 } }
 ```
 
-A **cell** (`Record.cells`, by the field's object id) holds the value itself for most fields, as it
+A **value** (`Record.values`, by the field's object id) holds the value itself for most fields, as it
 was written: a text, a number, `true`, a date as `2026-12-06` or `2026-12-06T10:00:00Z`, a list.
 Three kinds of field keep their content in objects, so that two people editing at once both keep
 their edit: a `singleSelect` cell holds the id of one of the field's `Choice`s (a `multiSelect`
@@ -85,7 +85,7 @@ references, and a document link cell a `kdm.Link`:
 ```
 
 Computed fields (`formula`, `lookup`, `rollup`, `autoNumber`, the created and modified times and
-people) store no cells: the engine works their values out when the document opens. A record's
+people) store no values: the engine works their values out when the document opens. A record's
 `createdAt` and the `createdAt` and `updatedAt` of every object are ISO 8601 UTC times with
 milliseconds (`2026-12-06T10:00:00.000Z`); `createdBy` names who added the record (empty for a
 write of the kit itself).
@@ -93,7 +93,7 @@ write of the kit itself).
 A **view's settings** are its `config` (`{ "rowHeight": "tall", "frozenColumnCount": 1 }`) and four
 containers, so that two people changing them at once both keep their change: its `Filter`s (groups
 and conditions, each naming its group by `parent`), its `Sort`s and `Group`s (`{ "field": "<field
-id>", "direction": "desc" }`), and the maps `hiddenFields`, `layout` and `widths`, one entry per
+id>", "direction": "descending" }`), and the maps `hiddenFields`, `layout` and `widths`, one entry per
 column, keyed by the field's object id (`"widths": { "<field id>": 120 }`). A condition's
 `operator` is one of the editor's operators (`is`, `isNot`, `contains`, `isAnyOf`, `isGreater`,
 `isBefore`, `isEmpty`, …) and its `value` what it compares with.
@@ -194,7 +194,7 @@ Generated from the kit's `model/schema.json` (`kit.table`, schema version 1). Th
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
 | `config` | json | [`DashboardConfig`](#dashboardconfig) | optional |
-| `name` | string |  |  |
+| `title` | string |  |  |
 | `widgets` | list | `Widget` |  |
 
 ### `Field`
@@ -231,7 +231,7 @@ Generated from the kit's `model/schema.json` (`kit.table`, schema version 1). Th
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
-| `direction` | string |  |  |
+| `direction` | enum | one of `ascending`, `descending` |  |
 | `field` | ref | `Field` | optional |
 | `key` | string |  | optional |
 
@@ -247,12 +247,12 @@ Generated from the kit's `model/schema.json` (`kit.table`, schema version 1). Th
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
-| `cells` | map | entries `*` | The record's values: a field's object id to the record's value in that field. |
 | `createdAt` | string |  | optional, read-only |
 | `createdBy` | string |  | optional, read-only |
 | `updatedAt` | string |  | optional, read-only, bookkeeping (left out of change sets) |
+| `values` | map | entries `*` | The record's values: a field's object id to the record's value in that field. |
 
-`Record.cells` entries:
+`Record.values` entries:
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
@@ -262,7 +262,7 @@ Generated from the kit's `model/schema.json` (`kit.table`, schema version 1). Th
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
-| `direction` | string |  |  |
+| `direction` | enum | one of `ascending`, `descending` |  |
 | `field` | ref | `Field` | optional |
 | `key` | string |  | optional |
 
@@ -420,8 +420,8 @@ A field's settings, each read by the field types named in its description. A mem
 | `symmetricField` | string |  |  | linkToRecord: the object id of the target table's link field that links back. |
 | `linkField` | string |  |  | lookup, rollup: the object id of this table's linkToRecord field to follow. |
 | `targetField` | string |  |  | lookup, rollup: the object id of the linked records' field to read; a rollup without it counts the linked records. |
-| `multiValueMode` | one of `list`, `concat` |  |  | lookup: the values as a list (left out: `list`) or joined into one text. |
-| `aggregation` | one of `count`, `sum`, `avg`, `max`, `min`, `and`, `or`, `concat` |  |  | rollup: how the linked values combine. |
+| `multiValueMode` | one of `list`, `concatenate` |  |  | lookup: the values as a list (left out: `list`) or joined into one text. |
+| `aggregation` | one of `count`, `sum`, `average`, `maximum`, `minimum`, `and`, `or`, `concatenate` |  |  | rollup: how the linked values combine. |
 | `max` | integer |  |  | rating: the highest rating, 1 to 10; left out, 5. |
 | `icon` | one of `star`, `heart`, `thumbs` |  |  | rating: the symbol shown; left out, `star`. |
 | `dateFormat` | one of `yearMonthDaySlash`, `yearMonthDayTimeSlash`, `yearMonthDayTimeZoneSlash`, `yearMonthDayDash`, `yearMonthDayTimeDash`, `yearMonthDayTimeZoneDash`, `monthDayDash`, `monthDayYearSlash`, `dayMonthYearSlash` |  |  | date, datetime: how the value is shown; the stored value does not change. |
@@ -556,7 +556,7 @@ A test checks that it is what the kit stores, but for the ids and times it makes
       "createdAt": "2026-12-06T10:00:00.000Z", "updatedAt": "2026-12-06T10:00:00.000Z"
     },
     "r1": {
-      "$type": "Record", "cells": { "f1": "Write the plan", "f2": "c1" }, "createdBy": "kit",
+      "$type": "Record", "values": { "f1": "Write the plan", "f2": "c1" }, "createdBy": "kit",
       "createdAt": "2026-12-06T10:05:00.000Z", "updatedAt": "2026-12-06T10:05:00.000Z"
     }
   }

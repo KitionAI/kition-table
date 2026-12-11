@@ -200,7 +200,7 @@ describe('D4: the model sets only what the kit allows', () => {
       }),
     )
     expect(viewSeeds(plan)).toEqual([
-      { title: 'Board', kind: 'kanban', config: { groups: [{ fieldName: 'status', direction: 'asc' }] } },
+      { title: 'Board', kind: 'kanban', config: { groups: [{ fieldName: 'status', direction: 'ascending' }] } },
       { title: 'Wrong board', kind: 'kanban', config: null },
       { title: 'Covers', kind: 'gallery', config: { coverFieldName: 'attachment' } },
     ])

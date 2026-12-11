@@ -97,7 +97,7 @@ describe('useTableViewState', () => {
   it.each([
     ['no config', null],
     ['an empty config', {}],
-    ['a config with settings', { hiddenFieldNames: ['notes'], sorts: [{ id: 'sort_1', fieldName: 'name', direction: 'desc' }], rowHeight: 'tall', frozenColumnCount: 2 }],
+    ['a config with settings', { hiddenFieldNames: ['notes'], sorts: [{ id: 'sort_1', fieldName: 'name', direction: 'descending' }], rowHeight: 'tall', frozenColumnCount: 2 }],
   ])('opening a view with %s writes nothing', async (_name, config) => {
     mount(config as DataView['config'])
     await settle()
@@ -141,7 +141,7 @@ describe('useTableViewState', () => {
     mount({})
     await settle()
     const answers = heldSaves()
-    const rule = { id: 'sort_1', fieldName: 'received_at', direction: 'desc' as const }
+    const rule = { id: 'sort_1', fieldName: 'received_at', direction: 'descending' as const }
     act(() => state.setSortItems([rule]))
     // The first save starts half a second after the change, and is under way.
     await advance(500)
@@ -182,7 +182,7 @@ describe('useTableViewState', () => {
 
 describe('viewConfigUnchanged', () => {
   it('takes the defaults the editor spells out for what a stored config leaves out', () => {
-    const stored = view({ sorts: [{ fieldName: 'name', direction: 'asc' }] })
+    const stored = view({ sorts: [{ fieldName: 'name', direction: 'ascending' }] })
     expect(viewConfigUnchanged(stored, viewConfigOf(viewSettingsOf(stored)))).toBe(true)
     expect(viewConfigUnchanged(view(null), { hiddenFieldNames: [], rowHeight: 'medium', frozenColumnCount: 1 })).toBe(true)
     expect(viewConfigUnchanged(stored, { ...viewConfigOf(viewSettingsOf(stored)), rowHeight: 'short' })).toBe(false)

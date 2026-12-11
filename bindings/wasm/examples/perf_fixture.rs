@@ -229,8 +229,8 @@ fn main() -> Result<(), String> {
     doc.call("tableView.setConfig", json!({ "tableId": table_id, "viewId": first_view, "frozenColumnCount": 1 }))?;
     let grouped = doc.call("tableView.add", json!({ "tableId": table_id, "title": "Grouped", "kind": "grid" }))?;
     let grouped = grouped["id"].as_i64().or_else(|| grouped["view"]["id"].as_i64()).ok_or("no grouped view")?;
-    doc.call("tableView.setGroups", json!({ "tableId": table_id, "viewId": grouped, "items": [{ "fieldId": status, "direction": "asc" }] }))?;
-    doc.call("tableView.setSorts", json!({ "tableId": table_id, "viewId": grouped, "items": [{ "fieldId": number, "direction": "asc" }] }))?;
+    doc.call("tableView.setGroups", json!({ "tableId": table_id, "viewId": grouped, "items": [{ "fieldId": status, "direction": "ascending" }] }))?;
+    doc.call("tableView.setSorts", json!({ "tableId": table_id, "viewId": grouped, "items": [{ "fieldId": number, "direction": "ascending" }] }))?;
     doc.call("tableView.setConfig", json!({ "tableId": table_id, "viewId": grouped, "frozenColumnCount": 1 }))?;
     let tall = doc.call("tableView.add", json!({ "tableId": table_id, "title": "Tall", "kind": "grid" }))?;
     let tall = tall["id"].as_i64().or_else(|| tall["view"]["id"].as_i64()).ok_or("no tall view")?;

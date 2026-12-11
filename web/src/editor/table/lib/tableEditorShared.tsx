@@ -46,7 +46,7 @@ export const fieldTypes: Array<{ value: DataFieldType; label: string; labelKey: 
 ]
 
 export type DataInlineViewMode = DataViewType
-export type SortDirection = 'asc' | 'desc'
+export type SortDirection = 'ascending' | 'descending'
 export type ToolbarPanel = 'hidden' | 'filter' | 'sort' | 'group' | 'cover' | 'field' | 'rowHeight' | 'freeze' | null
 export type ImagePreviewState = { items: DataAttachment[]; index: number } | null
 export type RowDropPosition = 'before' | 'after'

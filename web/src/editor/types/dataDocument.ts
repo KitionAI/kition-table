@@ -57,7 +57,7 @@ export type LinkOptions = {
   symmetricField?: number | null
 }
 
-export type LookupAggregation = 'list' | 'concat'
+export type LookupAggregation = 'list' | 'concatenate'
 
 export type LookupOptions = {
   linkField: number
@@ -67,13 +67,13 @@ export type LookupOptions = {
 
 export type RollupAggregation =
   | 'sum'
-  | 'avg'
+  | 'average'
   | 'count'
-  | 'max'
-  | 'min'
+  | 'maximum'
+  | 'minimum'
   | 'and'
   | 'or'
-  | 'concat'
+  | 'concatenate'
 
 export type RollupOptions = {
   linkField: number
@@ -386,7 +386,7 @@ export type InferDataDocumentSchemaResponse = {
   tables: DataTableSeed[]
 }
 
-export type SortDirection = 'asc' | 'desc'
+export type SortDirection = 'ascending' | 'descending'
 
 export type SortItem = {
   fieldId: number

@@ -440,7 +440,7 @@ export function TableEditorMultiSortControl({
     if (!next) return
     onSortItemsChange([
       ...sortItems,
-      { id: generateSortItemId(), fieldName: next.name, direction: 'asc' },
+      { id: generateSortItemId(), fieldName: next.name, direction: 'ascending' },
     ])
   }
   function removeRule(index: number) {
@@ -512,8 +512,8 @@ export function TableEditorMultiSortControl({
                 }
                 aria-label={t('toolbar.sortDirection')}
               >
-                <option value="asc">{t(directionLabelKeys.asc)}</option>
-                <option value="desc">{t(directionLabelKeys.desc)}</option>
+                <option value="ascending">{t(directionLabelKeys.asc)}</option>
+                <option value="descending">{t(directionLabelKeys.desc)}</option>
               </Select>
               <IconButton
                 icon={Trash2}
@@ -566,7 +566,7 @@ export function TableEditorMultiGroupControl({
     if (!next) return
     onGroupItemsChange([
       ...groupItems,
-      { id: generateGroupItemId(), fieldName: next.name, direction: 'asc' },
+      { id: generateGroupItemId(), fieldName: next.name, direction: 'ascending' },
     ])
   }
   function removeRule(index: number) {
@@ -638,8 +638,8 @@ export function TableEditorMultiGroupControl({
                 }
                 aria-label={t('toolbar.groupDirection')}
               >
-                <option value="asc">{t(directionLabelKeys.asc)}</option>
-                <option value="desc">{t(directionLabelKeys.desc)}</option>
+                <option value="ascending">{t(directionLabelKeys.asc)}</option>
+                <option value="descending">{t(directionLabelKeys.desc)}</option>
               </Select>
               <IconButton
                 icon={Trash2}

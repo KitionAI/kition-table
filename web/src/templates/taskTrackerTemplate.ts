@@ -51,7 +51,7 @@ export function createTaskTrackerTemplate(
         title: 'Grid view',
         kind: 'grid',
         config: {
-          groups: [{ fieldName: 'progress', direction: 'asc' }],
+          groups: [{ fieldName: 'progress', direction: 'ascending' }],
           frozenColumnCount: 1,
         },
       }],

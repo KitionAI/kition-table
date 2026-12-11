@@ -183,14 +183,14 @@ fn normalize_conjunction(value: &str) -> &'static str {
 }
 
 fn validate_direction(value: &str) -> std::result::Result<(), String> {
-    match value.trim().to_lowercase().as_str() {
-        "asc" | "desc" | "" => Ok(()),
-        _ => Err(format!("invalid direction {value:?}")),
+    match value.trim().to_ascii_lowercase().as_str() {
+        "ascending" | "descending" | "" => Ok(()),
+        _ => Err(format!("direction got {value:?}: a direction is ascending or descending")),
     }
 }
 
 fn normalize_direction(value: &str) -> &'static str {
-    if value.trim().eq_ignore_ascii_case("desc") { "desc" } else { "asc" }
+    if value.trim().eq_ignore_ascii_case("descending") { "descending" } else { "ascending" }
 }
 
 fn validate_tree(tree: &FilterTree) -> Result<()> {
@@ -287,7 +287,7 @@ impl TableFile {
             .flatten()
             .map(|item| ViewSort {
                 field_id: config_field_id(item, &ids),
-                direction: item.get("direction").and_then(Value::as_str).unwrap_or("asc").to_owned(),
+                direction: item.get("direction").and_then(Value::as_str).unwrap_or("ascending").to_owned(),
             })
             .collect())
     }

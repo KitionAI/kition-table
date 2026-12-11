@@ -72,7 +72,7 @@ fn document() -> (TableDocument, i64, i64, i64) {
     call(
         &mut doc,
         "tableView.setGroups",
-        json!({ "tableId": table_id, "viewId": grouped, "items": [{ "fieldId": status["id"], "direction": "asc" }] }),
+        json!({ "tableId": table_id, "viewId": grouped, "items": [{ "fieldId": status["id"], "direction": "ascending" }] }),
     );
     (doc, table_id, grid, grouped)
 }
@@ -152,7 +152,7 @@ fn the_axes_follow_the_editors_config_before_it_is_saved() {
     assert_eq!(stored["rowRuns"], json!([[40.0, 70], [32.0, 1]]));
     assert_eq!(stored["columns"].as_array().unwrap().len(), 7);
     // Groups the editor has not saved yet: headers, and no drag handle in the row head.
-    let groups = json!({ "groups": [{ "id": "g", "fieldName": "status", "direction": "asc" }] });
+    let groups = json!({ "groups": [{ "id": "g", "fieldName": "status", "direction": "ascending" }] });
     let axis = doc.grid_open(&json!({ "tableId": table_id, "viewId": grid, "config": groups.clone() })).unwrap();
     let grouped = doc.grid_axes(&axis, &json!({ "tableId": table_id, "viewId": grid, "config": groups })).unwrap();
     assert_eq!(grouped["rowHeadWidth"], json!(48.0));

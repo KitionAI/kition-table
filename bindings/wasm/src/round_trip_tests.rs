@@ -155,8 +155,8 @@ fn views_with_filters_sorts_groups_and_columns_survive_save_and_reopen() {
         "tableView.setFilterTree",
         json!({ "tableId": table, "viewId": view_id, "tree": { "conjunction": "and", "children": [{ "condition": { "fieldId": score, "operator": "isGreater", "value": 2 } }] } }),
     );
-    run(&mut doc, "tableView.setSorts", json!({ "tableId": table, "viewId": view_id, "items": [{ "fieldId": score, "direction": "desc" }] }));
-    run(&mut doc, "tableView.setGroups", json!({ "tableId": table, "viewId": view_id, "items": [{ "fieldId": primary, "direction": "asc" }] }));
+    run(&mut doc, "tableView.setSorts", json!({ "tableId": table, "viewId": view_id, "items": [{ "fieldId": score, "direction": "descending" }] }));
+    run(&mut doc, "tableView.setGroups", json!({ "tableId": table, "viewId": view_id, "items": [{ "fieldId": primary, "direction": "ascending" }] }));
     run(&mut doc, "tableView.setConfig", json!({ "tableId": table, "viewId": view_id, "rowHeight": "short", "frozenColumnCount": 1 }));
     run(&mut doc, "tableView.setField", json!({ "tableId": table, "viewId": view_id, "fieldId": score, "hidden": true, "width": 120 }));
     let at = json!({ "tableId": table, "viewId": view_id });
