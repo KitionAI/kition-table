@@ -90,7 +90,7 @@ async fn batch_index_guards_refuse_an_outside_prefix_change() {
                 _ => json!({"op":"list.move","target":table,"field":"fields","from":1,"to":0}),
             };
             let before = f.bytes();
-            let answer = f.call("batch", json!({"basis":basis,"ops":[op],"check":false})).await;
+            let answer = f.batch(json!({"basis":basis,"ops":[op],"check":false})).await;
             if change == "unrelated" {
                 answer.unwrap_or_else(|error| panic!("{change} / form {form}: {error}"));
             } else {

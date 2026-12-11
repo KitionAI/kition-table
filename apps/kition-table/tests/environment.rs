@@ -49,7 +49,8 @@ async fn creation_receipts_replay_with_required_defaults() {
         std::fs::write(dir.path().join(&source), &bytes).unwrap();
         let call = async |path: &str, ops: Value| {
             let input = json!({"path":path,"ops":ops,"changes":"all"});
-            tools::call_as(&kits, "table_batch", &input, CallOptions { guard: Guard::Off, ..Default::default() }, "env-probe").await
+            // The environment's own route: an agent is not offered `table_batch`.
+            tools::call_as_environment(&kits, "table_batch", &input, CallOptions { guard: Guard::Off, ..Default::default() }, "env-probe").await
         };
         let earliest = now_millis();
         let answer = match call(&source, json!([{"op":"create","type":ty,"in":place,"fields":fields}])).await.unwrap() {

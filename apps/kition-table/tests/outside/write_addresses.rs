@@ -254,7 +254,7 @@ async fn raw_cell_address_matrix() {
         let basis = f.basis().await;
         address.change(&f, column, false);
         let before = f.bytes();
-        let answer = f.call("batch", json!({"basis":basis,"ops":[{"op":"map.set","target":address.record,"field":"values","key":address.field,"value":"Mine"}],"check":false})).await;
+        let answer = f.batch(json!({"basis":basis,"ops":[{"op":"map.set","target":address.record,"field":"values","key":address.field,"value":"Mine"}],"check":false})).await;
         let got = outcome(&answer);
         counts[0] += 1;
         if got != expected {
@@ -305,9 +305,8 @@ async fn a_raw_cell_rests_on_its_fields_type_and_options() {
             _ => f.colleague("field.set", json!({"tableId":1,"fieldId":3,"kind":"text"})),
         }
         let before = f.bytes();
-        let answer = f
-            .call("batch", json!({"basis":basis,"ops":[{"op":"map.set","target":record,"field":"values","key":field,"value":"To do"}],"check":false}))
-            .await;
+        let answer =
+            f.batch(json!({"basis":basis,"ops":[{"op":"map.set","target":record,"field":"values","key":field,"value":"To do"}],"check":false})).await;
         let got = outcome(&answer);
         if got != expected {
             mismatches.push(format!("{change}: expected {expected}, got {got}: {answer:?}"));

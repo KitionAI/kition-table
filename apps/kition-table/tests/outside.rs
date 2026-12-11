@@ -86,6 +86,16 @@ impl Fixture {
         }
     }
 
+    /// `table_batch`, which the kit does not offer an agent: on the environment's route
+    /// (`call_as_environment`), with the same guard.
+    async fn batch(&self, mut input: Value) -> Result<Value, Value> {
+        input["path"] = json!("Work.ktable");
+        match tools::call_as_environment(&self.kits, "table_batch", &input, self.options, "agent-me").await.unwrap() {
+            Ok(output) => Ok(output.output),
+            Err(error) => Err(error.structured()),
+        }
+    }
+
     async fn basis(&self) -> Value {
         *self.seen.borrow_mut() = Some(self.bytes());
         self.call("inspect", json!({})).await.unwrap()["revision"].clone()
@@ -429,7 +439,7 @@ async fn receipt_sizes() {
         let base = doc.file().replica().objects_of_type("Base")[0].clone();
         let basis = f.basis().await;
         let answer = f
-            .call("batch", json!({"basis":basis,"ops":[{"op":"list.move","target":base.as_str(),"field":"tables","from":0,"to":2}],"check":false}))
+            .batch(json!({"basis":basis,"ops":[{"op":"list.move","target":base.as_str(),"field":"tables","from":0,"to":2}],"check":false}))
             .await
             .unwrap();
         println!("receipt table reorder with {count} records: {} bytes", bytes(&answer));
