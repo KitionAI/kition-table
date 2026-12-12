@@ -184,12 +184,16 @@ Generated from the kit's `model/schema.json` (`kit.table`, schema version 1). Th
 
 ### `Choice`
 
+tool id `choice:` + `$id`.
+
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
 | `color` | json | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) | optional, The option's colour, one of the editor's named tones: { "preset": "green" \| "blue" \| "yellow" \| "red" \| "purple" \| "gray" }; left out, the editor picks one from the name. |
 | `name` | string |  |  |
 
 ### `Dashboard`
+
+tool id `dashboard:` + `$id`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
@@ -198,6 +202,8 @@ Generated from the kit's `model/schema.json` (`kit.table`, schema version 1). Th
 | `widgets` | list | `Widget` |  |
 
 ### `Field`
+
+tool id `field:` + `$id`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
@@ -217,6 +223,8 @@ Generated from the kit's `model/schema.json` (`kit.table`, schema version 1). Th
 
 ### `Filter`
 
+tool id `filter:` + `$id`.
+
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
 | `conjunction` | string |  | optional |
@@ -228,6 +236,8 @@ Generated from the kit's `model/schema.json` (`kit.table`, schema version 1). Th
 | `value` | json | string, or number, or boolean, or array of string, or number, or boolean | optional, A condition's value to compare the field's value with: a text, a number, true or false, or a list of them (`isAnyOf`); left out by `isEmpty` and `isNotEmpty`. |
 
 ### `Group`
+
+tool id `group:` + `$id`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
@@ -245,6 +255,8 @@ Generated from the kit's `model/schema.json` (`kit.table`, schema version 1). Th
 
 ### `Record`
 
+tool id `record:` + `$id`.
+
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
 | `createdAt` | string |  | optional, read-only |
@@ -260,6 +272,8 @@ Generated from the kit's `model/schema.json` (`kit.table`, schema version 1). Th
 
 ### `Sort`
 
+tool id `sort:` + `$id`.
+
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
 | `direction` | enum | one of `ascending`, `descending` |  |
@@ -267,6 +281,8 @@ Generated from the kit's `model/schema.json` (`kit.table`, schema version 1). Th
 | `key` | string |  | optional |
 
 ### `Table`
+
+tool id `table:` + `$id`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
@@ -282,6 +298,8 @@ Generated from the kit's `model/schema.json` (`kit.table`, schema version 1). Th
 | `views` | list | `View` |  |
 
 ### `View`
+
+tool id `view:` + `$id`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
