@@ -51,5 +51,5 @@ Found by reading the write handlers; not fixed yet:
 
 ## Catalogue coverage
 
-The catalogue has 32 features (25 `has`, 7 `partial`), and each of the engine's 58 commands
-(`agent/commands.json`) is claimed by one of them.
+The catalogue has 32 features (25 `has`, 7 `partial`), and each of the engine's commands is
+claimed by one of them.

@@ -1231,10 +1231,13 @@ pub fn input_json_schema(command: &str) -> Option<Value> {
 }
 
 /// Every agent-facing command with its tool name (A2) and both JSON Schemas: the contents of
-/// `agent/commands.json`, which a test keeps equal to this.
+/// `agent/commands.json`, which a test keeps equal to this. Only the commands an agent may call
+/// ([`crate::agent_gate::allowed`]) are listed: a command `agent.editorOnly` closes is offered or
+/// closed, not both (platform K21).
 pub fn commands_json(commands: &[kition_kit::KitCommand]) -> Value {
     let list: Vec<Value> = commands
         .iter()
+        .filter(|command| crate::agent_gate::allowed(&command.id))
         .filter_map(|command| {
             Some(json!({
                 "command": command.id,

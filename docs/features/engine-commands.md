@@ -23,8 +23,9 @@ answers worded them).
 
 Every command carries its parameters as a KHP `ParameterSchemaSpec` (`KitCommand.schema`, KHP
 A5 and A6), so the headless kit lists all of them to agents with typed parameters, and
-`agent/commands.json` (beside `kit.json`) holds, per command, its tool name (A2), its
-`inputSchema`, and its `outputSchema` as JSON Schema (section 8 of KHP's `spec/agent.md`). Both
+`agent/commands.json` (beside `kit.json`) holds, per command an agent may call (the commands
+`agent.editorOnly` closes are not in it, platform K21), its tool name (A2), its `inputSchema`, and
+its `outputSchema` as JSON Schema (section 8 of KHP's `spec/agent.md`). Both
 are generated in `bindings/wasm/src/agent.rs`:
 
 - Parameters come from the Rust types the requests deserialize into (`schemars`): the ids from

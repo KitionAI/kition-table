@@ -149,7 +149,7 @@ fn the_ids_and_bodies_come_from_the_request_types() {
 }
 
 #[test]
-fn the_shipped_commands_file_is_the_generated_one() {
+fn the_shipped_commands_file_is_the_generated_one_and_lists_only_an_agents_commands() {
     let doc = TableDocument::create("Tasks.ktable", 640, 420).unwrap();
     let generated = format!("{}\n", serde_json::to_string_pretty(&commands_json(&doc.commands())).unwrap());
     if std::env::var_os("KITION_TABLE_WRITE_COMMANDS").is_some() {
@@ -163,8 +163,17 @@ fn the_shipped_commands_file_is_the_generated_one() {
     let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
     assert_eq!(manifest["agent"]["prefix"], crate::agent::TOOL_PREFIX);
     let file: Value = serde_json::from_str(COMMANDS_FILE).unwrap();
-    assert_eq!(file["commands"].as_array().unwrap().len(), doc.commands().len());
-    assert_eq!(file["commands"][2]["tool"], "table_file_get");
+    let listed: Vec<&str> = file["commands"].as_array().unwrap().iter().map(|entry| entry["command"].as_str().unwrap()).collect();
+    assert_eq!(listed.len(), doc.commands().iter().filter(|command| crate::agent_gate::allowed(&command.id)).count());
+    // `file.get` (once listed as `table_file_get`) is the editor's now: the file does not offer it,
+    // and an agent's call of it is refused naming the kept way.
+    assert!(file["commands"].as_array().unwrap().iter().all(|entry| entry["tool"] != "table_file_get"));
+    let refusal = crate::agent_gate::refuse_outside("file.get").unwrap_err();
+    assert!(refusal.contains("table_inspect"), "{refusal}");
+    // No command `agent.editorOnly` closes is offered (platform K21).
+    for closed in manifest["agent"]["editorOnly"].as_object().unwrap().keys().filter(|key| !key.contains('#')) {
+        assert!(!listed.contains(&closed.as_str()), "{closed} is closed to agents but agent/commands.json offers it");
+    }
 }
 
 #[test]
