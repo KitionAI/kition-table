@@ -562,7 +562,10 @@ try {
     await until(async () => (await writes(from)).length > 0)
     await page.waitForTimeout(300)
     const made = await writes(from)
-    const expected = JSON.stringify([{ op: 'records.move', tableId: table.id, rowKeys: [two.rowKey], before: one.rowKey }])
+    // The host's run reads a record's key as an agent names it (`record:<key>`); the editor's own
+    // commands take the bare key.
+    const key = (record) => record.rowKey.replace(/^record:/, '')
+    const expected = JSON.stringify([{ op: 'records.move', tableId: table.id, rowKeys: [key(two)], before: key(one) }])
     step('drags a row as one engine transact with records.move', made.length === 1 && made[0].command === 'edit.transact' && JSON.stringify(made[0].params.ops) === expected && made[0].ok, JSON.stringify(made.map((call) => [call.command, call.params])))
     const order = (await records(table.id)).map((record) => record.values.title)
     step('the row moved', order.join() === 'Phase 3 deferred,Phase 2 wrap', order.join())
@@ -1208,7 +1211,9 @@ try {
     await menuRow('Insert', 'control:new-dashboard')
     const made = await until(async () => (await engine('dashboard.list')).items.length === 1, 100)
     const [dashboard] = (await engine('dashboard.list')).items
-    const shown = await until(async () => (await kit.getByTestId(`dashboard-tab-${dashboard?.id}`).getAttribute('aria-current')) === 'page' && (await kit.getByTestId('dashboard-editor-pane').isVisible()))
+    // The host's run names the dashboard as an agent does (`dashboard:<key>`); its tab, by its key.
+    const key = dashboard?.id.replace(/^dashboard:/, '')
+    const shown = await until(async () => (await kit.getByTestId(`dashboard-tab-${key}`).getAttribute('aria-current')) === 'page' && (await kit.getByTestId('dashboard-editor-pane').isVisible()))
     step('Insert ▸ New dashboard makes a dashboard and shows it', made && shown && dashboard?.sourceTable === table.id, JSON.stringify({ made, shown, dashboard: dashboard && { id: dashboard.id, title: dashboard.title, source: dashboard.sourceTable } }))
   })
 

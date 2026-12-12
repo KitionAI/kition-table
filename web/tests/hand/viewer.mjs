@@ -83,6 +83,11 @@ async function open(mode = 'view', download = true) {
 const tool = (name, args) => page.evaluate(([name, args]) => window.tool(name, args), [name, args])
 const inspect = async () => (await tool('table_inspect', { preview: false })).structuredContent.document
 const absent = async locator => assert.equal(await locator.count(), 0, locator.toString())
+/** The first record's primary value, as table_inspect reads it. */
+const firstPrimary = document => {
+  const table = document.details.tables[0]
+  return table.records.records[0].values[table.primaryField]
+}
 async function clean(before) {
   // Wait past the view settings' debounced save.
   await page.waitForTimeout(650)
@@ -99,11 +104,12 @@ async function surface() {
   const frame = await open()
   const before = await inspect()
   assert.equal(before.dirty, false)
-  assert.equal(before.details.tables[0].records.rows[0].cells[0], 'First delivery')
+  assert.equal(firstPrimary(before), 'First delivery')
   await page.waitForTimeout(650)
   assert.deepEqual(await page.evaluate(() => window.log.notify), [])
   await absent(frame.locator('[role="dialog"], [role="alertdialog"], [role="menu"], .kui-toast'))
-  const writes = [{ command: 'record.add', params: { tableId, values: { title: 'Forbidden' } } }]
+  const shown = before.details.tables[0]
+  const writes = [{ command: 'record.add', params: { table: shown.id, records: [{ values: { [shown.primaryField]: 'Forbidden' } }] } }]
   for (const draft of [true, false]) assert.equal((await tool('table_run', { steps: writes, draft })).structuredContent.error.code, 'read-only')
   assert.equal((await tool('table_batch', { ops: [{ op: 'set', target: 'root', field: 'title', value: 'Forbidden' }], draft: false })).structuredContent.error.code, 'read-only')
 
@@ -229,7 +235,7 @@ async function downloads() {
       await editorField(frame).fill('Edited delivery')
       await page.keyboard.press('Enter')
       await frame.waitForFunction(() => window.drawn.has('Edited delivery'))
-      assert.equal((await inspect()).details.tables[0].records.rows[0].cells[0], 'Edited delivery')
+      assert.equal(firstPrimary(await inspect()), 'Edited delivery')
     }
   }
 }
