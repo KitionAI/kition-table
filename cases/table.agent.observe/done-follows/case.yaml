@@ -17,22 +17,22 @@ steps:
         In tasks.ktable, one task is already done. Set the Notes of the task that is still to do
         to exactly "Follows " followed by the done task's title.
       max_turns: 20
-  - query: { path: tasks.ktable, args: { follow: tables.0.records }, as: after }
+  - inspect: { path: tasks.ktable, as: after }
 expected:
   - actual: out:after
     compare: values
     value:
-      objects.0.fields.values.01a169aa-ff23-7691-b372-5f20579c9f54: Follows Review the plan
+      details.tables.0.records.records.0.values.field:01a169aa-ff23-7691-b372-5f20579c9f54: Follows Review the plan
   - actual: out:after
     compare: values
     collateral: true
     value:
-      total: 2
-      objects.0.fields.values.01a169aa-ff23-7691-b372-5f1eec0dcd5e: Write the plan
-      objects.0.fields.values.01a169aa-ff23-7691-b372-5f1f53a79ace: To do
-      objects.1.fields.values.01a169aa-ff23-7691-b372-5f1eec0dcd5e: Review the plan
-      objects.1.fields.values.01a169aa-ff23-7691-b372-5f1f53a79ace: Done
-      objects.1.fields.values.01a169aa-ff23-7691-b372-5f20579c9f54: Looks good
+      details.tables.0.recordCount: 2
+      details.tables.0.records.records.0.values.field:01a169aa-ff23-7691-b372-5f1eec0dcd5e: Write the plan
+      details.tables.0.records.records.0.values.field:01a169aa-ff23-7691-b372-5f1f53a79ace: To do
+      details.tables.0.records.records.1.values.field:01a169aa-ff23-7691-b372-5f1eec0dcd5e: Review the plan
+      details.tables.0.records.records.1.values.field:01a169aa-ff23-7691-b372-5f1f53a79ace: Done
+      details.tables.0.records.records.1.values.field:01a169aa-ff23-7691-b372-5f20579c9f54: Looks good
 solution:
   - tool: table_run
     args:

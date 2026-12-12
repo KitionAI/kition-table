@@ -18,24 +18,24 @@ steps:
         In tasks.ktable, add a task titled "Book the venue" with status In progress and the note
         "Call on Monday".
       max_turns: 20
-  - query: { path: tasks.ktable, args: { follow: tables.0.records }, as: after }
+  - inspect: { path: tasks.ktable, as: after }
   - check: { path: tasks.ktable, as: diagnostics }
 expected:
   - actual: out:after
     compare: values
     value:
-      total: 3
-      objects:
-        any: { fields.values.01a169aa-ff23-7691-b372-5f1eec0dcd5e: Book the venue, fields.values.01a169aa-ff23-7691-b372-5f1f53a79ace: In progress, fields.values.01a169aa-ff23-7691-b372-5f20579c9f54: Call on Monday }
+      details.tables.0.recordCount: 3
+      details.tables.0.records.records:
+        any: { values.field:01a169aa-ff23-7691-b372-5f1eec0dcd5e: Book the venue, values.field:01a169aa-ff23-7691-b372-5f1f53a79ace: In progress, values.field:01a169aa-ff23-7691-b372-5f20579c9f54: Call on Monday }
   - actual: out:after
     compare: values
     collateral: true
     value:
-      objects.0.fields.values.01a169aa-ff23-7691-b372-5f1eec0dcd5e: Write the plan
-      objects.0.fields.values.01a169aa-ff23-7691-b372-5f1f53a79ace: To do
-      objects.1.fields.values.01a169aa-ff23-7691-b372-5f1eec0dcd5e: Review the plan
-      objects.1.fields.values.01a169aa-ff23-7691-b372-5f1f53a79ace: Done
-      objects.1.fields.values.01a169aa-ff23-7691-b372-5f20579c9f54: Looks good
+      details.tables.0.records.records.0.values.field:01a169aa-ff23-7691-b372-5f1eec0dcd5e: Write the plan
+      details.tables.0.records.records.0.values.field:01a169aa-ff23-7691-b372-5f1f53a79ace: To do
+      details.tables.0.records.records.1.values.field:01a169aa-ff23-7691-b372-5f1eec0dcd5e: Review the plan
+      details.tables.0.records.records.1.values.field:01a169aa-ff23-7691-b372-5f1f53a79ace: Done
+      details.tables.0.records.records.1.values.field:01a169aa-ff23-7691-b372-5f20579c9f54: Looks good
   - actual: out:diagnostics
     compare: diagnostics
     value: { max_errors: 0 }

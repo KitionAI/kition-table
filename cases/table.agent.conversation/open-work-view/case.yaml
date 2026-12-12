@@ -18,29 +18,29 @@ steps:
         - In tasks.ktable, add a grid view named "Open work" to the table.
         - In that view, hide the tasks that are done and sort the rest by title, A to Z.
       max_turns: 20
-  - query: { path: tasks.ktable, args: { follow: tables.0.views }, as: views }
-  - query: { path: tasks.ktable, args: { follow: tables.0.records }, as: records }
+  - inspect: { path: tasks.ktable, as: views }
+  - inspect: { path: tasks.ktable, as: records }
 expected:
   - actual: out:views
     compare: values
     value:
-      total: 2
-      objects.1.fields.title: Open work
-      objects.1.fields.config.filterTree.children:
-        any: { fieldName: status }
-      objects.1.fields.config.sorts.0.fieldName: title
-      objects.1.fields.config.sorts.0.direction: ascending
+      details.tables.0.views: { count: 2 }
+      details.tables.0.views.1.title: Open work
+      details.tables.0.views.1.filter.children:
+        any: { field: field:01a169aa-ff23-7691-b372-5f1f53a79ace }
+      details.tables.0.views.1.sorts.0.field: field:01a169aa-ff23-7691-b372-5f1eec0dcd5e
+      details.tables.0.views.1.sorts.0.direction: ascending
   - actual: out:views
     compare: values
     collateral: true
     value:
-      objects.0.fields.title: All
+      details.tables.0.views.0.title: All
   - actual: out:records
     compare: values
     collateral: true
     value:
-      total: 2
-      objects.1.fields.values.01a169aa-ff23-7691-b372-5f1f53a79ace: Done
+      details.tables.0.recordCount: 2
+      details.tables.0.records.records.1.values.field:01a169aa-ff23-7691-b372-5f1f53a79ace: Done
 solution:
   - tool: table_run
     args:
