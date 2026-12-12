@@ -8,7 +8,7 @@ import { TableDataSourceProvider, TableEditorCommandsProvider, TableHostProvider
 import { TableEditor } from './editor/TableEditor'
 import { DashboardEditor } from './editor/DashboardEditor'
 import { createWorkerTableDataSource, toBase64 } from './dataSource'
-import { describe, engineManifest } from './engine'
+import { describe, engineManifest, outlineInfo, type TableInfo } from './engine'
 import { hostServices } from './hostRequests'
 import { engineAIRun } from './aiFields'
 import { tableFromFiles, type FromFilesTitles } from './fromFiles'
@@ -125,6 +125,22 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
   useEffect(() => {
     if (revision != null) source.observe(revision)
   }, [source, revision])
+  // The tables and dashboards the shell shows, by the editor's ids (`file.outline`), read again
+  // whenever the document changes.
+  const [outline, setOutline] = useState<Pick<TableInfo, 'tables' | 'dashboards'>>({ tables: [], dashboards: [] })
+  useEffect(() => {
+    if (revision == null || !doc) return
+    let live = true
+    latest.current
+      .run('file.outline', {}, null, { refresh: 'none' })
+      .then((answer) => {
+        if (live && answer != null) setOutline(outlineInfo(answer))
+      })
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [doc, revision])
   // The host's messages, in the person's language.
   const messages = useMemo<HostMessages>(() => {
     const strings = i18n.getFixedT(null, 'table')
@@ -157,8 +173,7 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
 
   // The table or dashboard shown: the one chosen (first the host's `document.view`, then each
   // `document/reveal` and tab), while the document has it, or its first table.
-  const tables = session.state?.tables ?? []
-  const dashboards = session.state?.dashboards ?? []
+  const { tables, dashboards } = outline
   const [chosen, setChosen] = useState<Shown | null>(() => shownOfView(host.view))
   useEffect(
     () =>
