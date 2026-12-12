@@ -20,7 +20,8 @@ async fn text_assignment_footprints_state_identical_assignments_once() {
     assert_eq!(footprint.len(), 1);
     let mut ids: Vec<_> = footprint[0]["ids"].as_array().unwrap().iter().map(|id| id.as_str().unwrap().to_owned()).collect();
     ids.sort();
-    let mut keys: Vec<_> = records.iter().map(|r| r.row_key.clone()).collect();
+    // The receipt names each record by its typed id.
+    let mut keys: Vec<_> = records.iter().map(|r| format!("record:{}", r.row_key)).collect();
     keys.sort();
     assert_eq!(ids, keys);
     assert_eq!(footprint[0]["edits"], json!([{"field":format!("values.{}", title.as_str().unwrap()),"after":"Same edit"}]));

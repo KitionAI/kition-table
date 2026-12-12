@@ -80,15 +80,16 @@ pub fn owner(file: &TableFile, kind: Kind, local: i64) -> Option<i64> {
     kind.object().and_then(|object| file.owner_table(object, local))
 }
 
-/// The replica ids of every table, field, view and record `params` names by a typed id, as a
-/// value or as a key (a record's `values` are keyed by field id), first seen first.
+/// Every table, field, view and record `params` names by a typed id, as a value or as a key (a
+/// record's `values` are keyed by field id), first seen first, by that typed id: the id the guard
+/// reads others' changes of the object by (the schema's `toolId`), also once it is deleted.
 pub fn named(params: &Value) -> Vec<String> {
     fn take(text: &str, out: &mut Vec<String>) {
         for kind in [Kind::Table, Kind::Field, Kind::View, Kind::Record] {
-            if let Some(id) = text.strip_prefix(kind.word()).and_then(|rest| rest.strip_prefix(':')).filter(|id| !id.is_empty())
-                && !out.iter().any(|seen| seen == id)
+            if text.strip_prefix(kind.word()).and_then(|rest| rest.strip_prefix(':')).is_some_and(|id| !id.is_empty())
+                && !out.iter().any(|seen| seen == text)
             {
-                out.push(id.to_owned());
+                out.push(text.to_owned());
             }
         }
     }

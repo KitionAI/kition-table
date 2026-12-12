@@ -178,13 +178,14 @@ async fn deleted_table_premise_in_upload() {
 #[tokio::test]
 async fn last_table_deletion_keeps_tool_ids() {
     let f = Fixture::new(Guard::Premise);
-    let table = f.disk().inspect().unwrap()["tables"][0]["id"].bare().clone();
+    let typed = f.disk().inspect().unwrap()["tables"][0]["id"].clone();
+    let table = typed.bare();
     let basis = f.basis().await;
     f.colleague("table.delete", json!({"tableId":1}));
     let before = f.bytes();
     let answer = f.write(basis, "attachment.add", json!({"tableId":table,"name":"file.txt","mimeType":"text/plain","data":"QQ=="})).await;
     let error = conflict(answer, "deleted");
-    assert!(error["conflicts"].as_array().unwrap().iter().any(|c| c["reason"] == "deleted" && c["id"] == table), "{error}");
+    assert!(error["conflicts"].as_array().unwrap().iter().any(|c| c["reason"] == "deleted" && c["id"] == typed), "{error}");
     assert_eq!(before, f.bytes());
     f.kits.shutdown().await;
 }

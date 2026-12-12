@@ -25,6 +25,7 @@
       }
     },
     "Table": {
+      "toolId": { "field": "$id", "prefix": "table:" },
       "batchOps": { "*": { "direct": true } },
       "label": "title",
       "derived": { "fieldOrder": { "description": "Hash of the table's ordered field identities, for calls that read its schema", "premiseOnly": true } },
@@ -42,6 +43,7 @@
       }
     },
     "Field": {
+      "toolId": { "field": "$id", "prefix": "field:" },
       "batchOps": { "*": { "direct": true } },
       "label": "title",
       "derived": { "owner": { "description": "Owning table UUID", "premiseOnly": true } },
@@ -62,6 +64,7 @@
       }
     },
     "Choice": {
+      "toolId": { "field": "$id", "prefix": "choice:" },
       "batchOps": { "*": { "direct": true } },
       "label": "name",
       "fields": {
@@ -70,6 +73,7 @@
       }
     },
     "View": {
+      "toolId": { "field": "$id", "prefix": "view:" },
       "batchOps": { "*": { "direct": true } },
       "label": "title",
       "derived": {
@@ -118,6 +122,7 @@
       }
     },
     "Filter": {
+      "toolId": { "field": "$id", "prefix": "filter:" },
       "batchOps": { "*": { "direct": true } },
       "fields": {
         "kind": { "kind": "enum", "values": ["group", "condition"] },
@@ -140,6 +145,7 @@
       }
     },
     "Sort": {
+      "toolId": { "field": "$id", "prefix": "sort:" },
       "batchOps": { "*": { "direct": true } },
       "fields": {
         "key": { "kind": "string", "optional": true },
@@ -148,6 +154,7 @@
       }
     },
     "Group": {
+      "toolId": { "field": "$id", "prefix": "group:" },
       "batchOps": { "*": { "direct": true } },
       "fields": {
         "key": { "kind": "string", "optional": true },
@@ -156,6 +163,7 @@
       }
     },
     "Record": {
+      "toolId": { "field": "$id", "prefix": "record:" },
       "batchOps": {
         "*": { "direct": true },
         "map.set.values": { "command": "model.cell", "params": { "target": "target", "key": "key" } },
@@ -186,6 +194,7 @@
       }
     },
     "Dashboard": {
+      "toolId": { "field": "$id", "prefix": "dashboard:" },
       "batchOps": { "*": { "direct": true } },
       "label": "title",
       "fields": {

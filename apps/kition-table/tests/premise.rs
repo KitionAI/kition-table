@@ -140,10 +140,9 @@ async fn a_step_with_on_and_at_part_updates_exactly_that_record_and_the_receipt_
     let (pack, title) = (f.id(Record, 4), f.id(Field, 4));
     let ran = f.ok("run", json!({ "steps": [{ "command": "record.set", "params": { "records": [{ "id": pack, "values": { title.as_str().unwrap(): "Pack light" } }] } }] })).await;
     assert_eq!(ran["completed"][0]["result"]["ids"], json!([pack]), "{ran}");
-    // The receipt names that record alone, by its object id (its rowKey), and its value before
-    // and after.
-    let key = pack.as_str().unwrap().trim_start_matches("record:").to_owned();
-    assert_eq!(ids(&ran["changes"]["changed"]), [key], "{ran}");
+    // The receipt names that record alone, by its typed id (the schema's tool id), and its value
+    // before and after.
+    assert_eq!(ids(&ran["changes"]["changed"]), [pack.as_str().unwrap()], "{ran}");
     let edit = &ran["changes"]["changed"][0]["edits"][0];
     assert_eq!(edit["field"], format!("values.{}", title.as_str().unwrap().trim_start_matches("field:")), "{ran}");
     assert_eq!((&edit["before"], &edit["after"]), (&json!("Pack"), &json!("Pack light")), "{ran}");
@@ -262,7 +261,7 @@ async fn another_agents_edit_of_another_record_is_reported_and_my_write_applies(
     let f = Fixture::new();
     let (_, basis) = f.tables().await;
     let (title, done, book, pack) = (f.id(Field, 4), f.id(Field, 5), f.id(Record, 3), f.id(Record, 4));
-    let theirs = book.as_str().unwrap().trim_start_matches("record:").to_owned();
+    let theirs = book.as_str().unwrap().to_owned();
     f.by(OTHER, "run", json!({ "steps": [{ "command": "record.set", "params": { "records": [{ "id": book, "values": { title.as_str().unwrap(): "Book early" } }] } }] }))
         .await;
     let ran = f

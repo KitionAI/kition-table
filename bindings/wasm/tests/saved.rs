@@ -70,8 +70,10 @@ fn fractional_model_width_is_the_integer_width_the_api_and_file_hold() {
         .unwrap();
     let saved = TableDocument::open("Saved.ktable", &doc.saved_bytes().unwrap()).unwrap();
     let fields = saved.file().list_view_fields(1).unwrap();
-    assert_eq!(answer["loaded"][0]["fields"]["widths"][field.as_str()], json!(fields.iter().find(|f| f.field_id == field_id).unwrap().width));
-    assert_eq!(answer["loaded"][0]["fields"]["widths"][field.as_str()], 333);
+    // A load names the map's key by the field's tool id (`field:<id>`).
+    let key = format!("field:{}", field.as_str());
+    assert_eq!(answer["loaded"][0]["fields"]["widths"][&key], json!(fields.iter().find(|f| f.field_id == field_id).unwrap().width));
+    assert_eq!(answer["loaded"][0]["fields"]["widths"][&key], 333);
     agrees(&mut doc, "fractional width");
 }
 

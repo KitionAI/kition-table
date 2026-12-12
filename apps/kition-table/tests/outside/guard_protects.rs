@@ -1,6 +1,6 @@
 //! The guard still protects (`kition-plan/standards/agent-interface.md`, section 4): every premise
-//! the kit answers names an object by the id the guard reads others' changes by (the object's
-//! own id; its tool id, `table:…`, once the schema declares one, [`guard_id`]).
+//! the kit answers names an object by the id the guard reads others' changes by: its typed id
+//! (`table:…`, `record:…`), the tool id the schema declares.
 //! For each kept write command (one per handler), through the agent's tools with `basis`: another
 //! writer changes what the write reads of an object → refused as a conflict naming that object by
 //! its typed id, the file unchanged; another writer changes something unrelated → the write
@@ -43,21 +43,6 @@ impl Ids {
             board: text(&inspect["dashboards"][0]["id"]),
         }
     }
-}
-
-/// The id the guard names an object by in a conflict: its typed id when the schema gives the
-/// object's type a tool id (`toolId`), else the object's own id (the part after `table:`).
-fn guard_id(typed: &str) -> String {
-    let (word, id) = typed.split_once(':').unwrap();
-    let ty = match word {
-        "table" => "Table",
-        "field" => "Field",
-        "view" => "View",
-        "record" => "Record",
-        _ => "Dashboard",
-    };
-    let declared = kition_table_file::kdm::schema().type_def(ty).unwrap().tool_id.is_some();
-    if declared { typed.to_owned() } else { id.to_owned() }
 }
 
 /// One kept write: the agent's step, another writer's change of what it reads (and the object
@@ -288,7 +273,7 @@ async fn every_kept_write_is_refused_naming_the_typed_id_another_writer_changed_
             let label =
                 format!("{} (another writer {}): {answer:?}", row.what, if related { "changed what it reads" } else { "changed something else" });
             if related {
-                let named = guard_id(&(row.names)(&ids));
+                let named = (row.names)(&ids);
                 let refused = answer.as_ref().err().filter(|error| error["error"]["code"] == "conflict");
                 let names =
                     refused.is_some_and(|error| error["conflicts"].as_array().unwrap().iter().any(|conflict| conflict["id"] == named.as_str()));

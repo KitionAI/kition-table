@@ -65,6 +65,7 @@ pub mod export;
 mod files;
 mod grid;
 mod grid_edit;
+mod guard_ids;
 pub mod inspect;
 mod model;
 pub mod outline;
@@ -1303,6 +1304,56 @@ impl TableDocument {
     }
 }
 
+impl TableDocument {
+    /// What a call rests on, its objects by the object ids the engine keeps: the host asks it of
+    /// the commands it runs for an agent in the form the catalogue publishes ([`agent_write`]);
+    /// the others in the editor's.
+    fn under_by_object_id(&self, command: &str, params: &Value) -> Result<Option<kition_kit::Under>, String> {
+        if command == place::RAW_CELL {
+            return place::raw_cell(&self.file, params).map(Some);
+        }
+        if agent_write::offered(command) {
+            return self.agent_under(command, params);
+        }
+        let Some(command) = self.internal_command(command) else { return Ok(None) };
+        place::under(&self.file, &command, params)
+    }
+
+    /// [`KitDocument::covered`] by the object ids the engine keeps.
+    fn covered_by_object_id(
+        &self,
+        command: &str,
+        params: &Value,
+        objects: &[kition_kit::CoveredAsk],
+    ) -> Result<Option<kition_kit::CoveredAt>, String> {
+        if command == common::IMPORT_COMMAND {
+            let Some(run) = self.internal_command("file.runImport") else { return Ok(None) };
+            return place::covered(
+                &self.file,
+                &run,
+                &agent_write::stable(&self.file, &common::import_declared(&self.file, params, self.doc.document_id)),
+                objects,
+            );
+        }
+        if agent_write::offered(command) {
+            // The request whose place the host asks about: the first that names one.
+            // A call that names an object no longer here rests on every object it names, whole
+            // (`agent_under`): its place covers nothing more.
+            let Ok(calls) = agent_write::calls(&self.file, command, params) else { return Ok(None) };
+            for (method, body) in calls {
+                let Some(spec) = self.internal_command(&method) else { continue };
+                let body = agent_write::stable(&self.file, &body);
+                if let Some(covered) = place::covered(&self.file, &spec, &body, objects)? {
+                    return Ok(Some(covered));
+                }
+            }
+            return Ok(None);
+        }
+        let Some(command) = self.internal_command(command) else { return Ok(None) };
+        place::covered(&self.file, &command, params, objects)
+    }
+}
+
 impl KitDocument for TableDocument {
     fn batch_settler(&self) -> Option<kition_kit::BatchSettler> {
         let created_by = self.file.actor();
@@ -1392,47 +1443,18 @@ impl KitDocument for TableDocument {
 
     /// What a call rests on. The host asks it of the commands it runs for an agent, in the
     /// form the catalogue publishes ([`agent_write`]); the others in the editor's.
+    /// Every object named by the typed id the guard reads it by ([`guard_ids`]).
     fn under(&self, command: &str, params: &Value) -> Result<Option<kition_kit::Under>, String> {
-        if command == place::RAW_CELL {
-            return place::raw_cell(&self.file, params).map(Some);
-        }
-        if agent_write::offered(command) {
-            return self.agent_under(command, params);
-        }
-        let Some(command) = self.internal_command(command) else { return Ok(None) };
-        place::under(&self.file, &command, params)
+        Ok(self.under_by_object_id(command, params)?.map(|under| guard_ids::under(&self.file, under)))
     }
 
     fn derived(&self, ids: &[Value], names: &[String]) -> Result<Vec<kition_kit::DerivedValues>, String> {
-        place::derived(&self.file, ids, names)
+        place::derived(&self.file, &guard_ids::ids(ids), names).map(|values| guard_ids::derived(&self.file, values))
     }
 
     fn covered(&self, command: &str, params: &Value, objects: &[kition_kit::CoveredAsk]) -> Result<Option<kition_kit::CoveredAt>, String> {
-        if command == common::IMPORT_COMMAND {
-            let Some(run) = self.internal_command("file.runImport") else { return Ok(None) };
-            return place::covered(
-                &self.file,
-                &run,
-                &agent_write::stable(&self.file, &common::import_declared(&self.file, params, self.doc.document_id)),
-                objects,
-            );
-        }
-        if agent_write::offered(command) {
-            // The request whose place the host asks about: the first that names one.
-            // A call that names an object no longer here rests on every object it names, whole
-            // (`agent_under`): its place covers nothing more.
-            let Ok(calls) = agent_write::calls(&self.file, command, params) else { return Ok(None) };
-            for (method, body) in calls {
-                let Some(spec) = self.internal_command(&method) else { continue };
-                let body = agent_write::stable(&self.file, &body);
-                if let Some(covered) = place::covered(&self.file, &spec, &body, objects)? {
-                    return Ok(Some(covered));
-                }
-            }
-            return Ok(None);
-        }
-        let Some(command) = self.internal_command(command) else { return Ok(None) };
-        place::covered(&self.file, &command, params, objects)
+        let asks = guard_ids::asks(objects);
+        Ok(self.covered_by_object_id(command, params, &asks)?.map(|at| guard_ids::covered(&self.file, objects, at)))
     }
 
     /// The document's content for agents and the editor's shell ([`inspect::overview`]): its tables
