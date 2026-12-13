@@ -1,6 +1,6 @@
 format: 1
 kit: table
-updated: "2026-12-11"
+updated: "2026-12-13"
 gate_budget_s: 600
 protected: []
 features:
@@ -46,7 +46,7 @@ features:
     dimension: [ai, conversion]
     priority: P0
     status: partial
-    paths: [model/schema.json, crates/engine/file/src/kdm/project.rs, bindings/wasm/src/params.rs, bindings/wasm/tests/object_params.rs, apps/kition-table/tests/premise.rs]
+    paths: [model/schema.json, crates/engine/file/src/index/ids.rs, crates/engine/file/src/index/order.rs, crates/engine/file/src/index/build.rs, crates/engine/file/tests/reproducible_ids.rs, bindings/wasm/src/params.rs, bindings/wasm/tests/object_params.rs, apps/kition-table/tests/premise.rs]
     requirements: [AX13]
     gap: "Receipts and the object model (table_query) name objects by the replica's own ids, without the type the reads and commands give them (`record:<id>`)."
     cases: [table.agent.ids/field-rename-receipt, table.agent.ids/guard-others, table.agent.ids/new-server, regressions/issue-object-params, regressions/issue-outside-id-windows, regressions/issue-stable-read-addresses]
@@ -169,7 +169,7 @@ features:
     priority: P0
     status: has
     commands: [record.list, record.add, record.set, record.delete, record.history, record.bulkDelete, record.bulkCopy]
-    paths: [bindings/wasm/src/model.rs, bindings/wasm/src/check.rs, bindings/wasm/examples/checks.rs, crates/engine/file/src/ids.rs, crates/engine/time/src/lib.rs, crates/engine/api/src/values.rs, crates/engine/file/src/kdm/store.rs, crates/engine/file/tests/storage_scale.rs, bindings/wasm/tests/open_scale.rs, crates/engine/file/src/kdm/commit.rs, crates/engine/file/src/kdm/project.rs, crates/engine/file/src/kdm/project/derive.rs, crates/engine/file/tests/bulk_writes.rs, crates/engine/file/examples/bulk_write.rs, crates/engine/api/tests/bulk_transact.rs]
+    paths: [bindings/wasm/src/model.rs, bindings/wasm/src/check.rs, bindings/wasm/examples/checks.rs, crates/engine/file/src/ids.rs, crates/engine/time/src/lib.rs, crates/engine/api/src/values.rs, crates/engine/file/src/session.rs, crates/engine/file/src/history.rs, crates/engine/file/tests/index_scale.rs, bindings/wasm/tests/open_scale.rs, crates/engine/file/src/kdm/commit.rs, crates/engine/file/src/index/**, crates/engine/file/tests/index_apply.rs, crates/engine/file/tests/index_build.rs, crates/engine/file/tests/index_reads.rs, crates/engine/file/tests/bulk_writes.rs, crates/engine/file/examples/bulk_write.rs, crates/engine/api/tests/bulk_transact.rs]
     cases: [table.records/save-reopen, regressions/issue-7, regressions/issue-8, regressions/issue-grid-typing-and-drag, regressions/issue-rating-draws-stars, regressions/issue-table-100k-rows, regressions/issue-table-open-100k, regressions/issue-table-bulk-write, regressions/issue-table-bulk-write-cells, regressions/issue-table-bulk-transact]
     since: "2026-11-16"
   - id: table.records.history-kept
