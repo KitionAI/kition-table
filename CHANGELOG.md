@@ -4,6 +4,8 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- If a collaborator takes a cell while you are editing it, the notice shows their assigned color alongside their name.
+
 ## 0.2.2
 
 - The editor uses Kition SDK 0.2.2. Agents use the same commands and data types in the editor and in headless sessions.

@@ -1,4 +1,4 @@
-import { kitLeases, withObjectLease, type HostConnection, type KitEngine, type LeaseOutcome } from '@kition/sdk/editor'
+import { colourOf, kitLeases, withObjectLease, type HostConnection, type KitEngine, type LeaseOutcome } from '@kition/sdk/editor'
 
 type Params = Record<string, unknown>
 export type LocalPlace = { record?: number; field?: number; table?: number; view?: number; document?: boolean; dashboard?: string; widget?: string }
@@ -227,9 +227,17 @@ export class TableCollaboration {
       const still = await kitLeases(this.host).reconfirm(key)
       if (!still.granted) {
         const refused = still as Extract<LeaseOutcome, { granted: false }>
-        this.host.notify(refused.reason === 'held' && refused.holder
-          ? { level: 'info', title: `${refused.holder.name} is editing this cell` }
-          : { level: 'warning', title: 'The other editors cannot be reached: this cell was not changed' })
+        if (refused.reason === 'held' && refused.holder) {
+          const { name, principalId, color } = refused.holder
+          // Match the SDK's initial lease refusal when a previous grant has expired.
+          this.host.notify({
+            level: 'info',
+            title: `${name} is editing this cell`,
+            ...(color || this.host.init.capabilities.includes('notice-color') ? { color: colourOf(principalId, color) } : {}),
+          })
+        } else {
+          this.host.notify({ level: 'warning', title: 'The other editors cannot be reached: this cell was not changed' })
+        }
         throw new LeaseRefused()
       }
     }
