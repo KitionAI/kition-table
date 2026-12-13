@@ -23,7 +23,7 @@ fn a_hundred_thousand_rows_survive_a_save_and_reopen() -> Result<(), Box<dyn std
     let tables = reopened.list_tables()?;
     let rows = tables.iter().find(|table| table.title == "Rows").ok_or("missing table after reopening")?;
     assert_eq!(reopened.count_records(rows.id)?, COUNT);
-    let records = reopened.list_record_values(rows.id, &[])?;
+    let records = reopened.list_record_values(rows.id, &["title".into()])?;
     assert_eq!(i64::try_from(records.len())?, COUNT);
     for (index, record) in records.iter().enumerate() {
         assert_eq!(record.values.get("title"), Some(&Value::String(format!("Record {index}"))));
