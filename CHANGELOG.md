@@ -4,6 +4,7 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- Check every row after saving and reopening a 100,000-record table.
 - The manifest declares KHP 202612. The document format is unchanged.
 - If a collaborator takes a cell while you are editing it, the notice shows their assigned color alongside their name.
 
