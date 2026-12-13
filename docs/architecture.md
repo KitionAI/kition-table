@@ -7,7 +7,7 @@ and the headless kit fit together. How to build and test it is in [development.m
 
 | Path | What |
 |---|---|
-| `kit.json` | The kit manifest (KHP 1.0 and Kition platform fields) |
+| `kit.json` | The kit manifest (KHP 202612 and Kition platform fields) |
 | `crates/engine/file` | `kition-table-file`: the `.ktable` file (the shared Kition document container), the document's KDM replica, the in-memory index derived from it when the document opens (tables, fields, views and records by integer id, derived values, links; never stored), and what the session keeps beside it (record history, origin log, attachment bytes) |
 | `crates/engine/api` | `kition-table-api`: the request layer, `handle(file, method, params)` |
 | `crates/engine/time` | `kition-time`: millisecond timestamps that build for wasm32 |

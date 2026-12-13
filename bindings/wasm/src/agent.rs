@@ -1,4 +1,4 @@
-//! What agents read about each command (KHP 1.0, `spec/agent.md` sections 1.2 and 1.3): its
+//! What agents read about each command (KHP 202612, `spec/agent.md` sections 1.2 and 1.3): its
 //! parameters as a `ParameterSchemaSpec` (A5, A6) and its answer as a `ValueSchemaSpec` (A1),
 //! with the JSON Schema an MCP binding offers as `inputSchema` and `outputSchema` (section 8).
 //!
@@ -1250,5 +1250,5 @@ pub fn commands_json(commands: &[kition_kit::KitCommand]) -> Value {
             }))
         })
         .collect();
-    json!({ "khp": "1.0", "kit": "kit.table", "commands": list })
+    json!({ "khp": "202612", "kit": "kit.table", "commands": list })
 }
