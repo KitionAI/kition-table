@@ -56,4 +56,15 @@ describe('a cell lease reused at commit', () => {
     expect(notify).toHaveBeenCalledWith({ level: 'info', title: 'Ann is editing this cell' })
     await open()
   })
+
+  it('keeps the new holder’s assigned color on the refusal at commit', async () => {
+    const { host, notify, change } = fakeHost()
+    const collab = new TableCollaboration(host, async () => ({}) as never)
+    const acquire = (collab as unknown as { acquire: (key: string) => Promise<() => Promise<void>> }).acquire.bind(collab)
+    const open = await acquire('cell-1')
+    change([{ scope: 'cell-1', holder: { principalId: 'ada', name: 'Ada', self: false, color: '#bd4776' } }])
+    await expect(acquire('cell-1')).rejects.toBeInstanceOf(LeaseRefused)
+    expect(notify).toHaveBeenCalledWith({ level: 'info', title: 'Ada is editing this cell', color: '#bd4776' })
+    await open()
+  })
 })

@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-lease-holder-color
+feature: table.collab.live
+intent: >-
+  If another person takes a cell while its editor is open, a refused commit shows the
+  holder's name and assigned color just as a refusal when editing starts does.
+layer: gate
+dimension: collab
+source:
+  kind: synthetic
+  from: web/src/collaborationLease.spec.ts
+  license: owned
+input: []
+steps:
+  - exec: { cmd: [pnpm, --dir, web, 'test:unit'] }
+  - exec: { cmd: [pnpm, --dir, web, 'test:live'] }
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-13"
