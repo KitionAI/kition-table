@@ -302,7 +302,7 @@ function fakeView() {
   document.body.append(scroller)
   const view = {
     scroller,
-    cache: { peek: (key: BandKey) => s.list(key) },
+    cache: { peek: (key: BandKey) => s.list(key), drawn: (key: BandKey) => s.list(key) },
     resources: {},
     currentAxes: s.axes,
     viewport: { ...s.viewport, dpr: 1 },
