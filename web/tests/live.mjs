@@ -110,12 +110,15 @@ try {
     await page.emulateMedia({media:'screen'})
   }
   const version = () => page.evaluate(async () => [...new Uint8Array(await window.devHost.connection().replica.version())])
+  // Each notice replaces the swatch. Resolve it and read its computed color in the
+  // same turn so another refusal cannot detach the element between the two.
+  const refusalColor = () => page.evaluate(() => getComputedStyle(document.querySelector('#status [style]')).color)
   const beforeRefusal = await version()
   await grid.dblclick({position:{x:145,y:48}})
   await page.waitForFunction(() => document.querySelector('#status').textContent.includes('Ada'))
   assert.equal(await input.evaluate(el => el.style.pointerEvents), 'none')
   assert.deepEqual(await version(), beforeRefusal)
-  assert.equal(await page.locator('#status').locator('[style]').first().evaluate(el => getComputedStyle(el).color), 'rgb(189, 71, 118)')
+  assert.equal(await refusalColor(), 'rgb(189, 71, 118)')
   await grid.dblclick({position:{x:145,y:88}})
   await page.waitForFunction(() => window.devHost.presences.at(-1)?.caret?.object !== undefined && document.querySelector('#kit').contentDocument.querySelector('textarea[data-ktable-grid-input]').style.pointerEvents === 'auto')
   // Finish a local edit so the notification counter and saved-pair check have a positive control.
@@ -187,7 +190,7 @@ try {
       const status = await page.locator('#status').textContent()
       throw new Error(`the refused agent step did not name Ada in the status bar (status: ${JSON.stringify(status)}; refusal: ${JSON.stringify(agentRefused)})`, { cause:error })
     })
-  assert.equal(await page.locator('#status').locator('[style]').first().evaluate(el => getComputedStyle(el).color), 'rgb(189, 71, 118)')
+  assert.equal(await refusalColor(), 'rgb(189, 71, 118)')
   assert.deepEqual(await version(), beforeAgent, 'the refused agent step changed nothing')
   const agentGranted = await agentRun([{command:'record.set', params:{tableId:table.id, recordId:records[2].id, values:{[primary.name]:'agent neighbour'}}}])
   assert.equal(agentGranted.completed?.length, 1, 'a cell nobody holds takes the agent step: ' + JSON.stringify(agentGranted))

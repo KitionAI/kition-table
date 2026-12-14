@@ -2,7 +2,7 @@
 // hit testing against the axes and the bands' hit records, where document rectangles show on the
 // viewport, the selection model, the keyboard, the overlay's ops, autoscroll speed and when a
 // press counts as a click.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Axes, type AxesInput } from './axes'
 import { type BandKey, type DisplayList, type Hit, Layer, Opcode } from './displayList'
 import { cellNear, fieldColumnCount, type GridHit, HitKind, hitTest, type HitSource, toScreen } from './hitTest'
@@ -330,6 +330,46 @@ function keyboard(handlers: GridHandlers = {}) {
   const press = (key: string, init: KeyboardEventInit = {}) => grid.handleKey(new KeyboardEvent('keydown', { key, ...init }))
   return { view, grid, press }
 }
+
+it('keeps both dragged records when a row arrives under a stationary pointer at the scroll limit', () => {
+  const view = fakeView()
+  let layout = () => {}
+  const gridView = {
+    ...view,
+    onAxes(listener: () => void) {
+      layout = listener
+      return () => {}
+    },
+  }
+  const frames: FrameRequestCallback[] = []
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback))
+  const grid = new GridInteraction(gridView as unknown as ConstructorParameters<typeof GridInteraction>[0])
+  const pointer = (type: string, y: number) => view.scroller.dispatchEvent(new MouseEvent(type, { clientX: 100, clientY: y }))
+  try {
+    pointer('pointerdown', 100)
+    pointer('pointermove', 140)
+    expect(grid.selection).toEqual(cellSelection({ row: 1, col: 0 }, { row: 2, col: 0 }))
+    gridView.opened.rows = GridRows.of(4, [
+      [RowKind.Group, 0], [RowKind.Record, 106], [RowKind.Record, 101], [RowKind.Record, 102],
+      [RowKind.Append, 102], [RowKind.Group, 1], [RowKind.Record, 104], [RowKind.Record, 105], [RowKind.Append, 105],
+    ])
+    layout()
+    const moved = cellSelection({ row: 2, col: 0 }, { row: 3, col: 0 })
+    expect(grid.selection).toEqual(moved)
+    expect(frames).toHaveLength(1)
+    frames.shift()!(performance.now() + 16)
+    expect(grid.selection).toEqual(moved)
+    expect(frames).toHaveLength(0)
+    pointer('pointermove', 140)
+    expect(grid.selection).toEqual(moved)
+    pointer('pointermove', 100)
+    expect(grid.selection).toEqual(cellSelection({ row: 2, col: 0 }, { row: 1, col: 0 }))
+  } finally {
+    grid.destroy()
+    view.scroller.remove()
+    vi.unstubAllGlobals()
+  }
+})
 
 describe('the keyboard', () => {
   it('moves the active cell with arrows and Tab, extends with Shift, jumps with Cmd/Ctrl', () => {

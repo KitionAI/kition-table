@@ -565,6 +565,9 @@ export class GridInteraction {
       return
     }
     if (this.drag) {
+      // Layout can send a pointer move at the same position after a peer inserts a row.
+      // The range already follows its records in onAxes.
+      if (this.drag.x === x && this.drag.y === y) return
       this.drag.x = x
       this.drag.y = y
       this.extendDrag()
@@ -640,11 +643,20 @@ export class GridInteraction {
       const drag = this.drag
       const axes = this.view.currentAxes
       if (!drag || !axes) return
-      const [vx, vy] = autoscrollVelocity(axes, this.view.viewport, drag.x, drag.kind === 'columns' ? axes.headerHeight + AUTOSCROLL_EDGE : drag.y)
+      const before = this.view.viewport
+      const [vx, vy] = autoscrollVelocity(axes, before, drag.x, drag.kind === 'columns' ? axes.headerHeight + AUTOSCROLL_EDGE : drag.y)
       if (vx === 0 && vy === 0) return
+      if (now <= this.scrollAt) {
+        this.scrollFrame = requestAnimationFrame(tick)
+        return
+      }
       const dt = Math.min(64, now - this.scrollAt) / 1000
       this.scrollAt = now
       this.view.scrollBy(vx * dt, vy * dt)
+      // At a scroll limit (including a frozen column) the pointer still names the
+      // same records. Repeated hit tests here would undo a concurrent remapping.
+      const after = this.view.viewport
+      if (after.scrollX === before.scrollX && after.scrollY === before.scrollY) return
       this.extendDrag()
       this.scrollFrame = requestAnimationFrame(tick)
     }
