@@ -188,6 +188,8 @@ export function GridView(props: GridViewProps) {
     const search = new SearchHighlight(interaction, (params) => dataSource.grid.hits(params))
     mount.current = { view, source, interaction, editing, search, report: setFailure }
     mounted.current = mount.current
+    // For the browser tests: where a cell shows and what is selected, as the grid holds them.
+    Object.defineProperty(host, '__ktableGrid', { value: { interaction, view }, configurable: true })
     const drops = at().fileDrops
     if (drops) drops.current = editing
     setOverlay(mount.current)

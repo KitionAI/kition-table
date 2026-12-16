@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en-US">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Table kit: a host for the comments walk (test)</title>
+    <style>
+      html, body { height: 100%; margin: 0; font-family: system-ui, sans-serif; }
+      body { display: flex; flex-direction: column; }
+      #status { position: absolute; left: -9999px; }
+      iframe { flex: 1; border: 0; }
+    </style>
+  </head>
+  <body>
+    <span id="status">opening…</span>
+    <iframe id="kit" src="about:blank" allow="clipboard-read; clipboard-write" title="Table"></iframe>
+    <script type="module" src="./commentsHost.ts"></script>
+  </body>
+</html>
