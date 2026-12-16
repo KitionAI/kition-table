@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { I18nextProvider } from 'react-i18next'
 import type { i18n } from 'i18next'
 import { StringsProvider } from '@kition/tessera/ui'
-import { ConfirmProvider, EditorFrame, HistoryButtons, KitEditorProvider, createKitStrings, listCheckpoints, readCheckpoint, useKitEditorState, useKitSession, type ExportOptions, type HostConnection } from '@kition/sdk/editor'
+import { ConfirmProvider, EditorFrame, HistoryButtons, KitEditorProvider, createKitStrings, listCheckpoints, readCheckpoint, useKitEditorState, useKitSession, type CommentsOptions, type ExportOptions, type HostConnection } from '@kition/sdk/editor'
 import { TableDataSourceProvider, TableEditorCommandsProvider, TableHostProvider, useTableEditorCommandsStore } from './editor'
 import { TableEditor } from './editor/TableEditor'
 import { DashboardEditor } from './editor/DashboardEditor'
@@ -20,6 +20,7 @@ import manifest from '../../kit.json'
 import { TableActions, TableBar, TableBarDialogs, TableMenus, TableSidebar, TableToolbarStart } from './TableTabs'
 import { tablePhrases } from './menus'
 import { resolveShown, shownOfView, type Shown } from './shown'
+import { CommentBridge, CommentBridgeContext, type CommentIds } from './editor/table/lib/commentBridge'
 
 /** Undo and Redo keys belong to the table editor, which applies what they change; the shell's buttons still run them. */
 const editorKeys = (command: string) => command === 'edit.undo' || command === 'edit.redo'
@@ -185,6 +186,33 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
   )
   const shown = resolveShown(chosen, tables, dashboards)
 
+  // Comments (KitCommon CM-C): the table's own threads, on records and fields
+  // (`editor/table/lib/commentBridge.ts`). The grid shown gives the selection's anchor and shows a
+  // thread's place chosen in the panel, after showing its table; pressing a mark shows its thread
+  // beside its cells (`markers: 'kit'`). A commenter deletes only their own comments.
+  const bridge = useMemo(
+    () =>
+      new CommentBridge(async (query) => {
+        const raw = await latest.current.doc?.invoke<string>('collaborationIds', JSON.stringify(query))
+        if (!raw) throw new Error('The table is not open.')
+        return JSON.parse(raw) as CommentIds
+      }),
+    [],
+  )
+  bridge.showTable = (tableId) => setChosen({ kind: 'table', id: tableId })
+  const me = host.init.document.comments?.me ?? null
+  const commenter = host.readOnly === true && host.init.document.comments?.canComment === true
+  const commentOptions = useMemo<CommentsOptions>(
+    () => ({
+      markers: 'kit',
+      markerVariant: () => 'cell',
+      selectionAnchor: () => bridge.anchor(),
+      onActivate: (thread) => void bridge.reveal({ ...thread.anchor, ids: [...(thread.anchor.ids ?? [])] }).catch(() => undefined),
+      canDelete: (comment) => !commenter || (me !== null && comment.author === me),
+    }),
+    [bridge, commenter, me],
+  )
+
   // Export (KitCommon CM-F): the frame's export dialog (File ▸ Export…, Mod+Shift+E) with the formats of kit.json `exports`, for the table shown or every
   // table; the engine answers each table's file (`file.export`), named after the document (and the
   // table, in a document of several), and the frame writes the files beside the document through
@@ -228,6 +256,7 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
         <TableDataSourceProvider value={source}>
           <TableHostProvider value={tableHost}>
             <KitEditorProvider editor={editor}>
+            <CommentBridgeContext.Provider value={bridge}>
               <TableBar tables={tables} dashboards={dashboards} shown={shown} onSelect={setChosen} source={source} readOnly={readOnly} documentPath={path} fromFiles={fromFiles} commands={commands}>
               {/* The frame's top bar is every kit's: the menus on the left (File, Edit, Insert, View),
                   the frame's own at its right end (the host's tab names the document). The tables and
@@ -243,6 +272,7 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
                 sidebar={session.doc ? <TableSidebar /> : null}
                 hiddenCommands={editorKeys}
                 exportOptions={exportOptions}
+                commentOptions={commentOptions}
                 status={<span ref={setStatusSlot} className="table-kit-status" data-testid="table-status" />}
               >
                 {/* The bar's dialogs, in the body. */}
@@ -266,6 +296,7 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
               )}
               </TableMenus>
               </TableBar>
+            </CommentBridgeContext.Provider>
             </KitEditorProvider>
           </TableHostProvider>
         </TableDataSourceProvider>

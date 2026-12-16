@@ -20,6 +20,8 @@ import { GridInteraction } from '../canvas/interaction'
 import { SearchHighlight } from '../canvas/searchHits'
 import { timeZoneChanges } from '../canvas/timeZone'
 import { NO_SELECTION, selectedRecordIds } from '../canvas/selection'
+import { useCommentBridge } from '../lib/commentBridge'
+import { GridComments } from './GridComments'
 
 /** What the editor's grid shows and hands back to the editor. */
 export type GridViewProps = {
@@ -86,6 +88,7 @@ function failureText(error: unknown): string {
 export function GridView(props: GridViewProps) {
   const { t, i18n } = useTranslation('table')
   const dataSource = useTableDataSource()
+  const comments = useCommentBridge()
   const host = useTableHost()
   const notify = useTableNotify()
   // Light or dark, the brand and the interface colours: the host's skin, which the engine draws the grid in.
@@ -274,6 +277,7 @@ export function GridView(props: GridViewProps) {
     <div className="data-inline-grid-canvas relative flex-1 min-h-0">
       <div ref={element} className="absolute inset-0" data-testid="table-grid" />
       {overlay && dataSource.collaboration && <GridCollaboration session={dataSource.collaboration} tableId={tableId} viewId={viewId} grid={overlay.interaction} editing={overlay.editing} />}
+      {overlay && comments && <GridComments bridge={comments} tableId={tableId} fields={props.fields} interaction={overlay.interaction} view={overlay.view} editing={overlay.editing} />}
       <GridCellPopup popup={popup} locale={i18n.language} />
       {failure != null && (
         <div role="alert" className="data-inline-grid-failure" data-testid="table-grid-failure">

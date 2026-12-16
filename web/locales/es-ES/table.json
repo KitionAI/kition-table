@@ -88,7 +88,8 @@
     "createDesign": "Crear diseño desde el registro",
     "designTitle": "Diseño {{id}}",
     "regenerateAiFields": "Regenerar campos de IA",
-    "deleteRecord": "Eliminar registro"
+    "deleteRecord": "Eliminar registro",
+    "newComment": "Nuevo comentario"
   },
   "toolbar": {
     "moreActions": "Más acciones",
@@ -320,7 +321,8 @@
     "deleteField": "Eliminar campo",
     "generate": "Generar",
     "addToChat": "Añadir al chat",
-    "downloadAllFiles": "Descargar todos los archivos"
+    "downloadAllFiles": "Descargar todos los archivos",
+    "newComment": "Nuevo comentario"
   },
   "cell": {
     "empty": "Vacío",
@@ -775,5 +777,9 @@
     "renameFailed": "No se pudo cambiar el nombre de la tabla",
     "deleteFailed": "No se pudo eliminar la tabla",
     "dashboardFailed": "No se pudo crear el panel"
+  },
+  "comments": {
+    "thread_one": "{{count}} comentario",
+    "thread_other": "{{count}} comentarios"
   }
 }

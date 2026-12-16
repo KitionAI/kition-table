@@ -18,6 +18,7 @@
     "test:viewer": "node tests/hand/viewer.mjs chromium && node tests/hand/viewer.mjs webkit",
     "test:flow": "node scripts/sample.mjs && node tests/flow.mjs chromium && node tests/flow.mjs webkit",
     "test:modes": "node scripts/sample.mjs && node tests/modes.mjs chromium && node tests/modes.mjs webkit",
+    "test:comments-by-hand": "node tests/comments-by-hand.mjs chromium && node tests/comments-by-hand.mjs webkit",
     "test:common": "node scripts/sample.mjs && node tests/common.mjs chromium && node tests/common.mjs webkit",
     "test:export": "node scripts/sample.mjs && node tests/export.mjs chromium && node tests/export.mjs webkit",
     "test:drafts": "node scripts/sample.mjs && node tests/drafts.mjs chromium && node tests/drafts.mjs webkit",

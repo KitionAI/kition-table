@@ -282,6 +282,11 @@ async function selects(a, b = a) {
 }
 /** Presses a cell with the mouse. */
 async function press(task, field, options = {}) {
+  // Scrolled away (the top tasks), the wheel brings them back first, as a person does.
+  if (!(await cellRect(task, field))) {
+    await wheel(-8000)
+    for (let i = 0; i < 16 && !(await cellRect(task, field)); i += 1) await wheel(320)
+  }
   const rect = await cellRect(task, field)
   if (!rect) throw new Error(`${task} / ${field} is not shown`)
   const at = middle(rect)
@@ -470,7 +475,7 @@ try {
     )
     await showPanel(false)
     check('the pending mark is gone', !(await pending().isVisible().catch(() => false)))
-    await press('Celebrate', 'Title').catch(() => press('Write the brief', 'Title'))
+    await press('Draft the invitation', 'Owner')
     check("its first cell has its corner mark with the panel closed", await until(() => mark(first?.id).isVisible()), '', { missing: !(await mark(first?.id).count()) })
     if (await mark(first?.id).isVisible().catch(() => false)) {
       const at = await pageBox(mark(first?.id))
@@ -587,7 +592,7 @@ try {
     theirs = (await composerOpen()) ? await send('Can the banners wait a week?') : null
     check("the commenter's thread is on those cells", theirs?.anchor?.label === 'Status · 2 records' && theirs?.anchor?.ids?.length === 2, JSON.stringify(theirs?.anchor))
     await showPanel(false)
-    await press('Celebrate', 'Title').catch(() => undefined)
+    await press('Draft the invitation', 'Owner')
     check('and marked', await until(() => mark(theirs?.id).isVisible()))
     check('a commenter changes nothing else', (await cellText(...ONE)) === 'Cy Frid', JSON.stringify(await cellText(...ONE)))
     await snap('marked', true)
@@ -650,8 +655,9 @@ try {
       await named('the context menu', 'menu-field')
     } else await key('Escape')
     // The column's menu: a thread on the whole field.
+    // The column's menu: its button at the right of its header.
     const header = await cellRect('Write the brief', 'Status')
-    await page.mouse.click(header.x + header.width / 2, header.y - 16, { button: 'right' })
+    await page.mouse.click(header.x + header.width - 14, header.y - 16)
     await wait(400)
     const hasColumnRow = await columnMenuComment().isVisible().catch(() => false)
     check("the column's menu has New Comment", hasColumnRow, '', { missing: true })
@@ -688,6 +694,11 @@ try {
 
   await step('10-nothing', ['H2', 'H1'], 'The table just opened, nothing pressed: New Comment', async () => {
     await open('editor', seed)
+    // The keyboard in the editor, nothing pressed in the grid: a press on the status bar.
+    const status = await pageBox(kit.locator('.data-inline-footer').first())
+    await page.mouse.click(status.x + 4, status.y + status.height / 2)
+    await wait(200)
+    check('nothing is selected in the grid', (await selected())?.kind === 'none', JSON.stringify(await selected()))
     await newCommentKey()
     check('the field opens on the active cell, the first task\'s title', await until(async () => (await composerPlace()) === 'Title · Write the brief'), JSON.stringify(await composerPlace()))
     await snap('field', true)

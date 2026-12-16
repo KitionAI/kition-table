@@ -88,7 +88,8 @@
     "createDesign": "Créer un design à partir de l'enregistrement",
     "designTitle": "Design {{id}}",
     "regenerateAiFields": "Régénérer les champs IA",
-    "deleteRecord": "Supprimer l'enregistrement"
+    "deleteRecord": "Supprimer l'enregistrement",
+    "newComment": "Nouveau commentaire"
   },
   "toolbar": {
     "moreActions": "Plus d'actions",
@@ -320,7 +321,8 @@
     "deleteField": "Supprimer le champ",
     "generate": "Générer",
     "addToChat": "Ajouter à la discussion",
-    "downloadAllFiles": "Télécharger tous les fichiers"
+    "downloadAllFiles": "Télécharger tous les fichiers",
+    "newComment": "Nouveau commentaire"
   },
   "cell": {
     "empty": "Vide",
@@ -775,5 +777,9 @@
     "renameFailed": "La table n’a pas pu être renommée",
     "deleteFailed": "La table n’a pas pu être supprimée",
     "dashboardFailed": "Le tableau de bord n’a pas pu être créé"
+  },
+  "comments": {
+    "thread_one": "{{count}} commentaire",
+    "thread_other": "{{count}} commentaires"
   }
 }

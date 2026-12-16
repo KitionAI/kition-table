@@ -989,3 +989,46 @@
 [data-ktable-grid-stage]::-webkit-scrollbar-thumb:hover {
   background-color: color-mix(in srgb, var(--muted-foreground) 70%, transparent);
 }
+
+/*
+ * The comment threads on the grid (components/GridComments.tsx): a layer over the grid that takes
+ * no presses but its marks; each thread's cells framed, faintly at rest and stronger while its thread
+ * is hovered, open or selected; the cells of a comment being written framed dashed.
+ */
+.ktable-comment-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ktable-comment-range,
+.ktable-comment-pending,
+.ktable-comment-area {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.ktable-comment-range {
+  border: 1px solid color-mix(in srgb, var(--kui-warning, #c27c0e) 55%, transparent);
+}
+
+.ktable-comment-range[data-strong] {
+  border: 2px solid var(--kui-warning, #c27c0e);
+}
+
+.ktable-comment-pending {
+  border: 2px dashed var(--kit-primary, #0c8375);
+  background: color-mix(in srgb, var(--kit-primary, #0c8375) 8%, transparent);
+}
+
+.ktable-comment-marker {
+  position: absolute;
+  pointer-events: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}

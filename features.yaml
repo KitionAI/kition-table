@@ -309,6 +309,15 @@ features:
     paths: [kit.json, bindings/wasm/src/common.rs, bindings/wasm/src/preview.rs, bindings/wasm/tests/common_commands.rs, web/src/main.tsx, web/src/App.tsx, web/src/TableTabs.tsx, web/src/exportFile.ts, web/tests/common.mjs, web/tests/export.mjs]
     cases: [table.platform.common/commands, table.platform.common/editor]
     since: "2026-12-01"
+  - id: table.review.comments
+    title: "Comments on cells, ranges, records and fields: the shared comment commands, marks at a cell's corner, the thread beside its mark, the panel back to its place, commenters and viewers"
+    dimension: [function, collab]
+    priority: P1
+    status: has
+    commands: [comment.list, comment.add, comment.reply, comment.edit, comment.resolve, comment.move, comment.delete]
+    paths: [kit.json, model/schema.json, bindings/wasm/src/comments.rs, bindings/wasm/tests/comments.rs, web/src/editor/table/components/GridComments.tsx, web/src/editor/table/lib/commentBridge.ts, web/tests/comments-by-hand.mjs]
+    cases: [table.review.comments/threads, table.review.comments/by-hand]
+    since: "2026-12-16"
   - id: table.editor.display-modes
     title: "The editor's frame: the tables, dashboards and their actions in its top bar; its status bar holds the editor's footer; no command tabs, so it shows Menus"
     dimension: [function]

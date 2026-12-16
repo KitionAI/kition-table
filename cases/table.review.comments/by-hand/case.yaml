@@ -1,0 +1,29 @@
+format: 1
+id: table.review.comments/by-hand
+feature: table.review.comments
+intent: >-
+  A person comments on exactly what they selected, with the mouse and the keyboard: cells pressed or
+  dragged, started from the cell's or the column's context menu, the panel's New or the shortcut;
+  the cells stay framed while the comment is written and the field names them; the sent thread is
+  marked at its first cell's corner with its cells framed, its mark pressed shows it beside the
+  cells; chosen in the panel, the grid scrolls back and selects its cells; it follows its record
+  when records are inserted, is marked as having lost its place when its record is deleted; a
+  commenter comments the same way, a viewer sees the marks and cannot start one; nothing selected,
+  New Comment is on the active cell (the first record's first cell in a table just opened).
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: web/tests/comments-by-hand.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/comments-by-hand.mjs, chromium]
+  - exec:
+      cmd: [node, web/tests/comments-by-hand.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-16"
+timeout_s: 600
+requires: [chromium, webkit]

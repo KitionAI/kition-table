@@ -25,6 +25,7 @@ export function TableRecordContextMenu({
   onCopyRecordForChat,
   onDeleteRecord,
   onRegenerateAIField,
+  onNewComment,
   onStatus,
 }: {
   readOnly?: boolean
@@ -46,6 +47,8 @@ export function TableRecordContextMenu({
   onCopyRecordForChat: (record: DataRecord) => void | Promise<void>
   onDeleteRecord: (recordId: number) => void | Promise<void>
   onRegenerateAIField: (record: DataRecord, field: DataField) => void
+  /** New Comment on the grid's selection: for a person who may comment, in the grid. */
+  onNewComment?: () => void
   onStatus: (message: string) => void
 }) {
   const { t } = useTranslation('table')
@@ -124,6 +127,7 @@ export function TableRecordContextMenu({
           onRegenerateAIField(record, field)
         }
       }}
+      onNewComment={onNewComment ? () => closeAndRun(onNewComment) : undefined}
       onDelete={() => closeAndRun(() => onDeleteRecord(record.id))}
     />
   )

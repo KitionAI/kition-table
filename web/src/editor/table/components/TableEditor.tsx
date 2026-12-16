@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { isOpenableUrl } from '@kition/sdk/editor'
+import { isOpenableUrl, useFrameComments } from '@kition/sdk/editor'
 import { openFileChooser } from '@kition/tessera/ui'
 import type {
   DataField,
@@ -34,6 +34,7 @@ import type { GridFileDrops } from './TableEditorGridView'
 import { fileDragHint, fileDropOutcome, IMPORT_ACCEPT, importFileKind, type FileDragHint } from '../lib/importFiles'
 import { FieldConfigPanel } from './TableFieldConfigPanel'
 import { TableRecordContextMenu } from './TableRecordContextMenu'
+import { useCommentBridge } from '../lib/commentBridge'
 import { RecordDetailDrawer } from './TableRecordDetailDrawer'
 import { useApplyAICellPatches } from '../hooks/useApplyAICellPatches'
 import { useTableColumnHeaderActions } from '../hooks/useTableColumnHeaderActions'
@@ -106,6 +107,9 @@ function TableEditorBody({
   const { t } = useTranslation('table')
   const dataSource = useTableDataSource()
   const host = useTableHost()
+  // Comments: New Comment rows in the record's and the column's menus, for a person who may comment.
+  const frameComments = useFrameComments()
+  const commentBridge = useCommentBridge()
   const notify = useTableNotify()
   const [importFile, setImportFile] = useState<File | null>(null)
   /** The import_csv action (into the shown table): Tessera's file chooser, opened from code; the file goes to the import dialog (an office lock file is refused with what it is). */
@@ -870,6 +874,7 @@ function TableEditorBody({
           onCopyRecordForChat={copyRecordValuesForChat}
           onDeleteRecord={viewOnly(removeRecord)}
           onRegenerateAIField={viewOnly((record, field) => void runAIField(record, field))}
+          onNewComment={frameComments?.canComment && commentBridge?.grid ? () => frameComments.startNew() : undefined}
           onStatus={setStatus}
         />
         <TableColumnHeaderMenu
@@ -898,6 +903,14 @@ function TableEditorBody({
           onFreezeUpTo={viewOnly(columnActions.freezeUpToField)}
           onHideField={viewOnly(columnActions.hideField)}
           onDeleteField={viewOnly(removeField)}
+          onNewComment={
+            frameComments?.canComment && commentBridge?.grid
+              ? (field) => {
+                  commentBridge.grid?.selectField(field.id)
+                  frameComments.startNew()
+                }
+              : undefined
+          }
         />
         {/* The footer is the status text of the frame's status bar when the app gives its slot. */}
         {statusSlot ? createPortal(footer, statusSlot) : footer}

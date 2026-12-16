@@ -1,5 +1,6 @@
 import type { KitEngineInfo, KitModuleManifest } from '@kition/sdk/editor'
 import { engineFonts } from './editor/table/canvas/gridFonts'
+import manifest from '../../kit.json'
 
 /**
  * The engine, from this package's own folder, with the faces the grid's bands are shaped with
@@ -12,6 +13,10 @@ export function engineManifest(): KitModuleManifest {
     base: new URL('./engine/', document.baseURI).href,
     module: 'kition_table_kit',
     documentClass: 'TableDocument',
+    // The shared comment commands (kit.json `collaboration.comments`): a person who may only
+    // comment runs these in a read-only session.
+    commentCommands: manifest.collaboration.comments.commands,
+    sharedComments: true,
     ...engineFonts(new URL('./fonts/', document.baseURI).href),
   }
 }

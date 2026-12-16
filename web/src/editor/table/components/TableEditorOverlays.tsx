@@ -1,6 +1,6 @@
 import { useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowDownIcon as ArrowDown, ArrowUpIcon as ArrowUp, CopyIcon as Copy, RotateCcwClockIcon as History, ImageIcon, LayoutTemplateIcon as LayoutTemplate, Link2Icon as Link2, SendIcon as Send, SparklesIcon as Sparkles, TrashIcon as Trash2 } from '@kition/tessera/icons/react'
+import { ArrowDownIcon as ArrowDown, ArrowUpIcon as ArrowUp, CopyIcon as Copy, RotateCcwClockIcon as History, ImageIcon, LayoutTemplateIcon as LayoutTemplate, Link2Icon as Link2, MessageSquarePlusIcon as MessageSquarePlus, SendIcon as Send, SparklesIcon as Sparkles, TrashIcon as Trash2 } from '@kition/tessera/icons/react'
 import type { DataRecord } from '../../types/dataDocument'
 import { cn } from '../../../lib/cn'
 import { Button, ContextMenu, MenuItem, MenuSeparator } from '@kition/sdk/editor'
@@ -107,6 +107,7 @@ export function DataRecordContextMenu({
   onAddToChat,
   onCreateDesign,
   onRegenerateAI,
+  onNewComment,
   onDelete,
 }: {
   readOnly?: boolean
@@ -125,6 +126,8 @@ export function DataRecordContextMenu({
   onHistory: () => void
   onAddToChat: () => void
   onRegenerateAI: () => void
+  /** New Comment on the selected cells (or this record's cell): for a person who may comment. */
+  onNewComment?: () => void
   onDelete: () => void
 }) {
   const { t } = useTranslation('table')
@@ -148,6 +151,10 @@ export function DataRecordContextMenu({
       <MenuItem icon={Send} label={t('recordMenu.addToChat')} disabled={busy} onSelect={onAddToChat} />
       {onCreateDesign ? <MenuItem icon={LayoutTemplate} label={t('recordMenu.createDesign')} disabled={busy} onSelect={onCreateDesign} /> : null}
       {canRegenerateAI ? <MenuItem icon={Sparkles} label={t('recordMenu.regenerateAiFields')} disabled={busy} onSelect={onRegenerateAI} /> : null}
+      {onNewComment ? <>
+        <MenuSeparator />
+        <MenuItem icon={MessageSquarePlus} label={t('recordMenu.newComment')} onSelect={onNewComment} testId="ktable-record-menu-comment" />
+      </> : null}
       {!readOnly && <>
         <MenuSeparator />
         <MenuItem icon={Trash2} label={t('recordMenu.deleteRecord')} tone="danger" disabled={busy} onSelect={onDelete} />

@@ -87,7 +87,8 @@
     "createDesign": "Create design from record",
     "designTitle": "Design {{id}}",
     "regenerateAiFields": "Regenerate AI fields",
-    "deleteRecord": "Delete record"
+    "deleteRecord": "Delete record",
+    "newComment": "New comment"
   },
   "toolbar": {
     "moreActions": "More actions",
@@ -319,7 +320,8 @@
     "deleteField": "Delete field",
     "generate": "Generate",
     "addToChat": "Add to chat",
-    "downloadAllFiles": "Download all files"
+    "downloadAllFiles": "Download all files",
+    "newComment": "New comment"
   },
   "cell": {
     "empty": "Empty",
@@ -774,5 +776,9 @@
     "renameFailed": "The table could not be renamed",
     "deleteFailed": "The table could not be deleted",
     "dashboardFailed": "The dashboard could not be made"
+  },
+  "comments": {
+    "thread_one": "{{count}} comment",
+    "thread_other": "{{count}} comments"
   }
 }

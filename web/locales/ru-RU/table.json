@@ -86,7 +86,8 @@
     "createDesign": "Создать дизайн из записи",
     "designTitle": "Дизайн {{id}}",
     "regenerateAiFields": "Перегенерировать ИИ-поля",
-    "deleteRecord": "Удалить запись"
+    "deleteRecord": "Удалить запись",
+    "newComment": "Новый комментарий"
   },
   "toolbar": {
     "moreActions": "Другие действия",
@@ -318,7 +319,8 @@
     "deleteField": "Удалить поле",
     "generate": "Сгенерировать",
     "addToChat": "Добавить в чат",
-    "downloadAllFiles": "Скачать все файлы"
+    "downloadAllFiles": "Скачать все файлы",
+    "newComment": "Новый комментарий"
   },
   "cell": {
     "empty": "Пусто",
@@ -780,5 +782,8 @@
     "renameFailed": "Не удалось переименовать таблицу",
     "deleteFailed": "Не удалось удалить таблицу",
     "dashboardFailed": "Не удалось создать панель"
+  },
+  "comments": {
+    "thread": "Комментариев: {{count}}"
   }
 }

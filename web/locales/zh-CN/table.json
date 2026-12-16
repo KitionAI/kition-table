@@ -86,7 +86,8 @@
     "createDesign": "从记录创建设计",
     "designTitle": "设计 {{id}}",
     "regenerateAiFields": "重新生成 AI 字段",
-    "deleteRecord": "删除记录"
+    "deleteRecord": "删除记录",
+    "newComment": "新建批注"
   },
   "toolbar": {
     "moreActions": "更多操作",
@@ -318,7 +319,8 @@
     "deleteField": "删除字段",
     "generate": "生成",
     "addToChat": "添加到对话",
-    "downloadAllFiles": "下载全部文件"
+    "downloadAllFiles": "下载全部文件",
+    "newComment": "新建批注"
   },
   "cell": {
     "empty": "空",
@@ -768,5 +770,8 @@
     "renameFailed": "无法重命名表",
     "deleteFailed": "无法删除表",
     "dashboardFailed": "无法创建仪表盘"
+  },
+  "comments": {
+    "thread": "{{count}} 条批注"
   }
 }
