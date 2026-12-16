@@ -10,7 +10,7 @@
  */
 import { mountKit, type KitConnection } from '@kition/sdk/host'
 
-type Seed = { file: string; version: string; snapshot?: string; blobs?: string }
+type Seed = { file: string; version: string; snapshot?: string; blobs?: string; fileStamp?: string }
 
 const query = new URLSearchParams(location.search)
 const role = query.get('role') ?? 'editor'
@@ -31,12 +31,12 @@ let connection: KitConnection | null = null
 let file = seed ? decode(seed.file) : await (await fetch('../sample/Sample.ktable')).arrayBuffer()
 let version = seed?.version ?? '1'
 let replica: { snapshot: ArrayBuffer; blobs: ArrayBuffer; fileStamp: string } | null =
-  seed?.snapshot && seed.blobs ? { snapshot: decode(seed.snapshot), blobs: decode(seed.blobs), fileStamp: seed.version } : null
+  seed?.snapshot && seed.blobs ? { snapshot: decode(seed.snapshot), blobs: decode(seed.blobs), fileStamp: seed.fileStamp ?? seed.version } : null
 
 const host = {
   connection: () => connection,
   /** The file and its replica, for another page to open (`commentHostSeed`). */
-  saved: (): Seed => ({ file: encode(file), version, ...(replica ? { snapshot: encode(replica.snapshot), blobs: encode(replica.blobs) } : {}) }),
+  saved: (): Seed => ({ file: encode(file), version, ...(replica ? { snapshot: encode(replica.snapshot), blobs: encode(replica.blobs), fileStamp: replica.fileStamp } : {}) }),
 }
 ;(window as unknown as { commentHost: typeof host }).commentHost = host
 

@@ -31,7 +31,7 @@
 // 11 after sending, and after Escape, the next key typed goes to the grid;
 // 12 a person who may only view sees the marks and opens a thread, and is offered no New Comment.
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
@@ -41,20 +41,6 @@ const recordAt = process.argv.indexOf('--record')
 const record = recordAt > 0 ? process.argv[recordAt + 1] : null
 if (record) mkdirSync(record, { recursive: true })
 
-/**
- * Whether the installed @kition/sdk's editor has `word` (a name of its kit-editor types): what the
- * unreleased SDK adds (the keyboard back to the document, `keyboardHome`) is detected, not assumed
- * from a version.
- */
-function sdkHas(word) {
-  try {
-    const dir = new URL('../node_modules/@kition/sdk/dist/types/kit-editor/src/', import.meta.url).pathname
-    return readdirSync(dir).some((name) => name.endsWith('.d.ts') && readFileSync(join(dir, name), 'utf8').includes(word))
-  } catch {
-    return false
-  }
-}
-const KEYBOARD_BACK = sdkHas('keyboardHome')
 
 // ---- the table ----------------------------------------------------------------------------------
 
@@ -712,11 +698,15 @@ try {
     await newCommentKey()
     await until(composerOpen)
     await send('Typed after')
+    await wait(600)
+    const focused = await frame().evaluate(() => {
+      const at = document.activeElement
+      return at ? `${at.tagName}.${String(at.className).slice(0, 60)} ${at.getAttribute('data-testid') ?? ''} focus:${document.hasFocus()}` : null
+    })
     await page.keyboard.type('7', { delay: 20 })
     await key('Enter', 500)
     const afterSend = (await cellText('Update the site', 'Owner')) === '7'
-    if (afterSend || KEYBOARD_BACK) check('after sending, the next key goes to the grid', afterSend, JSON.stringify(await cellText('Update the site', 'Owner')))
-    else skip('after sending, the next key goes to the grid', 'the installed SDK does not give the keyboard back to the document (keyboardHome)')
+    check('after sending, the next key goes to the grid', afterSend, JSON.stringify({ text: await cellText('Update the site', 'Owner'), focused }))
     await snap('after-send')
     await press('Post the video', 'Owner')
     await newCommentKey()
@@ -725,8 +715,7 @@ try {
     await page.keyboard.type('8', { delay: 20 })
     await key('Enter', 500)
     const afterEscape = (await cellText('Post the video', 'Owner')) === '8'
-    if (afterEscape || KEYBOARD_BACK) check('after Escape, the next key goes to the grid', afterEscape, JSON.stringify(await cellText('Post the video', 'Owner')))
-    else skip('after Escape, the next key goes to the grid', 'the installed SDK does not give the keyboard back to the document (keyboardHome)')
+    check('after Escape, the next key goes to the grid', afterEscape, JSON.stringify(await cellText('Post the video', 'Owner')))
     await snap('after-escape', true)
     await showPanel(false)
   })

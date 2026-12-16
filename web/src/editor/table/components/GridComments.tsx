@@ -281,11 +281,19 @@ export function GridComments({ bridge, tableId, fields, interaction, view, editi
   const wasWriting = useRef(false)
   useEffect(() => {
     const now = writing != null
-    if (wasWriting.current && !now) {
-      const focused = document.activeElement
-      if (!focused || focused === document.body || focused.closest('[data-testid$="-comments-panel"]')) view.scroller.focus({ preventScroll: true })
-    }
+    const closed = wasWriting.current && !now
     wasWriting.current = now
+    if (!closed) return undefined
+    // The panel settles over the next frames (the new thread listed and selected); the keys go
+    // back to the grid while nothing outside the panel has taken them.
+    const home = () => {
+      const focused = document.activeElement
+      // The frame's own root (where it parks the keys when a field goes) counts as nowhere.
+      if (!focused || focused === document.body || focused.classList.contains('kui-app') || focused.closest('[data-testid$="-comments-panel"]')) view.scroller.focus({ preventScroll: true })
+    }
+    home()
+    const timers = [80, 250, 500].map((ms) => setTimeout(home, ms))
+    return () => timers.forEach(clearTimeout)
   }, [writing, view])
 
   // ---- what the grid shows ----------------------------------------------------------------------
