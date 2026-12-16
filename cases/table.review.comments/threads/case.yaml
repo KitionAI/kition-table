@@ -1,0 +1,25 @@
+format: 1
+id: table.review.comments/threads
+feature: table.review.comments
+intent: >-
+  Comment threads on records and fields are the shared CommentThread and Comment objects, written by
+  the shared comment commands with the table's anchor: a cell or cells of one field ({ids: records,
+  field}), a range over several fields ({ids: records then fields}), whole records or whole fields,
+  all of one table (`page` filled in); a cell's selected words ride along as `quote`. The anchor
+  reads back as written, after a save too; an anchor naming no place of one table is refused with
+  the one form; a comment is one undo step of its writer; a thread whose record or field is deleted
+  stays, `orphaned`, and undo brings its place back.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "comments-by-hand-1216 (rules H1, H8)"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-kit, test: comments }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-16"

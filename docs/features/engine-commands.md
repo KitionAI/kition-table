@@ -296,3 +296,36 @@ Any mutating command takes `"asOrigin": "system:<name>"` (`<name>`: letters, dig
 `-`, `_`, `.`, at most 64): the request writes as that `system` origin, never an undo step, so
 the person's undo does not revert it and `change.list` reports it. Any other origin is refused,
 and so is `asOrigin` on `history.undo` and `history.redo`. Host features (workflows) write this way.
+
+## Comments: `comment.list`, `comment.add`, `comment.reply`, `comment.edit`, `comment.resolve`, `comment.move`, `comment.delete`
+
+The shared comment commands of the Kition SDK (`kition_kit::comments`: `thread:…` and `comment:…`
+ids, `{ id }` answers, a comment written as its caller and dated now), on the shared
+`CommentThread` and `Comment` objects beside the tables (`model/schema.json`). They answer as the
+SDK's commands do, not `{ "result", "change" }`. A write is one transaction of its caller, one undo
+step of theirs, and is saved in the file. A person who may only comment (a read-only session with
+comments, `collaboration.comments` in `kit.json`) runs the writes; an agent runs none of them yet
+(`agent.editorOnly`).
+
+The anchor (`kdm.CommentAnchor`) names records and fields of one table by the ids `table_inspect`
+reads:
+
+| Place | Anchor |
+| --- | --- |
+| A cell, or cells of one field | `{ ids: ["record:…", …], field: "field:…" }` |
+| A range over several fields | `{ ids: ["record:…", …, "field:…", …] }`: the records, then the fields |
+| Whole records | `{ ids: ["record:…", …] }` |
+| Whole fields | `{ ids: ["field:…", …] }` |
+
+`page` is the table (`table:…`), filled in from the records and fields; `quote` the words of the
+cell's text selected when the thread was made (one record and `field` only: the thread is on the
+cell and carries them); `label` a short name of the place (`Notes · Book the venue`,
+`Status–Notes · 3 records`). At most 500 records and fields. `comment.list` gives each anchor back as
+it was written, and `orphaned: true` on a thread whose table is gone, whose records are all gone,
+or whose fields are all gone; the thread stays, and undo of the delete brings its place back.
+
+In the editor a thread is marked at the top-right corner of its first cell (a field's header for
+whole fields), its cells framed; pressing the mark shows the thread beside its cells. New Comment
+(the comments panel's New, Cmd/Ctrl+Alt+M, the record's and the column's context menu) is on the
+selected cells, records or fields; with only the active cell, on that cell; in a table just opened,
+on the first record's first cell, which is selected then.

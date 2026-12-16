@@ -214,6 +214,25 @@
         "settings": { "kind": "json", "optional": true, "type": "WidgetSettings" },
         "layout": { "kind": "json", "optional": true, "type": "WidgetPlace" }
       }
+    },
+    "CommentThread": {
+      "toolId": { "field": "$id", "prefix": "thread:" },
+      "batchOps": { "*": { "direct": true } },
+      "fields": {
+        "anchor": { "kind": "json", "type": "kdm.CommentAnchor" },
+        "resolved": { "kind": "boolean", "optional": true },
+        "comments": { "kind": "list", "of": "Comment" }
+      }
+    },
+    "Comment": {
+      "toolId": { "field": "$id", "prefix": "comment:" },
+      "batchOps": { "*": { "direct": true } },
+      "fields": {
+        "author": { "kind": "string" },
+        "name": { "kind": "string", "optional": true },
+        "body": { "kind": "text" },
+        "created": { "kind": "string", "optional": true }
+      }
     }
   },
   "definitions": {

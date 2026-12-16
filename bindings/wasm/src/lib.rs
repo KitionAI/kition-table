@@ -58,6 +58,7 @@ pub mod agent_write;
 mod bands;
 mod check;
 mod collaboration;
+pub mod comments;
 pub mod common;
 mod context;
 mod dependencies;
@@ -1258,6 +1259,11 @@ impl TableDocument {
 
 impl TableDocument {
     fn run_command(&mut self, command: &str, params: Value) -> Result<Value, String> {
+        // The shared comment commands (`kition_kit::comments`, the table's anchor): a person's in
+        // the editor; closed to agents (`agent.editorOnly`).
+        if kition_kit::comments::COMMANDS.contains(&command) {
+            return self.comment_command(command, &params);
+        }
         // A call through a host (an agent's, or anyone's through the headless kit) takes the
         // commands in the form the catalogue publishes; the editor's own calls keep theirs.
         if agent_write::NEW_COMMANDS.contains(&command) || (kition_kit::dispatch::role().is_some() && agent_write::offered(command)) {
@@ -1311,6 +1317,32 @@ impl TableDocument {
             _ => return Err(format!("unknown command: {command}")),
         };
         self.call(method, &params)
+    }
+}
+
+impl TableDocument {
+    /// A comment command ([`comments`]): `comment.list` reads; a write is one transaction of the
+    /// caller, written as them at the time of the page's clock, one undo step of theirs.
+    fn comment_command(&mut self, command: &str, params: &Value) -> Result<Value, String> {
+        if command == "comment.list" {
+            return comments::list(&self.file, params).map_err(String::from);
+        }
+        let origin = self.file.origin().clone();
+        let caller = kition_kit::comments::Caller::at(&origin, kition_kit::comments::now());
+        self.run_steps(false, |doc| {
+            let mut refused = None;
+            let written = doc.file.transact_as(&origin, |tx| {
+                kition_kit::comments::write(tx, command, params, &caller, &comments::TableAnchors).map_err(|failure| {
+                    let message = failure.to_string();
+                    refused = Some(message.clone());
+                    kition_table_file::TableFileError::Invalid(message)
+                })
+            });
+            match written {
+                Ok((value, _)) => Ok(value),
+                Err(failure) => Err(refused.unwrap_or_else(|| error(failure))),
+            }
+        })
     }
 }
 
@@ -1514,6 +1546,8 @@ impl KitDocument for TableDocument {
             };
             command.name_params = &[];
         }
+        // The shared comment commands, with the table's anchor (`comments`).
+        commands.extend(kition_kit::comments::commands(&comments::TableAnchors));
         if let Some(undo) = commands.iter_mut().find(|command| command.id == "edit.undo") {
             undo.menu = Some(vec!["Edit".into()]);
             undo.shortcut = Some("Cmd+Z".into());
