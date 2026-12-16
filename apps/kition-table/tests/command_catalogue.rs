@@ -41,8 +41,9 @@ fn typed(node: &Value) -> bool {
 fn every_listed_command_has_a_description_and_a_typed_output() {
     let (mut kit, id, _folder) = new_document("described");
     let listed = kit.commands(Some(&id)).unwrap();
-    // The engine's 58, and the four an agent writes with: field.move, record.move, record.duplicate, dashboard.add.
-    assert_eq!(listed.len(), 62);
+    // The engine's 58, the four an agent writes with (field.move, record.move, record.duplicate,
+    // dashboard.add) and kition-sdk's seven shared comment commands.
+    assert_eq!(listed.len(), 69);
     let mut problems = Vec::new();
     for command in &listed {
         let description = command.description.as_deref().unwrap_or_default();
