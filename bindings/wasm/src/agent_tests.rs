@@ -176,6 +176,34 @@ fn the_shipped_commands_file_is_the_generated_one_and_lists_only_an_agents_comma
     }
 }
 
+/// `bindings/wasm/src/commands.json`: the complete catalogue (every command, its parameters and its
+/// answer), which the vocabulary check reads.
+const CATALOGUE_FILE: &str = include_str!("commands.json");
+
+#[test]
+fn the_committed_catalogue_is_every_command_the_engine_declares() {
+    let doc = TableDocument::create("Tasks.ktable", 640, 420).unwrap();
+    let commands = doc.commands();
+    let generated = format!("{}\n", serde_json::to_string_pretty(&crate::agent::catalogue_json(&commands)).unwrap());
+    if std::env::var_os("KITION_TABLE_WRITE_COMMANDS").is_some() {
+        std::fs::write(concat!(env!("CARGO_MANIFEST_DIR"), "/src/commands.json"), &generated).unwrap();
+        return;
+    }
+    assert!(
+        CATALOGUE_FILE == generated,
+        "bindings/wasm/src/commands.json is stale: run KITION_TABLE_WRITE_COMMANDS=1 cargo test -p kition-table-kit committed_catalogue"
+    );
+    let file: Value = serde_json::from_str(CATALOGUE_FILE).unwrap();
+    let listed = file.as_object().unwrap();
+    assert_eq!(listed.len(), commands.len(), "one entry per command");
+    for command in &commands {
+        let entry = &listed[&command.id];
+        assert!(entry["params"].is_object(), "{} has no parameters", command.id);
+        assert!(entry["output"].is_object(), "{} has no answer", command.id);
+        assert_eq!(entry["agent"], crate::agent_gate::allowed(&command.id), "{}", command.id);
+    }
+}
+
 #[test]
 fn empty_params_answer_a_result_or_an_error_and_leave_the_file() {
     // A36: every command called with `{}` answers a typed error or a result, never a crash.

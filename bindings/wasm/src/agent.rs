@@ -1252,3 +1252,46 @@ pub fn commands_json(commands: &[kition_kit::KitCommand]) -> Value {
         .collect();
     json!({ "khp": "202612", "kit": "kit.table", "commands": list })
 }
+
+/// Every command the engine publishes ([`kition_kit::KitDocument::commands`]), an agent's and the
+/// editor's, keyed by id: its title, description, whether it changes the document, whether an
+/// agent may call it ([`crate::agent_gate::allowed`]), its parameters (`params`: the
+/// `ParameterSchemaSpec` of KHP A5 with each node in JSON Schema terms, `required: true` on the
+/// parameters a call must give) and its answer (`output`, JSON Schema). The contents of
+/// `bindings/wasm/src/commands.json`, the kit's complete command catalogue that the vocabulary
+/// check reads; a test keeps it equal to this. Not shipped to agents: `agent/commands.json` is
+/// what an agent is offered.
+pub fn catalogue_json(commands: &[kition_kit::KitCommand]) -> Value {
+    let mut all = Map::new();
+    for command in commands {
+        let params: Map<String, Value> = command
+            .schema
+            .as_ref()
+            .and_then(Value::as_object)
+            .map(|params| {
+                params
+                    .iter()
+                    .map(|(name, spec)| {
+                        let mut node = to_json_schema(spec);
+                        if spec.get("required") == Some(&Value::Bool(true)) {
+                            node["required"] = Value::Bool(true);
+                        }
+                        (name.clone(), node)
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        all.insert(
+            command.id.clone(),
+            json!({
+                "title": command.title,
+                "description": command.description,
+                "mutates": command.mutates,
+                "agent": crate::agent_gate::allowed(&command.id),
+                "params": params,
+                "output": command.output_schema.as_ref().map(to_json_schema),
+            }),
+        );
+    }
+    Value::Object(all)
+}

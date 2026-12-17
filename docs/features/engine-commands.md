@@ -40,8 +40,14 @@ are generated in `bindings/wasm/src/agent.rs`:
   three, so it accepts both. `change` is `TableChange` (its own type) with `documentId` and
   `origin`, or `null`; `result` describes the top-level shape of the route's answer.
 
-`agent/commands.json` is checked by a test; after changing a command or a request type, run
-`KITION_TABLE_WRITE_COMMANDS=1 cargo test -p kition-table-kit shipped_commands_file`. The tests in
+`bindings/wasm/src/commands.json` is the complete catalogue: every command the engine publishes,
+the agent's and the editor's, keyed by id, with its title, description, `mutates`, `agent`
+(whether an agent may call it), `params` (the parameter schema, each node in JSON Schema terms,
+`required: true` on the parameters a call must give) and `output` (its answer as JSON Schema).
+The vocabulary check (kition-sdk `tools/vocabulary.mjs`) reads it; it is not shipped to agents.
+
+Both files are checked by tests; after changing a command or a request type, run
+`KITION_TABLE_WRITE_COMMANDS=1 cargo test -p kition-table-kit -- shipped_commands_file committed_catalogue`. The tests in
 `bindings/wasm/src/agent_tests.rs` run every command on a real document and validate its params,
 its answer, and its error results against the schemas.
 

@@ -98,7 +98,10 @@ cargo clippy --workspace --all-targets -- -D warnings
 `cargo test --workspace` runs every crate's tests at once. The integration tests are separate
 files (`bindings/wasm/tests/`, `apps/kition-table/tests/`); `--test <name>` runs one of them.
 `KITION_TABLE_WRITE_COMMANDS=1 cargo test -p kition-table-kit shipped_commands_file` rewrites
-`agent/commands.json` after a command changes.
+`agent/commands.json` after a command changes, and
+`KITION_TABLE_WRITE_COMMANDS=1 cargo test -p kition-table-kit committed_catalogue` rewrites
+`bindings/wasm/src/commands.json`, the complete catalogue (every command, the agent's and the
+editor's, with its parameters and its answer as JSON Schema) that the vocabulary check reads.
 
 On a developer machine, run only the fast checks (`cargo fmt --all -- --check`, `cargo check -p
 <touched crates> --all-targets`, the wasm `cargo check`, `pnpm typecheck` in `web/`). Clippy,
