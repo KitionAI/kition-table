@@ -15174,5 +15174,320 @@
         }
       }
     }
+  },
+  "comment.list": {
+    "title": "List comment threads",
+    "description": "Lists the comment threads with their anchors, resolved state and comments, oldest first: the `thread:…` and `comment:…` ids the other comment commands take. Changes nothing.",
+    "mutates": false,
+    "agent": false,
+    "params": {
+      "resolved": {
+        "type": "boolean",
+        "description": "Only resolved threads (true) or only open ones (false)"
+      },
+      "author": {
+        "type": "string",
+        "description": "Only threads with a comment by this principal"
+      }
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "threads": {
+          "type": "array",
+          "description": "The threads, oldest first",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "`thread:…`"
+              },
+              "anchor": {
+                "description": "Where it is, as comment.add and comment.move take it"
+              },
+              "resolved": {
+                "type": "boolean"
+              },
+              "comments": {
+                "type": "array",
+                "description": "Its comments in order; the first opened it",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "`comment:…`"
+                    },
+                    "author": {
+                      "type": "string",
+                      "description": "The principal who wrote it"
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "Their display name then"
+                    },
+                    "body": {
+                      "type": "string"
+                    },
+                    "created": {
+                      "type": "string",
+                      "description": "When it was written, ISO 8601 UTC; left out when not known"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "author",
+                    "body"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "id",
+              "anchor",
+              "resolved",
+              "comments"
+            ]
+          }
+        }
+      },
+      "required": [
+        "threads"
+      ]
+    }
+  },
+  "comment.add": {
+    "title": "Add a comment",
+    "description": "Starts a comment thread at `anchor` with its first comment and answers the thread's id, `{id: \"thread:…\"}`.",
+    "mutates": true,
+    "agent": false,
+    "params": {
+      "anchor": {
+        "type": "object",
+        "additionalProperties": false,
+        "x-khp-type": "kdm.CommentAnchor",
+        "description": "Where the thread is, in one table: { ids: [\"record:…\"], field: \"field:…\" } on cells of one field, { ids: [records…, fields…] } on a range of cells, { ids: [records] } on whole records, { ids: [fields] } on whole fields",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The records (`record:…`), then the fields (`field:…`), all of one table"
+          },
+          "field": {
+            "type": "string",
+            "description": "The field (`field:…`) of the cells, when the ids are records only"
+          },
+          "page": {
+            "type": "string",
+            "description": "The table (`table:…`); filled in from the records and fields"
+          },
+          "quote": {
+            "type": "string",
+            "description": "The words of the cell's text the thread is about, as they were when it was made (one record and `field` only)"
+          },
+          "label": {
+            "type": "string",
+            "description": "A short name of the place, shown with the thread"
+          }
+        },
+        "required": true
+      },
+      "body": {
+        "type": "string",
+        "description": "The comment's text",
+        "required": true
+      },
+      "name": {
+        "type": "string",
+        "description": "The author's display name"
+      },
+      "author": {
+        "type": "string",
+        "description": "The principal it is written as: the caller. Only the host's own person names it"
+      },
+      "created": {
+        "type": "string",
+        "description": "When it was written, ISO 8601 UTC: now. Only the host's own person names it"
+      }
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The new thread's id, `thread:…`"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    }
+  },
+  "comment.reply": {
+    "title": "Reply to a comment",
+    "description": "Adds a comment at the end of the thread `id` and answers its id, `{id: \"comment:…\"}`.",
+    "mutates": true,
+    "agent": false,
+    "params": {
+      "id": {
+        "type": "string",
+        "description": "The thread's id, `thread:…` as comment.list gives it",
+        "required": true
+      },
+      "body": {
+        "type": "string",
+        "description": "The reply's text",
+        "required": true
+      },
+      "name": {
+        "type": "string",
+        "description": "The author's display name"
+      },
+      "author": {
+        "type": "string",
+        "description": "The principal it is written as: the caller. Only the host's own person names it"
+      },
+      "created": {
+        "type": "string",
+        "description": "When it was written, ISO 8601 UTC: now. Only the host's own person names it"
+      }
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The new comment's id, `comment:…`"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    }
+  },
+  "comment.edit": {
+    "title": "Edit a comment",
+    "description": "Changes the text of the comment `id` (`comment:…`); only its author changes it.",
+    "mutates": true,
+    "agent": false,
+    "params": {
+      "id": {
+        "type": "string",
+        "description": "The comment's id, `comment:…` as comment.list gives it",
+        "required": true
+      },
+      "body": {
+        "type": "string",
+        "description": "The comment's new text",
+        "required": true
+      },
+      "author": {
+        "type": "string",
+        "description": "The principal it is written as: the caller. Only the host's own person names it"
+      }
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+    }
+  },
+  "comment.resolve": {
+    "title": "Resolve a comment thread",
+    "description": "Marks the thread `id` resolved, or open again with `resolved: false`.",
+    "mutates": true,
+    "agent": false,
+    "params": {
+      "id": {
+        "type": "string",
+        "description": "The thread's id, `thread:…` as comment.list gives it",
+        "required": true
+      },
+      "resolved": {
+        "type": "boolean",
+        "description": "false opens the thread again (true by default)"
+      }
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+    }
+  },
+  "comment.move": {
+    "title": "Move a comment thread",
+    "description": "Anchors the thread `id` at another place.",
+    "mutates": true,
+    "agent": false,
+    "params": {
+      "id": {
+        "type": "string",
+        "description": "The thread's id, `thread:…` as comment.list gives it",
+        "required": true
+      },
+      "anchor": {
+        "type": "object",
+        "additionalProperties": false,
+        "x-khp-type": "kdm.CommentAnchor",
+        "description": "Where the thread is, in one table: { ids: [\"record:…\"], field: \"field:…\" } on cells of one field, { ids: [records…, fields…] } on a range of cells, { ids: [records] } on whole records, { ids: [fields] } on whole fields",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The records (`record:…`), then the fields (`field:…`), all of one table"
+          },
+          "field": {
+            "type": "string",
+            "description": "The field (`field:…`) of the cells, when the ids are records only"
+          },
+          "page": {
+            "type": "string",
+            "description": "The table (`table:…`); filled in from the records and fields"
+          },
+          "quote": {
+            "type": "string",
+            "description": "The words of the cell's text the thread is about, as they were when it was made (one record and `field` only)"
+          },
+          "label": {
+            "type": "string",
+            "description": "A short name of the place, shown with the thread"
+          }
+        },
+        "required": true
+      }
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+    }
+  },
+  "comment.delete": {
+    "title": "Delete a comment",
+    "description": "Deletes the comment `id` (`comment:…`; deleting a thread's last comment deletes the thread) or the whole thread (`thread:…`).",
+    "mutates": true,
+    "agent": false,
+    "params": {
+      "id": {
+        "type": "string",
+        "description": "A comment's id (`comment:…`), or a thread's (`thread:…`) to delete it whole",
+        "required": true
+      }
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+    }
   }
 }
