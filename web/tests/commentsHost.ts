@@ -30,8 +30,9 @@ const decode = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt
 let connection: KitConnection | null = null
 let file = seed ? decode(seed.file) : await (await fetch('../sample/Sample.ktable')).arrayBuffer()
 let version = seed?.version ?? '1'
+// A replica without attachments has empty blobs, which encode as '': that is still a replica.
 let replica: { snapshot: ArrayBuffer; blobs: ArrayBuffer; fileStamp: string } | null =
-  seed?.snapshot && seed.blobs ? { snapshot: decode(seed.snapshot), blobs: decode(seed.blobs), fileStamp: seed.fileStamp ?? seed.version } : null
+  seed?.snapshot && seed.blobs != null ? { snapshot: decode(seed.snapshot), blobs: decode(seed.blobs), fileStamp: seed.fileStamp ?? seed.version } : null
 
 const host = {
   connection: () => connection,
