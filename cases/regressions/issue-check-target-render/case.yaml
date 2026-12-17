@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-check-target-render
+feature: table.agent.context
+intent: >-
+  A diagnostic's target previews as it is given: every target table_check reports on the
+  conformance fixtures, taken unchanged, is a target file.render declares and draws for an agent;
+  a target member that names nothing the table draws is refused, naming the member.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: conformance fixtures
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-kit, test: checks, filter: "every_reported_target_renders_as_given" }
+expected:
+  - {actual: out:exit, compare: exit, value: 0}
+since: "2026-12-16"

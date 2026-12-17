@@ -614,7 +614,7 @@ pub fn from_json_schema(node: &Value, defs: &Map<String, Value>, depth: usize) -
 }
 
 /// The A18 error a failed call answers.
-fn error_spec() -> Value {
+pub(crate) fn error_spec() -> Value {
     json!({
         "type": "object",
         "additionalProperties": false,
@@ -832,7 +832,7 @@ fn attachment_shape(description: &str, extra: Value) -> Value {
     shape(description, properties)
 }
 
-fn import_warning() -> Value {
+pub(crate) fn import_warning() -> Value {
     shape(
         "Something the import noticed.",
         json!({

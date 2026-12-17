@@ -456,3 +456,165 @@ fn every_engine_command_is_in_exactly_one_of_three_sets_and_the_kit_refuses_an_a
         doc.execute("table.add", json!({ "title": "Added" })).unwrap();
     });
 }
+
+/// The answers of an agent's commands (`agent_write::COMMANDS`, in the form an agent writes) against
+/// their output declarations: each command runs for real as an agent's call, and its answer
+/// validates and names no member the declaration leaves out; a failed call's error validates too
+/// (A18).
+#[test]
+fn every_agent_command_answers_what_it_declares() {
+    use std::sync::Arc;
+
+    use kition_kit::dispatch::{Gate, Refusal, Role, with_gate};
+    use kition_kit::host::set_root;
+
+    struct Agent;
+    impl Gate for Agent {
+        fn role(&self) -> Role {
+            Role::Agent
+        }
+        fn check(&self, _command: &str, _params: &Value) -> Result<(), Refusal> {
+            Ok(())
+        }
+    }
+
+    let dir = std::env::temp_dir().join(format!("kition-table-answers-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("Answers-import.csv"), "Name,Age\nAda,36\nGrace,45\n").unwrap();
+    set_root(Some(dir.clone()));
+    let mut doc = TableDocument::create("Tasks.ktable", 640, 420).unwrap();
+    let mut ran = BTreeSet::new();
+    let mut run = |command: &str, params: Value| -> Result<Value, String> {
+        let declared = crate::agent_write::output_schema(command).unwrap_or_else(|| panic!("{command} declares no answer"));
+        kition_kit::schema::validate(&json!({ "output": declared })).unwrap_or_else(|error| panic!("{command} output: {error}"));
+        let output = to_json_schema(&declared);
+        assert!(output.get("required").is_none(), "{command}: an answer requires nothing, so errors validate (A18)");
+        ran.insert(command.to_owned());
+        let before = doc.saved_bytes().unwrap();
+        match with_gate(Arc::new(Agent), || doc.execute(command, params.clone())) {
+            Ok(answer) => {
+                assert_valid(&output, &answer, &format!("{command} answer"));
+                let mut unnamed = Vec::new();
+                undeclared(&output, &answer, command, &mut unnamed);
+                assert!(unnamed.is_empty(), "{command}: the output declaration does not name {unnamed:?}\nanswer: {answer}");
+                Ok(answer)
+            }
+            Err(message) => {
+                assert_valid(&output, &error_result(&message), &format!("{command} error"));
+                assert_eq!(doc.saved_bytes().unwrap(), before, "{command} failed and changed the file");
+                Err(message)
+            }
+        }
+    };
+    let ok = |answer: Result<Value, String>, what: &str| answer.unwrap_or_else(|message| panic!("{what}: {message}"));
+    let id = |answer: &Value| answer["id"].as_str().unwrap().to_owned();
+
+    let people = ok(
+        run(
+            "table.add",
+            json!({ "title": "People", "description": "Who", "fields": [{ "title": "Name" }, { "title": "Age", "kind": "number" }], "views": [{ "title": "All" }] }),
+        ),
+        "table.add",
+    );
+    let table = id(&people);
+    let name = people["fields"][0]["id"].as_str().unwrap().to_owned();
+    ok(run("table.set", json!({ "id": table, "title": "Persons" })), "table.set");
+    let state = ok(
+        run(
+            "field.add",
+            json!({ "table": table, "title": "State", "kind": "singleSelect", "options": { "choices": [{ "name": "Open", "color": { "preset": "green" } }, { "name": "Done" }] } }),
+        ),
+        "field.add",
+    );
+    ok(
+        run(
+            "field.add",
+            json!({ "table": table, "title": "Go", "kind": "button", "options": { "label": "Open", "action": { "kind": "openUrl", "url": "https://example.com" } } }),
+        ),
+        "field.add button",
+    );
+    ok(
+        run(
+            "field.add",
+            json!({ "table": table, "title": "Summary", "kind": "ai", "options": { "aiConfig": { "kind": "summarize", "sourceField": name, "maxWords": 40 } } }),
+        ),
+        "field.add ai",
+    );
+    ok(run("field.set", json!({ "id": id(&state), "title": "Status" })), "field.set");
+    let copy = ok(run("field.duplicate", json!({ "id": id(&state) })), "field.duplicate");
+    ok(run("field.move", json!({ "ids": [id(&copy)], "before": id(&state) })), "field.move");
+    ok(run("field.delete", json!({ "id": id(&copy) })), "field.delete");
+    let view = ok(
+        run(
+            "tableView.add",
+            json!({
+                "table": table, "title": "Board", "kind": "grid",
+                "filter": { "kind": "group", "conjunction": "and", "children": [
+                    { "kind": "condition", "field": name, "operator": "isNotEmpty" },
+                    { "kind": "group", "conjunction": "or", "children": [{ "kind": "condition", "field": name, "operator": "contains", "value": "a" }] },
+                ] },
+                "sorts": [{ "field": name, "direction": "ascending" }], "groups": [{ "field": id(&state), "direction": "descending" }],
+                "rowHeight": "short", "frozenColumnCount": 1, "columns": [{ "field": name, "width": 220 }, { "field": id(&state), "hidden": true }],
+            }),
+        ),
+        "tableView.add",
+    );
+    ok(run("tableView.set", json!({ "id": id(&view), "title": "Main" })), "tableView.set");
+    let added = ok(
+        run("record.add", json!({ "table": table, "records": [{ "values": { name.clone(): "Ada" } }, { "values": { name.clone(): "Grace" } }] })),
+        "record.add",
+    );
+    let (ada, grace) = (added["ids"][0].as_str().unwrap().to_owned(), added["ids"][1].as_str().unwrap().to_owned());
+    ok(run("record.set", json!({ "records": [{ "id": ada, "values": { name.clone(): "Ada L" } }] })), "record.set");
+    let copies = ok(run("record.duplicate", json!({ "ids": [ada] })), "record.duplicate");
+    ok(run("record.move", json!({ "ids": [grace], "before": ada })), "record.move");
+    let history = ok(run("record.history", json!({ "id": ada, "limit": 1 })), "record.history");
+    assert!(history["next"].is_object(), "a page with more after it names the next call: {history}");
+    ok(run("record.history", history["next"]["params"].clone()), "record.history next");
+    let page = ok(run("file.read", json!({ "table": table, "limit": 1 })), "file.read");
+    assert!(page["next"].is_object(), "{page}");
+    ok(run("file.read", page["next"]["params"].clone()), "file.read next");
+    ok(run("file.read", json!({ "view": id(&view) })), "file.read view");
+    ok(run("record.delete", json!({ "ids": [copies["ids"][0].clone()] })), "record.delete");
+    let data = base64::engine::general_purpose::STANDARD.encode(b"hello");
+    let attachment =
+        ok(run("attachment.add", json!({ "table": table, "name": "note.txt", "mimeType": "text/plain", "data": data })), "attachment.add");
+    ok(run("attachment.get", json!({ "hash": attachment["sha256"] })), "attachment.get");
+    ok(run("file.import", json!({ "path": "Answers-import.csv" })), "file.import");
+    ok(run("file.import", json!({ "path": "Answers-import.csv", "table": table, "writeMode": "append" })), "file.import append");
+    let dashboard = ok(
+        run(
+            "dashboard.add",
+            json!({
+                "title": "Overview", "sourceTable": table,
+                "widgets": [
+                    { "id": "widget:count", "title": "People", "kind": "metric", "query": { "aggregation": "count" }, "config": { "valueLabel": "people", "color": { "preset": "blue" } } },
+                    { "id": "widget:by-state", "title": "By status", "kind": "bar", "query": { "aggregation": "count", "groupByField": id(&state), "filters": [{ "field": name, "operator": "isNotEmpty" }] } },
+                ],
+                "layout": [{ "widgetId": "widget:count", "x": 0, "y": 0, "width": 2, "height": 2 }, { "widgetId": "widget:by-state", "x": 2, "y": 0, "width": 4, "height": 3 }],
+            }),
+        ),
+        "dashboard.add",
+    );
+    ok(run("dashboard.set", json!({ "id": id(&dashboard), "title": "Summary" })), "dashboard.set");
+    ok(run("dashboard.delete", json!({ "id": id(&dashboard) })), "dashboard.delete");
+    ok(run("tableView.delete", json!({ "id": id(&view) })), "tableView.delete");
+    ok(run("edit.undo", json!({})), "edit.undo");
+    ok(run("edit.redo", json!({})), "edit.redo");
+    ok(run("table.delete", json!({ "id": table })), "table.delete");
+    // Failed calls answer an error the declarations take, and change nothing.
+    assert!(run("file.read", json!({ "table": "table:none" })).is_err());
+    assert!(run("attachment.get", json!({ "hash": "0".repeat(64) })).is_err());
+    assert!(run("field.add", json!({ "table": "table:none", "title": "X" })).is_err());
+    set_root(None);
+    let _ = std::fs::remove_dir_all(&dir);
+
+    let missing: Vec<&&str> = crate::agent_write::COMMANDS.iter().filter(|command| !ran.contains(**command)).collect();
+    assert!(missing.is_empty(), "agent commands never run: {missing:?}");
+    // The catalogue publishes these declarations, not a word about them.
+    for command in TableDocument::create("Tasks.ktable", 0, 0).unwrap().commands() {
+        if crate::agent_write::offered(&command.id) {
+            assert_eq!(command.output_schema, crate::agent_write::output_schema(&command.id), "{}", command.id);
+        }
+    }
+}

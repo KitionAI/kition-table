@@ -116,16 +116,19 @@ pub fn handle(file: &mut TableFile, doc: &DocRef, method: &str, params: &Value) 
         "tableView.delete" => tables::delete_view(file, p.id("tableId")?, p.id("viewId")?),
         "tableView.getFilterTree" => view_config::get_filter_tree(file, p.view(file)?),
         "tableView.setFilterTree" => {
+            view_config::refuse_malformed_tree(params)?;
             let request = p.body()?;
             view_config::put_filter_tree(file, p.view(file)?, request)
         }
         "tableView.getSorts" => view_config::get_sorts(file, p.view(file)?),
         "tableView.setSorts" => {
+            view_config::refuse_malformed_items(params)?;
             let request = p.body()?;
             view_config::put_sorts(file, p.view(file)?, request)
         }
         "tableView.getGroups" => view_config::get_groups(file, p.view(file)?),
         "tableView.setGroups" => {
+            view_config::refuse_malformed_items(params)?;
             let request = p.body()?;
             view_config::put_groups(file, p.view(file)?, request)
         }

@@ -33,6 +33,15 @@ pub const BATCH_MAX_ROWS: usize = 100;
 pub const MAX_IMAGES: usize = 4;
 pub const MAX_IMAGE_BYTES: u64 = 20 << 20;
 pub const MAX_IMAGE_COUNT: i64 = 5;
+/// What an AI field's model does (`aiConfig.kind`).
+pub const ACTIONS: [&str; 9] =
+    ["summarize", "translate", "extract", "improve", "customize", "classify", "textGeneration", "imageGeneration", "imageCustomization"];
+/// The pictures' quality (`aiConfig.quality`).
+pub const IMAGE_QUALITIES: [&str; 3] = ["low", "medium", "high"];
+/// The pictures' shapes, width:height (`aiConfig.aspectRatio`).
+pub const ASPECT_RATIOS: [&str; 8] = ["1:1", "16:9", "9:16", "4:3", "3:4", "21:9", "2:3", "3:2"];
+/// The pictures' resolutions (`aiConfig.resolution`).
+pub const RESOLUTIONS: [&str; 3] = ["1K", "2K", "4K"];
 
 /// The label of [`apply_origin`].
 pub const APPLY_LABEL: &str = "aifield";

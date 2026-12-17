@@ -1263,6 +1263,16 @@ impl TableDocument {
         if agent_write::NEW_COMMANDS.contains(&command) || (kition_kit::dispatch::role().is_some() && agent_write::offered(command)) {
             if let Some(schema) = agent_write::input_schema(command) {
                 kition_kit::schema::refuse_unknown(command, &schema, &params)?;
+                // Every member, at any depth, in the declared form, as the headless host's gate
+                // checks it: a value the command does not understand (a member it does not name,
+                // a list for an object, a word outside its choices) is refused, not dropped or
+                // read as a default, also where no host gate runs (the editor page).
+                if let Some(members) = params.as_object() {
+                    let errors = kition_kit::schema::param_errors(&schema, members);
+                    if !errors.is_empty() {
+                        return Err(kition_kit::schema::refusal(&errors));
+                    }
+                }
             }
             return self.run_agent(command, &params);
         }
@@ -1490,9 +1500,7 @@ impl KitDocument for TableDocument {
             command.params = None;
             command.schema = agent_write::input_schema(&id);
             command.description = agent_write::describe(&id).unwrap_or_default().into();
-            command.output_schema = Some(
-                json!({ "type": "json", "description": "What the command answers: the object it made or changed as table_inspect reads it, `ids`, or `{}`." }),
-            );
+            command.output_schema = agent_write::output_schema(&id);
             command.mutates = !matches!(id.as_str(), "file.read" | "record.history" | "attachment.get");
             command.targets = None;
             command.notation_required = acts::REQUIRED_PUBLISHED.contains(&id.as_str());

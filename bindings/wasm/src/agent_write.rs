@@ -132,15 +132,60 @@ fn options_schema() -> Value {
             ], "description": "date, datetime: how the editor shows the value; the value itself does not change." },
             "showAs": { "type": "string", "enum": ["text", "markdown"], "description": "longText: shown as plain text or as rendered Markdown." },
             "label": { "type": "string", "description": "button: its text; left out, the field's title." },
-            "action": { "type": "json", "description": "button: what it does, {\"kind\": \"openUrl\", \"url\"} or {\"kind\": \"runWorkflow\", \"workflowId\"}." },
+            "action": {
+                "description": "button: what it does, {\"kind\": \"openUrl\", \"url\"} or {\"kind\": \"runWorkflow\", \"workflowId\"}.",
+                "oneOf": [
+                    { "type": "object", "additionalProperties": false, "properties": {
+                        "kind": { "type": "string", "required": true, "const": "openUrl" },
+                        "url": { "type": "string", "required": true, "description": "The address it opens." },
+                    } },
+                    { "type": "object", "additionalProperties": false, "properties": {
+                        "kind": { "type": "string", "required": true, "const": "runWorkflow" },
+                        "workflowId": { "type": "integer", "required": true, "description": "The workflow it runs, by the host's number." },
+                    } },
+                ],
+            },
             "description": { "type": "string", "description": "Every kind: a note about the field the editor shows." },
             "aiConfig": {
                 "type": "object",
                 "additionalProperties": true,
-                "description": "ai (and text, longText or attachment fields a model fills): what the model does: `kind` (summarize, translate, extract, improve, customize, classify, textGeneration, imageGeneration, imageCustomization), `sourceField` (the field it reads, by its id), `prompt`, `targetLanguage`, `categories`, and the instructions of its kind.",
-                "properties": { "sourceField": field("The field the model reads") },
+                "description": "ai (and text, longText or attachment fields a model fills): what the model does: `kind`, `sourceField` (the field it reads, by its id), `prompt`, `targetLanguage`, `categories`, and the instructions of its kind. Members it does not name are kept as given.",
+                "properties": ai_config_properties(),
             },
         },
+    })
+}
+
+/// The members of a field's `aiConfig` the engine reads, each in the one form it reads
+/// (`kition_table_ai::parse_config`), so a value it would read as empty or as its default is
+/// refused instead.
+fn ai_config_properties() -> Value {
+    let words = |description: &str| json!({ "type": "string", "description": description });
+    json!({
+        "kind": { "type": "string", "enum": kition_table_ai::ACTIONS, "description": "What the model does." },
+        "sourceField": { "type": "string", "description": "The field the model reads, by its id (`field:…`)." },
+        "prompt": words("customize, textGeneration, imageCustomization: the instruction."),
+        "targetLanguage": words("translate: the language it translates into."),
+        "extractInstruction": words("extract: what it takes out of the source."),
+        "improveInstruction": words("improve: how it improves the source."),
+        "summaryInstruction": words("summarize: how it summarizes the source."),
+        "requirements": words("Further requirements of the answer."),
+        "schema": words("extract: the form of what it takes out."),
+        "categories": { "type": "array", "items": { "type": "string" }, "description": "classify: the categories, at least two." },
+        "maxWords": { "type": "integer", "minimum": 1, "description": "summarize: the most words of a summary, from 1." },
+        "n": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": kition_table_ai::MAX_IMAGE_COUNT,
+            "description": format!("imageGeneration, imageCustomization: how many pictures, 1 to {}.", kition_table_ai::MAX_IMAGE_COUNT),
+        },
+        "quality": { "type": "string", "enum": kition_table_ai::IMAGE_QUALITIES, "description": "imageGeneration, imageCustomization: the pictures' quality." },
+        "aspectRatio": { "type": "string", "description": format!("imageGeneration, imageCustomization: the pictures' shape, width:height, one of {}.", kition_table_ai::ASPECT_RATIOS.join(", ")) },
+        "resolution": { "type": "string", "description": format!("imageGeneration, imageCustomization: the pictures' resolution, one of {}.", kition_table_ai::RESOLUTIONS.join(", ")) },
+        "imageUseCase": { "type": "string", "enum": kition_table_ai::image_prompt::USE_CASES, "description": "imageGeneration, imageCustomization: what the pictures are for." },
+        "runtimeModel": words("The model it asks; left out, the host's."),
+        "enabled": { "type": "boolean", "description": "false turns the model off for the field." },
+        "autoUpdate": { "type": "boolean", "description": "The editor fills a record's value again when its source changes." },
     })
 }
 
@@ -395,6 +440,209 @@ fn widgets_schema() -> Value {
             } },
         } },
     })
+}
+
+/// `node`, a parameter's schema, as the answer that reads the same thing back: the same members
+/// and types (one way per thing), every object open, since a file made elsewhere may hold members
+/// the agent does not write, and nothing required.
+fn read_back(node: &Value) -> Value {
+    match node {
+        Value::Object(map) => Value::Object(
+            map.iter()
+                .filter(|(key, _)| key.as_str() != "required")
+                .map(|(key, value)| {
+                    let value = match key.as_str() {
+                        "additionalProperties" => Value::Bool(true),
+                        "properties" => {
+                            Value::Object(value.as_object().into_iter().flatten().map(|(name, inner)| (name.clone(), read_back(inner))).collect())
+                        }
+                        "items" => read_back(value),
+                        "oneOf" => Value::Array(value.as_array().into_iter().flatten().map(read_back).collect()),
+                        _ => value.clone(),
+                    };
+                    (key.clone(), value)
+                })
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
+fn answer_text(description: &str) -> Value {
+    json!({ "type": "string", "description": description })
+}
+
+fn answer_int(description: &str) -> Value {
+    json!({ "type": "integer", "description": description })
+}
+
+/// An object the answer always lists exactly: these members and no others.
+fn answer_shape(description: &str, properties: Value) -> Value {
+    json!({ "type": "object", "additionalProperties": false, "description": description, "properties": properties })
+}
+
+/// A field as the agent reads it ([`field_json`]).
+fn field_answer_schema() -> Value {
+    answer_shape(
+        "The field, as table_inspect reads it and field.set takes it.",
+        json!({
+            "id": answer_text("The field's id (`field:…`)."),
+            "name": answer_text("Its key in formulas."),
+            "title": answer_text("Its title."),
+            "kind": { "type": "string", "enum": kition_table_file::FIELD_TYPES, "description": "Its kind." },
+            "required": { "type": "boolean", "description": "true when a record needs a value; left out, false." },
+            "readonly": { "type": "boolean", "description": "true when values are not written by hand; left out, false." },
+            "options": read_back(&options_schema()),
+            "formula": answer_text("A formula field's expression."),
+        }),
+    )
+}
+
+/// A view as the agent reads it ([`view_json`]).
+fn view_answer_schema() -> Value {
+    let mut settings = Map::new();
+    view_settings(&mut settings);
+    let mut properties = json!({
+        "id": answer_text("The view's id (`view:…`)."),
+        "title": answer_text("Its title."),
+        "kind": { "type": "string", "enum": kition_table_file::VIEW_TYPES, "description": "Its kind." },
+    });
+    for (key, node) in settings {
+        properties[key.as_str()] = read_back(&node);
+    }
+    properties["columns"]["description"] =
+        json!("Every column, in the table's fields' order: its field, `hidden` when hidden, `width` when not the default.");
+    answer_shape("The view, as table_inspect reads it and tableView.set takes it.", properties)
+}
+
+/// A table as the agent reads it ([`table_json`]).
+fn table_answer_schema() -> Value {
+    answer_shape(
+        "The table with its fields and views, as table_inspect reads it.",
+        json!({
+            "id": answer_text("The table's id (`table:…`)."),
+            "name": answer_text("Its internal name."),
+            "title": answer_text("Its title."),
+            "description": answer_text("Its description; left out when it has none."),
+            "primaryField": answer_text("The field that names its records, by its id; left out when it has none."),
+            "fields": { "type": "array", "items": field_answer_schema(), "description": "Its fields, in order." },
+            "views": { "type": "array", "items": view_answer_schema(), "description": "Its views, in order." },
+        }),
+    )
+}
+
+/// A dashboard as the agent reads it ([`dashboard_json`]).
+fn dashboard_answer_schema() -> Value {
+    let set = build_schema("dashboard.set");
+    let layout = &set["layout"];
+    answer_shape(
+        "The dashboard, as table_inspect reads it and dashboard.set takes it.",
+        json!({
+            "id": answer_text("The dashboard's id (`dashboard:…`)."),
+            "title": answer_text("Its title."),
+            "sourceTable": answer_text("The table its widgets count in, by its id; left out when it has none."),
+            "layout": read_back(layout),
+            "widgets": read_back(&widgets_schema()),
+        }),
+    )
+}
+
+/// A page of records as `file.read` answers it ([`crate::agent_read::read`]).
+fn records_answer_schema() -> Value {
+    json!({
+        "table": answer_text("The table read, by its id."),
+        "view": answer_text("The view read, by its id; left out when the call named a table."),
+        "records": {
+            "type": "array",
+            "description": "The records, whole, in the table's or the view's order.",
+            "items": answer_shape("A record, as record.set takes it.", json!({
+                "id": answer_text("The record's id (`record:…`)."),
+                "values": read_back(&values_schema(false)),
+            })),
+        },
+        "total": answer_int("How many records the table has, or the view shows."),
+        "from": answer_int("The first listed record, counted from 1 among `total`; left out when none is listed."),
+        "to": answer_int("The last listed record, counted from 1 among `total`; left out when none is listed."),
+        "next": answer_shape("The call that reads the records after these; left out after the last.", json!({
+            "command": { "type": "string", "enum": [crate::agent_read::READ_COMMAND] },
+            "params": answer_shape("Its parameters.", json!({
+                "table": answer_text("The table, by its id."),
+                "view": answer_text("The view, by its id."),
+                "cursor": answer_text("Where the next page starts."),
+            })),
+        })),
+    })
+}
+
+/// What an agent command answers, as its output declaration (KHP A1 `output.schema`): the members
+/// of the answer the command builds, and `error` beside them for a failed call (A18).
+pub fn output_schema(command: &str) -> Option<Value> {
+    let ids =
+        || json!({ "ids": { "type": "array", "items": { "type": "string" }, "description": "The records, by their ids (`record:…`), in order." } });
+    let mut properties = match command {
+        "edit.undo" | "edit.redo" => {
+            json!({ "done": { "type": "boolean", "description": "true when a step was taken back (undo) or put back (redo); false when there was none." } })
+        }
+        "table.add" | "table.set" => table_answer_schema()["properties"].clone(),
+        "field.add" | "field.set" | "field.duplicate" => field_answer_schema()["properties"].clone(),
+        "tableView.add" | "tableView.set" => view_answer_schema()["properties"].clone(),
+        "dashboard.add" | "dashboard.set" => dashboard_answer_schema()["properties"].clone(),
+        "record.add" | "record.set" | "record.duplicate" => ids(),
+        "table.delete" | "field.delete" | "field.move" | "tableView.delete" | "record.delete" | "record.move" | "dashboard.delete" => json!({}),
+        "record.history" => json!({
+            "entries": {
+                "type": "array",
+                "description": "The record's changes, newest first.",
+                "items": answer_shape("One change.", json!({
+                    "action": { "type": "string", "enum": ["create", "update", "delete"], "description": "What happened." },
+                    "actor": answer_text("Who made the change."),
+                    "createdAt": answer_int("When, in Unix milliseconds."),
+                    "field": answer_text("The field changed, by its id; left out for a create or a delete."),
+                    "before": { "type": "json", "description": "The value before (the record's values by field id for a delete); left out for a create or an empty value." },
+                    "after": { "type": "json", "description": "The value after (the record's values by field id for a create); left out for a delete or a cleared value." },
+                })),
+            },
+            "total": answer_int("How many changes the record has."),
+            "next": answer_shape("The call that reads the changes after these; left out after the last.", json!({
+                "command": { "type": "string", "enum": ["record.history"] },
+                "params": answer_shape("Its parameters.", json!({
+                    "id": answer_text("The record, by its id."),
+                    "cursor": answer_text("Where the next page starts."),
+                })),
+            })),
+        }),
+        "file.read" => records_answer_schema(),
+        "file.import" => json!({
+            "table": answer_text("The table written, by its id."),
+            "rowsCreated": answer_int("Records created."),
+            "rowsUpdated": answer_int("Records changed."),
+            "rowsSkipped": answer_int("Rows left out."),
+            "fieldsCreated": answer_int("Fields created."),
+            "warnings": { "type": "array", "items": crate::agent::import_warning(), "description": "What the import noticed." },
+        }),
+        "attachment.add" => json!({
+            "url": answer_text("Where the file is kept, `kition-blob:<sha256>`."),
+            "name": answer_text("The file's name."),
+            "mimeType": answer_text("The file's media type."),
+            "sizeBytes": answer_int("The file's size in bytes."),
+            "sha256": answer_text("The file's SHA-256, hex."),
+        }),
+        "attachment.get" => json!({
+            "hash": answer_text("The file's SHA-256, hex."),
+            "name": answer_text("The file's name."),
+            "mimeType": answer_text("The file's media type."),
+            "sizeBytes": answer_int("The file's size in bytes."),
+            "data": answer_text("The file's bytes, standard base64."),
+        }),
+        _ => return None,
+    };
+    properties["error"] = crate::agent::error_spec();
+    let description = if properties.as_object().is_some_and(|members| members.len() == 1) {
+        "Nothing beyond success: `{}`, or `error` when the call failed (A18)."
+    } else {
+        "What the command made, changed or read, in the form an agent writes it back; `error` instead when the call failed (A18)."
+    };
+    Some(json!({ "type": "object", "additionalProperties": false, "description": description, "properties": properties }))
 }
 
 /// What each agent command does, for people and models choosing one.
@@ -666,6 +914,22 @@ fn options_in(file: &TableFile, options: &Value) -> Result<Value, String> {
             "aggregation" => {
                 json!(query_words::parse_aggregation(value, &at, &query_words::AGGREGATIONS)?)
             }
+            "action" => {
+                const FORM: &str = "`{\"kind\": \"openUrl\", \"url\": \"https://…\"}` or `{\"kind\": \"runWorkflow\", \"workflowId\": 12}`";
+                let action = value.as_object().ok_or_else(|| format!("`{at}` is {value}: a button's action is {FORM}"))?;
+                let wanted = match action.get("kind").and_then(Value::as_str) {
+                    Some("openUrl") => ("url", Value::is_string as fn(&Value) -> bool),
+                    Some("runWorkflow") => ("workflowId", Value::is_i64 as fn(&Value) -> bool),
+                    _ => return Err(format!("`{at}.kind` is {}: a button's action is {FORM}", action.get("kind").unwrap_or(&Value::Null))),
+                };
+                if let Some(other) = action.keys().find(|key| *key != "kind" && *key != wanted.0) {
+                    return Err(format!("`{at}.{other}` is not taken: a button's action is {FORM}"));
+                }
+                if !action.get(wanted.0).is_some_and(wanted.1) {
+                    return Err(format!("`{at}.{}` is {}: a button's action is {FORM}", wanted.0, action.get(wanted.0).unwrap_or(&Value::Null)));
+                }
+                value.clone()
+            }
             "aiConfig" => {
                 let mut config = value.as_object().cloned().ok_or_else(|| format!("`{at}` is an object"))?;
                 if let Some(source) = config.get("sourceField").cloned() {
@@ -673,6 +937,25 @@ fn options_in(file: &TableFile, options: &Value) -> Result<Value, String> {
                 }
                 if config.contains_key("sourceFieldName") {
                     return Err(format!("`{at}.sourceFieldName` is not taken: name the field by its id in `sourceField`"));
+                }
+                // The ranges the declaration states and the model run reads (a count past them
+                // would be cut to them when the model runs, not refused).
+                // Shapes and resolutions are written as they are shown (`16:9`, `2K`), so the
+                // declaration names them in words and the check is here.
+                for (member, words) in [("aspectRatio", &kition_table_ai::ASPECT_RATIOS[..]), ("resolution", &kition_table_ai::RESOLUTIONS[..])] {
+                    if let Some(given) = config.get(member)
+                        && !given.as_str().is_some_and(|word| words.contains(&word))
+                    {
+                        return Err(format!("`{at}.{member}` is {given}: one of {}", words.join(", ")));
+                    }
+                }
+                for (member, most) in [("n", Some(kition_table_ai::MAX_IMAGE_COUNT)), ("maxWords", None)] {
+                    if let Some(given) = config.get(member)
+                        && !given.as_i64().is_some_and(|count| count >= 1 && most.is_none_or(|most| count <= most))
+                    {
+                        let range = most.map_or_else(|| "from 1".to_owned(), |most| format!("from 1 to {most}"));
+                        return Err(format!("`{at}.{member}` is {given}: a whole number {range}"));
+                    }
                 }
                 Value::Object(config)
             }

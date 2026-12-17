@@ -20,7 +20,7 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [table.agent.act/new-task, regressions/issue-agent-undo-scope, regressions/issue-3, regressions/issue-command-titles]
+    cases: [table.agent.act/new-task, regressions/issue-agent-undo-scope, regressions/issue-3, regressions/issue-command-titles, regressions/issue-agent-answers]
     since: "2026-11-16"
   - id: table.agent.recover
     title: An agent fixes what the check reports
@@ -29,7 +29,7 @@ features:
     status: has
     requirements: [AX13]
     paths: [bindings/wasm/src/model.rs, apps/kition-table/tests/replica.rs]
-    cases: [regressions/issue-draft-replica-open, table.agent.recover/number-as-word, regressions/issue-unknown-params]
+    cases: [regressions/issue-draft-replica-open, table.agent.recover/number-as-word, regressions/issue-unknown-params, regressions/issue-strict-params]
     since: "2026-11-16"
   - id: table.agent.context
     title: No agent call depends on or leaves behind what the picture shows; previews draw a named table or view
@@ -39,7 +39,7 @@ features:
     commands: [file.render, preview.show]
     paths: [bindings/wasm/src/context.rs, bindings/wasm/src/acts.rs, bindings/wasm/src/preview.rs, bindings/wasm/src/lib.rs, apps/kition-table/src/main.rs, kit.json]
     requirements: [AX13]
-    cases: [table.agent.context/check-context, table.agent.context/editor-state-hidden, table.agent.context/explicit-targets, table.agent.context/failed-run, table.agent.context/headless-run, table.agent.context/named-preview, table.agent.context/on-and-part, table.agent.context/published-commands, table.agent.context/reads-declared, table.agent.context/refused-contexts, table.agent.context/render-explicit-view, table.agent.context/render-named-view, table.agent.context/tool-refusals, table.agent.context/two-tables-one-run]
+    cases: [table.agent.context/check-context, table.agent.context/editor-state-hidden, table.agent.context/explicit-targets, table.agent.context/failed-run, table.agent.context/headless-run, table.agent.context/named-preview, table.agent.context/on-and-part, table.agent.context/published-commands, table.agent.context/reads-declared, table.agent.context/refused-contexts, table.agent.context/render-explicit-view, table.agent.context/render-named-view, table.agent.context/tool-refusals, table.agent.context/two-tables-one-run, regressions/issue-check-target-render]
     since: "2026-11-16"
   - id: table.agent.ids
     title: One id space for tables, fields, views and records that survives reopening; receipts name them

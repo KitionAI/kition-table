@@ -160,3 +160,33 @@ fn the_edit_steps_change_the_basic_fixture() {
     assert!(doc.dirty());
     assert_eq!(codes(&doc.check()), Vec::<String>::new());
 }
+
+/// A diagnostic's target previews as it is given (KHP A24, A39; command model K3): every target
+/// every fixture reports, taken unchanged, is a `target` the render command declares and draws,
+/// as an agent calls it.
+#[test]
+fn every_reported_target_renders_as_given() {
+    let doc = TableDocument::create("Tasks.ktable", 0, 0).unwrap();
+    let schema = doc.commands().into_iter().find(|command| command.id == "file.render").unwrap().schema.unwrap();
+    let mut rendered = 0;
+    for entry in catalogue() {
+        let name = entry["fixture"].as_str().unwrap();
+        let mut doc = fixture(name);
+        for diagnostic in doc.check() {
+            let target = serde_json::to_value(&diagnostic.target).unwrap();
+            let params = json!({ "target": target });
+            if let Err(error) = kition_kit::schema::check_params(&schema, params.as_object().unwrap()) {
+                panic!("{name}: {}'s target {target} is not a declared render target: {error}", diagnostic.code);
+            }
+            let answer =
+                as_agent(&mut doc, "file.render", params).unwrap_or_else(|error| panic!("{name}: {}'s target {target}: {error}", diagnostic.code));
+            assert!(answer["png"].as_str().is_some_and(|png| !png.is_empty()), "{name}: {} drew nothing", diagnostic.code);
+            rendered += 1;
+        }
+    }
+    assert!(rendered >= catalogue().len(), "every fixture's targets: {rendered}");
+    // A target that names nothing the table draws is refused, naming the member.
+    let mut doc = fixture("basic.ktable");
+    let error = as_agent(&mut doc, "file.render", json!({ "target": { "part": "table:none" } })).unwrap_err();
+    assert!(error.contains("`target.part`"), "{error}");
+}

@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-agent-answers
+feature: table.agent.act
+intent: >-
+  Every agent command declares what it answers, member by member, in the form an agent writes it
+  back (a table, field, view or dashboard as table_inspect reads it, `ids`, a page of records or of
+  a record's history, an attachment), with `error` beside it for a failed call; each command's real
+  answer validates against its declaration and has no member the declaration leaves out. Before,
+  26 commands declared only a sentence.
+layer: gate
+dimension: ai
+source:
+  kind: issue
+  from: Kition Table command catalogue (2026-12-15)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-kit, filter: "every_agent_command_answers_what_it_declares" }
+expected:
+  - {actual: out:exit, compare: exit, value: 0}
+since: "2026-12-16"

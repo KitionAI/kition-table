@@ -3,10 +3,10 @@
 
 use kition_table_file::{FilterRule, FilterTree, FilterTreeChild, TableFile, TableFileError, ViewFieldPatch, ViewPatch, ViewSort};
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::coerce::nullable;
-use crate::{ApiError, ApiResult};
+use crate::{ApiError, ApiResult, ParamIssue};
 
 /// Not-found becomes `<Resource> not found`; anything else a 500.
 fn view_config_error(resource: &str) -> impl Fn(TableFileError) -> ApiError + '_ {
@@ -22,6 +22,8 @@ fn view_config_error(resource: &str) -> impl Fn(TableFileError) -> ApiError + '_
                 .join(" ");
             ApiError::NotFound(format!("{title} not found"))
         }
+        // A request the file refused says why, not that the file failed.
+        TableFileError::Invalid(reason) => ApiError::bad_request(reason),
         _ => ApiError::Internal(format!("Failed to access {resource}")),
     }
 }
@@ -38,6 +40,137 @@ fn tree_response(tree: Option<&FilterTree>) -> Value {
         })
         .collect();
     json!({ "conjunction": tree.conjunction, "children": children })
+}
+
+/// The form of a filter tree's child, for refusals.
+const CHILD_FORM: &str = "`{\"condition\": {\"fieldId\", \"operator\", \"value\"}}` or `{\"group\": {\"conjunction\", \"children\"}}`";
+/// The form of a sort or grouping entry, for refusals.
+const ITEM_FORM: &str = "`{\"fieldId\": 2, \"direction\": \"ascending\"}`";
+
+/// One wrong member of a request: its JSON Pointer, its path as written, what was given, and what
+/// the request takes there.
+fn issue(pointer: &str, at: &str, given: &Value, expected: &str) -> ParamIssue {
+    let mut shown = given.to_string();
+    if shown.chars().count() > 60 {
+        shown = format!("{}…", shown.chars().take(60).collect::<String>());
+    }
+    ParamIssue { path: pointer.to_owned(), message: format!("`{at}` is {shown}: {expected}"), expected: expected.to_owned() }
+}
+
+/// A field id as a request gives it: a whole number, or its decimal text.
+fn is_field_id(value: &Value) -> bool {
+    value.as_i64().is_some_and(|id| id > 0) || value.as_str().is_some_and(|text| text.parse::<i64>().is_ok_and(|id| id > 0))
+}
+
+/// Refuses a `tableView.setFilterTree` whose `tree`, at any depth, is not in the form the method
+/// reads: a member it does not name, a list where a group or condition is an object, a child that
+/// is neither or both a condition and a group. Each would otherwise be dropped or read by
+/// position, and the view would filter by something else than was asked.
+pub(crate) fn refuse_malformed_tree(params: &Map<String, Value>) -> ApiResult<()> {
+    let mut issues = Vec::new();
+    if let Some(tree) = params.get("tree").filter(|tree| !tree.is_null()) {
+        check_group(tree, "/tree", "tree", &mut issues);
+    }
+    if issues.is_empty() { Ok(()) } else { Err(ApiError::InvalidParams(issues)) }
+}
+
+fn check_group(group: &Value, pointer: &str, at: &str, issues: &mut Vec<ParamIssue>) {
+    let Some(members) = group.as_object() else {
+        issues.push(issue(pointer, at, group, "a group is `{\"conjunction\": \"and\", \"children\": [...]}`"));
+        return;
+    };
+    for (key, value) in members {
+        let (pointer, here) = (format!("{pointer}/{key}"), format!("{at}.{key}"));
+        match key.as_str() {
+            "conjunction" if !value.is_null() && !value.is_string() => issues.push(issue(&pointer, &here, value, "`and` or `or`")),
+            "children" if !value.is_null() => match value.as_array() {
+                Some(children) => {
+                    for (index, child) in children.iter().enumerate() {
+                        check_child(child, &format!("{pointer}/{index}"), &format!("{here}[{index}]"), issues);
+                    }
+                }
+                None => issues.push(issue(&pointer, &here, value, &format!("a list of children, each {CHILD_FORM}"))),
+            },
+            "conjunction" | "children" => {}
+            _ => issues.push(issue(&pointer, &here, value, "not a member of a group: a group is `{\"conjunction\", \"children\"}`")),
+        }
+    }
+}
+
+fn check_child(child: &Value, pointer: &str, at: &str, issues: &mut Vec<ParamIssue>) {
+    let Some(members) = child.as_object() else {
+        issues.push(issue(pointer, at, child, &format!("a child is {CHILD_FORM}")));
+        return;
+    };
+    let given: Vec<&String> = members.keys().filter(|key| !members[key.as_str()].is_null()).collect();
+    if let Some(other) = members.keys().find(|key| !matches!(key.as_str(), "group" | "condition")) {
+        issues.push(issue(
+            &format!("{pointer}/{other}"),
+            &format!("{at}.{other}"),
+            &members[other.as_str()],
+            &format!("not a member of a child: a child is {CHILD_FORM}"),
+        ));
+        return;
+    }
+    if given.len() != 1 {
+        issues.push(issue(pointer, at, child, &format!("a child is one of {CHILD_FORM}")));
+        return;
+    }
+    if let Some(group) = members.get("group").filter(|group| !group.is_null()) {
+        check_group(group, &format!("{pointer}/group"), &format!("{at}.group"), issues);
+    }
+    if let Some(condition) = members.get("condition").filter(|condition| !condition.is_null()) {
+        let (pointer, at) = (format!("{pointer}/condition"), format!("{at}.condition"));
+        let Some(members) = condition.as_object() else {
+            issues.push(issue(&pointer, &at, condition, "a condition is `{\"fieldId\": 2, \"operator\": \"is\", \"value\": …}`"));
+            return;
+        };
+        for (key, value) in members {
+            let (pointer, here) = (format!("{pointer}/{key}"), format!("{at}.{key}"));
+            match key.as_str() {
+                "fieldId" if !is_field_id(value) => issues.push(issue(&pointer, &here, value, "the field's id, a whole number")),
+                "operator" if !value.is_string() => issues.push(issue(&pointer, &here, value, "the comparison, a word such as `is`")),
+                "fieldId" | "operator" | "value" => {}
+                _ => {
+                    issues.push(issue(&pointer, &here, value, "not a member of a condition: a condition is `{\"fieldId\", \"operator\", \"value\"}`"))
+                }
+            }
+        }
+    }
+}
+
+/// Refuses a `tableView.setSorts` or `tableView.setGroups` whose `items` are not each
+/// `{fieldId, direction?}` with a direction of `ascending` or `descending` (left out, ascending).
+pub(crate) fn refuse_malformed_items(params: &Map<String, Value>) -> ApiResult<()> {
+    let mut issues = Vec::new();
+    match params.get("items") {
+        None | Some(Value::Null) => {}
+        Some(Value::Array(items)) => {
+            for (index, item) in items.iter().enumerate() {
+                let (pointer, at) = (format!("/items/{index}"), format!("items[{index}]"));
+                let Some(members) = item.as_object() else {
+                    issues.push(issue(&pointer, &at, item, &format!("an entry is {ITEM_FORM}")));
+                    continue;
+                };
+                if !members.contains_key("fieldId") {
+                    issues.push(issue(&pointer, &at, item, &format!("an entry names its field: {ITEM_FORM}")));
+                }
+                for (key, value) in members {
+                    let (pointer, here) = (format!("{pointer}/{key}"), format!("{at}.{key}"));
+                    match key.as_str() {
+                        "fieldId" if !is_field_id(value) => issues.push(issue(&pointer, &here, value, "the field's id, a whole number")),
+                        "direction" if !value.is_null() && !matches!(value.as_str(), Some("ascending" | "descending")) => {
+                            issues.push(issue(&pointer, &here, value, "`ascending` or `descending`"));
+                        }
+                        "fieldId" | "direction" => {}
+                        _ => issues.push(issue(&pointer, &here, value, &format!("not a member of an entry: an entry is {ITEM_FORM}"))),
+                    }
+                }
+            }
+        }
+        Some(other) => issues.push(issue("/items", "items", other, &format!("a list of entries, each {ITEM_FORM}"))),
+    }
+    if issues.is_empty() { Ok(()) } else { Err(ApiError::InvalidParams(issues)) }
 }
 
 #[derive(Debug, Default, Deserialize, schemars::JsonSchema)]

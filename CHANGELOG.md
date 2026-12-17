@@ -4,6 +4,13 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- A command refuses a parameter in a form it does not take, naming where it is, what it got and
+  what to send, instead of dropping it or reading it as a default: an agent's call is checked
+  member by member in the editor too (a field's `type` for `kind`, a button's action, AI settings,
+  a choice's colour), a filter tree at any depth (`tableView.setFilterTree`) and each sort or
+  grouping entry (`tableView.setSorts`, `tableView.setGroups`).
+- Every agent command declares what it answers, member by member.
+
 ## 0.2.3
 
 - Check every row after saving and reopening a 100,000-record table.

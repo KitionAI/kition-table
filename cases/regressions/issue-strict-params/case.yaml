@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-strict-params
+feature: table.agent.recover
+intent: >-
+  A command never answers OK for something it did not do. A parameter in a form the command does
+  not take is refused before anything changes, with an error that names its path, what was given
+  and the form to send: an agent's call in the editor, where no host gate runs, member by member
+  (a field's `type` where `kind` is meant, a button's action as a list, AI settings that would be
+  read as empty or as a default, a choice's colour as a bare word); a filter tree at any depth (a
+  condition without its `condition` wrapper, with a member it does not have, or as a list); a sort
+  or grouping entry (a direction such as `desc`, an entry as a list or without its field). Before,
+  these were dropped or read by position, and the call answered OK.
+layer: gate
+dimension: ai
+source:
+  kind: issue
+  from: Kition's audit of silent command parameters (2026-12-15)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-kit, test: strict_params }
+expected:
+  - {actual: out:exit, compare: exit, value: 0}
+since: "2026-12-16"
