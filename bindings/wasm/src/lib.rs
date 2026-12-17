@@ -835,8 +835,19 @@ impl TableDocument {
     /// document's replica, on the stored line of changes. One that holds the file's state opens
     /// the document saved; one that took the file's state in opens it unsaved, since the store
     /// lacks it. A snapshot of another document, or one that is no snapshot, is not the file's
-    /// and is left out.
+    /// and is left out. The file wins in the comments too: [`Self::open_with_replica_keeping`]
+    /// keeps the stored ones when the file is unchanged since.
     pub fn open_with_replica(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
+        Self::open_with_replica_keeping(name, bytes, snapshot, blobs, false)
+    }
+
+    /// [`Self::open_with_replica`], with `file_unchanged` (the frame's `fileUnchanged`, the fifth
+    /// argument of `openWithReplica`): the file is as it was when the replica was stored, so the
+    /// replica's comment threads and comments are the document's and stay
+    /// (`kition_kit::session::take_file_keeping_comments`). A commenter's live there alone, since
+    /// a read-only document's file is never written (Kit UI protocol UI-R7). A file changed since
+    /// wins whole, its comments with it.
+    pub fn open_with_replica_keeping(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8], file_unchanged: bool) -> Result<Self, String> {
         if bytes.is_empty() {
             let mut file = TableFile::create_from_replica_in_memory(snapshot).map_err(error)?;
             if !blobs.is_empty() {
@@ -856,7 +867,12 @@ impl TableDocument {
             if !blobs.is_empty() {
                 doc.file.add_blob_section(blobs).map_err(error)?;
             }
-            let took = kition_kit::session::take_file(&mut stored, doc.file.replica()).map_err(error)?;
+            let took = if file_unchanged {
+                kition_kit::session::take_file_keeping_comments(&mut stored, doc.file.replica())
+            } else {
+                kition_kit::session::take_file(&mut stored, doc.file.replica())
+            }
+            .map_err(error)?;
             doc.file.adopt_replica(stored).map_err(error)?;
             Ok(took)
         })();
