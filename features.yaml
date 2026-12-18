@@ -316,7 +316,7 @@ features:
     status: has
     commands: [comment.list, comment.add, comment.reply, comment.edit, comment.resolve, comment.move, comment.delete]
     paths: [kit.json, model/schema.json, bindings/wasm/src/comments.rs, bindings/wasm/tests/comments.rs, web/src/editor/table/components/GridComments.tsx, web/src/editor/table/lib/commentBridge.ts, web/tests/comments-by-hand.mjs]
-    cases: [table.review.comments/threads, table.review.comments/by-hand]
+    cases: [table.review.comments/threads, table.review.comments/by-hand, regressions/issue-commenter-reopen]
     since: "2026-12-16"
   - id: table.editor.display-modes
     title: "The editor's frame: the tables, dashboards and their actions in its top bar; its status bar holds the editor's footer; no command tabs, so it shows Menus"
