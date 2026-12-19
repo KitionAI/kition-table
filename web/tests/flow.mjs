@@ -1262,7 +1262,7 @@ try {
   // (web/src/App.tsx: listCheckpoints, then readCheckpoint of each). Last: the page is the
   // development host with the KDM state and checkpoints from here on.
   await test('a record keeps its history and authors across saves and reloads', async () => {
-    await page.goto(`${origin}/dev.html?locale=en-US&replica=1&checkpoints=1`)
+    await page.goto(`${origin}/dev.html?locale=en-US&kdm-state=1&checkpoints=1`)
     await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 60000 })
     await open('Tasks.ktable', SMALL)
     const [table] = await tables()

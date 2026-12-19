@@ -17,7 +17,7 @@ await page.addInitScript(() => {
   }
 })
 try {
-  await page.goto(origin + '/dev.html?locale=en-US&replica=1&live=1&leases=1&presence=1')
+  await page.goto(origin + '/dev.html?locale=en-US&kdm-state=1&live=1&leases=1&presence=1')
   const kit = page.frameLocator('#kit')
   const grid = kit.locator('[data-ktable-grid-stage]')
   const input = kit.locator('textarea[data-ktable-grid-input]')
@@ -198,7 +198,7 @@ try {
   await page.evaluate(() => window.devHost.setPeers([], []))
   remote.free()
 
-  await page.goto(origin + '/dev.html?locale=en-US&role=viewer&replica=1&presence=1')
+  await page.goto(origin + '/dev.html?locale=en-US&role=viewer&kdm-state=1&presence=1')
   await grid.waitFor()
   await grid.click({position:{x:145,y:48}})
   await page.waitForFunction(() => window.devHost.presences.at(-1)?.selection?.length === 1)
