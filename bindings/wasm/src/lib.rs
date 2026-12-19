@@ -1689,18 +1689,14 @@ impl KitDocument for TableDocument {
 
     /// A template as a new document (TI5): a `.ktable` keeps no times, revision or properties and
     /// Table has no template format, so only its comments change: left out unless the caller
-    /// keeps them (`kition_table_file::identity::without_comments`).
+    /// keeps them (`kition_kit::session::instantiate_embedded` with the functions `fork_file` uses).
     fn instantiate_format(
         bytes: &[u8],
         format: &str,
         params: &kition_kit::template::InstantiateFormatParams,
     ) -> Result<kition_kit::template::InstantiatedFormat, kition_kit::template::TemplateError> {
-        use kition_kit::template::{InstantiatedFormat, TemplateComments};
-        if params.comments == TemplateComments::Keep {
-            return Ok(InstantiatedFormat::unchanged(bytes, format));
-        }
-        let bytes = kition_table_file::identity::without_comments(bytes).map_err(|error| error.to_string())?;
-        Ok(InstantiatedFormat::unchanged(&bytes, format))
+        use kition_table_file::identity::{embedded_kdm_state, replace_kdm_state};
+        kition_kit::session::instantiate_embedded(bytes, format, params, kition_table_file::kdm::schema(), embedded_kdm_state, replace_kdm_state)
     }
 }
 

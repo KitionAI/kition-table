@@ -3,13 +3,14 @@
 //! host calls it, give documents that follow the rules. A `.ktable` embeds its document's KDM
 //! state, so a new table holds a copy under a new id (TI1); its comments are left out unless the
 //! caller keeps them (TI5); a `.ktable` whose attachments the host keeps (`kition-asset:<hash>`,
-//! no `assets/` entries) comes back as a package holding them (TI3).
+//! no `assets/` entries) comes back as a package holding them (TI3). The engine's own `forkFile`
+//! and `instantiateFormat`, the page's steps, are checked on every sample (`check_with_page`).
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 use std::sync::Arc;
 
-use kition_headless::template_ready::{self, Template, TemplateProbe};
+use kition_headless::template_ready::{self, Object, Page, Template, TemplateProbe};
 use kition_headless::{EmbeddedKdmState, FileIdentity, Headless, KitInfo};
 use kition_kit::template::{InstantiateFormatParams, TemplateComments};
 use kition_kit_server::{ErrorReason, RpcError};
@@ -71,7 +72,7 @@ fn commented() -> Vec<u8> {
 
 /// A table whose record names an attachment the host keeps: the saved file without its `assets/`
 /// entries, and the attachment's object.
-fn with_attachments() -> (Vec<u8>, Vec<(String, kition_package::Object)>) {
+fn with_attachments() -> (Vec<u8>, Vec<(String, Object)>) {
     let mut doc = TableDocument::create("files.ktable", 0, 0).unwrap();
     run(&mut doc, "field.add", json!({ "tableId": 1, "name": "files", "title": "Files", "kind": "attachment" }));
     let data = b"an attachment of the template";
@@ -83,7 +84,7 @@ fn with_attachments() -> (Vec<u8>, Vec<(String, kition_package::Object)>) {
     let packed: Vec<String> = parts.extra.iter().filter_map(|(name, _)| name.strip_prefix(container::PACKED).map(str::to_owned)).collect();
     assert_eq!(packed.len(), 1, "the control: the saved table carries its attachment");
     parts.extra.retain(|(name, _)| !name.starts_with(container::PACKED));
-    let objects = packed.into_iter().map(|hash| (hash, kition_package::Object { bytes: data.to_vec(), mime: "text/plain".into() })).collect();
+    let objects = packed.into_iter().map(|hash| (hash, Object { bytes: data.to_vec(), mime: "text/plain".into() })).collect();
     (container::write(&parts).unwrap(), objects)
 }
 
@@ -102,7 +103,7 @@ fn table_instantiates_templates_by_the_rules() {
         let info = KitInfo::from_manifest(MANIFEST, SANDBOXED, kition_table_kit::EDITOR_STATE).unwrap();
         Headless::<TableDocument>::with_kdm_state_port(info).with_file_identity(FileIdentity::Embedded(Arc::new(TableFiles)))
     };
-    if let Err(failures) = template_ready::check(MANIFEST, &templates, &Probe, kit) {
+    if let Err(failures) = template_ready::check_with_page(MANIFEST, &templates, &Probe, Page::of::<TableDocument>(), kit) {
         panic!("{}", failures.join("\n"));
     }
 }
