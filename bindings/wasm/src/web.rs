@@ -5,7 +5,7 @@
 //! `modelBatch`, a draft's `mergeChanges` and `compareChanges`, `restoreState`, `changesSince`,
 //! `modelReply` and the rest) in the shapes kition-sdk's `session::web` gives them: the table's
 //! KDM state lives in its file, not in a `KitSession`, so they are added by hand.
-//! `reconcileComments` and `setCommentRole` come from `export_comment_members!` (`lib.rs`).
+//! `reconcileComments`, `setCommentRole` and `setCommentName` come from `export_comment_members!` (`lib.rs`).
 
 use kition_kit::wasm_bindgen::prelude::*;
 

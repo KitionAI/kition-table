@@ -243,6 +243,9 @@ pub struct TableDocument {
     /// What the person the editor serves may do with comments (`setCommentRole`, KitCommon
     /// CM-C12): every comment command runs with it.
     comment_role: kition_kit::comments::Role,
+    /// The display name of the person the editor serves (`setCommentName`, KitCommon CM-C12): a
+    /// comment whose author is only a name is theirs when it is this name.
+    comment_name: Option<String>,
 }
 
 /// A picture's size, and the revision and `shown` it was measured at.
@@ -364,6 +367,7 @@ impl TableDocument {
             bands: bands::Bands::default(),
             exchange: kition_kit::session::model::Exchange::default(),
             comment_role: kition_kit::comments::Role::Edit,
+            comment_name: None,
         }
     }
 
@@ -1349,7 +1353,9 @@ impl TableDocument {
             return comments::list(&self.file, params).map_err(String::from);
         }
         let origin = self.file.origin().clone();
-        let caller = kition_kit::comments::Caller::at(&origin, kition_kit::comments::now()).with_role(self.comment_role);
+        let caller = kition_kit::comments::Caller::at(&origin, kition_kit::comments::now())
+            .with_role(self.comment_role)
+            .with_person_name(self.comment_name.as_deref());
         self.run_steps(false, |doc| {
             let mut refused = None;
             let written = doc.file.transact_as(&origin, |tx| {
@@ -1677,7 +1683,7 @@ impl KitDocument for TableDocument {
 kition_kit::export_kit_document!(TableDocument as "TableDocument");
 kition_kit::export_comment_members!(__kition_kit_export::WebDocument as "TableDocument");
 
-/// The comment members (`reconcileComments`, `setCommentRole`), exported by
+/// The comment members (`reconcileComments`, `setCommentRole`, `setCommentName`), exported by
 /// `kition_kit::export_comment_members!`.
 impl kition_kit::comments::CommentMembers for TableDocument {
     /// Brings the comment threads in line with the comments part `part` the host stored (Kit UI
@@ -1705,6 +1711,12 @@ impl kition_kit::comments::CommentMembers for TableDocument {
     /// What the person the editor serves may do with comments (KitCommon CM-C12).
     fn set_comment_role(&mut self, role: kition_kit::comments::Role) {
         self.comment_role = role;
+    }
+
+    /// The display name of the person the editor serves: a comment whose author is only that name
+    /// is theirs (KitCommon CM-C12, `kition_kit::comments::is_own`).
+    fn set_comment_name(&mut self, name: &str) {
+        self.comment_name = (!name.trim().is_empty()).then(|| name.to_owned());
     }
 }
 
