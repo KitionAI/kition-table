@@ -1,8 +1,8 @@
-//! What a table's KDM replica gives its index (applied write by write, and whole), against the
+//! What a table's KDM state gives its index (applied write by write, and whole), against the
 //! legacy write path.
 //!
 //! The equivalence test applies one seeded random operation sequence twice: through the legacy
-//! `TableFile` methods on one file, and through the model on a replica projected into a second
+//! `TableFile` methods on one file, and through the model on a KDM state projected into a second
 //! file. (`TableFile` itself now writes through the KDM, so the "legacy" side exercises its
 //! commit path: id translation, the checks it keeps, and its own projection.) Both files must then read the same through the public read methods, ignoring timestamps,
 //! actors, and integer ids (mapped by names and row keys). Where the legacy path is known to be
@@ -51,13 +51,13 @@
 //!   `a_running_total_of_two_hundred_records_is_exact`, and the cycle tests).
 //! - Filter trees, sorts, and groups have their own legacy tables, which the model does not have.
 //!
-//! At the end of each sequence, an index built from the replica and the replica applied again in
+//! At the end of each sequence, an index built from the KDM state and the KDM state applied again in
 //! place must match the index applied write by write (ids kept in place).
 //!
-//! Here "projected" is a [`Projected`] document: the replica applied to an index with the record
+//! Here "projected" is a [`Projected`] document: the KDM state applied to an index with the record
 //! history its session keeps (plan 2026-12-06-table-no-sqlite). Before stage 8 it was also
 //! projected into relational tables and the two compared; since then every projection and rebuild
-//! checks that the whole replica applied again to a copy of the index changes nothing
+//! checks that the whole KDM state applied again to a copy of the index changes nothing
 //! (`tests/common`), and that every id given out still names its object (plan D7).
 
 #![allow(clippy::disallowed_methods, reason = "native timing tests read the clock")]
@@ -71,7 +71,7 @@ use std::path::Path;
 use std::time::Instant;
 
 use kition_kdm::testing::Rng;
-use kition_kdm::{ActorId, Changes, DocId, ObjectId, Origin, Replica, Tx};
+use kition_kdm::{ActorId, Changes, DocId, KdmState, ObjectId, Origin, Tx};
 use kition_table_file::index::{self, Index};
 use kition_table_file::kdm::cells::Texts;
 use kition_table_file::kdm::model::{self, BaseSpec, TableIds};
@@ -108,20 +108,20 @@ fn new_file(_dir: &Path, _name: &str) -> TableFile {
     ok(TableFile::create_in_memory(&CreateOptions { title: "Test".into(), ..Default::default() }))
 }
 
-fn new_replica(actor: u64) -> Replica {
-    ok(Replica::create(schema(), DocId::new(), ok(ActorId::from_u64(actor))))
+fn new_kdm_state(actor: u64) -> KdmState {
+    ok(KdmState::create(schema(), DocId::new(), ok(ActorId::from_u64(actor))))
 }
 
-fn write<R>(replica: &mut Replica, f: impl FnOnce(&mut Tx<'_>) -> kition_table_file::Result<R>) -> R {
-    ok(model::transact(replica, &person(), f))
+fn write<R>(kdm_state: &mut KdmState, f: impl FnOnce(&mut Tx<'_>) -> kition_table_file::Result<R>) -> R {
+    ok(model::transact(kdm_state, &person(), f))
 }
 
-fn base_in(replica: &mut Replica) -> ObjectId {
-    write(replica, |tx| model::create_base(tx, &BaseSpec { title: "Test".into(), ..BaseSpec::default() }))
+fn base_in(kdm_state: &mut KdmState) -> ObjectId {
+    write(kdm_state, |tx| model::create_base(tx, &BaseSpec { title: "Test".into(), ..BaseSpec::default() }))
 }
 
-/// A replica applied to an index, with the record history its session keeps. The reads the tests
-/// compare are the index's; every projection also checks that the whole replica applied again to
+/// A KDM state applied to an index, with the record history its session keeps. The reads the tests
+/// compare are the index's; every projection also checks that the whole KDM state applied again to
 /// a copy of the index changes nothing, and that the ids given out before still name their
 /// objects (`tests/common`).
 struct Projected {
@@ -133,21 +133,21 @@ struct Projected {
     title: RefCell<String>,
     document_id: String,
     /// How many record recomputations the last projection ran ([`index::last_recompute_count`]
-    /// right after it, before the checks apply the replica again).
+    /// right after it, before the checks apply the KDM state again).
     recomputed: std::cell::Cell<u64>,
 }
 
 impl Projected {
-    /// After a projection of `replica` (`before`: the index before it): the title, and the
+    /// After a projection of `kdm_state` (`before`: the index before it): the title, and the
     /// checks of the module documentation.
-    fn follow(&self, replica: &Replica, before: &Index, context: &str) {
+    fn follow(&self, kdm_state: &KdmState, before: &Index, context: &str) {
         *self.applied.borrow_mut() = true;
         let index = self.index.borrow();
         *self.title.borrow_mut() = match index.base() {
-            Some(base) => ok(replica.get(base, "title")).as_str().unwrap_or_default().to_owned(),
+            Some(base) => ok(kdm_state.get(base, "title")).as_str().unwrap_or_default().to_owned(),
             None => String::new(),
         };
-        common::agrees_with_replica(&index, replica, context);
+        common::agrees_with_kdm_state(&index, kdm_state, context);
         common::ids_kept(before, &index, context);
     }
 }
@@ -167,34 +167,34 @@ fn new_projected(dir: &Path, name: &str) -> Projected {
     }
 }
 
-/// Applies what changed in `replica` since the last call to `file`'s index.
-fn project_into(file: &Projected, replica: &mut Replica, actor: &str, now: i64) -> TableChange {
-    let changed = replica.take_changes();
-    project_changes_into(file, replica, &changed, actor, now)
+/// Applies what changed in `kdm_state` since the last call to `file`'s index.
+fn project_into(file: &Projected, kdm_state: &mut KdmState, actor: &str, now: i64) -> TableChange {
+    let changed = kdm_state.take_changes();
+    project_changes_into(file, kdm_state, &changed, actor, now)
 }
 
 /// Applies `changed` to `file`'s index, its record history to the session.
-fn project_changes_into(file: &Projected, replica: &Replica, changed: &Changes, actor: &str, now: i64) -> TableChange {
+fn project_changes_into(file: &Projected, kdm_state: &KdmState, changed: &Changes, actor: &str, now: i64) -> TableChange {
     let before = file.index.borrow().clone();
-    let (indexed, events) = ok(file.index.borrow_mut().apply_with_history(replica, changed));
+    let (indexed, events) = ok(file.index.borrow_mut().apply_with_history(kdm_state, changed));
     file.recomputed.set(index::last_recompute_count());
     file.session.borrow_mut().log(events, actor, now);
-    file.follow(replica, &before, "projection");
+    file.follow(kdm_state, &before, "projection");
     indexed
 }
 
-/// Applies the whole of `replica` to `file`'s index again, or builds it when it never was.
-fn rebuild_into(file: &Projected, replica: &Replica, now: i64) {
+/// Applies the whole of `kdm_state` to `file`'s index again, or builds it when it never was.
+fn rebuild_into(file: &Projected, kdm_state: &KdmState, now: i64) {
     let before = file.index.borrow().clone();
-    rebuild_both(file, replica, now);
-    file.follow(replica, &before, "rebuild");
+    rebuild_both(file, kdm_state, now);
+    file.follow(kdm_state, &before, "rebuild");
 }
 
-fn rebuild_both(file: &Projected, replica: &Replica, _now: i64) {
+fn rebuild_both(file: &Projected, kdm_state: &KdmState, _now: i64) {
     if *file.applied.borrow() {
-        ok(file.index.borrow_mut().apply_all(replica));
+        ok(file.index.borrow_mut().apply_all(kdm_state));
     } else {
-        let mut index = ok(Index::build(replica));
+        let mut index = ok(Index::build(kdm_state));
         index.set_document_id(file.document_id.clone());
         *file.index.borrow_mut() = index;
     }
@@ -615,7 +615,7 @@ fn index_ids(index: &Index) -> BTreeMap<String, i64> {
 }
 
 // ---------------------------------------------------------------------------
-// The twin: one legacy file and one projected replica, driven by the same operations.
+// The twin: one legacy file and one projected KDM state, driven by the same operations.
 
 const STORED: [&str; 5] = ["text", "longText", "number", "checkbox", "singleSelect"];
 const TABLE_TITLES: [&str; 4] = ["Tasks", "People", "Tasks", "Projects"];
@@ -731,7 +731,7 @@ struct TableState {
 struct Twin {
     legacy: TableFile,
     proj: Projected,
-    replica: Replica,
+    kdm_state: KdmState,
     base: ObjectId,
     /// `(legacy row key, model row key)` per record, by label index.
     keys: Vec<(String, String)>,
@@ -766,20 +766,20 @@ impl Twin {
     fn new(dir: &Path) -> Self {
         let legacy = new_file(dir, "legacy.ktable");
         let proj = new_projected(dir, "proj.ktable");
-        let mut replica = new_replica(1);
-        let base = base_in(&mut replica);
-        let mut twin = Self { legacy, proj, replica, base, keys: Vec::new(), clock: 1_000 };
+        let mut kdm_state = new_kdm_state(1);
+        let base = base_in(&mut kdm_state);
+        let mut twin = Self { legacy, proj, kdm_state, base, keys: Vec::new(), clock: 1_000 };
         twin.project();
         twin
     }
 
     fn project(&mut self) -> TableChange {
         self.clock += 1;
-        project_into(&self.proj, &mut self.replica, "user:test", self.clock)
+        project_into(&self.proj, &mut self.kdm_state, "user:test", self.clock)
     }
 
     fn write<R>(&mut self, f: impl FnOnce(&mut Tx<'_>) -> kition_table_file::Result<R>) -> R {
-        let out = write(&mut self.replica, f);
+        let out = write(&mut self.kdm_state, f);
         self.project();
         out
     }
@@ -787,7 +787,7 @@ impl Twin {
     /// Writes and projects like [`Twin::write`], unless the model refuses a circular reference
     /// (which legacy accepts): then nothing is applied and the operation is skipped.
     fn try_write(&mut self, f: impl FnOnce(&mut Tx<'_>) -> kition_table_file::Result<()>) -> bool {
-        match model::transact(&mut self.replica, &person(), f) {
+        match model::transact(&mut self.kdm_state, &person(), f) {
             Err(kition_table_file::TableFileError::Invalid(message)) if message.starts_with("circular reference") => false,
             other => {
                 ok(other);
@@ -863,23 +863,23 @@ impl Twin {
     // Model lookups.
 
     fn m_table(&self, name: &str) -> ObjectId {
-        let view = ModelView::new(&self.replica);
+        let view = ModelView::new(&self.kdm_state);
         some(ok(view.tables()).into_iter().find(|table| ok(view.table(table)).name == name), name)
     }
 
     fn m_field(&self, table: &str, name: &str) -> ObjectId {
-        let view = ModelView::new(&self.replica);
+        let view = ModelView::new(&self.kdm_state);
         some(ok(view.field_by_name(&self.m_table(table), name)), name)
     }
 
     fn m_field_index(&self, table: &str, name: &str) -> usize {
-        let view = ModelView::new(&self.replica);
+        let view = ModelView::new(&self.kdm_state);
         let fields = ok(view.fields(&self.m_table(table)));
         some(fields.iter().position(|field| field.name == name), name)
     }
 
     fn m_view(&self, table: &str, index: usize) -> ObjectId {
-        let view = ModelView::new(&self.replica);
+        let view = ModelView::new(&self.kdm_state);
         nth(&ok(view.views(&self.m_table(table))), index).id
     }
 
@@ -1013,9 +1013,9 @@ impl Twin {
                 let m_patch = FieldPatch { options: options.as_ref().map(|options| self.m_options(table, options)), ..patch };
                 let m_field = self.m_field(table, name);
                 // What a file's update reads first: the field's prompt and its cells' long texts.
-                let records = ok(ModelView::new(&self.replica).record_ids(&self.m_table(table)));
-                let mut texts = Texts::of_records(&self.replica, &records);
-                texts.read(&self.replica, &m_field, "aiPrompt");
+                let records = ok(ModelView::new(&self.kdm_state).record_ids(&self.m_table(table)));
+                let mut texts = Texts::of_records(&self.kdm_state, &records);
+                texts.read(&self.kdm_state, &m_field, "aiPrompt");
                 if !self.try_write(|tx| model::update_field_known(tx, &m_field, &m_patch, &texts)) {
                     return;
                 }
@@ -1371,13 +1371,13 @@ fn run_equivalence(seed: u64, steps: usize) {
     // A rebuild into an empty file shows what the incremental projection shows.
     let labels = twin.model_labels();
     let fresh = new_projected(dir.path(), "fresh.ktable");
-    rebuild_into(&fresh, &twin.replica, twin.clock + 1);
+    rebuild_into(&fresh, &twin.kdm_state, twin.clock + 1);
     assert_same(&snapshot(&twin.proj, &labels, false), &snapshot(&fresh, &labels, false), &format!("seed {seed}: rebuild into an empty file"));
 
     // A rebuild in place changes nothing, ids included.
     let before = snapshot(&twin.proj, &labels, true);
     let ids = projected_ids(&twin.proj);
-    rebuild_into(&twin.proj, &twin.replica, twin.clock + 2);
+    rebuild_into(&twin.proj, &twin.kdm_state, twin.clock + 2);
     assert_same(&before, &snapshot(&twin.proj, &labels, true), &format!("seed {seed}: rebuild in place"));
     assert_eq!(ids, projected_ids(&twin.proj), "seed {seed}: ids after rebuild");
 }
@@ -1395,7 +1395,7 @@ fn projection_equals_the_legacy_write_path() {
 struct Linked {
     dir: tempfile::TempDir,
     file: Projected,
-    replica: Replica,
+    kdm_state: KdmState,
     base: ObjectId,
     people: TableIds,
     tasks: TableIds,
@@ -1410,11 +1410,11 @@ struct Linked {
 fn linked() -> Linked {
     let dir = temp();
     let file = new_projected(dir.path(), "linked.ktable");
-    let mut replica = new_replica(1);
-    let base = base_in(&mut replica);
-    let people = write(&mut replica, |tx| model::create_table(tx, &base, &table_spec("People", vec![primary("Name")]), None));
-    let tasks = write(&mut replica, |tx| model::create_table(tx, &base, &table_spec("Tasks", vec![primary("Title")]), None));
-    let owner = write(&mut replica, |tx| {
+    let mut kdm_state = new_kdm_state(1);
+    let base = base_in(&mut kdm_state);
+    let people = write(&mut kdm_state, |tx| model::create_table(tx, &base, &table_spec("People", vec![primary("Name")]), None));
+    let tasks = write(&mut kdm_state, |tx| model::create_table(tx, &base, &table_spec("Tasks", vec![primary("Title")]), None));
+    let owner = write(&mut kdm_state, |tx| {
         model::create_field(
             tx,
             &tasks.table,
@@ -1422,7 +1422,7 @@ fn linked() -> Linked {
         )
     });
     let name = nth(&people.fields, 0);
-    write(&mut replica, |tx| {
+    write(&mut kdm_state, |tx| {
         model::create_field(
             tx,
             &tasks.table,
@@ -1430,16 +1430,16 @@ fn linked() -> Linked {
         )
     });
     let rows = [object(json!({ name.as_str(): "Alice" })), object(json!({ name.as_str(): "Bob" }))];
-    let ids = write(&mut replica, |tx| model::create_records(tx, &people.table, None, &rows, 5, "user:test"));
+    let ids = write(&mut kdm_state, |tx| model::create_records(tx, &people.table, None, &rows, 5, "user:test"));
     let title = nth(&tasks.fields, 0);
     let task = nth(
-        &write(&mut replica, |tx| model::create_records(tx, &tasks.table, None, &[object(json!({ title.as_str(): "Write" }))], 6, "user:test")),
+        &write(&mut kdm_state, |tx| model::create_records(tx, &tasks.table, None, &[object(json!({ title.as_str(): "Write" }))], 6, "user:test")),
         0,
     );
     let alice = nth(&ids, 0);
-    write(&mut replica, |tx| model::replace_links(tx, &task, &owner, std::slice::from_ref(&alice)));
-    project_into(&file, &mut replica, "user:test", 10);
-    Linked { dir, file, replica, base, people, tasks, owner, alice, bob: nth(&ids, 1), task }
+    write(&mut kdm_state, |tx| model::replace_links(tx, &task, &owner, std::slice::from_ref(&alice)));
+    project_into(&file, &mut kdm_state, "user:test", 10);
+    Linked { dir, file, kdm_state, base, people, tasks, owner, alice, bob: nth(&ids, 1), task }
 }
 
 fn table_id(file: &impl Reads, name: &str) -> i64 {
@@ -1460,8 +1460,8 @@ fn a_lookup_refreshes_when_its_target_record_changes() {
     let name = nth(&t.people.fields, 0);
     let alice = t.alice.clone();
     let people = t.people.table.clone();
-    write(&mut t.replica, |tx| model::set_cells(tx, &people, &alice, &object(json!({ name.as_str(): "Alicia" }))));
-    let change = project_into(&t.file, &mut t.replica, "user:test", 11);
+    write(&mut t.kdm_state, |tx| model::set_cells(tx, &people, &alice, &object(json!({ name.as_str(): "Alicia" }))));
+    let change = project_into(&t.file, &mut t.kdm_state, "user:test", 11);
     let values = record_values(&t.file, "tasks", &t.task);
     assert_eq!(values.get("owner_name"), Some(&json!(["Alicia"])));
     assert_eq!(values.get("owner"), Some(&json!([{ "rowKey": t.alice.as_str(), "display": "Alicia" }])));
@@ -1471,8 +1471,8 @@ fn a_lookup_refreshes_when_its_target_record_changes() {
     assert!(change.records_upserted.contains(&(people_id, t.alice.to_string())));
 
     // Deleting the target empties the lookup and the chips.
-    write(&mut t.replica, |tx| model::delete_records(tx, &people, &[alice]));
-    let change = project_into(&t.file, &mut t.replica, "user:test", 12);
+    write(&mut t.kdm_state, |tx| model::delete_records(tx, &people, &[alice]));
+    let change = project_into(&t.file, &mut t.kdm_state, "user:test", 12);
     let values = record_values(&t.file, "tasks", &t.task);
     assert_eq!(values.get("owner_name"), Some(&json!([])));
     assert_eq!(values.get("owner"), Some(&json!([])));
@@ -1484,12 +1484,12 @@ fn a_lookup_refreshes_when_its_target_record_changes() {
 fn chips_refresh_when_the_target_tables_primary_field_changes() {
     let mut t = linked();
     let people = t.people.table.clone();
-    let nick = write(&mut t.replica, |tx| model::create_field(tx, &people, &field("Nick", "text")));
+    let nick = write(&mut t.kdm_state, |tx| model::create_field(tx, &people, &field("Nick", "text")));
     let alice = t.alice.clone();
-    write(&mut t.replica, |tx| model::set_cells(tx, &people, &alice, &object(json!({ nick.as_str(): "Al" }))));
-    project_into(&t.file, &mut t.replica, "user:test", 11);
-    write(&mut t.replica, |tx| model::update_table(tx, &people, &TablePatch::default(), Some(&nick)));
-    project_into(&t.file, &mut t.replica, "user:test", 12);
+    write(&mut t.kdm_state, |tx| model::set_cells(tx, &people, &alice, &object(json!({ nick.as_str(): "Al" }))));
+    project_into(&t.file, &mut t.kdm_state, "user:test", 11);
+    write(&mut t.kdm_state, |tx| model::update_table(tx, &people, &TablePatch::default(), Some(&nick)));
+    project_into(&t.file, &mut t.kdm_state, "user:test", 12);
     let values = record_values(&t.file, "tasks", &t.task);
     assert_eq!(values.get("owner"), Some(&json!([{ "rowKey": t.alice.as_str(), "display": "Al" }])));
     let fields = ok(t.file.list_fields(table_id(&t.file, "people")));
@@ -1501,21 +1501,21 @@ fn chips_refresh_when_the_target_tables_primary_field_changes() {
 fn deleting_a_field_drops_its_values_at_once() {
     let mut t = linked();
     let tasks = t.tasks.table.clone();
-    let notes = write(&mut t.replica, |tx| model::create_field(tx, &tasks, &field("Notes", "text")));
+    let notes = write(&mut t.kdm_state, |tx| model::create_field(tx, &tasks, &field("Notes", "text")));
     let task = t.task.clone();
-    write(&mut t.replica, |tx| model::set_cells(tx, &tasks, &task, &object(json!({ notes.as_str(): "x" }))));
-    project_into(&t.file, &mut t.replica, "user:test", 11);
+    write(&mut t.kdm_state, |tx| model::set_cells(tx, &tasks, &task, &object(json!({ notes.as_str(): "x" }))));
+    project_into(&t.file, &mut t.kdm_state, "user:test", 11);
     assert_eq!(record_values(&t.file, "tasks", &t.task).get("notes"), Some(&json!("x")));
 
-    write(&mut t.replica, |tx| model::delete_field(tx, &tasks, &notes));
-    let change = project_into(&t.file, &mut t.replica, "user:test", 12);
+    write(&mut t.kdm_state, |tx| model::delete_field(tx, &tasks, &notes));
+    let change = project_into(&t.file, &mut t.kdm_state, "user:test", 12);
     assert_eq!(record_values(&t.file, "tasks", &t.task).get("notes"), None);
     let tasks_id = table_id(&t.file, "tasks");
     assert_eq!(change.schema, vec![tasks_id]);
     assert!(change.records_upserted.contains(&(tasks_id, t.task.to_string())));
     // A new field of the same name does not see the old value.
-    write(&mut t.replica, |tx| model::create_field(tx, &tasks, &field("Notes", "text")));
-    project_into(&t.file, &mut t.replica, "user:test", 13);
+    write(&mut t.kdm_state, |tx| model::create_field(tx, &tasks, &field("Notes", "text")));
+    project_into(&t.file, &mut t.kdm_state, "user:test", 13);
     assert_eq!(record_values(&t.file, "tasks", &t.task).get("notes"), None);
 }
 
@@ -1525,8 +1525,8 @@ fn a_lookup_whose_target_field_is_deleted_is_null_even_without_links() {
     let people = t.people.table.clone();
     let tasks = t.tasks.table.clone();
     let owner = t.owner.clone();
-    let nick = write(&mut t.replica, |tx| model::create_field(tx, &people, &field("Nick", "text")));
-    write(&mut t.replica, |tx| {
+    let nick = write(&mut t.kdm_state, |tx| model::create_field(tx, &people, &field("Nick", "text")));
+    write(&mut t.kdm_state, |tx| {
         model::create_field(
             tx,
             &tasks,
@@ -1534,11 +1534,12 @@ fn a_lookup_whose_target_field_is_deleted_is_null_even_without_links() {
         )
     });
     let title = nth(&t.tasks.fields, 0);
-    let lonely = nth(&write(&mut t.replica, |tx| model::create_records(tx, &tasks, None, &[object(json!({ title.as_str(): "Alone" }))], 11, "")), 0);
-    project_into(&t.file, &mut t.replica, "", 11);
+    let lonely =
+        nth(&write(&mut t.kdm_state, |tx| model::create_records(tx, &tasks, None, &[object(json!({ title.as_str(): "Alone" }))], 11, "")), 0);
+    project_into(&t.file, &mut t.kdm_state, "", 11);
     assert_eq!(record_values(&t.file, "tasks", &lonely).get("owner_nick"), Some(&json!([])));
-    write(&mut t.replica, |tx| model::delete_field(tx, &people, &nick));
-    let change = project_into(&t.file, &mut t.replica, "", 12);
+    write(&mut t.kdm_state, |tx| model::delete_field(tx, &people, &nick));
+    let change = project_into(&t.file, &mut t.kdm_state, "", 12);
     assert_eq!(record_values(&t.file, "tasks", &lonely).get("owner_nick"), None);
     assert_eq!(record_values(&t.file, "tasks", &t.task).get("owner_nick"), None);
     let tasks_id = table_id(&t.file, "tasks");
@@ -1549,13 +1550,13 @@ fn a_lookup_whose_target_field_is_deleted_is_null_even_without_links() {
 fn a_formula_field_computes_for_existing_records() {
     let mut t = linked();
     let tasks = t.tasks.table.clone();
-    write(&mut t.replica, |tx| model::create_field(tx, &tasks, &FieldSpec { formula: "upper({title})".into(), ..field("Shout", "formula") }));
-    project_into(&t.file, &mut t.replica, "user:test", 11);
+    write(&mut t.kdm_state, |tx| model::create_field(tx, &tasks, &FieldSpec { formula: "upper({title})".into(), ..field("Shout", "formula") }));
+    project_into(&t.file, &mut t.kdm_state, "user:test", 11);
     assert_eq!(record_values(&t.file, "tasks", &t.task).get("shout"), Some(&json!("WRITE")));
     // A formula error is a value.
-    let shout = some(ok(ModelView::new(&t.replica).field_by_name(&tasks, "shout")), "shout");
-    write(&mut t.replica, |tx| model::update_field(tx, &shout, &FieldPatch { formula: Some("1 +".into()), ..FieldPatch::default() }));
-    project_into(&t.file, &mut t.replica, "user:test", 12);
+    let shout = some(ok(ModelView::new(&t.kdm_state).field_by_name(&tasks, "shout")), "shout");
+    write(&mut t.kdm_state, |tx| model::update_field(tx, &shout, &FieldPatch { formula: Some("1 +".into()), ..FieldPatch::default() }));
+    project_into(&t.file, &mut t.kdm_state, "user:test", 12);
     let shout = record_values(&t.file, "tasks", &t.task).get("shout").and_then(Value::as_str).map(str::to_owned).unwrap_or_default();
     assert!(shout.starts_with("#ERROR: "), "{shout}");
 }
@@ -1565,14 +1566,14 @@ fn a_formula_reads_values_derived_after_it() {
     let mut t = linked();
     let tasks = t.tasks.table.clone();
     // Placed first, so it comes before the lookup it reads.
-    write(&mut t.replica, |tx| {
+    write(&mut t.kdm_state, |tx| {
         model::create_field(tx, &tasks, &FieldSpec { formula: "concat('by ', {owner_name})".into(), order: Some(1), ..field("Byline", "formula") })
     });
-    project_into(&t.file, &mut t.replica, "user:test", 11);
+    project_into(&t.file, &mut t.kdm_state, "user:test", 11);
     let values = record_values(&t.file, "tasks", &t.task);
     assert_eq!(values.get("byline"), Some(&json!("by [Alice]")));
     let fresh = new_projected(t.dir.path(), "fresh.ktable");
-    rebuild_into(&fresh, &t.replica, 12);
+    rebuild_into(&fresh, &t.kdm_state, 12);
     assert_same(&snapshot(&t.file, &Labels::identity(), false), &snapshot(&fresh, &Labels::identity(), false), "forward formula");
 }
 
@@ -1582,10 +1583,10 @@ fn history_names_the_actor_and_records_each_cell() {
     let tasks = t.tasks.table.clone();
     let task = t.task.clone();
     let title = nth(&t.tasks.fields, 0);
-    let notes = write(&mut t.replica, |tx| model::create_field(tx, &tasks, &field("Notes", "text")));
-    project_into(&t.file, &mut t.replica, "user:test", 11);
-    write(&mut t.replica, |tx| model::set_cells(tx, &tasks, &task, &object(json!({ title.as_str(): "Read", notes.as_str(): "n" }))));
-    project_into(&t.file, &mut t.replica, "agent:helper", 12);
+    let notes = write(&mut t.kdm_state, |tx| model::create_field(tx, &tasks, &field("Notes", "text")));
+    project_into(&t.file, &mut t.kdm_state, "user:test", 11);
+    write(&mut t.kdm_state, |tx| model::set_cells(tx, &tasks, &task, &object(json!({ title.as_str(): "Read", notes.as_str(): "n" }))));
+    project_into(&t.file, &mut t.kdm_state, "agent:helper", 12);
     let tasks_id = table_id(&t.file, "tasks");
     let record = some(ok(t.file.list_records(tasks_id)).into_iter().find(|record| record.row_key == t.task.as_str()), "task");
     let (entries, total) = ok(t.file.list_record_history(tasks_id, record.id, 0, 0));
@@ -1613,15 +1614,15 @@ fn table_change_reports_what_changed() {
     let people = t.people.table.clone();
 
     // A table title.
-    write(&mut t.replica, |tx| model::update_table(tx, &tasks, &TablePatch { title: Some("Todo".into()), ..TablePatch::default() }, None));
-    let change = project_into(&t.file, &mut t.replica, "", 11);
+    write(&mut t.kdm_state, |tx| model::update_table(tx, &tasks, &TablePatch { title: Some("Todo".into()), ..TablePatch::default() }, None));
+    let change = project_into(&t.file, &mut t.kdm_state, "", 11);
     assert_eq!(change, TableChange { tables: vec![tasks_id], ..TableChange::default() });
 
     // A view width.
     let view = nth(&t.tasks.views, 0);
     let title = nth(&t.tasks.fields, 0);
-    write(&mut t.replica, |tx| model::set_view_width(tx, &view, &title, 300));
-    let change = project_into(&t.file, &mut t.replica, "", 12);
+    write(&mut t.kdm_state, |tx| model::set_view_width(tx, &view, &title, 300));
+    let change = project_into(&t.file, &mut t.kdm_state, "", 12);
     let view_id = ok(t.file.list_tables()).into_iter().find(|table| table.id == tasks_id).map(|table| nth(&table.views, 0).id).unwrap_or_default();
     assert_eq!(change, TableChange { views: vec![view_id], ..TableChange::default() });
     let layout = ok(t.file.list_view_fields(view_id));
@@ -1632,8 +1633,8 @@ fn table_change_reports_what_changed() {
     // A record move.
     let bob = t.bob.clone();
     let alice = t.alice.clone();
-    write(&mut t.replica, |tx| model::move_records(tx, &people, &[bob], Some(&alice)));
-    let change = project_into(&t.file, &mut t.replica, "", 13);
+    write(&mut t.kdm_state, |tx| model::move_records(tx, &people, &[bob], Some(&alice)));
+    let change = project_into(&t.file, &mut t.kdm_state, "", 13);
     assert_eq!(change.records_reordered, vec![people_id]);
     // The table's list changed, not its row.
     assert!(change.tables.is_empty());
@@ -1641,13 +1642,13 @@ fn table_change_reports_what_changed() {
     assert_eq!(order, vec![(t.bob.to_string(), 1), (t.alice.to_string(), 2)]);
 
     // A field.
-    write(&mut t.replica, |tx| model::create_field(tx, &people, &field("Age", "number")));
-    let change = project_into(&t.file, &mut t.replica, "", 14);
+    write(&mut t.kdm_state, |tx| model::create_field(tx, &people, &field("Age", "number")));
+    let change = project_into(&t.file, &mut t.kdm_state, "", 14);
     assert_eq!(change.schema, vec![people_id]);
     assert!(!change.dashboards);
 
     // Nothing.
-    let change = project_into(&t.file, &mut t.replica, "", 15);
+    let change = project_into(&t.file, &mut t.kdm_state, "", 15);
     assert_eq!(change, TableChange::default());
 }
 
@@ -1657,15 +1658,15 @@ fn dashboards_are_reported_but_not_projected() {
     let base = t.base.clone();
     let tasks = t.tasks.table.clone();
     let dashboard =
-        write(&mut t.replica, |tx| model::upsert_dashboard(tx, &base, None, "Board", json!({ "sourceTable": tasks.as_str() }), &Map::new()));
-    let change = project_into(&t.file, &mut t.replica, "", 11);
+        write(&mut t.kdm_state, |tx| model::upsert_dashboard(tx, &base, None, "Board", json!({ "sourceTable": tasks.as_str() }), &Map::new()));
+    let change = project_into(&t.file, &mut t.kdm_state, "", 11);
     assert!(change.dashboards);
     assert!(change.tables.is_empty());
-    write(&mut t.replica, |tx| model::delete_dashboard(tx, &base, &dashboard));
-    assert!(project_into(&t.file, &mut t.replica, "", 12).dashboards);
+    write(&mut t.kdm_state, |tx| model::delete_dashboard(tx, &base, &dashboard));
+    assert!(project_into(&t.file, &mut t.kdm_state, "", 12).dashboards);
     // A table change alone is not a dashboard change.
-    write(&mut t.replica, |tx| model::create_table(tx, &base, &table_spec("More", Vec::new()), None));
-    assert!(!project_into(&t.file, &mut t.replica, "", 13).dashboards);
+    write(&mut t.kdm_state, |tx| model::create_table(tx, &base, &table_spec("More", Vec::new()), None));
+    assert!(!project_into(&t.file, &mut t.kdm_state, "", 13).dashboards);
 }
 
 #[test]
@@ -1674,8 +1675,8 @@ fn deleting_a_table_deletes_its_rows() {
     let base = t.base.clone();
     let tasks = t.tasks.table.clone();
     let tasks_id = table_id(&t.file, "tasks");
-    write(&mut t.replica, |tx| model::delete_table(tx, &base, &tasks));
-    let change = project_into(&t.file, &mut t.replica, "", 11);
+    write(&mut t.kdm_state, |tx| model::delete_table(tx, &base, &tasks));
+    let change = project_into(&t.file, &mut t.kdm_state, "", 11);
     assert_eq!(change.tables, vec![tasks_id]);
     assert_eq!(change.records_deleted, vec![(tasks_id, t.task.to_string())]);
     let names: Vec<String> = ok(t.file.list_tables()).into_iter().map(|table| table.name).collect();
@@ -1693,16 +1694,16 @@ fn undo_of_a_delete_restores_the_same_rows() {
     let tasks = t.tasks.table.clone();
     let task = t.task.clone();
     let before = projected_ids(&t.file);
-    write(&mut t.replica, |tx| model::delete_records(tx, &tasks, &[task]));
-    project_into(&t.file, &mut t.replica, "", 11);
-    assert!(ok(t.replica.undo()).is_done());
-    project_into(&t.file, &mut t.replica, "", 12);
+    write(&mut t.kdm_state, |tx| model::delete_records(tx, &tasks, &[task]));
+    project_into(&t.file, &mut t.kdm_state, "", 11);
+    assert!(ok(t.kdm_state.undo()).is_done());
+    project_into(&t.file, &mut t.kdm_state, "", 12);
     assert_eq!(projected_ids(&t.file).get(&format!("kition_records:{}", t.task)), before.get(&format!("kition_records:{}", t.task)));
     let values = record_values(&t.file, "tasks", &t.task);
     assert_eq!(values.get("title"), Some(&json!("Write")));
     assert_eq!(values.get("owner_name"), Some(&json!(["Alice"])));
     let fresh = new_projected(t.dir.path(), "fresh.ktable");
-    rebuild_into(&fresh, &t.replica, 13);
+    rebuild_into(&fresh, &t.kdm_state, 13);
     assert_same(&snapshot(&t.file, &Labels::identity(), false), &snapshot(&fresh, &Labels::identity(), false), "undo");
 }
 
@@ -1713,20 +1714,20 @@ fn rebuild_keeps_ids_and_equals_the_incremental_projection() {
     let stale = t.file.index.borrow().clone();
     let people = t.people.table.clone();
     let rows: Vec<Map<String, Value>> = (0..20).map(|index| object(json!({ nth(&t.people.fields, 0).as_str(): format!("p{index}") }))).collect();
-    let added = write(&mut t.replica, |tx| model::create_records(tx, &people, None, &rows, 20, "user:test"));
+    let added = write(&mut t.kdm_state, |tx| model::create_records(tx, &people, None, &rows, 20, "user:test"));
     let task = t.task.clone();
     let owner = t.owner.clone();
-    write(&mut t.replica, |tx| model::replace_links(tx, &task, &owner, &[nth(&added, 3), nth(&added, 1)]));
-    project_into(&t.file, &mut t.replica, "", 11);
+    write(&mut t.kdm_state, |tx| model::replace_links(tx, &task, &owner, &[nth(&added, 3), nth(&added, 1)]));
+    project_into(&t.file, &mut t.kdm_state, "", 11);
     let ids = projected_ids(&t.file);
     let before = snapshot(&t.file, &Labels::identity(), true);
-    rebuild_into(&t.file, &t.replica, 12);
+    rebuild_into(&t.file, &t.kdm_state, 12);
     assert_eq!(ids, projected_ids(&t.file));
     assert_same(&before, &snapshot(&t.file, &Labels::identity(), true), "rebuild in place");
     let fresh = new_projected(t.dir.path(), "fresh.ktable");
-    rebuild_into(&fresh, &t.replica, 13);
+    rebuild_into(&fresh, &t.kdm_state, 13);
     assert_same(&snapshot(&t.file, &Labels::identity(), false), &snapshot(&fresh, &Labels::identity(), false), "rebuild into an empty file");
-    // Applying the whole replica also repairs an index that missed writes.
+    // Applying the whole KDM state also repairs an index that missed writes.
     let missed = Projected {
         index: RefCell::new(stale),
         session: RefCell::new(t.file.session.borrow().clone()),
@@ -1735,7 +1736,7 @@ fn rebuild_keeps_ids_and_equals_the_incremental_projection() {
         document_id: t.file.document_id.clone(),
         recomputed: std::cell::Cell::new(0),
     };
-    rebuild_both(&missed, &t.replica, 14);
+    rebuild_both(&missed, &t.kdm_state, 14);
     assert_same(&before, &snapshot(&missed, &Labels::identity(), true), "rebuild repairs");
     // The repaired index holds what the index applied write by write holds, but for the ids of
     // the link rows written again (a link shown again gets a new row).
@@ -1758,14 +1759,14 @@ fn an_import_projects_like_a_rebuild() {
     let (task, bob, alice) = (t.task.clone(), t.bob.clone(), t.alice.clone());
 
     // Here: a cell, a new person, and Alice's rename.
-    write(&mut t.replica, |tx| model::set_cells(tx, &tasks, &task, &object(json!({ title.as_str(): "Here" }))));
-    write(&mut t.replica, |tx| model::create_records(tx, &people, None, &[object(json!({ name.as_str(): "Cy" }))], 30, ""));
-    write(&mut t.replica, |tx| model::set_cells(tx, &people, &alice, &object(json!({ name.as_str(): "Ali" }))));
-    project_into(&t.file, &mut t.replica, "", 11);
+    write(&mut t.kdm_state, |tx| model::set_cells(tx, &tasks, &task, &object(json!({ title.as_str(): "Here" }))));
+    write(&mut t.kdm_state, |tx| model::create_records(tx, &people, None, &[object(json!({ name.as_str(): "Cy" }))], 30, ""));
+    write(&mut t.kdm_state, |tx| model::set_cells(tx, &people, &alice, &object(json!({ name.as_str(): "Ali" }))));
+    project_into(&t.file, &mut t.kdm_state, "", 11);
 
-    // Another replica of the document, on its line of changes from here on.
-    let mut other = ok(Replica::load(schema(), &ok(t.replica.snapshot()), ok(ActorId::from_u64(2))));
-    let since = t.replica.version();
+    // Another KDM state of the document, on its line of changes from here on.
+    let mut other = ok(KdmState::load(schema(), &ok(t.kdm_state.snapshot()), ok(ActorId::from_u64(2))));
+    let since = t.kdm_state.version();
     // There: a link to Bob, a new field, a deleted view, a moved record, a new task.
     write(&mut other, |tx| model::replace_links(tx, &task, &owner, &[alice.clone(), bob.clone()]));
     write(&mut other, |tx| model::create_field(tx, &people, &field("Age", "number")));
@@ -1775,15 +1776,15 @@ fn an_import_projects_like_a_rebuild() {
     let late = nth(&write(&mut other, |tx| model::create_records(tx, &tasks, None, &[object(json!({ title.as_str(): "There" }))], 31, "")), 0);
     write(&mut other, |tx| model::replace_links(tx, &late, &owner, std::slice::from_ref(&bob)));
 
-    ok(t.replica.import_changes(&ok(other.export_changes(&since))));
-    let imported = t.replica.take_changed();
-    ok(repair::run(&mut t.replica, &imported));
+    ok(t.kdm_state.import_changes(&ok(other.export_changes(&since))));
+    let imported = t.kdm_state.take_changed();
+    ok(repair::run(&mut t.kdm_state, &imported));
     let mut changed = imported;
-    changed.extend(t.replica.take_changed());
-    project_changes_into(&t.file, &t.replica, &changed.into(), "import", 12);
+    changed.extend(t.kdm_state.take_changed());
+    project_changes_into(&t.file, &t.kdm_state, &changed.into(), "import", 12);
 
     let fresh = new_projected(t.dir.path(), "fresh.ktable");
-    rebuild_into(&fresh, &t.replica, 13);
+    rebuild_into(&fresh, &t.kdm_state, 13);
     assert_same(&snapshot(&t.file, &Labels::identity(), false), &snapshot(&fresh, &Labels::identity(), false), "import");
     let values = record_values(&t.file, "tasks", &task);
     assert_eq!(values.get("owner_name"), Some(&json!(["Ali", "Bob"])));
@@ -1793,29 +1794,29 @@ fn an_import_projects_like_a_rebuild() {
 // Cycles, chains, fan-out, positions, and failures.
 
 /// Sets a field's options without the model's checks, as an outside write of the file can.
-fn force_options(replica: &mut Replica, field: &ObjectId, options: Value) {
-    write(replica, |tx| tx.set(field, "options", options).map_err(kition_table_file::TableFileError::from));
+fn force_options(kdm_state: &mut KdmState, field: &ObjectId, options: Value) {
+    write(kdm_state, |tx| tx.set(field, "options", options).map_err(kition_table_file::TableFileError::from));
 }
 
-fn link_field(replica: &mut Replica, table: &ObjectId, title: &str, target: &ObjectId, single: bool) -> ObjectId {
+fn link_field(kdm_state: &mut KdmState, table: &ObjectId, title: &str, target: &ObjectId, single: bool) -> ObjectId {
     let mut options = json!({ "targetTable": target.as_str() });
     if single {
         options["allowMultiple"] = json!(false);
     }
-    write(replica, |tx| model::create_field(tx, table, &FieldSpec { options, ..field(title, "linkToRecord") }))
+    write(kdm_state, |tx| model::create_field(tx, table, &FieldSpec { options, ..field(title, "linkToRecord") }))
 }
 
-fn derived_field(replica: &mut Replica, table: &ObjectId, title: &str, field_type: &str, options: Value) -> ObjectId {
-    write(replica, |tx| model::create_field(tx, table, &FieldSpec { options, ..field(title, field_type) }))
+fn derived_field(kdm_state: &mut KdmState, table: &ObjectId, title: &str, field_type: &str, options: Value) -> ObjectId {
+    write(kdm_state, |tx| model::create_field(tx, table, &FieldSpec { options, ..field(title, field_type) }))
 }
 
-fn formula_field(replica: &mut Replica, table: &ObjectId, title: &str, formula: &str) -> ObjectId {
-    write(replica, |tx| model::create_field(tx, table, &FieldSpec { formula: formula.into(), ..field(title, "formula") }))
+fn formula_field(kdm_state: &mut KdmState, table: &ObjectId, title: &str, formula: &str) -> ObjectId {
+    write(kdm_state, |tx| model::create_field(tx, table, &FieldSpec { formula: formula.into(), ..field(title, "formula") }))
 }
 
-fn named_records(replica: &mut Replica, table: &ObjectId, name: &ObjectId, names: &[&str]) -> Vec<ObjectId> {
+fn named_records(kdm_state: &mut KdmState, table: &ObjectId, name: &ObjectId, names: &[&str]) -> Vec<ObjectId> {
     let rows: Vec<Map<String, Value>> = names.iter().map(|value| object(json!({ name.as_str(): value }))).collect();
-    write(replica, |tx| model::create_records(tx, table, None, &rows, 1, ""))
+    write(kdm_state, |tx| model::create_records(tx, table, None, &rows, 1, ""))
 }
 
 /// The longest values text of a live record.
@@ -1824,23 +1825,23 @@ fn largest_values(file: &Projected) -> usize {
 }
 
 /// Projects, checks that values stay small, and that a rebuild into an empty file reads the same.
-fn project_bounded(dir: &Path, file: &Projected, replica: &mut Replica, now: i64, context: &str) {
-    project_within(dir, file, replica, now, context, 4_000);
+fn project_bounded(dir: &Path, file: &Projected, kdm_state: &mut KdmState, now: i64, context: &str) {
+    project_within(dir, file, kdm_state, now, context, 4_000);
 }
 
 /// [`project_bounded`] with a size limit. Values are a function of the document (a rebuild into an
 /// empty file reads the same, and a rebuild in place changes nothing), so they cannot grow from
 /// one projection to the next.
-fn project_within(dir: &Path, file: &Projected, replica: &mut Replica, now: i64, context: &str, limit: usize) {
+fn project_within(dir: &Path, file: &Projected, kdm_state: &mut KdmState, now: i64, context: &str, limit: usize) {
     let started = Instant::now();
-    project_into(file, replica, "", now);
+    project_into(file, kdm_state, "", now);
     assert!(started.elapsed().as_secs() < 5, "{context}: projection took {:?}", started.elapsed());
     assert!(largest_values(file) < limit, "{context}: values grew to {} bytes", largest_values(file));
     let fresh = new_projected(dir, &format!("fresh-{now}.ktable"));
-    rebuild_into(&fresh, replica, now);
+    rebuild_into(&fresh, kdm_state, now);
     assert_same(&snapshot(file, &Labels::identity(), false), &snapshot(&fresh, &Labels::identity(), false), context);
     let settled = snapshot(file, &Labels::identity(), true);
-    rebuild_into(file, replica, now);
+    rebuild_into(file, kdm_state, now);
     assert_same(&settled, &snapshot(file, &Labels::identity(), true), &format!("{context}: rebuild in place"));
 }
 
@@ -1848,7 +1849,7 @@ fn project_within(dir: &Path, file: &Projected, replica: &mut Replica, now: i64,
 struct Ring {
     dir: tempfile::TempDir,
     file: Projected,
-    replica: Replica,
+    kdm_state: KdmState,
     base: ObjectId,
     table: TableIds,
     peers: ObjectId,
@@ -1858,17 +1859,17 @@ struct Ring {
 fn ring() -> Ring {
     let dir = temp();
     let file = new_projected(dir.path(), "ring.ktable");
-    let mut replica = new_replica(1);
-    let base = base_in(&mut replica);
-    let table = write(&mut replica, |tx| model::create_table(tx, &base, &table_spec("Nodes", vec![primary("Name")]), None));
-    let peers = link_field(&mut replica, &table.table, "Peers", &table.table, false);
+    let mut kdm_state = new_kdm_state(1);
+    let base = base_in(&mut kdm_state);
+    let table = write(&mut kdm_state, |tx| model::create_table(tx, &base, &table_spec("Nodes", vec![primary("Name")]), None));
+    let peers = link_field(&mut kdm_state, &table.table, "Peers", &table.table, false);
     let name = nth(&table.fields, 0);
-    let records = named_records(&mut replica, &table.table, &name, &["a", "b", "c", "d"]);
+    let records = named_records(&mut kdm_state, &table.table, &name, &["a", "b", "c", "d"]);
     let edits: Vec<(ObjectId, Vec<ObjectId>)> =
         records.iter().map(|record| (record.clone(), records.iter().filter(|other| *other != record).cloned().collect())).collect();
-    write(&mut replica, |tx| model::replace_links_many(tx, &peers, &edits));
-    project_into(&file, &mut replica, "", 2);
-    Ring { dir, file, replica, base, table, peers, records }
+    write(&mut kdm_state, |tx| model::replace_links_many(tx, &peers, &edits));
+    project_into(&file, &mut kdm_state, "", 2);
+    Ring { dir, file, kdm_state, base, table, peers, records }
 }
 
 #[test]
@@ -1876,20 +1877,20 @@ fn a_self_lookup_stays_bounded() {
     let mut r = ring();
     let name = nth(&r.table.fields, 0);
     let table = r.table.table.clone();
-    let lookup = derived_field(&mut r.replica, &table, "Echo", "lookup", json!({ "linkField": r.peers.as_str(), "targetField": name.as_str() }));
-    project_into(&r.file, &mut r.replica, "", 3);
+    let lookup = derived_field(&mut r.kdm_state, &table, "Echo", "lookup", json!({ "linkField": r.peers.as_str(), "targetField": name.as_str() }));
+    project_into(&r.file, &mut r.kdm_state, "", 3);
     assert_eq!(record_values(&r.file, "nodes", &nth(&r.records, 0)).get("echo"), Some(&json!(["b", "c", "d"])));
     // The lookup now reads itself: a cycle, so it reads its own field as empty.
-    force_options(&mut r.replica, &lookup, json!({ "linkField": r.peers.as_str(), "targetField": lookup.as_str() }));
-    formula_field(&mut r.replica, &table, "Shown", "concat({name}, {echo})");
-    project_bounded(r.dir.path(), &r.file, &mut r.replica, 4, "self lookup");
+    force_options(&mut r.kdm_state, &lookup, json!({ "linkField": r.peers.as_str(), "targetField": lookup.as_str() }));
+    formula_field(&mut r.kdm_state, &table, "Shown", "concat({name}, {echo})");
+    project_bounded(r.dir.path(), &r.file, &mut r.kdm_state, 4, "self lookup");
     let values = record_values(&r.file, "nodes", &nth(&r.records, 0));
     assert_eq!(values.get("echo"), Some(&json!([])));
     assert_eq!(values.get("shown"), Some(&json!("a[]")));
     for (step, value) in ["x", "y", "z"].iter().enumerate() {
         let record = nth(&r.records, step);
-        write(&mut r.replica, |tx| model::set_cells(tx, &table, &record, &object(json!({ name.as_str(): value }))));
-        project_bounded(r.dir.path(), &r.file, &mut r.replica, 5 + step as i64, "self lookup edit");
+        write(&mut r.kdm_state, |tx| model::set_cells(tx, &table, &record, &object(json!({ name.as_str(): value }))));
+        project_bounded(r.dir.path(), &r.file, &mut r.kdm_state, 5 + step as i64, "self lookup edit");
     }
 }
 
@@ -1898,14 +1899,14 @@ fn whole_record_rollups_of_their_own_table_stay_bounded() {
     let mut r = ring();
     let table = r.table.table.clone();
     let rollup = derived_field(
-        &mut r.replica,
+        &mut r.kdm_state,
         &table,
         "Everything",
         "rollup",
         json!({ "linkField": r.peers.as_str(), "aggregation": "concatenate", "targetField": nth(&r.table.fields, 0).as_str() }),
     );
-    force_options(&mut r.replica, &rollup, json!({ "linkField": r.peers.as_str(), "aggregation": "concatenate" }));
-    project_bounded(r.dir.path(), &r.file, &mut r.replica, 3, "whole-record rollup");
+    force_options(&mut r.kdm_state, &rollup, json!({ "linkField": r.peers.as_str(), "aggregation": "concatenate" }));
+    project_bounded(r.dir.path(), &r.file, &mut r.kdm_state, 3, "whole-record rollup");
     let values = record_values(&r.file, "nodes", &nth(&r.records, 0));
     let text = values.get("everything").and_then(Value::as_str).unwrap_or_default().to_owned();
     assert!(text.contains("name:b") && !text.contains("everything:map"), "{text}");
@@ -1916,7 +1917,7 @@ fn whole_record_rollups_of_their_own_table_stay_bounded() {
 struct Pair {
     dir: tempfile::TempDir,
     file: Projected,
-    replica: Replica,
+    kdm_state: KdmState,
     a: TableIds,
     b: TableIds,
     a_to_b: ObjectId,
@@ -1928,44 +1929,49 @@ struct Pair {
 fn pair() -> Pair {
     let dir = temp();
     let file = new_projected(dir.path(), "pair.ktable");
-    let mut replica = new_replica(1);
-    let base = base_in(&mut replica);
-    let a = write(&mut replica, |tx| model::create_table(tx, &base, &table_spec("A", vec![primary("Name"), field("Num", "number")]), None));
-    let b = write(&mut replica, |tx| model::create_table(tx, &base, &table_spec("B", vec![primary("Name"), field("Num", "number")]), None));
-    let a_to_b = link_field(&mut replica, &a.table, "To B", &b.table, false);
-    let b_to_a = link_field(&mut replica, &b.table, "To A", &a.table, false);
+    let mut kdm_state = new_kdm_state(1);
+    let base = base_in(&mut kdm_state);
+    let a = write(&mut kdm_state, |tx| model::create_table(tx, &base, &table_spec("A", vec![primary("Name"), field("Num", "number")]), None));
+    let b = write(&mut kdm_state, |tx| model::create_table(tx, &base, &table_spec("B", vec![primary("Name"), field("Num", "number")]), None));
+    let a_to_b = link_field(&mut kdm_state, &a.table, "To B", &b.table, false);
+    let b_to_a = link_field(&mut kdm_state, &b.table, "To A", &a.table, false);
     let rows = |prefix: &str, name: &ObjectId, num: &ObjectId| -> Vec<Map<String, Value>> {
         (1..=2).map(|index| object(json!({ name.as_str(): format!("{prefix}{index}"), num.as_str(): index }))).collect()
     };
     let a_rows = rows("a", &nth(&a.fields, 0), &nth(&a.fields, 1));
     let b_rows = rows("b", &nth(&b.fields, 0), &nth(&b.fields, 1));
-    let a_records = write(&mut replica, |tx| model::create_records(tx, &a.table, None, &a_rows, 1, ""));
-    let b_records = write(&mut replica, |tx| model::create_records(tx, &b.table, None, &b_rows, 1, ""));
+    let a_records = write(&mut kdm_state, |tx| model::create_records(tx, &a.table, None, &a_rows, 1, ""));
+    let b_records = write(&mut kdm_state, |tx| model::create_records(tx, &b.table, None, &b_rows, 1, ""));
     let to_b: Vec<(ObjectId, Vec<ObjectId>)> = a_records.iter().map(|record| (record.clone(), b_records.clone())).collect();
     let to_a: Vec<(ObjectId, Vec<ObjectId>)> = b_records.iter().map(|record| (record.clone(), a_records.clone())).collect();
-    write(&mut replica, |tx| model::replace_links_many(tx, &a_to_b, &to_b));
-    write(&mut replica, |tx| model::replace_links_many(tx, &b_to_a, &to_a));
-    project_into(&file, &mut replica, "", 2);
-    Pair { dir, file, replica, a, b, a_to_b, b_to_a, a_records, b_records }
+    write(&mut kdm_state, |tx| model::replace_links_many(tx, &a_to_b, &to_b));
+    write(&mut kdm_state, |tx| model::replace_links_many(tx, &b_to_a, &to_a));
+    project_into(&file, &mut kdm_state, "", 2);
+    Pair { dir, file, kdm_state, a, b, a_to_b, b_to_a, a_records, b_records }
 }
 
 #[test]
 fn mutual_lookups_across_tables_stay_bounded() {
     let mut p = pair();
     let (a, b) = (p.a.table.clone(), p.b.table.clone());
-    let l1 =
-        derived_field(&mut p.replica, &a, "From B", "lookup", json!({ "linkField": p.a_to_b.as_str(), "targetField": nth(&p.b.fields, 0).as_str() }));
-    let l2 = derived_field(&mut p.replica, &b, "From A", "lookup", json!({ "linkField": p.b_to_a.as_str(), "targetField": l1.as_str() }));
-    project_into(&p.file, &mut p.replica, "", 3);
+    let l1 = derived_field(
+        &mut p.kdm_state,
+        &a,
+        "From B",
+        "lookup",
+        json!({ "linkField": p.a_to_b.as_str(), "targetField": nth(&p.b.fields, 0).as_str() }),
+    );
+    let l2 = derived_field(&mut p.kdm_state, &b, "From A", "lookup", json!({ "linkField": p.b_to_a.as_str(), "targetField": l1.as_str() }));
+    project_into(&p.file, &mut p.kdm_state, "", 3);
     assert_eq!(record_values(&p.file, "b", &nth(&p.b_records, 0)).get("from_a"), Some(&json!([["b1", "b2"], ["b1", "b2"]])));
-    force_options(&mut p.replica, &l1, json!({ "linkField": p.a_to_b.as_str(), "targetField": l2.as_str() }));
-    project_bounded(p.dir.path(), &p.file, &mut p.replica, 4, "mutual lookups");
+    force_options(&mut p.kdm_state, &l1, json!({ "linkField": p.a_to_b.as_str(), "targetField": l2.as_str() }));
+    project_bounded(p.dir.path(), &p.file, &mut p.kdm_state, 4, "mutual lookups");
     let values = record_values(&p.file, "a", &nth(&p.a_records, 0));
     assert_eq!(values.get("from_b"), Some(&json!([])));
     let num = nth(&p.a.fields, 1);
     let record = nth(&p.a_records, 1);
-    write(&mut p.replica, |tx| model::set_cells(tx, &a, &record, &object(json!({ num.as_str(): 9 }))));
-    project_bounded(p.dir.path(), &p.file, &mut p.replica, 5, "mutual lookups edit");
+    write(&mut p.kdm_state, |tx| model::set_cells(tx, &a, &record, &object(json!({ num.as_str(): 9 }))));
+    project_bounded(p.dir.path(), &p.file, &mut p.kdm_state, 5, "mutual lookups edit");
 }
 
 #[test]
@@ -1973,24 +1979,24 @@ fn mutual_rollups_stay_bounded() {
     let mut p = pair();
     let (a, b) = (p.a.table.clone(), p.b.table.clone());
     let r1 = derived_field(
-        &mut p.replica,
+        &mut p.kdm_state,
         &a,
         "B sum",
         "rollup",
         json!({ "linkField": p.a_to_b.as_str(), "targetField": nth(&p.b.fields, 1).as_str(), "aggregation": "sum" }),
     );
     let r2 = derived_field(
-        &mut p.replica,
+        &mut p.kdm_state,
         &b,
         "A sum",
         "rollup",
         json!({ "linkField": p.b_to_a.as_str(), "targetField": r1.as_str(), "aggregation": "sum" }),
     );
-    project_into(&p.file, &mut p.replica, "", 3);
+    project_into(&p.file, &mut p.kdm_state, "", 3);
     // b's A sum: two a records each with B sum 1 + 2.
     assert_eq!(record_values(&p.file, "b", &nth(&p.b_records, 0)).get("a_sum"), Some(&json!(6)));
-    force_options(&mut p.replica, &r1, json!({ "linkField": p.a_to_b.as_str(), "targetField": r2.as_str(), "aggregation": "sum" }));
-    project_bounded(p.dir.path(), &p.file, &mut p.replica, 4, "mutual rollups");
+    force_options(&mut p.kdm_state, &r1, json!({ "linkField": p.a_to_b.as_str(), "targetField": r2.as_str(), "aggregation": "sum" }));
+    project_bounded(p.dir.path(), &p.file, &mut p.kdm_state, 4, "mutual rollups");
     let values = record_values(&p.file, "a", &nth(&p.a_records, 0));
     assert_eq!(values.get("b_sum"), Some(&json!(0)));
 }
@@ -2001,20 +2007,20 @@ fn mutual_rollups_stay_bounded() {
 fn running_total(n: i64, reverse: bool) {
     let dir = temp();
     let file = new_projected(dir.path(), "chain.ktable");
-    let mut replica = new_replica(1);
-    let base = base_in(&mut replica);
-    let chain = write(&mut replica, |tx| model::create_table(tx, &base, &table_spec("Chain", vec![primary("Name"), field("Num", "number")]), None));
+    let mut kdm_state = new_kdm_state(1);
+    let base = base_in(&mut kdm_state);
+    let chain = write(&mut kdm_state, |tx| model::create_table(tx, &base, &table_spec("Chain", vec![primary("Name"), field("Num", "number")]), None));
     let table = chain.table.clone();
     let (name, num) = (nth(&chain.fields, 0), nth(&chain.fields, 1));
-    let prev = link_field(&mut replica, &table, "Prev", &table, true);
-    let prev_cum = derived_field(&mut replica, &table, "Prev cum", "rollup", json!({ "aggregation": "sum" }));
-    let cum = formula_field(&mut replica, &table, "Cum", "{num} + {prev_cum}");
+    let prev = link_field(&mut kdm_state, &table, "Prev", &table, true);
+    let prev_cum = derived_field(&mut kdm_state, &table, "Prev cum", "rollup", json!({ "aggregation": "sum" }));
+    let cum = formula_field(&mut kdm_state, &table, "Cum", "{num} + {prev_cum}");
     // Circular per field (refused by the model), not per record.
-    force_options(&mut replica, &prev_cum, json!({ "linkField": prev.as_str(), "targetField": cum.as_str(), "aggregation": "sum" }));
-    let summary = write(&mut replica, |tx| model::create_table(tx, &base, &table_spec("Summary", vec![primary("Name")]), None));
-    let all = link_field(&mut replica, &summary.table, "All", &table, false);
+    force_options(&mut kdm_state, &prev_cum, json!({ "linkField": prev.as_str(), "targetField": cum.as_str(), "aggregation": "sum" }));
+    let summary = write(&mut kdm_state, |tx| model::create_table(tx, &base, &table_spec("Summary", vec![primary("Name")]), None));
+    let all = link_field(&mut kdm_state, &summary.table, "All", &table, false);
     derived_field(
-        &mut replica,
+        &mut kdm_state,
         &summary.table,
         "Total",
         "rollup",
@@ -2024,7 +2030,7 @@ fn running_total(n: i64, reverse: bool) {
     if reverse {
         rows.reverse();
     }
-    let mut records = write(&mut replica, |tx| model::create_records(tx, &table, None, &rows, 1, ""));
+    let mut records = write(&mut kdm_state, |tx| model::create_records(tx, &table, None, &rows, 1, ""));
     if reverse {
         records.reverse();
     }
@@ -2032,10 +2038,10 @@ fn running_total(n: i64, reverse: bool) {
     if reverse {
         edits.reverse();
     }
-    write(&mut replica, |tx| model::replace_links_many(tx, &prev, &edits));
-    let total_row = nth(&named_records(&mut replica, &summary.table, &nth(&summary.fields, 0), &["total"]), 0);
-    write(&mut replica, |tx| model::replace_links(tx, &total_row, &all, &records));
-    project_into(&file, &mut replica, "", 2);
+    write(&mut kdm_state, |tx| model::replace_links_many(tx, &prev, &edits));
+    let total_row = nth(&named_records(&mut kdm_state, &summary.table, &nth(&summary.fields, 0), &["total"]), 0);
+    write(&mut kdm_state, |tx| model::replace_links(tx, &total_row, &all, &records));
+    project_into(&file, &mut kdm_state, "", 2);
 
     let expected_total = |offset: i64| n * (n + 1) * (n + 2) / 6 + offset * n;
     let total = |file: &Projected| record_values(file, "summary", &total_row).get("total").cloned();
@@ -2043,13 +2049,13 @@ fn running_total(n: i64, reverse: bool) {
     let last = nth(&records, usize::try_from(n - 1).unwrap_or(0));
     assert_eq!(record_values(&file, "chain", &last).get("cum"), Some(&json!(n * (n + 1) / 2)));
     let fresh = new_projected(dir.path(), "fresh.ktable");
-    rebuild_into(&fresh, &replica, 3);
+    rebuild_into(&fresh, &kdm_state, 3);
     assert_eq!(total(&fresh), Some(json!(expected_total(0))), "rebuild, n = {n}");
 
     // The first number changes: every cum moves, once each.
     let first = nth(&records, 0);
-    write(&mut replica, |tx| model::set_cells(tx, &table, &first, &object(json!({ num.as_str(): 10 }))));
-    project_into(&file, &mut replica, "", 4);
+    write(&mut kdm_state, |tx| model::set_cells(tx, &table, &first, &object(json!({ num.as_str(): 10 }))));
+    project_into(&file, &mut kdm_state, "", 4);
     assert_eq!(total(&file), Some(json!(expected_total(9))), "edited, n = {n}");
     let recomputed = file.recomputed.get();
     assert!(recomputed <= (n + 1) as u64, "{recomputed} recomputes for n = {n}");
@@ -2071,28 +2077,29 @@ fn a_running_total_of_two_hundred_records_is_exact() {
 fn editing_a_field_nobody_reads_recomputes_only_its_record() {
     let dir = temp();
     let file = new_projected(dir.path(), "fan.ktable");
-    let mut replica = new_replica(1);
-    let base = base_in(&mut replica);
-    let target = write(&mut replica, |tx| model::create_table(tx, &base, &table_spec("Target", vec![primary("Title"), field("Note", "text")]), None));
-    let refs = write(&mut replica, |tx| model::create_table(tx, &base, &table_spec("Refs", vec![primary("Name")]), None));
-    let link = link_field(&mut replica, &refs.table, "Target", &target.table, false);
+    let mut kdm_state = new_kdm_state(1);
+    let base = base_in(&mut kdm_state);
+    let target =
+        write(&mut kdm_state, |tx| model::create_table(tx, &base, &table_spec("Target", vec![primary("Title"), field("Note", "text")]), None));
+    let refs = write(&mut kdm_state, |tx| model::create_table(tx, &base, &table_spec("Refs", vec![primary("Name")]), None));
+    let link = link_field(&mut kdm_state, &refs.table, "Target", &target.table, false);
     let title = nth(&target.fields, 0);
     let note = nth(&target.fields, 1);
-    derived_field(&mut replica, &refs.table, "Target title", "lookup", json!({ "linkField": link.as_str(), "targetField": title.as_str() }));
-    let x = nth(&named_records(&mut replica, &target.table, &title, &["x"]), 0);
+    derived_field(&mut kdm_state, &refs.table, "Target title", "lookup", json!({ "linkField": link.as_str(), "targetField": title.as_str() }));
+    let x = nth(&named_records(&mut kdm_state, &target.table, &title, &["x"]), 0);
     let rows: Vec<Map<String, Value>> = (0..10_000).map(|index| object(json!({ nth(&refs.fields, 0).as_str(): format!("r{index}") }))).collect();
-    let sources = write(&mut replica, |tx| model::create_records(tx, &refs.table, None, &rows, 1, ""));
+    let sources = write(&mut kdm_state, |tx| model::create_records(tx, &refs.table, None, &rows, 1, ""));
     let edits: Vec<(ObjectId, Vec<ObjectId>)> = sources.iter().map(|source| (source.clone(), vec![x.clone()])).collect();
-    write(&mut replica, |tx| model::replace_links_many(tx, &link, &edits));
-    project_into(&file, &mut replica, "", 2);
+    write(&mut kdm_state, |tx| model::replace_links_many(tx, &link, &edits));
+    project_into(&file, &mut kdm_state, "", 2);
 
     let table = target.table.clone();
-    write(&mut replica, |tx| model::set_cells(tx, &table, &x, &object(json!({ note.as_str(): "n" }))));
-    project_into(&file, &mut replica, "", 3);
+    write(&mut kdm_state, |tx| model::set_cells(tx, &table, &x, &object(json!({ note.as_str(): "n" }))));
+    project_into(&file, &mut kdm_state, "", 3);
     assert_eq!(file.recomputed.get(), 1);
     // The primary field is read by every chip and lookup.
-    write(&mut replica, |tx| model::set_cells(tx, &table, &x, &object(json!({ title.as_str(): "y" }))));
-    project_into(&file, &mut replica, "", 4);
+    write(&mut kdm_state, |tx| model::set_cells(tx, &table, &x, &object(json!({ title.as_str(): "y" }))));
+    project_into(&file, &mut kdm_state, "", 4);
     assert_eq!(file.recomputed.get(), 10_001);
     assert_eq!(record_values(&file, "refs", &nth(&sources, 77)).get("target_title"), Some(&json!(["y"])));
 }
@@ -2102,19 +2109,19 @@ fn schema_changes_recompute_only_tables_that_need_it() {
     let mut t = linked();
     let people = t.people.table.clone();
     // A stored field nobody names: no record changes.
-    let age = write(&mut t.replica, |tx| model::create_field(tx, &people, &field("Age", "number")));
-    project_into(&t.file, &mut t.replica, "", 11);
+    let age = write(&mut t.kdm_state, |tx| model::create_field(tx, &people, &field("Age", "number")));
+    project_into(&t.file, &mut t.kdm_state, "", 11);
     assert_eq!(t.file.recomputed.get(), 0);
     // Moving fields of a table without formulas changes no value either.
-    write(&mut t.replica, |tx| model::move_fields(tx, &people, std::slice::from_ref(&age), 0));
-    project_into(&t.file, &mut t.replica, "", 12);
+    write(&mut t.kdm_state, |tx| model::move_fields(tx, &people, std::slice::from_ref(&age), 0));
+    project_into(&t.file, &mut t.kdm_state, "", 12);
     assert_eq!(t.file.recomputed.get(), 0);
     // A formula naming a new field recomputes its table's records.
-    formula_field(&mut t.replica, &people, "Older", "{years} + 1");
-    project_into(&t.file, &mut t.replica, "", 13);
+    formula_field(&mut t.kdm_state, &people, "Older", "{years} + 1");
+    project_into(&t.file, &mut t.kdm_state, "", 13);
     assert_eq!(t.file.recomputed.get(), 2);
-    write(&mut t.replica, |tx| model::create_field(tx, &people, &field("Years", "number")));
-    project_into(&t.file, &mut t.replica, "", 14);
+    write(&mut t.kdm_state, |tx| model::create_field(tx, &people, &field("Years", "number")));
+    project_into(&t.file, &mut t.kdm_state, "", 14);
     assert_eq!(t.file.recomputed.get(), 2);
 }
 
@@ -2125,48 +2132,48 @@ fn formulas_settle_through_long_forward_chains() {
     // f1 reads f2 ... f5 reads the title: each placed before the one it reads.
     for (index, formula) in ["concat({f5}, '!')", "concat({f4}, '!')", "concat({f3}, '!')", "concat({f2}, '!')"].iter().enumerate() {
         let title = format!("F{}", 4 - index);
-        write(&mut t.replica, |tx| {
+        write(&mut t.kdm_state, |tx| {
             model::create_field(tx, &tasks, &FieldSpec { formula: (*formula).into(), order: Some(1), ..field(&title, "formula") })
         });
     }
-    formula_field(&mut t.replica, &tasks, "F5", "upper({title})");
-    project_into(&t.file, &mut t.replica, "", 11);
+    formula_field(&mut t.kdm_state, &tasks, "F5", "upper({title})");
+    project_into(&t.file, &mut t.kdm_state, "", 11);
     let values = record_values(&t.file, "tasks", &t.task);
     assert_eq!(values.get("f1"), Some(&json!("WRITE!!!!")));
     assert_eq!(values.get("f2"), Some(&json!("WRITE!!!")));
     let fresh = new_projected(t.dir.path(), "fresh.ktable");
-    rebuild_into(&fresh, &t.replica, 12);
+    rebuild_into(&fresh, &t.kdm_state, 12);
     assert_same(&snapshot(&t.file, &Labels::identity(), false), &snapshot(&fresh, &Labels::identity(), false), "forward chain");
 }
 
 #[test]
-fn an_unrepaired_replica_with_duplicate_names_is_refused() {
+fn an_unrepaired_kdm_state_with_duplicate_names_is_refused() {
     let mut t = linked();
     let tasks = t.tasks.table.clone();
-    let notes = write(&mut t.replica, |tx| model::create_field(tx, &tasks, &field("Notes", "text")));
-    project_into(&t.file, &mut t.replica, "", 11);
-    write(&mut t.replica, |tx| tx.set(&notes, "name", json!("title")).map_err(kition_table_file::TableFileError::from));
-    let changed = t.replica.take_changes();
+    let notes = write(&mut t.kdm_state, |tx| model::create_field(tx, &tasks, &field("Notes", "text")));
+    project_into(&t.file, &mut t.kdm_state, "", 11);
+    write(&mut t.kdm_state, |tx| tx.set(&notes, "name", json!("title")).map_err(kition_table_file::TableFileError::from));
+    let changed = t.kdm_state.take_changes();
     let before = index::dump(&t.file.index.borrow());
-    let failed = t.file.index.borrow_mut().apply_with_history(&t.replica, &changed);
+    let failed = t.file.index.borrow_mut().apply_with_history(&t.kdm_state, &changed);
     match failed {
         Err(kition_table_file::TableFileError::Invalid(message)) => {
-            assert!(message.starts_with("unrepaired replica: duplicate field name"), "{message}");
+            assert!(message.starts_with("unrepaired KDM state: duplicate field name"), "{message}");
         }
         other => panic!("expected a refusal, got {other:?}"),
     }
     assert_eq!(index::dump(&t.file.index.borrow()), before, "a refused write applies nothing");
 
     let people = t.people.table.clone();
-    write(&mut t.replica, |tx| tx.set(&people, "name", json!("tasks")).map_err(kition_table_file::TableFileError::from));
-    let failed = t.file.index.borrow_mut().apply_all(&t.replica);
+    write(&mut t.kdm_state, |tx| tx.set(&people, "name", json!("tasks")).map_err(kition_table_file::TableFileError::from));
+    let failed = t.file.index.borrow_mut().apply_all(&t.kdm_state);
     assert!(
-        matches!(&failed, Err(kition_table_file::TableFileError::Invalid(message)) if message.starts_with("unrepaired replica: duplicate")),
+        matches!(&failed, Err(kition_table_file::TableFileError::Invalid(message)) if message.starts_with("unrepaired KDM state: duplicate")),
         "{failed:?}"
     );
-    let built = Index::build(&t.replica);
+    let built = Index::build(&t.kdm_state);
     assert!(
-        matches!(&built, Err(kition_table_file::TableFileError::Invalid(message)) if message.starts_with("unrepaired replica: duplicate")),
+        matches!(&built, Err(kition_table_file::TableFileError::Invalid(message)) if message.starts_with("unrepaired KDM state: duplicate")),
         "{:?}",
         built.err()
     );
@@ -2188,31 +2195,31 @@ fn positions_keep_gaps_and_rewrite_few_rows() {
     assert_eq!(positions(&r.file, "nodes"), pairs(&[("a", 1), ("b", 2), ("c", 3), ("d", 4)]));
     // A delete renumbers nothing.
     let a = nth(&r.records, 0);
-    write(&mut r.replica, |tx| model::delete_records(tx, &table, &[a]));
-    let change = project_into(&r.file, &mut r.replica, "", 3);
+    write(&mut r.kdm_state, |tx| model::delete_records(tx, &table, &[a]));
+    let change = project_into(&r.file, &mut r.kdm_state, "", 3);
     assert!(change.records_reordered.is_empty());
     assert_eq!(positions(&r.file, "nodes"), pairs(&[("b", 2), ("c", 3), ("d", 4)]));
     // A move to the end rewrites the moved row.
     let b = nth(&r.records, 1);
-    write(&mut r.replica, |tx| model::move_records(tx, &table, std::slice::from_ref(&b), None));
-    let change = project_into(&r.file, &mut r.replica, "", 4);
+    write(&mut r.kdm_state, |tx| model::move_records(tx, &table, std::slice::from_ref(&b), None));
+    let change = project_into(&r.file, &mut r.kdm_state, "", 4);
     assert_eq!(change.records_reordered, vec![table_id(&r.file, "nodes")]);
     assert_eq!(positions(&r.file, "nodes"), pairs(&[("c", 3), ("d", 4), ("b", 5)]));
     // An insert at the top takes the free position there.
     let c = nth(&r.records, 2);
     let rows = [object(json!({ name.as_str(): "e" }))];
-    write(&mut r.replica, |tx| model::create_records(tx, &table, Some(&model::Anchor::Before(c.clone())), &rows, 5, ""));
-    project_into(&r.file, &mut r.replica, "", 5);
+    write(&mut r.kdm_state, |tx| model::create_records(tx, &table, Some(&model::Anchor::Before(c.clone())), &rows, 5, ""));
+    project_into(&r.file, &mut r.kdm_state, "", 5);
     assert_eq!(positions(&r.file, "nodes"), pairs(&[("e", 1), ("c", 3), ("d", 4), ("b", 5)]));
     // Two more at the top: the first takes 2, then the block from 1 moves forward.
     let e = some(ok(r.file.list_records(table_id(&r.file, "nodes"))).into_iter().next().map(|record| ObjectId::from_string(record.row_key)), "e");
     let rows = [object(json!({ name.as_str(): "f" })), object(json!({ name.as_str(): "g" }))];
-    write(&mut r.replica, |tx| model::create_records(tx, &table, Some(&model::Anchor::Before(e.clone())), &rows, 6, ""));
-    project_into(&r.file, &mut r.replica, "", 6);
+    write(&mut r.kdm_state, |tx| model::create_records(tx, &table, Some(&model::Anchor::Before(e.clone())), &rows, 6, ""));
+    project_into(&r.file, &mut r.kdm_state, "", 6);
     let order: Vec<String> = positions(&r.file, "nodes").into_iter().map(|(name, _)| name).collect();
     assert_eq!(order, vec!["f", "g", "e", "c", "d", "b"]);
     let fresh = new_projected(r.dir.path(), "fresh.ktable");
-    rebuild_into(&fresh, &r.replica, 7);
+    rebuild_into(&fresh, &r.kdm_state, 7);
     assert_same(&snapshot(&r.file, &Labels::identity(), false), &snapshot(&fresh, &Labels::identity(), false), "positions");
 }
 
@@ -2223,15 +2230,15 @@ fn run_cycles(seed: u64, steps: usize) {
     let mut rng = Rng::new(seed);
     let mut p = pair();
     let (a, b) = (p.a.table.clone(), p.b.table.clone());
-    let a_self = link_field(&mut p.replica, &a, "Self", &a, false);
-    project_into(&p.file, &mut p.replica, "", 3);
+    let a_self = link_field(&mut p.kdm_state, &a, "Self", &a, false);
+    project_into(&p.file, &mut p.kdm_state, "", 3);
     let tables = [a.clone(), b.clone()];
     let mut now = 10;
     for step in 0..steps {
         let table_index = rng.below(2);
         let table = nth(&tables, table_index);
         let other = nth(&tables, 1 - table_index);
-        let view = ModelView::new(&p.replica);
+        let view = ModelView::new(&p.kdm_state);
         let fields = ok(view.fields(&table));
         let other_fields = ok(view.fields(&other));
         let records = ok(view.record_ids(&table));
@@ -2254,9 +2261,9 @@ fn run_cycles(seed: u64, steps: usize) {
                 let title = format!("D{step}");
                 let id = match kind {
                     0 | 1 => {
-                        derived_field(&mut p.replica, &table, &title, if kind == 0 { "lookup" } else { "rollup" }, json!({ "aggregation": "sum" }))
+                        derived_field(&mut p.kdm_state, &table, &title, if kind == 0 { "lookup" } else { "rollup" }, json!({ "aggregation": "sum" }))
                     }
-                    _ => formula_field(&mut p.replica, &table, &title, "1"),
+                    _ => formula_field(&mut p.kdm_state, &table, &title, "1"),
                 };
                 let options = match kind {
                     0 => {
@@ -2280,32 +2287,32 @@ fn run_cycles(seed: u64, steps: usize) {
                     let first = nth(&names, rng.below(names.len()));
                     let second = nth(&names, rng.below(names.len()));
                     let formula = format!("concat({{{first}}}, '+', {{{second}}})");
-                    write(&mut p.replica, |tx| tx.set(&id, "formula", json!(formula)).map_err(kition_table_file::TableFileError::from));
+                    write(&mut p.kdm_state, |tx| tx.set(&id, "formula", json!(formula)).map_err(kition_table_file::TableFileError::from));
                 } else {
-                    force_options(&mut p.replica, &id, options);
+                    force_options(&mut p.kdm_state, &id, options);
                 }
             }
             3 if !records.is_empty() => {
                 let record = nth(&records, rng.below(records.len()));
                 let cell = nth(&fields, rng.below(2.min(fields.len())));
                 let value = if cell.field_type == "number" { json!(rng.below(9)) } else { json!(format!("v{}", rng.below(5))) };
-                write(&mut p.replica, |tx| model::set_cells(tx, &table, &record, &object(json!({ cell.id.as_str(): value }))));
+                write(&mut p.kdm_state, |tx| model::set_cells(tx, &table, &record, &object(json!({ cell.id.as_str(): value }))));
             }
             4..=6 if !records.is_empty() => {
                 let (link, target_table) = nth(&links, rng.below(links.len()));
                 let pool = if target_table == table { &records } else { &other_records };
                 let record = nth(&records, rng.below(records.len()));
                 let targets: Vec<ObjectId> = pool.iter().filter(|_| rng.below(2) == 0).cloned().collect();
-                write(&mut p.replica, |tx| model::replace_links(tx, &record, &link, &targets));
+                write(&mut p.kdm_state, |tx| model::replace_links(tx, &record, &link, &targets));
             }
             7 if records.len() < 8 => {
                 let name = nth(&fields, 0);
                 let rows = [object(json!({ name.id.as_str(): format!("n{step}") }))];
-                write(&mut p.replica, |tx| model::create_records(tx, &table, None, &rows, now, ""));
+                write(&mut p.kdm_state, |tx| model::create_records(tx, &table, None, &rows, now, ""));
             }
             8 if records.len() > 1 => {
                 let record = nth(&records, rng.below(records.len()));
-                write(&mut p.replica, |tx| model::delete_records(tx, &table, &[record]).map(|_| ()));
+                write(&mut p.kdm_state, |tx| model::delete_records(tx, &table, &[record]).map(|_| ()));
             }
             _ => {
                 let derived: Vec<&kition_table_file::kdm::read::FieldData> =
@@ -2315,7 +2322,7 @@ fn run_cycles(seed: u64, steps: usize) {
                     let targets = if target_table == table { &fields } else { &other_fields };
                     let target = pick_field(&mut rng, targets);
                     force_options(
-                        &mut p.replica,
+                        &mut p.kdm_state,
                         &field.id,
                         json!({ "linkField": link.as_str(), "targetField": target.map(|f| f.to_string()), "aggregation": "concatenate" }),
                     );
@@ -2325,7 +2332,7 @@ fn run_cycles(seed: u64, steps: usize) {
         now += 1;
         // Whole-record rollups of whole-record rollups nest once per field: the ceiling is the
         // structure's; the rebuild checks show values do not grow between projections.
-        project_within(p.dir.path(), &p.file, &mut p.replica, now, &format!("cycles seed {seed} step {step}"), 1 << 20);
+        project_within(p.dir.path(), &p.file, &mut p.kdm_state, now, &format!("cycles seed {seed} step {step}"), 1 << 20);
     }
 }
 
@@ -2340,10 +2347,10 @@ fn random_cycles_and_chains_stay_bounded_and_match_rebuilds() {
 // Timings.
 
 /// Applies what changed to the index and answers how long it took.
-fn timed_projection(file: &Projected, replica: &mut Replica, now: i64) -> std::time::Duration {
-    let changed = replica.take_changes();
+fn timed_projection(file: &Projected, kdm_state: &mut KdmState, now: i64) -> std::time::Duration {
+    let changed = kdm_state.take_changes();
     let started = Instant::now();
-    let (_, events) = ok(file.index.borrow_mut().apply_with_history(replica, &changed));
+    let (_, events) = ok(file.index.borrow_mut().apply_with_history(kdm_state, &changed));
     let elapsed = started.elapsed();
     file.session.borrow_mut().log(events, "", now);
     *file.applied.borrow_mut() = true;
@@ -2355,21 +2362,21 @@ fn timed_projection(file: &Projected, replica: &mut Replica, now: i64) -> std::t
 fn projection_timings() {
     let dir = temp();
     let file = new_projected(dir.path(), "big.ktable");
-    let mut replica = new_replica(1);
-    let base = base_in(&mut replica);
-    let ids = write(&mut replica, |tx| {
+    let mut kdm_state = new_kdm_state(1);
+    let base = base_in(&mut kdm_state);
+    let ids = write(&mut kdm_state, |tx| {
         model::create_table(tx, &base, &table_spec("Big", vec![primary("Title"), field("Count", "number"), field("Notes", "text")]), None)
     });
     let title = nth(&ids.fields, 0);
     let count = nth(&ids.fields, 1);
-    write(&mut replica, |tx| model::create_field(tx, &ids.table, &FieldSpec { formula: "{count} * 2".into(), ..field("Double", "formula") }));
+    write(&mut kdm_state, |tx| model::create_field(tx, &ids.table, &FieldSpec { formula: "{count} * 2".into(), ..field("Double", "formula") }));
     let rows: Vec<Map<String, Value>> =
         (0..10_000).map(|index| object(json!({ title.as_str(): format!("r{index}"), count.as_str(): index }))).collect();
-    let records = write(&mut replica, |tx| model::create_records(tx, &ids.table, None, &rows, 1, ""));
-    replica.take_changed();
+    let records = write(&mut kdm_state, |tx| model::create_records(tx, &ids.table, None, &rows, 1, ""));
+    kdm_state.take_changed();
 
     let started = Instant::now();
-    let mut built = ok(Index::build(&replica));
+    let mut built = ok(Index::build(&kdm_state));
     let rebuild = started.elapsed();
     built.set_document_id(file.document_id.clone());
     *file.index.borrow_mut() = built;
@@ -2377,24 +2384,24 @@ fn projection_timings() {
 
     let edits: Vec<(ObjectId, Map<String, Value>)> =
         records.iter().take(1_000).map(|record| (record.clone(), object(json!({ count.as_str(): -1 })))).collect();
-    write(&mut replica, |tx| model::set_cells_many(tx, &ids.table, &edits));
-    let many = timed_projection(&file, &mut replica, 3);
+    write(&mut kdm_state, |tx| model::set_cells_many(tx, &ids.table, &edits));
+    let many = timed_projection(&file, &mut kdm_state, 3);
 
     let record = nth(&records, 5_000);
     let table = ids.table.clone();
-    write(&mut replica, |tx| model::set_cells(tx, &table, &record, &object(json!({ count.as_str(): 7 }))));
-    let one = timed_projection(&file, &mut replica, 4);
+    write(&mut kdm_state, |tx| model::set_cells(tx, &table, &record, &object(json!({ count.as_str(): 7 }))));
+    let one = timed_projection(&file, &mut kdm_state, 4);
 
-    write(&mut replica, |tx| model::create_records(tx, &table, None, &[object(json!({ title.as_str(): "new" }))], 5, ""));
-    let create = timed_projection(&file, &mut replica, 5);
+    write(&mut kdm_state, |tx| model::create_records(tx, &table, None, &[object(json!({ title.as_str(): "new" }))], 5, ""));
+    let create = timed_projection(&file, &mut kdm_state, 5);
 
     // A second table of 1,000 records linking to the first, with a lookup of the title.
-    let refs = write(&mut replica, |tx| model::create_table(tx, &base, &table_spec("Refs", vec![primary("Name")]), None));
+    let refs = write(&mut kdm_state, |tx| model::create_table(tx, &base, &table_spec("Refs", vec![primary("Name")]), None));
     let target = ids.table.clone();
-    let link = write(&mut replica, |tx| {
+    let link = write(&mut kdm_state, |tx| {
         model::create_field(tx, &refs.table, &FieldSpec { options: json!({ "targetTable": target.as_str() }), ..field("Big", "linkToRecord") })
     });
-    write(&mut replica, |tx| {
+    write(&mut kdm_state, |tx| {
         model::create_field(
             tx,
             &refs.table,
@@ -2403,20 +2410,20 @@ fn projection_timings() {
     });
     let name = nth(&refs.fields, 0);
     let rows: Vec<Map<String, Value>> = (0..1_000).map(|index| object(json!({ name.as_str(): format!("ref{index}") }))).collect();
-    let sources = write(&mut replica, |tx| model::create_records(tx, &refs.table, None, &rows, 6, ""));
-    timed_projection(&file, &mut replica, 6);
+    let sources = write(&mut kdm_state, |tx| model::create_records(tx, &refs.table, None, &rows, 6, ""));
+    timed_projection(&file, &mut kdm_state, 6);
     let edits: Vec<(ObjectId, Vec<ObjectId>)> =
         sources.iter().enumerate().map(|(index, source)| (source.clone(), vec![nth(&records, index % 10)])).collect();
-    write(&mut replica, |tx| model::replace_links_many(tx, &link, &edits));
-    let links = timed_projection(&file, &mut replica, 7);
+    write(&mut kdm_state, |tx| model::replace_links_many(tx, &link, &edits));
+    let links = timed_projection(&file, &mut kdm_state, 7);
 
     // One title edit refreshes the lookups of the 100 records linking to it.
     let linked = nth(&records, 3);
-    write(&mut replica, |tx| model::set_cells(tx, &table, &linked, &object(json!({ title.as_str(): "renamed" }))));
-    let fan_out = timed_projection(&file, &mut replica, 8);
+    write(&mut kdm_state, |tx| model::set_cells(tx, &table, &linked, &object(json!({ title.as_str(): "renamed" }))));
+    let fan_out = timed_projection(&file, &mut kdm_state, 8);
 
     let started = Instant::now();
-    ok(Index::build(&replica));
+    ok(Index::build(&kdm_state));
     let rebuild_links = started.elapsed();
 
     println!(
@@ -2426,24 +2433,24 @@ fn projection_timings() {
     );
     // Positions on 100,000 records: a delete at the top, a move from top to bottom, an insert at
     // the top.
-    let huge = write(&mut replica, |tx| model::create_table(tx, &base, &table_spec("Huge", vec![primary("Title")]), None));
+    let huge = write(&mut kdm_state, |tx| model::create_table(tx, &base, &table_spec("Huge", vec![primary("Title")]), None));
     let huge_title = nth(&huge.fields, 0);
     let rows: Vec<Map<String, Value>> = (0..100_000).map(|index| object(json!({ huge_title.as_str(): format!("h{index}") }))).collect();
-    let huge_records = write(&mut replica, |tx| model::create_records(tx, &huge.table, None, &rows, 10, ""));
-    timed_projection(&file, &mut replica, 10);
+    let huge_records = write(&mut kdm_state, |tx| model::create_records(tx, &huge.table, None, &rows, 10, ""));
+    timed_projection(&file, &mut kdm_state, 10);
     let huge_table = huge.table.clone();
     let top = nth(&huge_records, 0);
-    write(&mut replica, |tx| model::delete_records(tx, &huge_table, &[top]).map(|_| ()));
-    let delete_top = timed_projection(&file, &mut replica, 11);
+    write(&mut kdm_state, |tx| model::delete_records(tx, &huge_table, &[top]).map(|_| ()));
+    let delete_top = timed_projection(&file, &mut kdm_state, 11);
     let second = nth(&huge_records, 1);
-    write(&mut replica, |tx| model::move_records(tx, &huge_table, std::slice::from_ref(&second), None));
-    let move_down = timed_projection(&file, &mut replica, 12);
+    write(&mut kdm_state, |tx| model::move_records(tx, &huge_table, std::slice::from_ref(&second), None));
+    let move_down = timed_projection(&file, &mut kdm_state, 12);
     let third = nth(&huge_records, 2);
-    write(&mut replica, |tx| {
+    write(&mut kdm_state, |tx| {
         model::create_records(tx, &huge_table, Some(&model::Anchor::Before(third.clone())), &[object(json!({ huge_title.as_str(): "top" }))], 13, "")
     });
-    let insert_top = timed_projection(&file, &mut replica, 13);
-    write(&mut replica, |tx| {
+    let insert_top = timed_projection(&file, &mut kdm_state, 13);
+    write(&mut kdm_state, |tx| {
         model::create_records(
             tx,
             &huge_table,
@@ -2453,7 +2460,7 @@ fn projection_timings() {
             "",
         )
     });
-    let insert_dense = timed_projection(&file, &mut replica, 14);
+    let insert_dense = timed_projection(&file, &mut kdm_state, 14);
     println!(
         "100k records: delete at the top {delete_top:?}; move top to bottom {move_down:?}; \
          insert at the top (into the gap) {insert_top:?}; insert at the top (no gap, shifts the block) {insert_dense:?}"

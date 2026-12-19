@@ -3,7 +3,7 @@
 //! `transact` of one `cells.set` as the grid sends it, undone and redone as one step, and the same
 //! on a second copy of the document that hears of each write.
 //!
-//! A write costs about the same per record whatever its size. Before, the replica noted each
+//! A write costs about the same per record whatever its size. Before, the KDM state noted each
 //! written record in its undo footprint with a search and a sort of everything noted so far, and
 //! each record's edit read the table's link fields again, so clearing a column of 100,000 records
 //! took minutes.
@@ -67,13 +67,13 @@ fn set_cells(file: &mut TableFile, table: i64, keys: &[String], values: impl Fn(
 
 /// Sends `to` what it lacks of `from`, as the relay does.
 fn send(from: &TableFile, to: &mut TableFile) {
-    let since = to.replica_version();
-    to.import_replica_changes(&from.export_replica_changes(&since).unwrap()).unwrap();
+    let since = to.kdm_state_version();
+    to.import_kdm_state_changes(&from.export_kdm_state_changes(&since).unwrap()).unwrap();
 }
 
 fn converged(file: &TableFile, peer: &TableFile, table: i64) {
     assert_eq!(values(file, table), values(peer, table), "the peer shows what the writer shows");
-    assert_eq!(file.replica().state_hash().unwrap(), peer.replica().state_hash().unwrap());
+    assert_eq!(file.kdm_state().state_hash().unwrap(), peer.kdm_state().state_hash().unwrap());
 }
 
 fn all_cleared(file: &TableFile, table: i64) -> bool {
@@ -84,7 +84,7 @@ fn all_cleared(file: &TableFile, table: i64) -> bool {
 fn a_column_cleared_pasted_and_filled_undoes_redoes_and_converges() {
     let (mut file, table, keys) = table(3_000);
     let original = cells(&file, table);
-    let mut peer = TableFile::create_from_replica_in_memory(&file.export_replica_changes(&kition_kdm::Version::empty()).unwrap()).unwrap();
+    let mut peer = TableFile::create_from_kdm_state_in_memory(&file.export_kdm_state_changes(&kition_kdm::Version::empty()).unwrap()).unwrap();
 
     // A clear of both columns in every record, as one undo step.
     set_cells(&mut file, table, &keys, |_| json!({ "amount": null, "notes": null }));
@@ -122,11 +122,11 @@ fn rows(index: &Index) -> Vec<(String, String)> {
     rows
 }
 
-/// The index holds, to the byte, what an index built from the whole replica holds for every
+/// The index holds, to the byte, what an index built from the whole KDM state holds for every
 /// record.
 fn projected_as_rebuilt(file: &TableFile) {
     let written = rows(file.index());
-    let rebuilt = rows(&Index::build(file.replica()).unwrap());
+    let rebuilt = rows(&Index::build(file.kdm_state()).unwrap());
     assert_eq!(written, rebuilt, "a write applies the cells it changed as a build of the whole record gives them");
 }
 
@@ -137,7 +137,7 @@ fn projected_as_rebuilt(file: &TableFile) {
 #[test]
 fn cells_a_write_changes_are_projected_as_the_whole_record_is() {
     let (mut file, table, keys) = table(40);
-    let mut peer = TableFile::create_from_replica_in_memory(&file.export_replica_changes(&kition_kdm::Version::empty()).unwrap()).unwrap();
+    let mut peer = TableFile::create_from_kdm_state_in_memory(&file.export_kdm_state_changes(&kition_kdm::Version::empty()).unwrap()).unwrap();
     let steps: Vec<Box<dyn Fn(usize) -> Value>> = vec![
         Box::new(|index| if index % 3 == 0 { json!({ "amount": null }) } else { json!({ "amount": index as f64 + 0.5 }) }),
         Box::new(|index| if index % 2 == 0 { json!({ "amount": index, "notes": null }) } else { json!({ "title": null }) }),

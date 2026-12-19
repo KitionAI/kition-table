@@ -96,7 +96,7 @@ fn open_rejects_a_newer_file() {
     refused_with(&container::write(&parts).unwrap_or_else(|err| panic!("{err}")), "too-new");
     // `formatVersion` 2: the bytes of `meta.json` say so (the writer always writes 1). The same
     // file with its own `meta.json` opens.
-    assert_eq!(ok(TableFile::open_bytes(&zip_with_meta(&bytes, str::to_owned))).replica().doc_id(), file.replica().doc_id());
+    assert_eq!(ok(TableFile::open_bytes(&zip_with_meta(&bytes, str::to_owned))).kdm_state().doc_id(), file.kdm_state().doc_id());
     let newer = zip_with_meta(&bytes, |meta| meta.replacen("\"formatVersion\": 1", "\"formatVersion\": 2", 1));
     assert_ne!(newer, zip_with_meta(&bytes, str::to_owned));
     refused_with(&newer, "too-new");
@@ -200,7 +200,7 @@ fn open_rejects_a_foreign_format() {
 }
 
 /// No migration: a file written before the schema freeze (an older relational schema without a
-/// replica, or schema version 4 with its replica of the old shape) is refused and left as it was.
+/// KDM state, or schema version 4 with its KDM state of the old shape) is refused and left as it was.
 #[test]
 fn files_from_before_the_schema_freeze_are_refused_untouched() {
     let dir = temp();
@@ -395,7 +395,7 @@ fn update_view_with_the_config_it_reads_writes_nothing() {
     let table = ok(file.create_table(&TableSpec { fields: vec![primary("name")], ..Default::default() }));
     let view = ok(file.create_view(table.id, &ViewSpec::default()));
     assert_eq!(view.config, Map::new(), "a view without a config reads as {{}}");
-    let version = file.replica_version();
+    let version = file.kdm_state_version();
     let undoable = file.can_undo();
 
     // What an editor that only opened the view sends back: what it read, or nothing.
@@ -403,14 +403,14 @@ fn update_view_with_the_config_it_reads_writes_nothing() {
         let same =
             ok(file.update_view(table.id, view.id, &ViewPatch { title: Some(view.title.clone()), config: Some(config), ..Default::default() }));
         assert_eq!(same.config, Map::new());
-        assert_eq!(file.replica_version(), version, "no change is written");
+        assert_eq!(file.kdm_state_version(), version, "no change is written");
         assert_eq!(file.can_undo(), undoable);
     }
 
     // A real change still writes.
     let changed = ok(file.update_view(table.id, view.id, &ViewPatch { config: Some(json!({ "rowHeight": "tall" })), ..Default::default() }));
     assert_eq!(changed.config, values(json!({ "rowHeight": "tall" })));
-    assert_ne!(file.replica_version(), version);
+    assert_ne!(file.kdm_state_version(), version);
 }
 
 #[test]

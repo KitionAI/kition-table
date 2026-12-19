@@ -4,7 +4,7 @@
 //! A host asks a document opened from its bytes for its overview (`inspect`), the document
 //! (`file.get`) and its picture's size (`width`, `height`) before the editor shows anything.
 //! Each of them used to read every record of the table: the dashboards and the base's label looked
-//! for the base among every object of the replica, which decodes every record of a replica loaded
+//! for the base among every object of the KDM state, which decodes every record of a KDM state loaded
 //! from its snapshot, and the picture's size was had by drawing the picture, which parsed every
 //! record. Each is timed against reading every record once (`list_records`) on the same document,
 //! so the machine's speed cancels out.

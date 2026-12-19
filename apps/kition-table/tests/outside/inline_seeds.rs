@@ -15,7 +15,7 @@ async fn inline_link_seed_holds_target_schema_and_refuses_a_table_integer() {
             f.colleague("table.add", json!({"title":"Second"}));
             let doc = f.disk();
             let table = doc.inspect().unwrap()["tables"][0]["id"].bare().clone();
-            let base = doc.file().replica().objects_of_type("Base")[0].to_string();
+            let base = doc.file().kdm_state().objects_of_type("Base")[0].to_string();
             let target = if numeric { json!(1) } else { table };
             let basis = f.basis().await;
             match change {

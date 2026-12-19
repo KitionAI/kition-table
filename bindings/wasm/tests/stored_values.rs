@@ -182,7 +182,7 @@ fn breaks(value: &Value, path: &str, out: &mut Vec<String>) {
 #[test]
 fn a_document_using_every_value_stores_them_by_the_stored_value_rules() {
     let (doc, held) = every_value();
-    let content: Value = serde_json::from_slice(&doc.file().replica().content_snapshot().unwrap()).unwrap();
+    let content: Value = serde_json::from_slice(&doc.file().kdm_state().content_snapshot().unwrap()).unwrap();
     let objects = content["objects"].as_object().unwrap();
     let of_type = |ty: &'static str| objects.values().filter(move |object| object["$type"] == ty);
 
@@ -221,7 +221,7 @@ fn a_document_using_every_value_stores_them_by_the_stored_value_rules() {
     assert!(files.as_array().unwrap().iter().all(is_asset_ref_value));
     assert!(cells.contains(&&json!({ "kind": "link", "target": { "path": "notes/Plan.md" } })), "a document link is a kdm.Link: {cells:?}");
 
-    let report = kition_kit::kdm::testing::conformance(doc.file().replica()).unwrap();
+    let report = kition_kit::kdm::testing::conformance(doc.file().kdm_state()).unwrap();
     assert!(report.is_clean(), "{report}");
 }
 
@@ -233,7 +233,7 @@ fn a_document_using_every_value_stores_them_by_the_stored_value_rules() {
 #[test]
 fn a_document_using_every_value_conforms_to_the_schema() {
     let (doc, _) = every_value();
-    let content: Value = serde_json::from_slice(&doc.file().replica().content_snapshot().unwrap()).unwrap();
+    let content: Value = serde_json::from_slice(&doc.file().kdm_state().content_snapshot().unwrap()).unwrap();
     let objects = content["objects"].as_object().unwrap();
     let held = |ty: &str, field: &str| objects.values().any(|object| object["$type"] == ty && object.get(field).is_some());
     for (ty, field) in [
@@ -251,10 +251,10 @@ fn a_document_using_every_value_conforms_to_the_schema() {
     ] {
         assert!(held(ty, field), "a {ty} with `{field}`");
     }
-    let report = kition_kit::kdm::testing::conformance(doc.file().replica()).unwrap();
+    let report = kition_kit::kdm::testing::conformance(doc.file().kdm_state()).unwrap();
     assert!(report.is_clean(), "{report}");
     let back = kition_table_file::TableFile::open_bytes(&doc.saved_bytes().unwrap()).unwrap();
-    let report = kition_kit::kdm::testing::conformance(back.replica()).unwrap();
+    let report = kition_kit::kdm::testing::conformance(back.kdm_state()).unwrap();
     assert!(report.is_clean(), "read back from its .ktable:\n{report}");
 }
 
@@ -305,10 +305,10 @@ fn every_committed_file_stores_its_values_by_the_stored_value_rules() {
     let mut found = Vec::new();
     for path in files {
         let doc = kition_table_file::TableFile::open_bytes(&std::fs::read(&path).unwrap()).unwrap_or_else(|error| panic!("{path:?}: {error}"));
-        let content: Value = serde_json::from_slice(&doc.replica().content_snapshot().unwrap()).unwrap();
+        let content: Value = serde_json::from_slice(&doc.kdm_state().content_snapshot().unwrap()).unwrap();
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
         breaks(&content, &name, &mut found);
-        let report = kition_kit::kdm::testing::conformance(doc.replica()).unwrap();
+        let report = kition_kit::kdm::testing::conformance(doc.kdm_state()).unwrap();
         if !report.is_clean() {
             found.push(format!("{}: does not conform to the schema (KitModel M31):\n{report}", path.display()));
         }
@@ -421,11 +421,11 @@ fn as_on_the_page(stored: &Value, page: &Value) -> Value {
 fn the_minimal_file_on_the_format_page_is_what_the_kit_stores() {
     let mut doc = TableDocument::create("Plan.ktable", 0, 0).unwrap();
     run(&mut doc, "record.add", json!({ "tableId": 1, "values": { "title": "Write the plan", "status": "To do" } }));
-    let stored: Value = serde_json::from_slice(&doc.file().replica().content_snapshot().unwrap()).unwrap();
+    let stored: Value = serde_json::from_slice(&doc.file().kdm_state().content_snapshot().unwrap()).unwrap();
     let page = minimal_file_on_the_format_page();
     let stored = as_on_the_page(&stored, &page);
     let pretty = serde_json::to_string_pretty(&stored).unwrap_or_default();
     assert!(stored == page, "docs/format.md's minimal file is not what the kit stores; the kit stores:\n{pretty}");
-    let report = kition_kit::kdm::testing::conformance(doc.file().replica()).unwrap();
+    let report = kition_kit::kdm::testing::conformance(doc.file().kdm_state()).unwrap();
     assert!(report.is_clean(), "{report}");
 }

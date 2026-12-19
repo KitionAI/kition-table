@@ -117,7 +117,7 @@ async fn a_table_tells_its_identity_and_forks_into_a_new_document_without_histor
 
     // The identity the file carries, read without opening it, and the same for a byte copy.
     let source_id = kit.identity("Plan.ktable", LIMIT).await.unwrap().doc_id.expect("a table file has an identity");
-    assert_eq!(TableDocument::open("Plan.ktable", &bytes).unwrap().doc_id(), source_id, "the replica's id");
+    assert_eq!(TableDocument::open("Plan.ktable", &bytes).unwrap().doc_id(), source_id, "the KDM state's id");
     assert_eq!(parts(&source).meta.doc_id, source_id, "the file records the same document");
     std::fs::copy(&source, dir.join("Copy.ktable")).unwrap();
     assert_eq!(kit.identity("Copy.ktable", LIMIT).await.unwrap().doc_id.as_deref(), Some(source_id.as_str()), "a byte copy is the same document");
@@ -133,7 +133,7 @@ async fn a_table_tells_its_identity_and_forks_into_a_new_document_without_histor
     assert_eq!(std::fs::read(&source).unwrap(), bytes, "the source's bytes are unchanged");
     assert_eq!(objects(&kit, "Fork.ktable").await, objects(&kit, "Plan.ktable").await, "the same objects, ids and values");
 
-    // The fork's replica travels as a whole (an agent's draft of it: `model.export`, then
+    // The fork's KDM state travels as a whole (an agent's draft of it: `model.export`, then
     // `model.open`), though it starts at the fork and has no earlier changes.
     let state = kit.open("Fork.ktable", true, LIMIT).await.unwrap();
     let exported = kit.request("model.export", json!({ "documentId": state["documentId"] }), LIMIT).await.unwrap();
@@ -196,12 +196,12 @@ async fn a_table_tells_its_identity_and_forks_into_a_new_document_without_histor
 async fn an_unsaved_table_has_no_identity_and_bytes_that_are_no_table_are_refused() {
     let dir = workspace("plain");
     let kit = launch(&dir).await;
-    // An empty `.ktable` (a file made for the kit before it saved one) holds no replica.
+    // An empty `.ktable` (a file made for the kit before it saved one) holds no KDM state.
     std::fs::write(dir.join("New.ktable"), b"").unwrap();
     assert_eq!(kit.identity("New.ktable", LIMIT).await.unwrap().doc_id, None);
     let fork = kit.fork("New.ktable", "NewCopy.ktable", LIMIT).await.unwrap();
     assert_eq!(fork.doc_id, None);
-    assert_eq!(std::fs::read(dir.join("NewCopy.ktable")).unwrap(), b"", "a file without a replica forks unchanged");
+    assert_eq!(std::fs::read(dir.join("NewCopy.ktable")).unwrap(), b"", "a file without a KDM state forks unchanged");
 
     // Bytes that are not a table are refused, never answered with no identity: text, an SQLite
     // database (what an earlier build wrote), and another kit's Kition document file.

@@ -82,7 +82,7 @@ pub fn render_origin(origin: &Origin) -> String {
 /// the change's own camelCase fields.
 pub fn change_json(document_id: &str, origin: &Origin, change: &TableChange) -> Value {
     // TableChange derives Serialize with rename_all = "camelCase" already; this just adds the
-    // two fields the caller knows and the replica does not.
+    // two fields the caller knows and the KDM state does not.
     let mut value = serde_json::to_value(change).unwrap_or_else(|_| Value::Object(serde_json::Map::new()));
     if let Value::Object(map) = &mut value {
         map.insert("documentId".to_owned(), Value::from(document_id));

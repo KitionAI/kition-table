@@ -3,7 +3,7 @@
 //
 // The built engine in Node (pnpm engine) opens the file, takes `checkpoints` (default 3) snapshots
 // of it with one record's title edited between them, as a host's checkpoints keep them, reopens it
-// with the last as its stored replica, and asks `record.history` for that record with the
+// with the last as its stored KDM state, and asks `record.history` for that record with the
 // checkpoints as the editor sends them (base64 in the request's JSON). It prints what each part
 // took and how large the snapshots are; it checks nothing. tests/perf.mjs runs it on the 100,000 x
 // 50 fixture and reports it.
@@ -42,8 +42,8 @@ const saved = doc.save()
 const stored = doc.snapshot()
 doc.free()
 at = performance.now()
-const reopened = TableDocument.openWithReplica(name, saved, stored, new Uint8Array())
-console.log(`reopen with the stored replica ${ms(at)} ms`)
+const reopened = TableDocument.openWithKdmState(name, saved, stored, new Uint8Array())
+console.log(`reopen with the stored KDM state ${ms(at)} ms`)
 let params
 try {
   at = performance.now()

@@ -116,7 +116,7 @@ pub fn blob_hash_candidates(bytes: &[u8]) -> Vec<String> {
 }
 
 /// A blob section: `(64-hex SHA-256 as ASCII, u64 little-endian length, bytes)*`, how blobs travel
-/// beside replica changes (the Kit UI protocol's `replica/export`, and the runtime's replica
+/// beside KDM state changes (the Kit UI protocol's `kdmState/export`, and the runtime's KDM state
 /// routes).
 pub fn encode_blob_section<'a>(entries: impl IntoIterator<Item = (&'a str, &'a [u8])>) -> Vec<u8> {
     let mut out = Vec::new();
@@ -286,7 +286,7 @@ impl TableFile {
         self.blob_section(&self.blob_hashes()?)
     }
 
-    /// The blob section a co-editor needs beside `changes` (exported replica changes): every blob
+    /// The blob section a co-editor needs beside `changes` (exported KDM state changes): every blob
     /// the session holds whose hash the changes name.
     pub fn blobs_for_changes(&self, changes: &[u8]) -> Result<Vec<u8>> {
         if !self.session.holds_blobs() {

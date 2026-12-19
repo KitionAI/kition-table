@@ -1,7 +1,7 @@
-//! The document's in-memory index, derived from the KDM replica when the document opens and
+//! The document's in-memory index, derived from the KDM state when the document opens and
 //! never stored.
 //!
-//! [`Index::build`] reads a replica into rows keyed by integer ids ([`IdMap`], one per kind of
+//! [`Index::build`] reads a KDM state into rows keyed by integer ids ([`IdMap`], one per kind of
 //! object): tables, fields and views with their order, records with their values (stored cells
 //! by field name, then derived values, as compact JSON text) and each table's order, the links
 //! readers show (`links_from`, `links_to`), and the field dependency graph. Ids are given in the
@@ -11,7 +11,7 @@
 //! change names is touched, and every object keeps its id (a deleted one gets it back when it
 //! returns). A [`crate::TableFile`] holds one and applies every write to it;
 //! [`Index::apply_with_history`] also answers the record history of the write, which the session
-//! keeps ([`crate::session::Session`]). Building the index again from the same replica gives the
+//! keeps ([`crate::session::Session`]). Building the index again from the same KDM state gives the
 //! same index, ids included (`tests/index_apply.rs` checks this after every write).
 //!
 //! Every read of a [`crate::TableFile`] is answered here ([`read`]): tables, fields, views with
@@ -50,7 +50,7 @@ pub use self::rows::{FieldRow, LinkRow, RecordRow, TableRow, ViewRow};
 #[derive(Debug, Default, Clone)]
 pub struct Index {
     /// The document id rows name (`documentId` of tables, fields, views and records): the
-    /// replica's, unless the session set its own ([`Index::set_document_id`]).
+    /// KDM state's, unless the session set its own ([`Index::set_document_id`]).
     document_id: String,
     base: Option<ObjectId>,
     /// The base an apply keeps while it is still a Base and no other Base changed; once found,

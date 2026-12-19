@@ -13,7 +13,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use kition_kdm::{ObjectId, Replica};
+use kition_kdm::{KdmState, ObjectId};
 
 use crate::Result;
 use crate::kdm::read::ModelView;
@@ -41,9 +41,9 @@ fn numbered(mut objects: Vec<ObjectId>) -> HashMap<ObjectId, i64> {
 }
 
 /// The items of a list naming existing objects, first occurrence only.
-fn live(replica: &Replica, id: &ObjectId, field: &str) -> Result<Vec<ObjectId>> {
+fn live(kdm_state: &KdmState, id: &ObjectId, field: &str) -> Result<Vec<ObjectId>> {
     let mut seen = HashSet::new();
-    Ok(replica.list(id, field)?.into_iter().filter(|item| replica.exists(item) && seen.insert(item.clone())).collect())
+    Ok(kdm_state.list(id, field)?.into_iter().filter(|item| kdm_state.exists(item) && seen.insert(item.clone())).collect())
 }
 
 /// Every object of `lists` once.
@@ -52,16 +52,16 @@ fn union(lists: impl IntoIterator<Item = Vec<ObjectId>>) -> Vec<ObjectId> {
     lists.into_iter().flatten().filter(|item| seen.insert(item.clone())).collect()
 }
 
-/// The ids an open of `replica` gives (see the module documentation).
-pub(crate) fn creation_ids(replica: &Replica) -> Result<CreationIds> {
-    let tables = match ModelView::new(replica).base() {
-        Some(base) => live(replica, &base, "tables")?,
+/// The ids an open of `kdm_state` gives (see the module documentation).
+pub(crate) fn creation_ids(kdm_state: &KdmState) -> Result<CreationIds> {
+    let tables = match ModelView::new(kdm_state).base() {
+        Some(base) => live(kdm_state, &base, "tables")?,
         None => Vec::new(),
     };
     let per_table = |field: &str| -> Result<Vec<ObjectId>> {
         let mut lists = Vec::with_capacity(tables.len());
         for table in &tables {
-            lists.push(live(replica, table, field)?);
+            lists.push(live(kdm_state, table, field)?);
         }
         Ok(union(lists))
     };
@@ -69,10 +69,10 @@ pub(crate) fn creation_ids(replica: &Replica) -> Result<CreationIds> {
     Ok(CreationIds { tables: numbered(tables), fields: numbered(fields), views: numbered(views), records: numbered(records) })
 }
 
-/// Gives `index`'s id maps the ids an open of `replica` gives, kind by kind, before anything else
+/// Gives `index`'s id maps the ids an open of `kdm_state` gives, kind by kind, before anything else
 /// is numbered.
-pub(crate) fn assign_creation_ids(index: &mut super::Index, replica: &Replica) -> Result<()> {
-    let order = creation_ids(replica)?;
+pub(crate) fn assign_creation_ids(index: &mut super::Index, kdm_state: &KdmState) -> Result<()> {
+    let order = creation_ids(kdm_state)?;
     for (ids, numbered) in [
         (&mut index.table_ids, &order.tables),
         (&mut index.field_ids, &order.fields),

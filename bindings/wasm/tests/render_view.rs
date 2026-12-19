@@ -71,7 +71,7 @@ fn it_never_reads_or_moves_what_the_picture_shows_and_answers_the_same_bytes() {
     doc.execute("preview.show", json!({ "viewId": 3 })).unwrap();
     assert_eq!(render(&mut doc, call.clone()), first, "what the picture shows changed a named view");
     assert_eq!(render(&mut doc, json!({})), default, "what the picture shows changed the default view");
-    // Saved and opened again (another file's timestamps, another replica actor): the same bytes.
+    // Saved and opened again (another file's timestamps, another KDM state actor): the same bytes.
     let mut reopened = TableDocument::open("Work.ktable", &doc.saved_bytes().unwrap()).unwrap();
     assert_eq!(render(&mut reopened, call), first, "a reopened file draws the same bytes");
 }

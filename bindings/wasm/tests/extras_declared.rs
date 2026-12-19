@@ -2,7 +2,7 @@
 //! engine contract, with its parameters (Kition platform K6), so a host reaches each through
 //! `invoke` without guessing. The methods are read from the binding's source: every `pub fn` of an
 //! `impl` block that `#[wasm_bindgen(js_class = "TableDocument", ...)]` exports, by its `js_name`
-//! (or its Rust name). Getters (`hasReplica`, `docId`) are properties, not methods, and the
+//! (or its Rust name). Getters (`hasKdmState`, `docId`) are properties, not methods, and the
 //! contract's members (contract 1's, which `export_kit_document!` adds, and contract 2's session
 //! members, which `src/web.rs` adds by hand) are left out. Each method must be in `extras` with as
 //! many parameters as it takes, and each extra must be such a method (kition-sdk's
@@ -27,7 +27,7 @@ const CONTRACT: &[&str] = &[
     "canUndo",
     "canRedo",
     "executeAs",
-    "openWithReplica",
+    "openWithKdmState",
     "blobs",
     "addBlobs",
     "blobsSince",
@@ -183,7 +183,7 @@ fn the_scan_reads_names_and_parameters_as_the_binding_writes_them() {
     assert_eq!(parameters("grid_raster(&mut self, epoch: u32, layer: u32, col_band: u32, row_band: u32, dpr: f64) -> Result<Vec<u8>, JsError> {"), 5);
     assert_eq!(parameters("grid_clear(&mut self, params: &str, ids: &[f64]) -> Result<String, JsError> {"), 2);
     assert_eq!(parameters("grid_sync(&mut self) -> Result<Vec<u8>, JsError> {"), 0);
-    assert_eq!(parameters("open_with_replica(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<WebDocument, JsError> {"), 4);
+    assert_eq!(parameters("open_with_kdm_state(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<WebDocument, JsError> {"), 4);
     assert!(!balanced("grid_bands(&mut self, epoch: u32,"));
     assert!(balanced("grid_bands(&mut self, epoch: u32, keys: &[u32]) -> Result<Vec<u8>, JsError> {"));
 }

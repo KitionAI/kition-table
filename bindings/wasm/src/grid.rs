@@ -32,7 +32,7 @@ struct Session {
     collapsed: BTreeSet<String>,
     settings: Arrangement,
     arranged: Arranged,
-    /// The replica version the arrangement and the noted changes reach.
+    /// The KDM state version the arrangement and the noted changes reach.
     seen: Version,
     touched: BTreeSet<String>,
     view_changed: bool,
@@ -68,7 +68,7 @@ fn settings(file: &TableFile, key: &Key) -> Result<(Vec<kition_table_file::Field
 }
 
 impl Grid {
-    /// Notes a request or an import that moved the replica from `before` to `after` and changed
+    /// Notes a request or an import that moved the KDM state from `before` to `after` and changed
     /// `change` (`None` when nothing says what it changed).
     pub(crate) fn note(&mut self, before: &Version, after: &Version, change: Option<&TableChange>) {
         let Some(session) = &mut self.session else { return };
@@ -129,7 +129,7 @@ impl Grid {
                 collapsed: BTreeSet::new(),
                 settings,
                 arranged,
-                seen: file.replica_version(),
+                seen: file.kdm_state_version(),
                 touched: BTreeSet::new(),
                 view_changed: false,
                 full: false,
@@ -217,7 +217,7 @@ impl Grid {
     /// Applies what was noted since the arrangement; answers whether the axis changed.
     fn bring_up_to_date(&mut self, file: &TableFile) -> Result<bool, String> {
         let session = self.session.as_mut().ok_or("no grid is open: call gridOpen first")?;
-        let current = file.replica_version();
+        let current = file.kdm_state_version();
         if session.seen != current {
             session.full = true;
             session.seen = current;

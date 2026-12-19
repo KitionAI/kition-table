@@ -1,7 +1,7 @@
 //! `Index::apply` write by write (plan 2026-12-06-table-no-sqlite, stages 6a, 6b and 8).
 //!
 //! A `TableFile` applies every write to its index. After each write the index must hold exactly
-//! what applying the whole replica again to a copy of it gives (`index::dump`, line for line):
+//! what applying the whole KDM state again to a copy of it gives (`index::dump`, line for line):
 //! rows, positions, record values (derived ones included), links and the field dependency graph,
 //! with every id kept; every id given out before names the same object (plan D7); the change the
 //! write reports names every row that differs before and after it; and the record history it
@@ -64,12 +64,12 @@ fn new_file() -> TableFile {
 }
 
 thread_local! {
-    /// Each file's index and history length at its last check, by its replica's actor.
+    /// Each file's index and history length at its last check, by its KDM state's actor.
     static CHECKED: RefCell<HashMap<String, (Index, usize)>> = RefCell::new(HashMap::new());
 }
 
 fn key(file: &TableFile) -> String {
-    format!("{:?}", file.replica().actor())
+    format!("{:?}", file.kdm_state().actor())
 }
 
 /// The file's index and history length at its last check, if it was checked.
@@ -77,11 +77,11 @@ fn last_checked(file: &TableFile) -> Option<(Index, usize)> {
     CHECKED.with(|checked| checked.borrow().get(&key(file)).cloned())
 }
 
-/// The index agrees with its replica and keeps the ids it gave out (see the module
+/// The index agrees with its KDM state and keeps the ids it gave out (see the module
 /// documentation), and `record.history` answers what the session holds; the state is kept for
 /// the next check.
 fn agrees(file: &TableFile, context: &str) {
-    common::agrees_with_replica(file.index(), file.replica(), context);
+    common::agrees_with_kdm_state(file.index(), file.kdm_state(), context);
     if let Some((before, _)) = last_checked(file) {
         common::ids_kept(&before, file.index(), context);
     }
@@ -375,23 +375,23 @@ fn view_edits_and_their_undo_apply_write_by_write() {
     undo_and_redo_everything(&mut file, "views");
 }
 
-/// A peer of `file`: a copy of its replica on its own line of changes.
+/// A peer of `file`: a copy of its KDM state on its own line of changes.
 fn peer_of(file: &TableFile) -> TableFile {
-    let mut peer = ok(TableFile::create_from_replica_in_memory(&ok(file.export_replica_changes(&Version::empty()))));
+    let mut peer = ok(TableFile::create_from_kdm_state_in_memory(&ok(file.export_kdm_state_changes(&Version::empty()))));
     peer.set_origin(Origin::person("user:peer"));
     peer
 }
 
 /// Takes in everything `from` has.
 fn import(into: &mut TableFile, from: &TableFile, context: &str) {
-    ok(into.import_replica_changes(&ok(from.export_replica_changes(&Version::empty()))));
+    ok(into.import_kdm_state_changes(&ok(from.export_kdm_state_changes(&Version::empty()))));
     applied(into, context);
 }
 
 /// Takes in what `from` has that `into` lacks: the changes since `into`'s version, so two
-/// replicas that both edited exchange changes rather than snapshots.
+/// KDM states that both edited exchange changes rather than snapshots.
 fn import_since(into: &mut TableFile, from: &TableFile, context: &str) {
-    ok(into.import_replica_changes(&ok(from.export_replica_changes(&into.replica().version()))));
+    ok(into.import_kdm_state_changes(&ok(from.export_kdm_state_changes(&into.kdm_state().version()))));
     applied(into, context);
 }
 
@@ -574,14 +574,14 @@ fn record_and_link_edits_and_their_undo_apply_write_by_write() {
 
 #[test]
 fn a_peers_record_and_link_edits_apply_write_by_write() {
-    // Two replicas joined from one export, as a relay's peers are: each sends the other what it
+    // Two KDM states joined from one export, as a relay's peers are: each sends the other what it
     // lacks, both ways.
     let mut origin = new_file();
     let d = rich(&mut origin);
     derived_fields(&mut origin, &d);
-    let everything = ok(origin.export_replica_changes(&Version::empty()));
+    let everything = ok(origin.export_kdm_state_changes(&Version::empty()));
     let join = |principal: &str| {
-        let mut joined = ok(TableFile::create_from_replica_in_memory(&everything));
+        let mut joined = ok(TableFile::create_from_kdm_state_in_memory(&everything));
         joined.set_origin(Origin::person(principal));
         agrees(&joined, principal);
         joined

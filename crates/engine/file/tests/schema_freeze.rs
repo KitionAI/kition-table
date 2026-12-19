@@ -28,9 +28,9 @@ fn field(title: &str, field_type: &str) -> FieldSpec {
     FieldSpec { title: title.into(), field_type: field_type.into(), ..FieldSpec::default() }
 }
 
-/// A new handle (its own replica actor, no undo history) on the document `changes` holds.
+/// A new handle (its own KDM state actor, no undo history) on the document `changes` holds.
 fn join(changes: &[u8]) -> TableFile {
-    let mut file = ok(TableFile::create_from_replica_in_memory(changes));
+    let mut file = ok(TableFile::create_from_kdm_state_in_memory(changes));
     file.set_origin(Origin::person("user:test"));
     file
 }
@@ -63,17 +63,17 @@ fn copies() -> Copies {
     let record = ok(file.create_record(table.id, &values(json!({ "title": "Write", "status": "To do", "notes": "hello world" }))));
     let id = |name: &str| table.fields.iter().find(|field| field.name == name).map(|field| field.id).unwrap_or_else(|| panic!("{name}"));
     let (status, summary) = (id("status"), id("summary"));
-    let everything = ok(file.export_replica_changes(&kition_kdm::Version::empty()));
+    let everything = ok(file.export_kdm_state_changes(&kition_kdm::Version::empty()));
     Copies { here: join(&everything), there: join(&everything), table: table.id, record: record.id, status, summary }
 }
 
 impl Copies {
     /// Sends each copy's changes to the other, as the relay does.
     fn exchange(&mut self) {
-        let to_there = ok(self.here.export_replica_changes(&self.there.replica_version()));
-        let to_here = ok(self.there.export_replica_changes(&self.here.replica_version()));
-        ok(self.there.import_replica_changes(&to_there));
-        ok(self.here.import_replica_changes(&to_here));
+        let to_there = ok(self.here.export_kdm_state_changes(&self.there.kdm_state_version()));
+        let to_here = ok(self.there.export_kdm_state_changes(&self.here.kdm_state_version()));
+        ok(self.there.import_kdm_state_changes(&to_there));
+        ok(self.here.import_kdm_state_changes(&to_here));
     }
 
     /// What both copies read of the record and of a field: equal on both sides.
@@ -85,7 +85,7 @@ impl Copies {
         };
         let (here, there) = (read(&self.here), read(&self.there));
         assert_eq!(here, there, "both copies read the same");
-        assert_eq!(self.here.replica().version(), self.there.replica().version(), "both replicas hold the same changes");
+        assert_eq!(self.here.kdm_state().version(), self.there.kdm_state().version(), "both KDM states hold the same changes");
         here
     }
 }
@@ -110,13 +110,13 @@ fn options_added_on_both_sides_are_both_kept() {
     // The options are objects of the document, listed by the field.
     let field = ok(c
         .here
-        .replica()
+        .kdm_state()
         .objects_of_type("Field")
         .into_iter()
-        .find(|id| c.here.replica().get(id, "name").ok().and_then(|name| name.as_str().map(str::to_owned)).as_deref() == Some("status"))
+        .find(|id| c.here.kdm_state().get(id, "name").ok().and_then(|name| name.as_str().map(str::to_owned)).as_deref() == Some("status"))
         .ok_or("no status field"));
-    assert_eq!(ok(c.here.replica().list(&field, "choices")).len(), 4);
-    assert!(c.here.replica().get(&field, "options").unwrap_or(Value::Null).get("choices").is_none(), "no choices left in the options json");
+    assert_eq!(ok(c.here.kdm_state().list(&field, "choices")).len(), 4);
+    assert!(c.here.kdm_state().get(&field, "options").unwrap_or(Value::Null).get("choices").is_none(), "no choices left in the options json");
 }
 
 #[test]
@@ -131,16 +131,16 @@ fn an_option_renamed_on_one_side_renames_the_cell_set_on_the_other() {
     assert_eq!(record.get("status"), Some(&json!("Finished")), "the cell holds the option, not its name");
     // The cell stores the choice's id.
     let row_key = ok(c.here.get_record(c.table, c.record)).row_key;
-    let stored = ok(c.here.replica().map_get(&ObjectId::from_string(row_key), "values", &status_object(&c.here)));
+    let stored = ok(c.here.kdm_state().map_get(&ObjectId::from_string(row_key), "values", &status_object(&c.here)));
     let choice = ObjectId::from_string(stored.as_str().unwrap_or_default());
-    assert_eq!(ok(c.here.replica().object_type(&choice)), CHOICE);
+    assert_eq!(ok(c.here.kdm_state().object_type(&choice)), CHOICE);
 }
 
 fn status_object(file: &TableFile) -> String {
-    file.replica()
+    file.kdm_state()
         .objects_of_type("Field")
         .into_iter()
-        .find(|id| file.replica().get(id, "name").ok().and_then(|name| name.as_str().map(str::to_owned)).as_deref() == Some("status"))
+        .find(|id| file.kdm_state().get(id, "name").ok().and_then(|name| name.as_str().map(str::to_owned)).as_deref() == Some("status"))
         .map(|id| id.to_string())
         .unwrap_or_else(|| panic!("no status field"))
 }
@@ -180,15 +180,15 @@ fn typing_in_two_places_of_one_long_text_keeps_both() {
     let row_key = ok(c.here.get_record(c.table, c.record)).row_key;
     let notes = c
         .here
-        .replica()
+        .kdm_state()
         .objects_of_type("Field")
         .into_iter()
-        .find(|id| c.here.replica().get(id, "name").ok().and_then(|name| name.as_str().map(str::to_owned)).as_deref() == Some("notes"))
+        .find(|id| c.here.kdm_state().get(id, "name").ok().and_then(|name| name.as_str().map(str::to_owned)).as_deref() == Some("notes"))
         .unwrap_or_else(|| panic!("no notes field"));
-    let stored = ok(c.here.replica().map_get(&ObjectId::from_string(row_key), "values", notes.as_str()));
+    let stored = ok(c.here.kdm_state().map_get(&ObjectId::from_string(row_key), "values", notes.as_str()));
     let text = ObjectId::from_string(stored.as_str().unwrap_or_default());
-    assert_eq!(ok(c.here.replica().object_type(&text)), CELL_TEXT);
-    assert_eq!(ok(c.here.replica().text(&text, "text")), "hello brave world!");
+    assert_eq!(ok(c.here.kdm_state().object_type(&text)), CELL_TEXT);
+    assert_eq!(ok(c.here.kdm_state().text(&text, "text")), "hello brave world!");
 }
 
 #[test]
@@ -197,13 +197,13 @@ fn a_long_text_changes_type_and_back() {
     let notes = ok(c.here.list_fields(c.table)).into_iter().find(|field| field.name == "notes").map(|field| field.id).unwrap_or_default();
     ok(c.here.update_field(c.table, notes, &FieldPatch { field_type: Some("text".into()), ..FieldPatch::default() }));
     assert_eq!(ok(c.here.get_record(c.table, c.record)).values.get("notes"), Some(&json!("hello world")));
-    assert!(c.here.replica().objects_of_type(CELL_TEXT).is_empty(), "a text cell holds its value");
+    assert!(c.here.kdm_state().objects_of_type(CELL_TEXT).is_empty(), "a text cell holds its value");
     ok(c.here.update_field(c.table, notes, &FieldPatch { field_type: Some("longText".into()), ..FieldPatch::default() }));
     assert_eq!(ok(c.here.get_record(c.table, c.record)).values.get("notes"), Some(&json!("hello world")));
-    assert_eq!(c.here.replica().objects_of_type(CELL_TEXT).len(), 1);
+    assert_eq!(c.here.kdm_state().objects_of_type(CELL_TEXT).len(), 1);
     // Clearing the cell drops its text.
     ok(c.here.update_record(c.table, c.record, &values(json!({ "notes": null })), None));
-    assert!(c.here.replica().objects_of_type(CELL_TEXT).is_empty());
+    assert!(c.here.kdm_state().objects_of_type(CELL_TEXT).is_empty());
 }
 
 #[test]
@@ -242,21 +242,21 @@ fn a_view_config_names_fields_by_id_and_never_stores_the_search() {
     assert_eq!(updated.config["hiddenFieldNames"], json!(["notes"]));
     assert_eq!(updated.config["filterTree"]["children"][0]["fieldName"], json!("title"));
     // The document names them by object id, and holds no search.
-    let object = here.replica().objects_of_type("View").into_iter().next().unwrap_or_else(|| panic!("no view"));
-    let register = ok(here.replica().get(&object, "config"));
-    let stored = ok(kition_table_file::kdm::view_store::assemble(here.replica(), &object));
+    let object = here.kdm_state().objects_of_type("View").into_iter().next().unwrap_or_else(|| panic!("no view"));
+    let register = ok(here.kdm_state().get(&object, "config"));
+    let stored = ok(kition_table_file::kdm::view_store::assemble(here.kdm_state(), &object));
     let status = status_object(&here);
     assert_eq!(stored["sorts"], json!([{ "field": status, "direction": "descending" }]));
-    assert_eq!(ok(here.replica().list(&object, "sorts")).len(), 1, "the sorts are Sort objects");
+    assert_eq!(ok(here.kdm_state().list(&object, "sorts")).len(), 1, "the sorts are Sort objects");
     assert!(register.get("sorts").is_none(), "not in the config register: {register}");
     assert_eq!(register["coverField"], json!(status));
     assert!(register.get("searchQuery").is_none() && register.get("coverFieldName").is_none());
-    assert!(!String::from_utf8_lossy(&ok(here.replica().snapshot())).contains("secret words"), "the search is in no byte of the replica");
+    assert!(!String::from_utf8_lossy(&ok(here.kdm_state().snapshot())).contains("secret words"), "the search is in no byte of the KDM state");
     // The API's sorts name the field by its integer id; the document does not.
     let est = ok(here.create_field(c.table, &field("Est", "number"))).id;
     ok(here.replace_view_sorts(view, &[kition_table_file::ViewSort { field_id: est, direction: "ascending".into() }]));
     assert_eq!(ok(here.list_view_sorts(view)), vec![kition_table_file::ViewSort { field_id: est, direction: "ascending".into() }]);
-    let stored = ok(kition_table_file::kdm::view_store::assemble(here.replica(), &object));
+    let stored = ok(kition_table_file::kdm::view_store::assemble(here.kdm_state(), &object));
     assert!(stored["sorts"][0].get("fieldId").is_none() && stored["sorts"][0]["field"].is_string(), "{stored}");
 }
 
@@ -283,8 +283,8 @@ fn filters_added_on_both_sides_are_both_kept() {
     edit_view(&mut c.here, c.table, |config| {
         config.insert("filterTree".into(), tree(vec![condition("a", "title", "Write")]));
     });
-    let start = ok(c.here.export_replica_changes(&c.there.replica_version()));
-    ok(c.there.import_replica_changes(&start));
+    let start = ok(c.here.export_kdm_state_changes(&c.there.kdm_state_version()));
+    ok(c.there.import_kdm_state_changes(&start));
     edit_view(&mut c.here, c.table, |config| {
         config.insert("filterTree".into(), tree(vec![condition("a", "title", "Write"), condition("b", "title", "Here")]));
     });
@@ -305,10 +305,10 @@ fn filters_added_on_both_sides_are_both_kept() {
     sorted.sort_unstable();
     assert_eq!(sorted, vec!["a", "b", "c"], "{ids:?}");
     // The filters are objects of the document, naming their fields by object id.
-    let filters = c.here.replica().objects_of_type("Filter");
+    let filters = c.here.kdm_state().objects_of_type("Filter");
     assert_eq!(filters.len(), 4, "the root group and three conditions");
-    let view = c.here.replica().objects_of_type("View").into_iter().next().unwrap_or_else(|| panic!("no view"));
-    let stored = ok(c.here.replica().get(&view, "config"));
+    let view = c.here.kdm_state().objects_of_type("View").into_iter().next().unwrap_or_else(|| panic!("no view"));
+    let stored = ok(c.here.kdm_state().get(&view, "config"));
     assert!(stored.get("filterTree").is_none(), "the tree is not in the config register: {stored}");
 }
 
@@ -321,8 +321,8 @@ fn sorts_reordered_on_one_side_and_added_on_the_other_merge() {
     edit_view(&mut c.here, c.table, |config| {
         config.insert("sorts".into(), items(&["title", "status"]));
     });
-    let start = ok(c.here.export_replica_changes(&c.there.replica_version()));
-    ok(c.there.import_replica_changes(&start));
+    let start = ok(c.here.export_kdm_state_changes(&c.there.kdm_state_version()));
+    ok(c.there.import_kdm_state_changes(&start));
     edit_view(&mut c.here, c.table, |config| {
         config.insert("sorts".into(), items(&["status", "title"]));
     });
@@ -338,7 +338,7 @@ fn sorts_reordered_on_one_side_and_added_on_the_other_merge() {
     assert_eq!(names.len(), 3, "{names:?}");
     let at = |name: &str| names.iter().position(|found| *found == name).unwrap_or_else(|| panic!("{name} in {names:?}"));
     assert!(at("status") < at("title"), "the reorder is kept: {names:?}");
-    assert_eq!(c.here.replica().objects_of_type("Sort").len(), 3);
+    assert_eq!(c.here.kdm_state().objects_of_type("Sort").len(), 3);
 }
 
 #[test]
@@ -391,8 +391,8 @@ fn widgets_added_and_edited_on_both_sides_are_both_kept_and_name_fields_by_id() 
     };
     let (config, widgets) = dashboard(vec![widget("w1", "By status")], json!([{ "widgetId": "w1", "x": 0, "y": 0, "width": 4, "height": 3 }]));
     ok(c.here.upsert_dashboard(Some("d1"), "Overview", config_of(config), &widgets));
-    let start = ok(c.here.export_replica_changes(&c.there.replica_version()));
-    ok(c.there.import_replica_changes(&start));
+    let start = ok(c.here.export_kdm_state_changes(&c.there.kdm_state_version()));
+    ok(c.there.import_kdm_state_changes(&start));
     let (config, widgets) = dashboard(
         vec![widget("w1", "By status"), widget("w2", "Added here")],
         json!([{ "widgetId": "w1", "x": 0, "y": 0, "width": 4, "height": 3 }, { "widgetId": "w2", "x": 4, "y": 0, "width": 4, "height": 3 }]),
@@ -413,7 +413,7 @@ fn widgets_added_and_edited_on_both_sides_are_both_kept_and_name_fields_by_id() 
     assert_eq!(board.widgets["w2"]["query"]["groupByFieldName"], "status", "readers name the field");
     assert_eq!(board.config["layout"].as_array().map(Vec::len), Some(2), "{:?}", board.config);
     // The document names the field by its object id.
-    let stored: Vec<Value> = c.here.replica().objects_of_type("Widget").iter().map(|id| ok(c.here.replica().get(id, "query"))).collect();
+    let stored: Vec<Value> = c.here.kdm_state().objects_of_type("Widget").iter().map(|id| ok(c.here.kdm_state().get(id, "query"))).collect();
     let status = status_object(&c.here);
     assert!(stored.iter().all(|query| query["groupByField"] == json!(status) && query.get("groupByFieldName").is_none()), "{stored:?}");
 }
@@ -426,8 +426,8 @@ fn an_ai_instruction_edited_in_two_places_keeps_both() {
         &FieldSpec { options: json!({ "aiConfig": { "kind": "customize", "enabled": true, "prompt": "Write a summary" } }), ..field("Brief", "ai") },
     ))
     .id;
-    let start = ok(c.here.export_replica_changes(&c.there.replica_version()));
-    ok(c.there.import_replica_changes(&start));
+    let start = ok(c.here.export_kdm_state_changes(&c.there.kdm_state_version()));
+    ok(c.there.import_kdm_state_changes(&start));
     let options = |prompt: &str| FieldPatch {
         options: Some(json!({ "aiConfig": { "kind": "customize", "enabled": true, "prompt": prompt } })),
         ..FieldPatch::default()
@@ -440,7 +440,7 @@ fn an_ai_instruction_edited_in_two_places_keeps_both() {
     assert_eq!(options["aiConfig"]["prompt"], "Write a short summary of the notes");
     assert_eq!(ai_prompt, "Write a short summary of the notes", "the instruction is the field's aiPrompt");
     // The options in the document hold no copy of it.
-    let object = c.here.replica().objects_of_type("Field").into_iter().find(|id| ok(c.here.replica().get(id, "name")) == json!("brief"));
-    let stored = ok(c.here.replica().get(&object.unwrap_or_else(|| panic!("no brief field")), "options"));
+    let object = c.here.kdm_state().objects_of_type("Field").into_iter().find(|id| ok(c.here.kdm_state().get(id, "name")) == json!("brief"));
+    let stored = ok(c.here.kdm_state().get(&object.unwrap_or_else(|| panic!("no brief field")), "options"));
     assert!(stored["aiConfig"].get("prompt").is_none(), "{stored}");
 }

@@ -110,7 +110,7 @@ export type GridFieldSummary = { field: string; count: number; sum: number }
  *
  * `documents.*` and `onChange` are outside `METHODS`: an engine-backed source holds one
  * document, answers `documents.*` with it, and reports through `onChange` only changes it did
- * not make through this source (replica imports), since the editor applies its own writes.
+ * not make through this source (KDM state imports), since the editor applies its own writes.
  */
 export interface TableDataSource {
   collaboration?: TableCollaboration

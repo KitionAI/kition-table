@@ -42,7 +42,7 @@ fn document_and_history_ids_are_not_mislabelled_as_child_ids() {
     let mut doc = TableDocument::create("Work.ktable", 0, 0).unwrap();
     doc.execute("record.add", json!({"tableId":1,"values":{"title":"One"}})).unwrap();
     doc.execute("record.set", json!({"tableId":1,"recordId":1,"values":{"title":"Two"}})).unwrap();
-    let base = doc.file().replica().objects_of_type("Base")[0].to_string();
+    let base = doc.file().kdm_state().objects_of_type("Base")[0].to_string();
     let answer = doc.execute("file.get", json!({})).unwrap();
     assert_eq!(answer["result"]["toolId"], base);
     let answer = doc.execute("record.history", json!({"tableId":1,"recordId":1})).unwrap();
@@ -79,7 +79,7 @@ fn changed_layout_preimages_refuse_the_replaced_entry() {
     assert!(!held.iter().any(|path| path.starts_with("layout.") && !path.ends_with(field.as_str().unwrap())), "only its own entry: {under:?}");
 }
 
-/// The replica's own id inside a typed id (`table:<id>` → `<id>`), as the editor's path takes it.
+/// The KDM state's own id inside a typed id (`table:<id>` → `<id>`), as the editor's path takes it.
 trait Bare {
     fn bare(&self) -> serde_json::Value;
 }

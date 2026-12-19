@@ -5,7 +5,7 @@ intent: >-
   Opening a large table does not read every record before the editor shows anything. What a host
   asks of a document right after opening it (its overview, the document, and its picture's
   width and height) reads the document's base from the file instead of looking for it among
-  every object of the replica, which decodes every record of a replica loaded from its snapshot,
+  every object of the KDM state, which decodes every record of a KDM state loaded from its snapshot,
   and the picture's size is measured (a grid view's rows have fixed heights) instead of drawn,
   arranging the view from each record's place and reading whole only the records the picture
   lays out. The measured size is the drawn picture's for every view of every conformance file.

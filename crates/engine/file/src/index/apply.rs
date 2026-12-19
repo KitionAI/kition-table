@@ -18,12 +18,12 @@
 //! - A table whose own registers changed (a rename) has its record list compared with the
 //!   index's before it is reconciled: an unchanged list costs one pass over it, nothing else.
 //!
-//! [`Index::apply_all`] applies the whole replica: rows that stay keep their ids.
+//! [`Index::apply_all`] applies the whole KDM state: rows that stay keep their ids.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
-use kition_kdm::{Changes, ObjectId, Replica};
+use kition_kdm::{Changes, KdmState, ObjectId};
 use serde_json::{Map, Value};
 
 use super::graph::{self as derive, DeriveHost, Seed};
@@ -44,11 +44,11 @@ use crate::source::Field;
 use crate::{Result, json};
 
 impl Index {
-    /// Applies what a write changed (`changed`, as [`Replica::take_changes`] reported it) to the
+    /// Applies what a write changed (`changed`, as [`KdmState::take_changes`] reported it) to the
     /// index; answers what changed. See the module documentation.
-    pub fn apply(&mut self, replica: &Replica, changed: &Changes) -> Result<TableChange> {
-        self.check_names(replica, changed)?;
-        let mut apply = Apply::new(self, replica, false);
+    pub fn apply(&mut self, kdm_state: &KdmState, changed: &Changes) -> Result<TableChange> {
+        self.check_names(kdm_state, changed)?;
+        let mut apply = Apply::new(self, kdm_state, false);
         apply.changes = Some(changed);
         let plan = apply.classify(changed.objects())?;
         apply.run_counted(plan)?;
@@ -57,9 +57,9 @@ impl Index {
 
     /// [`Index::apply`], also answering the record changes of the write, for the session's record
     /// history (see the module documentation).
-    pub fn apply_with_history(&mut self, replica: &Replica, changed: &Changes) -> Result<(TableChange, Vec<RecordEvent>)> {
-        self.check_names(replica, changed)?;
-        let mut apply = Apply::new(self, replica, false);
+    pub fn apply_with_history(&mut self, kdm_state: &KdmState, changed: &Changes) -> Result<(TableChange, Vec<RecordEvent>)> {
+        self.check_names(kdm_state, changed)?;
+        let mut apply = Apply::new(self, kdm_state, false);
         apply.changes = Some(changed);
         apply.history = Some(Vec::new());
         let plan = apply.classify(changed.objects())?;
@@ -68,11 +68,11 @@ impl Index {
         Ok((apply.out.finish(), events))
     }
 
-    /// Applies the whole replica: afterwards the index holds what applying every change from an
+    /// Applies the whole KDM state: afterwards the index holds what applying every change from an
     /// empty index would, with the ids of objects it already had kept.
-    pub fn apply_all(&mut self, replica: &Replica) -> Result<TableChange> {
-        objects::check_unique_names(replica, self.base.as_ref())?;
-        let mut apply = Apply::new(self, replica, true);
+    pub fn apply_all(&mut self, kdm_state: &KdmState) -> Result<TableChange> {
+        objects::check_unique_names(kdm_state, self.base.as_ref())?;
+        let mut apply = Apply::new(self, kdm_state, true);
         apply.run_counted(Plan { full: true, base: true, dashboards: true, ..Plan::default() })?;
         Ok(apply.out.finish())
     }
@@ -80,11 +80,11 @@ impl Index {
     /// Refuses, before anything is applied, a write that leaves two live tables or two live
     /// fields of a table with one name ([`objects::check_unique_names`]). A write that changed
     /// only records the index knows changes no name, and is not checked.
-    fn check_names(&self, replica: &Replica, changed: &Changes) -> Result<()> {
+    fn check_names(&self, kdm_state: &KdmState, changed: &Changes) -> Result<()> {
         if changed.objects().iter().all(|id| self.record_ids.id(id).is_some()) {
             return Ok(());
         }
-        objects::check_unique_names(replica, self.base.as_ref())
+        objects::check_unique_names(kdm_state, self.base.as_ref())
     }
 
     /// A change naming every live table, view and record, for a reader that must read
@@ -175,7 +175,7 @@ impl Index {
         }
     }
 
-    /// Whether `listed` (a table's list of records as the replica holds it) is the table's list of
+    /// Whether `listed` (a table's list of records as the KDM state holds it) is the table's list of
     /// live records in the index, in order, with positions that already increase from 1: then
     /// reconciling the table's records keeps every row as it is.
     fn lists_records(&self, table: i64, listed: &[ObjectId]) -> bool {
@@ -256,24 +256,24 @@ impl Index {
         changed || (config_changed && !fresh)
     }
 
-    /// Every live view's state, as applying the whole replica gives it.
-    pub(super) fn init_view_states(&mut self, replica: &Replica) -> Result<()> {
+    /// Every live view's state, as applying the whole KDM state gives it.
+    pub(super) fn init_view_states(&mut self, kdm_state: &KdmState) -> Result<()> {
         let Some(base) = self.base.clone() else {
             return Ok(());
         };
-        for table in live(replica, &base, "tables")? {
+        for table in live(kdm_state, &base, "tables")? {
             let Some(table_id) = self.live_table(&table) else {
                 continue;
             };
-            let fields = live(replica, &table, "fields")?;
-            for view in live(replica, &table, "views")? {
+            let fields = live(kdm_state, &table, "fields")?;
+            for view in live(kdm_state, &table, "views")? {
                 let Some(id) = self.live_view(&view).filter(|id| self.views.get(id).is_some_and(|row| row.table == table_id)) else {
                     continue;
                 };
                 if self.view_state.contains_key(&id) {
                     continue;
                 }
-                let data = read_view(replica, &view)?;
+                let data = read_view(kdm_state, &view)?;
                 self.apply_view_state(id, &data, &fields, true);
             }
         }
@@ -281,9 +281,9 @@ impl Index {
     }
 
     /// The base's dashboards as the index remembers them.
-    pub(super) fn dashboards_of(replica: &Replica, base: Option<&ObjectId>) -> Result<String> {
+    pub(super) fn dashboards_of(kdm_state: &KdmState, base: Option<&ObjectId>) -> Result<String> {
         let listed: Vec<String> = match base {
-            Some(base) => live(replica, base, "dashboards")?.into_iter().map(|id| id.to_string()).collect(),
+            Some(base) => live(kdm_state, base, "dashboards")?.into_iter().map(|id| id.to_string()).collect(),
             None => Vec::new(),
         };
         Ok(serde_json::to_string(&listed)?)
@@ -428,7 +428,7 @@ impl FieldBefore {
 }
 
 struct Apply<'a> {
-    replica: &'a Replica,
+    kdm_state: &'a KdmState,
     index: &'a mut Index,
     changes: Option<&'a Changes>,
     /// Everything is applied (no write's changes): every record listed is recomputed.
@@ -480,13 +480,13 @@ pub fn last_recompute_count() -> u64 {
 }
 
 impl<'a> Apply<'a> {
-    fn new(index: &'a mut Index, replica: &'a Replica, full: bool) -> Self {
+    fn new(index: &'a mut Index, kdm_state: &'a KdmState, full: bool) -> Self {
         Self {
-            replica,
+            kdm_state,
             index,
             changes: None,
             full,
-            document_id: replica.doc_id().to_string(),
+            document_id: kdm_state.doc_id().to_string(),
             out: Out::default(),
             tables: Vec::new(),
             table_fields: HashMap::new(),
@@ -519,11 +519,11 @@ impl<'a> Apply<'a> {
         self.seeds.entry(record).or_default().push(seed);
     }
 
-    /// A read view of the replica that knows the base.
+    /// A read view of the KDM state that knows the base.
     fn view(&self) -> ModelView<'a> {
         match &self.index.base {
-            Some(base) => ModelView::with_base(self.replica, base.clone()),
-            None => ModelView::new(self.replica),
+            Some(base) => ModelView::with_base(self.kdm_state, base.clone()),
+            None => ModelView::new(self.kdm_state),
         }
     }
 
@@ -538,7 +538,7 @@ impl<'a> Apply<'a> {
                 plan.records.insert(id.clone());
                 continue;
             }
-            let Ok(ty) = self.replica.object_type(id) else {
+            let Ok(ty) = self.kdm_state.object_type(id) else {
                 self.classify_gone(id, &mut plan);
                 continue;
             };
@@ -574,7 +574,7 @@ impl<'a> Apply<'a> {
                 }
                 "Widget" | DASHBOARD => plan.dashboards = true,
                 CELL_TEXT => {
-                    if let Some(record) = self.replica.get(id, "record")?.as_str() {
+                    if let Some(record) = self.kdm_state.get(id, "record")?.as_str() {
                         plan.records.insert(ObjectId::from_string(record));
                         plan.texts.insert(ObjectId::from_string(record));
                     }
@@ -587,10 +587,10 @@ impl<'a> Apply<'a> {
 
     /// The object of type `ty` whose lists `lists` hold `item`.
     fn owner_of(&self, item: &ObjectId, ty: &str, lists: &[&str]) -> Option<ObjectId> {
-        self.replica
+        self.kdm_state
             .objects_of_type(ty)
             .into_iter()
-            .find(|owner| lists.iter().any(|list| self.replica.list(owner, list).is_ok_and(|items| items.contains(item))))
+            .find(|owner| lists.iter().any(|list| self.kdm_state.list(owner, list).is_ok_and(|items| items.contains(item))))
     }
 
     /// Finds the live row a deleted object had, if any.
@@ -647,13 +647,13 @@ impl<'a> Apply<'a> {
         if !plan.full
             && let Some(kept) = &self.index.kept_base
         {
-            let still = self.replica.object_type(kept).is_ok_and(|ty| ty == BASE);
+            let still = self.kdm_state.object_type(kept).is_ok_and(|ty| ty == BASE);
             if still && plan.bases.iter().all(|base| base == kept) {
                 self.index.base = Some(kept.clone());
                 return;
             }
         }
-        self.index.base = ModelView::new(self.replica).base();
+        self.index.base = ModelView::new(self.kdm_state).base();
         if self.index.base.is_some() {
             self.index.kept_base.clone_from(&self.index.base);
         }
@@ -661,15 +661,15 @@ impl<'a> Apply<'a> {
 
     fn load_structure(&mut self) -> Result<()> {
         if let Some(base) = &self.index.base {
-            self.tables = live(self.replica, base, "tables")?;
+            self.tables = live(self.kdm_state, base, "tables")?;
         }
         for table in &self.tables {
-            let fields = live(self.replica, table, "fields")?;
+            let fields = live(self.kdm_state, table, "fields")?;
             for field in &fields {
                 self.field_table.entry(field.clone()).or_insert_with(|| table.clone());
             }
             self.table_fields.insert(table.clone(), fields);
-            let views = live(self.replica, table, "views")?;
+            let views = live(self.kdm_state, table, "views")?;
             for view in &views {
                 self.view_table.entry(view.clone()).or_insert_with(|| table.clone());
             }
@@ -680,7 +680,7 @@ impl<'a> Apply<'a> {
 
     /// Compares the base's dashboards with the list last applied.
     fn check_dashboards(&mut self) -> Result<()> {
-        let encoded = Index::dashboards_of(self.replica, self.index.base.as_ref())?;
+        let encoded = Index::dashboards_of(self.kdm_state, self.index.base.as_ref())?;
         if self.index.dashboards.as_deref() != Some(encoded.as_str()) {
             if self.index.dashboards.is_some() || encoded != "[]" {
                 self.out.dashboards = true;
@@ -739,7 +739,7 @@ impl<'a> Apply<'a> {
         for table in &targets {
             let data = view.table(table)?;
             let meta_json = json_text(&data.meta);
-            let times = times::of(self.replica, table)?;
+            let times = times::of(self.kdm_state, table)?;
             match self.index.live_table(table) {
                 Some(id) => {
                     let Some(row) = self.index.tables.get_mut(&id) else {
@@ -953,7 +953,7 @@ impl<'a> Apply<'a> {
             });
             let options_json = json_text(&options);
             let meta_json = json_text(&wanted.meta);
-            let times = times::of(self.replica, field)?;
+            let times = times::of(self.kdm_state, field)?;
             let same = row.times == times
                 && row.table_id == *table_id
                 && row.name == wanted.name
@@ -1077,7 +1077,7 @@ impl<'a> Apply<'a> {
                 continue;
             };
             let primary = view.table(&table)?.primary_field;
-            let updated_at = times::of(self.replica, &table)?.updated_at;
+            let updated_at = times::of(self.kdm_state, &table)?.updated_at;
             let primary_id = primary.and_then(|field| self.index.live_field(&field));
             if let Some(row) = self.index.tables.get_mut(&table_id)
                 && row.primary_field != primary_id
@@ -1148,8 +1148,8 @@ impl<'a> Apply<'a> {
         }
         let mut fresh: HashSet<i64> = HashSet::new();
         for (view, table, table_id) in &targets {
-            let data = read_view(self.replica, view)?;
-            let times = times::of(self.replica, view)?;
+            let data = read_view(self.kdm_state, view)?;
+            let times = times::of(self.kdm_state, view)?;
             let id = match self.index.live_view(view) {
                 Some(id) => {
                     if let Some(row) = self.index.views.get_mut(&id) {
@@ -1220,22 +1220,22 @@ impl<'a> Apply<'a> {
             let Some((id, table_id)) = self.index.live_record(&record) else {
                 continue;
             };
-            // The record's time of change is the replica's: a write stamps it, a recompute does not.
-            let updated_at = times::of(self.replica, &record)?.updated_at;
+            // The record's time of change is the KDM state's: a write stamps it, a recompute does not.
+            let updated_at = times::of(self.kdm_state, &record)?.updated_at;
             if let Some(row) = self.index.record_mut(id) {
                 row.updated_at = updated_at;
             }
             if self.full || self.created.contains(&id) {
                 if !self.full && self.history.is_some() {
                     let schema = self.schema(table_id);
-                    let cells = objects::stored_values(self.replica, &schema, &record)?;
+                    let cells = objects::stored_values(self.kdm_state, &schema, &record)?;
                     self.log(table_id, id, None, HistoryAction::Create, Value::Null, Value::Object(cells));
                 }
                 self.seed(id, Seed::All);
                 continue;
             }
             let schema = self.schema(table_id);
-            let cells = objects::stored_values(self.replica, &schema, &record)?;
+            let cells = objects::stored_values(self.kdm_state, &schema, &record)?;
             let before = json::object(&self.index.record(id).map(|row| row.values.clone()).unwrap_or_default());
             let mut changed = HashSet::new();
             for (name, field_id) in &schema.stored_by_name {
@@ -1271,13 +1271,13 @@ impl<'a> Apply<'a> {
         let Some(table_id) = self.index.live_table(table) else {
             return Ok(());
         };
-        let listed = self.replica.list(table, "records")?;
+        let listed = self.kdm_state.list(table, "records")?;
         // A table changed otherwise (its name, its fields) lists the records it had: nothing to do.
         if !plan.full && self.index.lists_records(table_id, &listed) {
             return Ok(());
         }
         let mut seen = HashSet::new();
-        let listed: Vec<ObjectId> = listed.into_iter().filter(|item| self.replica.exists(item) && seen.insert(item.clone())).collect();
+        let listed: Vec<ObjectId> = listed.into_iter().filter(|item| self.kdm_state.exists(item) && seen.insert(item.clone())).collect();
         let mut existing: HashMap<ObjectId, (i64, i64)> = HashMap::new();
         for id in self.index.table_records.get(&table_id).into_iter().flatten() {
             if let Some(row) = self.index.record(*id).filter(|row| row.table == table_id) {
@@ -1303,9 +1303,9 @@ impl<'a> Apply<'a> {
                 }
                 None => {
                     let schema = self.schema(table_id);
-                    let values = Value::Object(objects::stored_values(self.replica, &schema, record)?).to_string();
-                    let times = times::of(self.replica, record)?;
-                    let created_by = self.replica.get(record, "createdBy")?.as_str().unwrap_or_default().to_owned();
+                    let values = Value::Object(objects::stored_values(self.kdm_state, &schema, record)?).to_string();
+                    let times = times::of(self.kdm_state, record)?;
+                    let created_by = self.kdm_state.get(record, "createdBy")?.as_str().unwrap_or_default().to_owned();
                     let id = self.index.record_ids.assign(record);
                     if let Some(moved) = self.index.record(id).map(|row| row.table) {
                         self.record_lists.insert(moved);
@@ -1425,7 +1425,7 @@ impl<'a> Apply<'a> {
         let mut groups: BTreeSet<(ObjectId, ObjectId)> = BTreeSet::new();
         let mut changed: HashMap<(ObjectId, ObjectId), Vec<LinkData>> = HashMap::new();
         for link in &plan.links {
-            let data = read_link(self.replica, link)?;
+            let data = read_link(self.kdm_state, link)?;
             groups.insert((data.from.clone(), data.field.clone()));
             changed.entry((data.from.clone(), data.field.clone())).or_default().push(data);
         }
@@ -1484,14 +1484,14 @@ impl<'a> Apply<'a> {
         if let (Some((from_id, _)), Some(field_id)) = (self.index.live_record(from), self.index.live_field(field)) {
             let objects: Vec<ObjectId> = self.index.links_from(from_id, field_id).map(|link| link.object.clone()).collect();
             for id in objects {
-                if self.replica.object_type(&id).is_ok_and(|ty| ty == LINK) {
-                    candidates.push(read_link(self.replica, &id)?);
+                if self.kdm_state.object_type(&id).is_ok_and(|ty| ty == LINK) {
+                    candidates.push(read_link(self.kdm_state, &id)?);
                 }
             }
         }
         candidates.sort_by(|a, b| a.id.cmp(&b.id));
         candidates.dedup_by(|a, b| a.id == b.id);
-        let single = self.replica.get(field, "options").ok().and_then(|options| options.get("allowMultiple").cloned()) == Some(Value::Bool(false));
+        let single = self.kdm_state.get(field, "options").ok().and_then(|options| options.get("allowMultiple").cloned()) == Some(Value::Bool(false));
         let mut seen = HashSet::new();
         let mut out = Vec::new();
         for link in candidates {
@@ -1655,7 +1655,7 @@ impl DeriveHost for Apply<'_> {
     }
 
     fn record_stored_values(&self, schema: &TableSchema, key: &str) -> Result<Map<String, Value>> {
-        objects::stored_values(self.replica, schema, &ObjectId::from_string(key.to_owned()))
+        objects::stored_values(self.kdm_state, schema, &ObjectId::from_string(key.to_owned()))
     }
 
     fn store_derived(&mut self, id: i64, table: i64, key: &str, current: String, values: Map<String, Value>) -> Result<HashSet<String>> {

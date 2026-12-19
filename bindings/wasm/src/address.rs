@@ -146,11 +146,11 @@ pub(crate) fn window(file: &TableFile, ty: &str, value: &Value) -> Vec<Within> {
         "Record" => "records",
         _ => return Vec::new(),
     };
-    file.replica()
+    file.kdm_state()
         .objects_of_type(if ty == "Table" { "Base" } else { "Table" })
         .into_iter()
         .filter_map(|parent| {
-            let items = file.replica().list(&parent, list).ok()?;
+            let items = file.kdm_state().list(&parent, list).ok()?;
             let at = items.iter().position(|item| item.as_str() == id)?;
             Some(Within { parent: json!(parent.as_str()), field: list.into(), from: at, to: at + 1, ..Default::default() })
         })

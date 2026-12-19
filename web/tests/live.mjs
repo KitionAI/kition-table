@@ -7,12 +7,12 @@ const browser = await launch(process.argv[2])
 const page = await browser.newPage()
 await page.addInitScript(() => {
   const post = MessagePort.prototype.postMessage
-  window.replicaChanges = 0
+  window.kdmStateChanges = 0
   MessagePort.prototype.postMessage = function (message, ...args) {
     // The SDK dev host starts every mount at zero. Supply the cursor saved by this test's transport.
-    if (message?.method === 'replica/liveStart' && window.checkpointSequence && message.params.seq === 0)
+    if (message?.method === 'kdmState/liveStart' && window.checkpointSequence && message.params.seq === 0)
       message = {...message, params:{seq:window.checkpointSequence}}
-    if (message?.method === 'replica/changed') window.replicaChanges++
+    if (message?.method === 'kdmState/changed') window.kdmStateChanges++
     return post.call(this, message, ...args)
   }
 })
@@ -25,11 +25,11 @@ try {
   const wire = await page.evaluate(async () => {
     const c = window.devHost.connection()
     if (!c.live) throw new Error('Table must negotiate live-editing')
-    const base = await c.replica.exportChanges(new ArrayBuffer(0))
+    const base = await c.kdmState.exportChanges(new ArrayBuffer(0))
     return { snapshot: [...new Uint8Array(base.changes)], blobs: [...new Uint8Array(base.blobs)] }
   })
   const sdk = await nodeEngine()
-  const remote = sdk.TableDocument.openWithReplica('Sample.ktable', new Uint8Array(), Uint8Array.from(wire.snapshot), Uint8Array.from(wire.blobs))
+  const remote = sdk.TableDocument.openWithKdmState('Sample.ktable', new Uint8Array(), Uint8Array.from(wire.snapshot), Uint8Array.from(wire.blobs))
   await page.evaluate(() => window.devHost.connection().live.start(0))
   remote.startLive(0n)
   await grid.dblclick({ position: { x: 145, y: 48 } })
@@ -109,7 +109,7 @@ try {
     await page.evaluate(({peer, held}) => window.devHost.setPeers([peer],[held]), {peer, held})
     await page.emulateMedia({media:'screen'})
   }
-  const version = () => page.evaluate(async () => [...new Uint8Array(await window.devHost.connection().replica.version())])
+  const version = () => page.evaluate(async () => [...new Uint8Array(await window.devHost.connection().kdmState.version())])
   // Each notice replaces the swatch. Resolve it and read its computed color in the
   // same turn so another refusal cannot detach the element between the two.
   const refusalColor = () => page.evaluate(() => getComputedStyle(document.querySelector('#status [style]')).color)
@@ -124,7 +124,7 @@ try {
   // Finish a local edit so the notification counter and saved-pair check have a positive control.
   await input.fill('Neighbour edited')
   await input.press('Enter')
-  await page.waitForFunction(() => document.querySelector('#kit').contentWindow.replicaChanges > 0)
+  await page.waitForFunction(() => document.querySelector('#kit').contentWindow.kdmStateChanges > 0)
   await page.waitForFunction(async () => (await window.devHost.connection().live.export()).changes.byteLength > 0)
   const localBatch = await page.evaluate(async () => {
     const connection = window.devHost.connection()
@@ -138,7 +138,7 @@ try {
   await page.evaluate(() => { window.checkpointSequence = 2; return window.devHost.reload() })
   await grid.waitFor()
   assert.deepEqual(await version(), savedVersion)
-  assert.equal(await input.evaluate(() => window.replicaChanges), 0)
+  assert.equal(await input.evaluate(() => window.kdmStateChanges), 0)
   await page.evaluate(() => window.devHost.connection().live.start(2))
   assert.equal(await page.evaluate(async () => (await window.devHost.connection().live.export()).changes.byteLength), 0)
   await page.evaluate(() => window.devHost.setPeers([], []))

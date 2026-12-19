@@ -8,7 +8,7 @@
 use std::cell::OnceCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use kition_kdm::{ObjectId, Replica};
+use kition_kdm::{KdmState, ObjectId};
 use serde_json::{Map, Value};
 
 use super::cells;
@@ -102,12 +102,12 @@ pub struct DashboardData {
     pub widgets: Map<String, Value>,
 }
 
-/// A read view of one replica. Indexes of records and links are built on first use, once per
-/// view (O(records + objects)); make a new view after the replica changes.
+/// A read view of one KDM state. Indexes of records and links are built on first use, once per
+/// view (O(records + objects)); make a new view after the KDM state changes.
 pub struct ModelView<'a> {
-    replica: &'a Replica,
+    kdm_state: &'a KdmState,
     /// The document's base, once known: finding it by its type reads every object of the
-    /// replica, which for a document loaded from a snapshot decodes every record.
+    /// KDM state, which for a document loaded from a snapshot decodes every record.
     base: OnceCell<Option<ObjectId>>,
     structure: OnceCell<Structure>,
     links: OnceCell<LinkIndex>,
@@ -128,26 +128,26 @@ struct LinkIndex {
 }
 
 impl<'a> ModelView<'a> {
-    pub fn new(replica: &'a Replica) -> Self {
-        Self { replica, base: OnceCell::new(), structure: OnceCell::new(), links: OnceCell::new() }
+    pub fn new(kdm_state: &'a KdmState) -> Self {
+        Self { kdm_state, base: OnceCell::new(), structure: OnceCell::new(), links: OnceCell::new() }
     }
 
     /// A view of a document whose base is known to be `base` (a [`crate::TableFile`]'s, the one
     /// its writes go to), so that reads starting from the base do not look for it.
-    pub fn with_base(replica: &'a Replica, base: ObjectId) -> Self {
-        let view = Self::new(replica);
+    pub fn with_base(kdm_state: &'a KdmState, base: ObjectId) -> Self {
+        let view = Self::new(kdm_state);
         let _ = view.base.set(Some(base));
         view
     }
 
-    pub fn replica(&self) -> &'a Replica {
-        self.replica
+    pub fn kdm_state(&self) -> &'a KdmState {
+        self.kdm_state
     }
 
     /// The document's base: the one the view was made with, else the one with the lowest id,
     /// should several exist.
     pub fn base(&self) -> Option<ObjectId> {
-        self.base.get_or_init(|| self.replica.objects_of_type(BASE).into_iter().next()).clone()
+        self.base.get_or_init(|| self.kdm_state.objects_of_type(BASE).into_iter().next()).clone()
     }
 
     pub fn base_data(&self) -> Result<Option<BaseData>> {
@@ -158,8 +158,8 @@ impl<'a> ModelView<'a> {
             title: self.string(&id, "title")?,
             description: self.string(&id, "description")?,
             icon: self.string(&id, "icon")?,
-            color: self.replica.get(&id, "color")?.get("preset").and_then(Value::as_str).unwrap_or_default().to_owned(),
-            meta: self.replica.get(&id, "meta")?,
+            color: self.kdm_state.get(&id, "color")?.get("preset").and_then(Value::as_str).unwrap_or_default().to_owned(),
+            meta: self.kdm_state.get(&id, "meta")?,
             id,
         }))
     }
@@ -174,14 +174,14 @@ impl<'a> ModelView<'a> {
 
     pub fn table(&self, id: &ObjectId) -> Result<TableData> {
         self.expect(id, TABLE)?;
-        let primary = self.replica.get(id, "primaryField")?;
+        let primary = self.kdm_state.get(id, "primaryField")?;
         let primary_field = primary.as_str().map(ObjectId::from_string).filter(|field| self.is(field, FIELD));
         Ok(TableData {
             id: id.clone(),
             name: self.string(id, "name")?,
             title: self.string(id, "title")?,
             description: self.string(id, "description")?,
-            meta: self.replica.get(id, "meta")?,
+            meta: self.kdm_state.get(id, "meta")?,
             primary_field,
         })
     }
@@ -194,22 +194,22 @@ impl<'a> ModelView<'a> {
 
     pub fn field(&self, id: &ObjectId) -> Result<FieldData> {
         self.expect(id, FIELD)?;
-        let field_type = super::words::field_type_of(&self.replica.get(id, "kind")?);
-        let choices = cells::listed_choices(self.replica, id)?;
-        let ai_prompt = self.replica.text(id, "aiPrompt")?;
-        let options = cells::options_with_choices(&self.replica.get(id, "options")?, &field_type, &choices);
+        let field_type = super::words::field_type_of(&self.kdm_state.get(id, "kind")?);
+        let choices = cells::listed_choices(self.kdm_state, id)?;
+        let ai_prompt = self.kdm_state.text(id, "aiPrompt")?;
+        let options = cells::options_with_choices(&self.kdm_state.get(id, "options")?, &field_type, &choices);
         Ok(FieldData {
             id: id.clone(),
             name: self.string(id, "name")?,
             title: self.string(id, "title")?,
-            required: self.replica.get(id, "required")? == Value::Bool(true),
-            readonly: self.replica.get(id, "readonly")? == Value::Bool(true),
+            required: self.kdm_state.get(id, "required")? == Value::Bool(true),
+            readonly: self.kdm_state.get(id, "readonly")? == Value::Bool(true),
             options: super::model::with_instruction(options, &ai_prompt),
             choices,
             field_type,
             formula: self.string(id, "formula")?,
             ai_prompt,
-            meta: self.replica.get(id, "meta")?,
+            meta: self.kdm_state.get(id, "meta")?,
         })
     }
 
@@ -309,7 +309,7 @@ impl<'a> ModelView<'a> {
             .into_iter()
             .map(|id| {
                 self.expect(&id, DASHBOARD)?;
-                let (config, widgets) = super::widgets::assemble(self.replica, &id)?;
+                let (config, widgets) = super::widgets::assemble(self.kdm_state, &id)?;
                 Ok(DashboardData { name: self.string(&id, "title")?, config, widgets, id })
             })
             .collect()
@@ -341,8 +341,8 @@ impl<'a> ModelView<'a> {
         let mut index = LinkIndex { all: Vec::new(), from: HashMap::new(), to: HashMap::new() };
         let mut seen = HashSet::new();
         let mut single: HashMap<ObjectId, bool> = HashMap::new();
-        for id in self.replica.objects_of_type(LINK) {
-            let end = |name: &str| -> Result<ObjectId> { Ok(ObjectId::from_string(self.replica.get(&id, name)?.as_str().unwrap_or_default())) };
+        for id in self.kdm_state.objects_of_type(LINK) {
+            let end = |name: &str| -> Result<ObjectId> { Ok(ObjectId::from_string(self.kdm_state.get(&id, name)?.as_str().unwrap_or_default())) };
             let link = LinkData { from: end("from")?, field: end("field")?, to: end("to")?, id: id.clone() };
             let listed = structure.record_table.contains_key(&link.from)
                 && structure.record_table.contains_key(&link.to)
@@ -353,7 +353,7 @@ impl<'a> ModelView<'a> {
             let is_single = match single.get(&link.field) {
                 Some(found) => *found,
                 None => {
-                    let found = self.replica.get(&link.field, "options")?.get("allowMultiple") == Some(&Value::Bool(false));
+                    let found = self.kdm_state.get(&link.field, "options")?.get("allowMultiple") == Some(&Value::Bool(false));
                     single.insert(link.field.clone(), found);
                     found
                 }
@@ -372,14 +372,14 @@ impl<'a> ModelView<'a> {
     fn view_of(&self, id: &ObjectId, keep: impl Fn(&str) -> bool) -> Result<ViewData> {
         self.expect(id, VIEW)?;
         let widths = self
-            .replica
+            .kdm_state
             .map_entries(id, "widths")?
             .into_iter()
             .filter(|(key, _)| keep(key))
             .filter_map(|(key, value)| Some((ObjectId::from_string(key), value.as_i64()?)))
             .collect();
         let hidden = self
-            .replica
+            .kdm_state
             .map_entries(id, super::view_store::HIDDEN_FIELDS)?
             .into_iter()
             .filter(|(key, _)| keep(key))
@@ -389,8 +389,8 @@ impl<'a> ModelView<'a> {
             id: id.clone(),
             view_type: self.string(id, "kind")?,
             title: self.string(id, "title")?,
-            locked: self.replica.get(id, "locked")? == Value::Bool(true),
-            config: super::view_store::assemble(self.replica, id)?,
+            locked: self.kdm_state.get(id, "locked")? == Value::Bool(true),
+            config: super::view_store::assemble(self.kdm_state, id)?,
             widths,
             hidden,
         })
@@ -399,7 +399,7 @@ impl<'a> ModelView<'a> {
     fn record_data(&self, id: &ObjectId, cells: Map<String, Value>) -> Result<RecordData> {
         Ok(RecordData {
             id: id.clone(),
-            created_at: super::times::millis(&self.replica.get(id, "createdAt")?).unwrap_or_default(),
+            created_at: super::times::millis(&self.kdm_state.get(id, "createdAt")?).unwrap_or_default(),
             created_by: self.string(id, "createdBy")?,
             cells,
         })
@@ -408,11 +408,11 @@ impl<'a> ModelView<'a> {
     fn cells_where(&self, record: &ObjectId, keep: impl Fn(&str) -> bool) -> Result<Map<String, Value>> {
         self.expect(record, RECORD)?;
         Ok(self
-            .replica
+            .kdm_state
             .map_entries(record, "values")?
             .into_iter()
             .filter(|(key, _)| keep(key))
-            .map(|(key, raw)| (key, cells::decode(self.replica, &raw)))
+            .map(|(key, raw)| (key, cells::decode(self.kdm_state, &raw)))
             .collect())
     }
 
@@ -420,7 +420,7 @@ impl<'a> ModelView<'a> {
     fn stored_fields(&self, table: &ObjectId) -> Result<HashSet<String>> {
         let mut stored = HashSet::new();
         for field in self.live(table, "fields")? {
-            if !is_computed(&super::words::field_type_of(&self.replica.get(&field, "kind")?)) {
+            if !is_computed(&super::words::field_type_of(&self.kdm_state.get(&field, "kind")?)) {
                 stored.insert(field.to_string());
             }
         }
@@ -430,11 +430,11 @@ impl<'a> ModelView<'a> {
     /// The items of a list naming existing objects, first occurrence only.
     fn live(&self, id: &ObjectId, field: &str) -> Result<Vec<ObjectId>> {
         let mut seen = HashSet::new();
-        Ok(self.replica.list(id, field)?.into_iter().filter(|item| self.replica.exists(item) && seen.insert(item.clone())).collect())
+        Ok(self.kdm_state.list(id, field)?.into_iter().filter(|item| self.kdm_state.exists(item) && seen.insert(item.clone())).collect())
     }
 
     fn is(&self, id: &ObjectId, ty: &str) -> bool {
-        self.replica.object_type(id).is_ok_and(|found| found == ty)
+        self.kdm_state.object_type(id).is_ok_and(|found| found == ty)
     }
 
     fn expect(&self, id: &ObjectId, ty: &str) -> Result<()> {
@@ -442,6 +442,6 @@ impl<'a> ModelView<'a> {
     }
 
     fn string(&self, id: &ObjectId, field: &str) -> Result<String> {
-        Ok(self.replica.get(id, field)?.as_str().unwrap_or_default().to_owned())
+        Ok(self.kdm_state.get(id, field)?.as_str().unwrap_or_default().to_owned())
     }
 }

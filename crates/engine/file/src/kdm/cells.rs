@@ -7,13 +7,13 @@
 //! - A select's options are `Choice` objects (`{name, color}`, the color one of the editor's named
 //!   tones, `{"preset": "green"}`) its `Field.choices` lists in
 //!   order. A `singleSelect` cell holds a choice id, a `multiSelect` cell a list of choice ids, so
-//!   renaming an option renames it in every cell, and two replicas adding options both keep
+//!   renaming an option renames it in every cell, and two KDM states adding options both keep
 //!   theirs. A value that names no option of the field is a choice the field does not list (an
 //!   "unlisted" choice, which is what a removed option becomes): its cells keep showing it, and the
 //!   kit's check reports it (`table.select-option-missing`). Values that are no text (a number
 //!   written to a select) are stored as they are.
 //! - A `longText` cell holds the id of a `CellText` object (`{record, field, text}`), whose `text`
-//!   merges per character: two replicas typing in one cell both keep their typing.
+//!   merges per character: two KDM states typing in one cell both keep their typing.
 //! - A field's AI prompt is its `aiPrompt` text.
 //!
 //! Two kinds of value are stored in the shape every kit stores them (`KitModel` M30, `KitLinks`
@@ -27,7 +27,7 @@
 
 use std::collections::HashMap;
 
-use kition_kdm::{ObjectId, Replica, Tx};
+use kition_kdm::{KdmState, ObjectId, Tx};
 use serde_json::{Map, Value, json};
 
 use super::model::{CELL_TEXT, CHOICE, Listing, is_a, require, string};
@@ -142,16 +142,16 @@ pub fn tone_param(value: &Value, at: &str) -> Result<Option<String>> {
 }
 
 /// The choices `Field.choices` lists, in order (live and first occurrence only).
-pub fn listed_choices(replica: &Replica, field: &ObjectId) -> Result<Vec<ChoiceData>> {
+pub fn listed_choices(kdm_state: &KdmState, field: &ObjectId) -> Result<Vec<ChoiceData>> {
     let mut seen = std::collections::HashSet::new();
     let mut out = Vec::new();
-    for id in replica.list(field, "choices")? {
-        if !seen.insert(id.clone()) || !replica.object_type(&id).is_ok_and(|ty| ty == CHOICE) {
+    for id in kdm_state.list(field, "choices")? {
+        if !seen.insert(id.clone()) || !kdm_state.object_type(&id).is_ok_and(|ty| ty == CHOICE) {
             continue;
         }
         out.push(ChoiceData {
-            name: replica.get(&id, "name")?.as_str().unwrap_or_default().to_owned(),
-            color: stored_tone(&replica.get(&id, "color")?),
+            name: kdm_state.get(&id, "name")?.as_str().unwrap_or_default().to_owned(),
+            color: stored_tone(&kdm_state.get(&id, "color")?),
             id,
         });
     }
@@ -181,16 +181,16 @@ pub fn options_with_choices(stored: &Value, field_type: &str, choices: &[ChoiceD
 
 /// The plain value of a stored cell: option names for the choices it names, the text of the
 /// `CellText` it names. Whatever the field's type, so a cell written under another type (by a
-/// replica that had not seen a type change yet) still reads as its value. A stored value that
+/// KDM state that had not seen a type change yet) still reads as its value. A stored value that
 /// names no choice or text is answered as it is.
-pub fn decode(replica: &Replica, raw: &Value) -> Value {
+pub fn decode(kdm_state: &KdmState, raw: &Value) -> Value {
     match raw {
-        Value::Array(items) => Value::Array(items.iter().map(|item| choice_name(replica, item)).collect()),
+        Value::Array(items) => Value::Array(items.iter().map(|item| choice_name(kdm_state, item)).collect()),
         Value::String(text) => {
             let id = ObjectId::from_string(text.clone());
-            match replica.object_type(&id).as_deref() {
-                Ok(CHOICE) => replica.get(&id, "name").unwrap_or(Value::Null),
-                Ok(CELL_TEXT) => Value::String(replica.text(&id, "text").unwrap_or_default()),
+            match kdm_state.object_type(&id).as_deref() {
+                Ok(CHOICE) => kdm_state.get(&id, "name").unwrap_or(Value::Null),
+                Ok(CELL_TEXT) => Value::String(kdm_state.text(&id, "text").unwrap_or_default()),
                 _ => raw.clone(),
             }
         }
@@ -198,9 +198,9 @@ pub fn decode(replica: &Replica, raw: &Value) -> Value {
     }
 }
 
-fn choice_name(replica: &Replica, raw: &Value) -> Value {
+fn choice_name(kdm_state: &KdmState, raw: &Value) -> Value {
     match raw.as_str().map(ObjectId::from_string) {
-        Some(id) if replica.object_type(&id).is_ok_and(|ty| ty == CHOICE) => replica.get(&id, "name").unwrap_or(Value::Null),
+        Some(id) if kdm_state.object_type(&id).is_ok_and(|ty| ty == CHOICE) => kdm_state.get(&id, "name").unwrap_or(Value::Null),
         _ => plain(raw),
     }
 }
@@ -247,11 +247,11 @@ pub fn attachments_to_stored(value: &Value) -> Value {
 }
 
 /// The `CellText` objects a stored cell names (none for other fields).
-pub fn cell_text_of(replica: &Replica, raw: &Value) -> Option<ObjectId> {
-    raw.as_str().map(ObjectId::from_string).filter(|id| replica.object_type(id).is_ok_and(|ty| ty == CELL_TEXT))
+pub fn cell_text_of(kdm_state: &KdmState, raw: &Value) -> Option<ObjectId> {
+    raw.as_str().map(ObjectId::from_string).filter(|id| kdm_state.object_type(id).is_ok_and(|ty| ty == CELL_TEXT))
 }
 
-/// The texts a write may edit, read from the replica before its transaction (a transaction reads
+/// The texts a write may edit, read from the KDM state before its transaction (a transaction reads
 /// a text's length, not its characters): a write that knows a text's characters changes only the
 /// part that differs, so concurrent typing elsewhere in it stays; one that does not replaces it.
 #[derive(Debug, Clone, Default)]
@@ -259,12 +259,12 @@ pub struct Texts(HashMap<(ObjectId, &'static str), String>);
 
 impl Texts {
     /// The `CellText`s of `records`' cells.
-    pub fn of_records<'a>(replica: &Replica, records: impl IntoIterator<Item = &'a ObjectId>) -> Self {
+    pub fn of_records<'a>(kdm_state: &KdmState, records: impl IntoIterator<Item = &'a ObjectId>) -> Self {
         let mut texts = Self::default();
         for record in records {
-            for (_, raw) in replica.map_entries(record, "values").unwrap_or_default() {
-                if let Some(id) = cell_text_of(replica, &raw) {
-                    texts.read(replica, &id, "text");
+            for (_, raw) in kdm_state.map_entries(record, "values").unwrap_or_default() {
+                if let Some(id) = cell_text_of(kdm_state, &raw) {
+                    texts.read(kdm_state, &id, "text");
                 }
             }
         }
@@ -272,8 +272,8 @@ impl Texts {
     }
 
     /// Adds the text `field` of `id`.
-    pub fn read(&mut self, replica: &Replica, id: &ObjectId, field: &'static str) {
-        if let Ok(text) = replica.text(id, field) {
+    pub fn read(&mut self, kdm_state: &KdmState, id: &ObjectId, field: &'static str) {
+        if let Ok(text) = kdm_state.text(id, field) {
             self.0.insert((id.clone(), field), text);
         }
     }
@@ -638,11 +638,11 @@ pub fn decode_in(tx: &Tx<'_>, raw: &Value, texts: &Texts) -> Result<Value> {
 }
 
 /// Every choice of `field`, listed or not: its options in order, then its other choices.
-pub fn all_choices(replica: &Replica, field: &ObjectId) -> Vec<ObjectId> {
+pub fn all_choices(kdm_state: &KdmState, field: &ObjectId) -> Vec<ObjectId> {
     let mut ids: Vec<ObjectId> = Vec::new();
     for list in ["choices", "otherChoices"] {
-        for id in replica.list(field, list).unwrap_or_default() {
-            if !ids.contains(&id) && replica.object_type(&id).is_ok_and(|ty| ty == CHOICE) {
+        for id in kdm_state.list(field, list).unwrap_or_default() {
+            if !ids.contains(&id) && kdm_state.object_type(&id).is_ok_and(|ty| ty == CHOICE) {
                 ids.push(id);
             }
         }

@@ -5,7 +5,7 @@
 //! - Record history: one entry per change a write made to a record (its creation, each stored
 //!   cell that changed, its deletion), as the index applied the write
 //!   ([`crate::index::Index::apply_with_history`]). `record.history` reads it.
-//! - Origin log: the version each write brought the replica to and the write's origin, the newest
+//! - Origin log: the version each write brought the KDM state to and the write's origin, the newest
 //!   [`ORIGIN_LOG_ROWS`] of them, and the version the newest dropped one had reached
 //!   ([`crate::kdm::changes`] reads it).
 //! - Attachment bytes: content-addressed blobs ([`crate::blobs`]) the session holds, keyed by
@@ -110,7 +110,7 @@ impl Session {
     }
 
     /// Notes in the origin log that a write of `origin` (an encoded [`kition_kdm::Origin`])
-    /// brought the replica to `version`. The log keeps the newest [`ORIGIN_LOG_ROWS`] entries;
+    /// brought the KDM state to `version`. The log keeps the newest [`ORIGIN_LOG_ROWS`] entries;
     /// the version of the newest it drops is kept as its floor.
     pub fn record_origin(&mut self, version: Version, origin: &str) {
         self.origins.push_back((version, origin.to_owned()));

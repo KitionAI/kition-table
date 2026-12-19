@@ -387,7 +387,7 @@ impl TableFile {
             self.commit(|tx| model::update_view(tx, &view, &ViewPatch { config: Some(Value::Object(config)), ..Default::default() }))?;
         }
         // The column's layout, or the defaults of a column the view holds nothing for (shown, as
-        // wide as any): nothing is written outside the replica.
+        // wide as any): nothing is written outside the KDM state.
         let (visible, width, position, frozen) = self.index.read_view_field(view_id, field_id);
         Ok(ViewField { view_id, field_id, visible, width, position, frozen })
     }

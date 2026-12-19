@@ -8,7 +8,7 @@ intent: >-
   and by its author (coarser than change by change: several changes between two checkpoints show
   as one, and what came after the newest checkpoint has no time or author); a file opened alone,
   or a document without checkpoints, tells nothing before its session. In the editor under the
-  development host (replica and checkpoints), edits saved and reloaded keep their history and
+  development host (KDM state and checkpoints), edits saved and reloaded keep their history and
   author.
 layer: gate
 source:
@@ -17,7 +17,7 @@ source:
   license: owned
 input: []
 steps:
-  - cargo-test: { package: kition-table-kit, filter: "a_record_keeps_its_history_and_author_through_the_stored_replica" }
+  - cargo-test: { package: kition-table-kit, filter: "a_record_keeps_its_history_and_author_through_the_stored_kdm_state" }
   - cargo-test: { package: kition-table-kit, filter: "two_sessions_saved_and_reopened_keep_both_edits_and_their_authors" }
   - cargo-test: { package: kition-table-kit, filter: "a_checkpoint_dates_the_changes_it_holds" }
 expected:

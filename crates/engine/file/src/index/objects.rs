@@ -1,9 +1,9 @@
-//! What the index reads of the replica's objects, and what a write applied to it reports
+//! What the index reads of the KDM state's objects, and what a write applied to it reports
 //! ([`TableChange`]).
 
 use std::collections::{HashMap, HashSet};
 
-use kition_kdm::{ObjectId, Replica};
+use kition_kdm::{KdmState, ObjectId};
 use serde_json::{Map, Value};
 
 use crate::kdm::cells;
@@ -73,14 +73,14 @@ impl TableSchema {
 
 /// A record's stored cells by field name: the cells of `schema`'s stored fields, in the record's
 /// cell order (by field object id), as plain values ([`cells::decode`]).
-pub(crate) fn stored_values(replica: &Replica, schema: &TableSchema, record: &ObjectId) -> Result<Map<String, Value>> {
+pub(crate) fn stored_values(kdm_state: &KdmState, schema: &TableSchema, record: &ObjectId) -> Result<Map<String, Value>> {
     let mut values = Map::new();
-    let Ok(cells) = replica.map_entries(record, "values") else {
+    let Ok(cells) = kdm_state.map_entries(record, "values") else {
         return Ok(values);
     };
     for (key, value) in cells {
         if let Some(name) = schema.stored.get(&key) {
-            values.insert(name.clone(), cells::decode(replica, &value));
+            values.insert(name.clone(), cells::decode(kdm_state, &value));
         }
     }
     Ok(values)
@@ -91,8 +91,8 @@ pub(crate) fn is_derived_type(field_type: &str) -> bool {
 }
 
 /// A `Link` object's ends.
-pub(crate) fn read_link(replica: &Replica, id: &ObjectId) -> Result<LinkData> {
-    let end = |name: &str| -> Result<ObjectId> { Ok(ObjectId::from_string(replica.get(id, name)?.as_str().unwrap_or_default())) };
+pub(crate) fn read_link(kdm_state: &KdmState, id: &ObjectId) -> Result<LinkData> {
+    let end = |name: &str| -> Result<ObjectId> { Ok(ObjectId::from_string(kdm_state.get(id, name)?.as_str().unwrap_or_default())) };
     Ok(LinkData { id: id.clone(), from: end("from")?, field: end("field")?, to: end("to")? })
 }
 
@@ -108,22 +108,22 @@ pub(crate) struct ViewData {
 
 /// Reads one view without building the document's record index (as
 /// [`crate::kdm::read::ModelView::view`] does).
-pub(crate) fn read_view(replica: &Replica, id: &ObjectId) -> Result<ViewData> {
-    let text = |field: &str| -> Result<String> { Ok(replica.get(id, field)?.as_str().unwrap_or_default().to_owned()) };
+pub(crate) fn read_view(kdm_state: &KdmState, id: &ObjectId) -> Result<ViewData> {
+    let text = |field: &str| -> Result<String> { Ok(kdm_state.get(id, field)?.as_str().unwrap_or_default().to_owned()) };
     Ok(ViewData {
         title: text("title")?,
         view_type: text("kind")?,
-        locked: replica.get(id, "locked")? == Value::Bool(true),
-        config: view_store::assemble(replica, id)?,
-        widths: replica.map_entries(id, "widths")?.into_iter().filter_map(|(key, value)| Some((key, value.as_i64()?))).collect(),
-        hidden: replica.map_entries(id, view_store::HIDDEN_FIELDS)?.into_iter().map(|(key, _)| (key, true)).collect(),
+        locked: kdm_state.get(id, "locked")? == Value::Bool(true),
+        config: view_store::assemble(kdm_state, id)?,
+        widths: kdm_state.map_entries(id, "widths")?.into_iter().filter_map(|(key, value)| Some((key, value.as_i64()?))).collect(),
+        hidden: kdm_state.map_entries(id, view_store::HIDDEN_FIELDS)?.into_iter().map(|(key, _)| (key, true)).collect(),
     })
 }
 
 /// The items of a list naming existing objects, first occurrence only, as readers see them.
-pub(crate) fn live(replica: &Replica, id: &ObjectId, field: &str) -> Result<Vec<ObjectId>> {
+pub(crate) fn live(kdm_state: &KdmState, id: &ObjectId, field: &str) -> Result<Vec<ObjectId>> {
     let mut seen = HashSet::new();
-    Ok(replica.list(id, field)?.into_iter().filter(|item| replica.exists(item) && seen.insert(item.clone())).collect())
+    Ok(kdm_state.list(id, field)?.into_iter().filter(|item| kdm_state.exists(item) && seen.insert(item.clone())).collect())
 }
 
 /// A JSON document column: `null` is `{}`.
@@ -131,21 +131,21 @@ pub(crate) fn json_text(value: &Value) -> String {
     if value.is_null() { "{}".to_owned() } else { value.to_string() }
 }
 
-/// Refuses a replica whose base lists two live tables of one name, or a table that lists two
+/// Refuses a KDM state whose base lists two live tables of one name, or a table that lists two
 /// live fields of one name: the API addresses tables and fields by name, the model and its repair
-/// keep names unique, and a replica that breaks this was not repaired. `base` is the base the
-/// index knows (else the replica's first). [`TableFileError::Invalid`], starting
-/// `unrepaired replica: duplicate table name` or `... duplicate field name`.
-pub(crate) fn check_unique_names(replica: &Replica, base: Option<&ObjectId>) -> Result<()> {
-    let base = match base.filter(|base| replica.object_type(base).is_ok_and(|ty| ty == BASE)) {
+/// keep names unique, and a KDM state that breaks this was not repaired. `base` is the base the
+/// index knows (else the KDM state's first). [`TableFileError::Invalid`], starting
+/// `unrepaired kdm_state: duplicate table name` or `... duplicate field name`.
+pub(crate) fn check_unique_names(kdm_state: &KdmState, base: Option<&ObjectId>) -> Result<()> {
+    let base = match base.filter(|base| kdm_state.object_type(base).is_ok_and(|ty| ty == BASE)) {
         Some(base) => base.clone(),
-        None => match replica.objects_of_type(BASE).into_iter().next() {
+        None => match kdm_state.objects_of_type(BASE).into_iter().next() {
             Some(base) => base,
             None => return Ok(()),
         },
     };
-    let name = |id: &ObjectId| -> Result<String> { Ok(replica.get(id, "name")?.as_str().unwrap_or_default().to_owned()) };
-    let tables = live(replica, &base, "tables")?;
+    let name = |id: &ObjectId| -> Result<String> { Ok(kdm_state.get(id, "name")?.as_str().unwrap_or_default().to_owned()) };
+    let tables = live(kdm_state, &base, "tables")?;
     let mut table_names = HashSet::new();
     for table in &tables {
         let table_name = name(table)?;
@@ -153,7 +153,7 @@ pub(crate) fn check_unique_names(replica: &Replica, base: Option<&ObjectId>) -> 
             return Err(unrepaired(&format!("duplicate table name `{table_name}`")));
         }
         let mut field_names = HashSet::new();
-        for field in live(replica, table, "fields")? {
+        for field in live(kdm_state, table, "fields")? {
             let field_name = name(&field)?;
             if !field_names.insert(field_name.clone()) {
                 return Err(unrepaired(&format!("duplicate field name `{field_name}` in table `{table_name}`")));
@@ -164,5 +164,5 @@ pub(crate) fn check_unique_names(replica: &Replica, base: Option<&ObjectId>) -> 
 }
 
 fn unrepaired(what: &str) -> TableFileError {
-    TableFileError::invalid(format!("unrepaired replica: {what}; repair the replica before applying it"))
+    TableFileError::invalid(format!("unrepaired KDM state: {what}; repair the KDM state before applying it"))
 }

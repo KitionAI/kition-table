@@ -1,13 +1,13 @@
 //! `kition-table`: the Table kit served headless over the Kit Protocol by `kition-headless`, as the
 //! kit's `kit.json` declares it: the same document the in-page editor runs (`kition-table-kit`,
 //! Kition's table engine), with the object model (`model.describe`, `model.batch`) over the
-//! document's own replica, and the identity a file carries (`file.identity`, `file.fork`:
+//! document's own KDM state, and the identity a file carries (`file.identity`, `file.fork`:
 //! a `.ktable` embeds its document's content, [`TableFiles`]). Kition's agent edits tables through Kition's
 //! runtime instead; this executable is for other hosts, scripts, and the conformance suite.
 
 use std::sync::Arc;
 
-use kition_headless::{EmbeddedReplica, FileIdentity, Headless, KitInfo};
+use kition_headless::{EmbeddedKdmState, FileIdentity, Headless, KitInfo};
 use kition_kit_server::{ErrorReason, RpcError};
 
 /// Commands whose I/O is in memory or through lent files: `file.runImport`'s `target` is a table, and
@@ -15,28 +15,28 @@ use kition_kit_server::{ErrorReason, RpcError};
 /// file its `path` names through the files the host lends.
 const SANDBOXED: &[&str] = &["file.previewImport", "file.runImport", "file.import"];
 
-/// Where a `.ktable` file keeps the table document's replica (`file.identity` and
+/// Where a `.ktable` file keeps the table document's KDM state (`file.identity` and
 /// `file.fork`, Kit Process Protocol section 5.6): its `content.json`, the document's content. A
 /// fork's file is the source's file around the new document's content, with the attachments a
 /// package carries that the content names, and none of the source's identity
-/// (`kition_table_file::identity::replace_replica`).
+/// (`kition_table_file::identity::replace_kdm_state`).
 struct TableFiles;
 
 fn unsupported(error: impl std::fmt::Display) -> RpcError {
     RpcError::kit_detail(ErrorReason::UnsupportedFormat, error.to_string())
 }
 
-impl EmbeddedReplica for TableFiles {
+impl EmbeddedKdmState for TableFiles {
     fn schema(&self) -> Arc<kition_kdm::Schema> {
         kition_table_file::kdm::schema()
     }
 
-    fn replica(&self, file: &[u8]) -> Result<Option<Vec<u8>>, RpcError> {
-        kition_table_file::identity::embedded_replica(file).map_err(unsupported)
+    fn kdm_state(&self, file: &[u8]) -> Result<Option<Vec<u8>>, RpcError> {
+        kition_table_file::identity::embedded_kdm_state(file).map_err(unsupported)
     }
 
     fn replace(&self, file: &[u8], snapshot: &[u8]) -> Result<Vec<u8>, RpcError> {
-        kition_table_file::identity::replace_replica(file, snapshot).map_err(unsupported)
+        kition_table_file::identity::replace_kdm_state(file, snapshot).map_err(unsupported)
     }
 }
 
@@ -52,7 +52,7 @@ fn main() -> std::process::ExitCode {
             return std::process::ExitCode::from(2);
         }
     };
-    let backend =
-        Headless::<kition_table_kit::TableDocument>::with_replica_port(kit.clone()).with_file_identity(FileIdentity::Embedded(Arc::new(TableFiles)));
+    let backend = Headless::<kition_table_kit::TableDocument>::with_kdm_state_port(kit.clone())
+        .with_file_identity(FileIdentity::Embedded(Arc::new(TableFiles)));
     kition_headless::serve_backend(&kit, backend)
 }

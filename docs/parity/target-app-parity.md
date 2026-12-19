@@ -14,9 +14,9 @@ measured. Each feature records its status against what the feature promises.
 | `table.agent.receipts` Receipts state identical shifts and assignments once and count what they leave out | P0 | has | — | — |
 | `table.agent.conversation` An agent builds and refines a view over a conversation | P1 | has | — | — |
 | `table.agent.environment` Offline editing tasks use the table model's words and value domains | P1 | partial | — | See [gaps.md](../gaps.md) |
-| `table.collab.replica` A shared table opens from its replica (engine contract 2) | P1 | has | — | — |
+| `table.collab.kdm-state` A shared table opens from its KDM state (engine contract 2) | P1 | has | — | — |
 | `table.platform.document-identity` A host reads the document id a .ktable carries and forks a copied table into a new document with no history (file.identity, file.fork; Kit Process Protocol 5.6) | P1 | has | — | — |
-| `table.collab.merge-inside` A select's options, a long text and an AI prompt are edited inside (objects and texts), and travel to another replica as such; view configs name fields by id and keep no search (schema version 1) | P0 | has | — | — |
+| `table.collab.merge-inside` A select's options, a long text and an AI prompt are edited inside (objects and texts), and travel to another KDM state as such; view configs name fields by id and keep no search (schema version 1) | P0 | has | — | — |
 | `table.file.content-only` A saved .ktable holds the table's content, not its history (content.json, the KDM content encoding, DEFLATE-compressed in the kition_kdm row; no version, change log, record history, deleted rows or free pages) | P0 | has | — | — |
 | `table.collab.drafts` The engine merges and compares drafts, restores a checkpoint's state, answers receipts and the object model itself (engine contract 2, rule K3a) | P1 | has | — | — |
 | `table.collab.live` Two or more people edit one table at the same time, live | P1 | partial | — | See [gaps.md](../gaps.md) |

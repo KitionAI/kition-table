@@ -1,7 +1,7 @@
 //! Attachments the session holds as content-addressed blobs (`kition_table_file::blobs`): stored,
 //! read back, kept through saves and reopens (a file saved with them is a package carrying the
 //! bytes its content names under `assets/<sha256>`), carried to another copy of the document
-//! beside the replica changes that reference them, and absent from files that never stored one.
+//! beside the KDM state changes that reference them, and absent from files that never stored one.
 
 use kition_kdm::{Origin, Version};
 use kition_table_file::blobs::{self, blob_url};
@@ -114,9 +114,9 @@ fn bad_blobs_are_refused() {
 fn two_copies_sync_a_blob_attachment_beside_its_change() {
     let mut here = ok(TableFile::create_in_memory(&CreateOptions::default()));
     let (table_id, record_id, files) = photos(&mut here);
-    let mut there = ok(TableFile::create_from_replica_in_memory(&ok(here.export_replica_changes(&Version::empty()))));
+    let mut there = ok(TableFile::create_from_kdm_state_in_memory(&ok(here.export_kdm_state_changes(&Version::empty()))));
     there.set_origin(Origin::person("user:other"));
-    let since = there.replica_version();
+    let since = there.kdm_state_version();
 
     // Here, a picture is attached: the blob is stored and the cell names it.
     let bytes = picture(7);
@@ -125,17 +125,17 @@ fn two_copies_sync_a_blob_attachment_beside_its_change() {
 
     // The change names the blob's hash as text (what a relay looks for), and the blob section
     // beside it carries the bytes.
-    let changes = ok(here.export_replica_changes(&since));
+    let changes = ok(here.export_kdm_state_changes(&since));
     assert!(blobs::blob_hash_candidates(&changes).contains(&info.hash));
     let section = ok(here.blobs_for_changes(&changes));
     assert_eq!(blobs::decode_blob_section(&section).ok(), Some(vec![(info.hash.clone(), bytes.clone())]));
     // Changes that name no blob need none.
-    assert!(ok(here.blobs_for_changes(&ok(here.export_replica_changes(&here.replica_version())))).is_empty());
+    assert!(ok(here.blobs_for_changes(&ok(here.export_kdm_state_changes(&here.kdm_state_version())))).is_empty());
 
     // There, the blobs are added and the changes imported: the attachment shows.
     assert_eq!(ok(there.add_blob_section(&section)), 1);
     assert_eq!(ok(there.add_blob_section(&section)), 0, "known blobs are not stored twice");
-    ok(there.import_replica_changes(&changes));
+    ok(there.import_kdm_state_changes(&changes));
     let record = ok(there.get_record(table_id, record_id));
     assert_eq!(record.values[&files][0]["url"], json!(blob_url(&info.hash)));
     let blob = ok(there.blob(&info.hash)).unwrap_or_else(|| panic!("the copy holds the blob"));

@@ -5,7 +5,7 @@
 //! API's sorts and groups also by the field's integer id (`fieldId`), which is local to one
 //! open document's index. The document names them by object id instead (`field`, `coverField`,
 //! `hiddenFields`), so the references
-//! survive a rename and mean the same field in every replica; [`config_to_kdm`] and
+//! survive a rename and mean the same field in every KDM state; [`config_to_kdm`] and
 //! [`config_from_kdm`] convert between the two forms. A name that names no field of the view's
 //! table is stored as `null` (a list of names leaves it out).
 //!

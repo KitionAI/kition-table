@@ -39,7 +39,7 @@ test('a new table has the starter table, and a write answers its change', () => 
   doc.free()
 })
 
-test('saved bytes reopen with the edits, the same replica, and pass as a kit module document', () => {
+test('saved bytes reopen with the edits, the same KDM state, and pass as a kit module document', () => {
   const doc = TableDocument.create('Tasks.ktable', 0, 0)
   add(doc, 'Ada')
   const bytes = doc.save()
@@ -49,7 +49,7 @@ test('saved bytes reopen with the edits, the same replica, and pass as a kit mod
   const reopened = TableDocument.open('Tasks.ktable', bytes)
   assert.deepEqual(titles(reopened), ['Ada'])
   assert.equal(reopened.docId, doc.docId)
-  assert.equal(reopened.hasReplica, true)
+  assert.equal(reopened.hasKdmState, true)
   assert.equal(TableDocument.contractVersion(), 1)
   assert.throws(() => TableDocument.open('Tasks.ktable', new Uint8Array([1, 2, 3])))
   doc.free()
@@ -165,8 +165,8 @@ test('a large table opens, pages, and edits within budget', () => {
   started = performance.now()
   const saved = opened.save()
   const saveMs = performance.now() - started
-  // Another replica on the same line of changes (the KDM takes changes in order).
-  const peer = TableDocument.openWithReplica('Large.ktable', new Uint8Array(), opened.snapshot(), new Uint8Array())
+  // Another KDM state on the same line of changes (the KDM takes changes in order).
+  const peer = TableDocument.openWithKdmState('Large.ktable', new Uint8Array(), opened.snapshot(), new Uint8Array())
   const since = opened.version()
   call(peer, 'edit.transact', { ops: [{ op: 'cells.set', tableId: table.id, records: [{ rowKey: page.items[1].rowKey, values: { [primary]: 'From the peer' } }] }] })
   started = performance.now()
@@ -280,7 +280,7 @@ test('ordered writers keep separate cells, undo a multi-record change and join a
     return reply.result
   }
   const fork = () => {
-    const doc = TableDocument.openWithReplica(name, a.save(), a.snapshot(), a.blobs())
+    const doc = TableDocument.openWithKdmState(name, a.save(), a.snapshot(), a.blobs())
     peers.push(doc)
     assert.deepEqual(doc.version(), a.version(), 'matching file and snapshot preserve the agreed version')
     assert.deepEqual(doc.snapshot(), a.snapshot(), 'opening must not write')
@@ -338,7 +338,7 @@ test('ordered writers keep separate cells, undo a multi-record change and join a
       for (let offset = 0; offset < 3; offset++) submit(sessions[(first + offset) % 3])
     }
     const checkpoint = a.save()
-    const justOpened = TableDocument.openWithReplica(name, checkpoint, a.snapshot(), a.blobs())
+    const justOpened = TableDocument.openWithKdmState(name, checkpoint, a.snapshot(), a.blobs())
     try {
       assert.deepEqual(justOpened.save(), checkpoint, 'cold save before liveStart is identical')
       assert.deepEqual(justOpened.snapshot(), a.snapshot())
@@ -360,7 +360,7 @@ test('ordered checkpoint preserves referenced attachments and ignores a local un
   const a = TableDocument.create('Files.ktable', 0, 0)
   const row = add(a, 'Photo').result
   const field = call(a, 'field.add', {tableId: 1, title: 'Files', kind: 'attachment'}).result
-  const b = TableDocument.openWithReplica('Files.ktable', a.save(), a.snapshot(), a.blobs())
+  const b = TableDocument.openWithKdmState('Files.ktable', a.save(), a.snapshot(), a.blobs())
   try {
     a.startLive(0n)
     b.startLive(0n)
@@ -377,7 +377,7 @@ test('ordered checkpoint preserves referenced attachments and ignores a local un
     a.acceptLive(1n, batch)
     const file = a.save()
     assert.deepEqual(b.save(), file)
-    const cold = TableDocument.openWithReplica('Files.ktable', file, a.snapshot(), a.blobs())
+    const cold = TableDocument.openWithKdmState('Files.ktable', file, a.snapshot(), a.blobs())
     try {
       const blob = call(cold, 'attachment.get', {hash: attachment.sha256}).result
       assert.equal(blob.name, 'notes.txt')

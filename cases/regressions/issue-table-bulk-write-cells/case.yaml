@@ -3,7 +3,7 @@ id: regressions/issue-table-bulk-write-cells
 feature: table.records
 intent: >-
   A write of cells reads back no cell of the records it wrote: the projection takes the written
-  cells and their values from the replica's changes and patches each record row's stored values,
+  cells and their values from the KDM state's changes and patches each record row's stored values,
   and leaves every row, to the byte, as a projection of the whole record writes it, whether cells
   are kept, replaced, cleared or new (in the middle of a row, at its end, or in an empty row), by
   the writer, by its undo and redo, and by a copy that hears of them. Before, clearing a column

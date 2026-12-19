@@ -7,7 +7,7 @@ intent: >-
   the state hash, the version, the revision, undo_depth and the kit's own history (the document
   stays saved) are unchanged, mergeChanges answers scope null and no damage, and the next Undo takes
   back the person's deletion exactly. The table's repair runs in the merge's own change
-  (Replica::merge_changes_repaired).
+  (KdmState::merge_changes_repaired).
 layer: gate
 source:
   kind: issue

@@ -1,6 +1,6 @@
 //! Opt-in benchmark for the Table on the KDM through `TableFile`, not a correctness test (like
 //! `documentKdm.bench.spec.ts` on the Markdown document side): prints a timing table at 10,000
-//! and 100,000 records (10 fields): opening a saved file (the replica loaded and its index
+//! and 100,000 records (10 fields): opening a saved file (the KDM state loaded and its index
 //! built), an edit, a paste, undo, redo, a peer's change imported, and building the index of the
 //! document again; and how the 10k numbers compare with this phase's budgets
 //! (edit < 16 ms, a 1,000-cell paste < 100 ms, open < 1.5 s), without enforcing them — a budget
@@ -124,24 +124,24 @@ fn bench_size(count: usize) -> Timings {
     let redo = start.elapsed();
     assert!(done, "expected a redo step at {count} records");
 
-    // Importing a peer's change: a second replica of the document (another copy of the file)
+    // Importing a peer's change: a second KDM state of the document (another copy of the file)
     // edits one cell; this handle imports what it lacks, as a co-editing sync room relays it.
-    let mut peer = ok(TableFile::create_from_replica_in_memory(&ok(file.export_replica_changes(&kition_kdm::Version::empty()))));
+    let mut peer = ok(TableFile::create_from_kdm_state_in_memory(&ok(file.export_kdm_state_changes(&kition_kdm::Version::empty()))));
     peer.set_origin(Origin::person("peer"));
-    let before = file.replica_version();
+    let before = file.kdm_state_version();
     ok(peer.transact(&[TableOp::CellsSet {
         table_id,
         records: vec![CellEdit { row_key: row_keys[3].clone(), values: one_cell("field_3", "from the peer") }],
     }]));
-    let changes = ok(peer.export_replica_changes(&before));
+    let changes = ok(peer.export_kdm_state_changes(&before));
     let start = Instant::now();
-    let imported = ok(file.import_replica_changes(&changes));
+    let imported = ok(file.import_kdm_state_changes(&changes));
     let import = start.elapsed();
     assert_eq!(imported.change.records_upserted.len(), 1, "expected the peer's record at {count} records");
 
-    // The index of the whole document, built again from the replica.
+    // The index of the whole document, built again from the KDM state.
     let start = Instant::now();
-    ok(Index::build(file.replica()));
+    ok(Index::build(file.kdm_state()));
     let rebuild = start.elapsed();
 
     Timings { records: count, open, edit, paste_1000, undo_first, undo_later, redo, import, rebuild }

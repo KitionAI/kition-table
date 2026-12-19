@@ -119,7 +119,7 @@ try {
   // d. A labelled checkpoint at a save; a later retitle; the checkpoint restored; one Undo.
   const saved = await page.evaluate(() => window.devHost.connection().save())
   assert.equal(saved.saved, true, 'saved')
-  await until(() => page.evaluate((path) => window.devHost.history.replica(path) !== null, PATH), 'the replica is stored with the save')
+  await until(() => page.evaluate((path) => window.devHost.history.kdmState(path) !== null, PATH), 'the KDM state is stored with the save')
   const checkpoint = await page.evaluate(() => window.devHost.recordCheckpoint({ origin: 'save', label: 'Before the review' }))
   assert.ok(checkpoint?.id, 'a checkpoint is recorded')
   assert.ok((await page.evaluate((path) => window.devHost.history.checkpoints(path), PATH)).some((listed) => listed.id === checkpoint.id && listed.label === 'Before the review'), 'the labelled checkpoint is listed')

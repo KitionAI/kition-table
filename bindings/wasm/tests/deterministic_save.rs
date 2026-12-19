@@ -1,6 +1,6 @@
 //! A document built by the same commands saves the same bytes in a reproducible build: with the
 //! `reproducible-ids` feature (the dev-dependencies enable it) and `KITION_REPRODUCIBLE_IDS` set,
-//! its ids (document, records, tables, fields, views, the replica's actor, filter nodes) come from
+//! its ids (document, records, tables, fields, views, the KDM state's actor, filter nodes) come from
 //! a counter instead of randomness, and with `SOURCE_DATE_EPOCH` set its times are the epoch. Each
 //! build runs in a process of its own, as a sample build does: this test starts itself twice.
 

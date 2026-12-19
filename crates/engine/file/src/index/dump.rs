@@ -1,8 +1,8 @@
 //! The index as text: for tests that check two indexes agree (one applied write by write, one
-//! built from the same replica), line for line.
+//! built from the same KDM state), line for line.
 //!
 //! One line per live table, field, view, record and link (by id), the order of each list, the
-//! links by source and by target, and the field dependency graph. Rows' times are the replica's
+//! links by source and by target, and the field dependency graph. Rows' times are the KDM state's
 //! (`createdAt`, `updatedAt`); actors are left out (an applied write names the one that wrote).
 //! Each live view's configuration (fields by name and id) and column layouts follow its line.
 //! Rows that are deleted are left out: an index keeps only their ids.

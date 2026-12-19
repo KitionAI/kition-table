@@ -34,7 +34,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 
 [features]
-# The object model's `ReplicaPort` for the headless executable (`apps/kition-table`). Off in the
+# The object model's `KdmStatePort` for the headless executable (`apps/kition-table`). Off in the
 # WebAssembly build: it brings kition-sdk's session (the KDM session) into the module.
 headless = ["kition-kit/session"]
 

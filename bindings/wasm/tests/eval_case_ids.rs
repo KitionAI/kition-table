@@ -84,7 +84,7 @@ fn every_id_an_eval_cases_expected_names_is_in_its_input() {
         for input in inputs(&yaml).iter().filter(|input| input.ends_with(".ktable")) {
             let file =
                 TableFile::open_bytes(&std::fs::read(dir.join(input)).unwrap()).unwrap_or_else(|err| panic!("{}: {input}: {err}", path.display()));
-            held.extend(ids(&file.replica().state_json().unwrap().to_string()));
+            held.extend(ids(&file.kdm_state().state_json().unwrap().to_string()));
         }
         checked += 1;
         for id in named.difference(&held) {

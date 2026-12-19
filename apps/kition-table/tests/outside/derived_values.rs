@@ -14,7 +14,7 @@ fn row(f: &Fixture, id: i64) -> Value {
 }
 fn field(f: &Fixture, name: &str) -> Value {
     let doc = f.disk();
-    json!(doc.file().replica().objects_of_type("Field").iter().find(|id| doc.file().replica().get(id, "name").unwrap() == name).unwrap().as_str())
+    json!(doc.file().kdm_state().objects_of_type("Field").iter().find(|id| doc.file().kdm_state().get(id, "name").unwrap() == name).unwrap().as_str())
 }
 
 #[tokio::test]

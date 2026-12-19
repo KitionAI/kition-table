@@ -272,7 +272,7 @@ async fn raw_cell_address_matrix() {
         } else {
             let doc = f.disk();
             let record = kition_kit::kdm::ObjectId::from_string(address.record.as_str().unwrap());
-            assert_eq!(doc.file().replica().map_get(&record, "values", address.field.as_str().unwrap()).unwrap(), "Mine", "{change}");
+            assert_eq!(doc.file().kdm_state().map_get(&record, "values", address.field.as_str().unwrap()).unwrap(), "Mine", "{change}");
         }
         f.kits.shutdown().await;
     }
@@ -287,7 +287,7 @@ async fn a_raw_cell_rests_on_its_fields_type_and_options() {
     // identity and applies, and so does a change of another field.
     let status_field = |f: &Fixture| {
         let doc = f.disk();
-        doc.file().replica().objects_of_type("Field").into_iter().find(|id| doc.file().replica().get(id, "name").unwrap() == "status").unwrap()
+        doc.file().kdm_state().objects_of_type("Field").into_iter().find(|id| doc.file().kdm_state().get(id, "name").unwrap() == "status").unwrap()
     };
     let cases: [(&str, char); 5] = [("type", 'C'), ("rename option", 'C'), ("delete option", 'C'), ("rename field", 'A'), ("other field", 'A')];
     let mut mismatches = Vec::new();
@@ -315,7 +315,7 @@ async fn a_raw_cell_rests_on_its_fields_type_and_options() {
             assert_eq!(before, f.bytes(), "{change}");
         } else {
             let record = kition_kit::kdm::ObjectId::from_string(record.as_str().unwrap());
-            assert_eq!(f.disk().file().replica().map_get(&record, "values", field.as_str().unwrap()).unwrap(), "To do", "{change}");
+            assert_eq!(f.disk().file().kdm_state().map_get(&record, "values", field.as_str().unwrap()).unwrap(), "To do", "{change}");
         }
         f.kits.shutdown().await;
     }

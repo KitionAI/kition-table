@@ -1,18 +1,18 @@
 //! The object model (`KitObjectModel 1.0`) for the headless executable and the editor's engine
-//! (`modelDescribe`, `modelBatch`): the document's own replica exchanges changes with a scratch
-//! replica on its line of changes (`kition_kit::session::model`), so a batch arrives here as that
-//! replica's changes and is imported, repaired, and projected like any import.
+//! (`modelDescribe`, `modelBatch`): the document's own KDM state exchanges changes with a scratch
+//! KDM state on its line of changes (`kition_kit::session::model`), so a batch arrives here as that
+//! KDM state's changes and is imported, repaired, and projected like any import.
 
 use std::sync::{Arc, OnceLock};
 
 use kition_kit::KitDocument;
 use kition_kit::kdm::{Origin, Schema};
-use kition_kit::session::model::{Exchange, ReplicaPort};
+use kition_kit::session::model::{Exchange, KdmStatePort};
 use serde_json::Value;
 
 use crate::{MODEL_SCHEMA, TableDocument};
 
-impl ReplicaPort for TableDocument {
+impl KdmStatePort for TableDocument {
     fn model_schema(&self) -> Arc<Schema> {
         static SCHEMA: OnceLock<Arc<Schema>> = OnceLock::new();
         Arc::clone(SCHEMA.get_or_init(|| match Schema::parse(MODEL_SCHEMA) {
@@ -53,10 +53,10 @@ impl ReplicaPort for TableDocument {
     }
 
     /// A document with no file yet (an agent's headless draft, a server's headless kit opening a
-    /// sync room): the replica alone, with its attachments. A snapshot that is no replica fails;
+    /// sync room): the KDM state alone, with its attachments. A snapshot that is no KDM state fails;
     /// the kit never opens an empty document in its place.
-    fn model_open_replica(name: &str, snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
-        Self::open_with_replica(name, &[], snapshot, blobs)
+    fn model_open_kdm_state(name: &str, snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
+        Self::open_with_kdm_state(name, &[], snapshot, blobs)
     }
 }
 
@@ -91,7 +91,7 @@ mod tests {
         doc.call("file.get", &Value::Null).unwrap()["result"]["tables"][0].clone()
     }
 
-    /// `kition-table` serves the object model through `ReplicaPort`: a command and a model edit in
+    /// `kition-table` serves the object model through `KdmStatePort`: a command and a model edit in
     /// batches reach the engine (projected, as a co-editor's change), and a read-only batch
     /// refuses writes.
     #[test]

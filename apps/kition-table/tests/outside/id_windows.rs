@@ -5,7 +5,7 @@ async fn receipt_ids_are_usable_and_guard_the_same_cell() {
     for related in [true, false] {
         let f = Fixture::new(Guard::Premise);
         let doc = f.disk();
-        let table = doc.file().replica().objects_of_type("Table")[0].to_string();
+        let table = doc.file().kdm_state().objects_of_type("Table")[0].to_string();
         let record = doc.file().get_record(1, 1).unwrap().row_key;
         let basis = f.basis().await;
         f.colleague("record.set", json!({"tableId":1,"recordId":if related {1} else {2},"values":{"title":"Theirs"}}));

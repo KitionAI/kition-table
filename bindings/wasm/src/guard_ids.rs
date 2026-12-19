@@ -35,7 +35,7 @@ pub fn typed_id(file: &TableFile, id: &str) -> String {
     if id.is_empty() || is_typed(id) {
         return id.to_owned();
     }
-    match file.replica().object_type(&ObjectId::from_string(id.to_owned())).ok().as_deref().and_then(prefix_of) {
+    match file.kdm_state().object_type(&ObjectId::from_string(id.to_owned())).ok().as_deref().and_then(prefix_of) {
         Some(prefix) => format!("{prefix}{id}"),
         None => id.to_owned(),
     }

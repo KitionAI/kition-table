@@ -2,7 +2,7 @@
 //! break.
 //!
 //! - A list entry naming a missing object is removed. Repeated entries of one id are kept:
-//!   which copy to remove depends on the replica (two replicas removing different copies would
+//!   which copy to remove depends on the KDM state (two KDM states removing different copies would
 //!   lose the object), so readers and positions use the first occurrence instead.
 //! - Fields of one table (and tables of the base) with one `name`: the lowest object id keeps
 //!   it, the others, by id order, become `name_2`, `name_3`, ... (the first suffix not taken).
@@ -11,12 +11,12 @@
 //! - A table whose `primaryField` is unset or names a field that is not one of its fields gets
 //!   its first field.
 //! - Orphans are deleted: tables and dashboards the base does not list, and fields, views, and
-//!   records no listed table lists (a table deleted while another replica added to it).
+//!   records no listed table lists (a table deleted while another KDM state added to it).
 //! - A `Link` whose `from`, `field`, or `to` is gone is deleted; links with the same
 //!   `(from, field, to)` keep the lowest id, and so do links of one `(from, field)` of a
 //!   single-target field (`allowMultiple: false`).
 //!
-//! Every rule depends only on the document's state, so replicas that repair the same state write
+//! Every rule depends only on the document's state, so KDM states that repair the same state write
 //! the same values and stay converged. A full pass ([`repair`], [`run`]) reads the whole document,
 //! every object once per type: its cost grows with the document, not with the change.
 //!
@@ -28,14 +28,14 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use kition_kdm::{ObjectId, Origin, Replica, Tx, UndoScope, Version};
+use kition_kdm::{KdmState, ObjectId, Origin, Tx, UndoScope, Version};
 use serde_json::{Value, json};
 
 use super::model::{self, BASE, DASHBOARD, FIELD, LINK, LinkEnds, RECORD, TABLE, VIEW, all_links, is_a, is_single_target, string, unique_name};
 use crate::Result;
 
 /// Repairs the document after the objects in `changed` changed (as
-/// [`Replica::take_changed`] reports them); with nothing changed there is nothing to repair.
+/// [`KdmState::take_changed`] reports them); with nothing changed there is nothing to repair.
 /// The pass covers the whole document. Answers whether it wrote anything. Run it in a `system`
 /// transaction ([`run`]), which is not an undo step.
 pub fn repair(tx: &mut Tx<'_>, changed: &BTreeSet<ObjectId>) -> Result<bool> {
@@ -95,7 +95,7 @@ pub struct Before {
     listed: HashSet<ObjectId>,
 }
 
-/// The document's bases and (once a repair needed them) links, as of one replica version, kept
+/// The document's bases and (once a repair needed them) links, as of one KDM state version, kept
 /// from write to write so [`run_since`] need not scan every object of the document. Bring it
 /// along with [`RepairIndex::advance`] after each change; an index left behind is rebuilt (one
 /// scan of the document) the next time it is needed.
@@ -150,22 +150,22 @@ impl LinkIndex {
 }
 
 impl RepairIndex {
-    /// An index of `replica` as it is now, with the bases the caller already found (every Base
-    /// object, as [`Replica::objects_of_type`] answers).
-    pub fn with_bases(replica: &Replica, bases: impl IntoIterator<Item = ObjectId>) -> Self {
-        Self { version: Some(replica.version()), bases: bases.into_iter().collect(), links: None }
+    /// An index of `kdm_state` as it is now, with the bases the caller already found (every Base
+    /// object, as [`KdmState::objects_of_type`] answers).
+    pub fn with_bases(kdm_state: &KdmState, bases: impl IntoIterator<Item = ObjectId>) -> Self {
+        Self { version: Some(kdm_state.version()), bases: bases.into_iter().collect(), links: None }
     }
 
-    /// Brings the index from the replica's state at `from` to its current state, given every
-    /// object changed since (`changed`, as [`Replica::take_changed`] reports them; more is
+    /// Brings the index from the KDM state's state at `from` to its current state, given every
+    /// object changed since (`changed`, as [`KdmState::take_changed`] reports them; more is
     /// harmless). An index not at `from` is left behind, to be rebuilt when needed.
-    pub fn advance(&mut self, from: &Version, replica: &Replica, changed: &BTreeSet<ObjectId>) {
+    pub fn advance(&mut self, from: &Version, kdm_state: &KdmState, changed: &BTreeSet<ObjectId>) {
         if self.version.as_ref() != Some(from) {
             self.version = None;
             return;
         }
         for id in changed {
-            let ty = replica.object_type(id).ok();
+            let ty = kdm_state.object_type(id).ok();
             if ty.as_deref() == Some(BASE) {
                 self.bases.insert(id.clone());
             } else {
@@ -176,7 +176,7 @@ impl RepairIndex {
             };
             links.remove(id);
             if ty.as_deref() == Some(LINK) {
-                let end = |name: &str| replica.get(id, name).map(|value| ObjectId::from_string(value.as_str().unwrap_or_default()));
+                let end = |name: &str| kdm_state.get(id, name).map(|value| ObjectId::from_string(value.as_str().unwrap_or_default()));
                 match (end("from"), end("field"), end("to")) {
                     (Ok(from), Ok(field), Ok(to)) => links.insert(LinkEnds { id: id.clone(), from, field, to }),
                     // Unreadable now: the next repair that needs links rereads them all.
@@ -184,34 +184,34 @@ impl RepairIndex {
                 }
             }
         }
-        self.version = Some(replica.version());
+        self.version = Some(kdm_state.version());
     }
 
-    /// Rebuilds the index unless it describes `replica`'s current state.
-    fn ensure(&mut self, replica: &Replica) {
-        let version = replica.version();
+    /// Rebuilds the index unless it describes `kdm_state`'s current state.
+    fn ensure(&mut self, kdm_state: &KdmState) {
+        let version = kdm_state.version();
         if self.version.as_ref() != Some(&version) {
-            self.bases = replica.objects_of_type(BASE).into_iter().collect();
+            self.bases = kdm_state.objects_of_type(BASE).into_iter().collect();
             self.links = None;
             self.version = Some(version);
         }
     }
 
-    /// What [`run_since`] needs of the replica's current state, before a change.
-    pub fn before(&mut self, replica: &Replica) -> Result<Before> {
-        self.ensure(replica);
+    /// What [`run_since`] needs of the KDM state's current state, before a change.
+    pub fn before(&mut self, kdm_state: &KdmState) -> Result<Before> {
+        self.ensure(kdm_state);
         let mut listed = HashSet::new();
         let mut tables = Vec::new();
         for base in &self.bases {
-            tables.extend(replica.list(base, "tables")?);
-            listed.extend(replica.list(base, "dashboards")?);
+            tables.extend(kdm_state.list(base, "tables")?);
+            listed.extend(kdm_state.list(base, "dashboards")?);
         }
         for table in tables {
-            if !replica.exists(&table) {
+            if !kdm_state.exists(&table) {
                 continue;
             }
             for list in ["fields", "views", "records"] {
-                listed.extend(replica.list(&table, list)?);
+                listed.extend(kdm_state.list(&table, list)?);
             }
             listed.insert(table);
         }
@@ -220,15 +220,15 @@ impl RepairIndex {
 }
 
 /// Repairs what a change broke, writing exactly what [`repair`] would, in a `system:repair`
-/// transaction of `replica`: `changed` is every object the change changed (as
-/// [`Replica::take_changed`] reports them), `before` what [`RepairIndex::before`] answered right
-/// before it, and the document before it was repaired. `index` describes the replica after the
+/// transaction of `kdm_state`: `changed` is every object the change changed (as
+/// [`KdmState::take_changed`] reports them), `before` what [`RepairIndex::before`] answered right
+/// before it, and the document before it was repaired. `index` describes the KDM state after the
 /// change ([`RepairIndex::advance`]; it is rebuilt otherwise) and is brought along with the
-/// repair's own writes. Takes the change's objects from the replica first
-/// ([`Replica::take_changed`]): this takes the repair's. Answers whether the repair wrote
+/// repair's own writes. Takes the change's objects from the KDM state first
+/// ([`KdmState::take_changed`]): this takes the repair's. Answers whether the repair wrote
 /// anything, and the objects it changed.
 pub fn run_since(
-    replica: &mut Replica,
+    kdm_state: &mut KdmState,
     changed: &BTreeSet<ObjectId>,
     before: &Before,
     index: &mut RepairIndex,
@@ -236,22 +236,22 @@ pub fn run_since(
     if changed.is_empty() {
         return Ok((false, BTreeSet::new()));
     }
-    index.ensure(replica);
-    let from = replica.version();
-    let wrote = model::transact(replica, &Origin::system("repair"), |tx| repair_since(tx, changed, before, index))?;
-    let repaired = replica.take_changed();
-    index.advance(&from, replica, &repaired);
+    index.ensure(kdm_state);
+    let from = kdm_state.version();
+    let wrote = model::transact(kdm_state, &Origin::system("repair"), |tx| repair_since(tx, changed, before, index))?;
+    let repaired = kdm_state.take_changed();
+    index.advance(&from, kdm_state, &repaired);
     Ok((wrote, repaired))
 }
 
 /// [`run_since`] after a change that recorded an undo step in `scope` (a draft's merge, right
-/// after it): the repair's writes join that step ([`Replica::transact_in_step`]) instead of being
+/// after it): the repair's writes join that step ([`KdmState::transact_in_step`]) instead of being
 /// a `system:repair` change of their own, so one undo takes back the change and its repair
 /// together, to the exact state before the change, and one redo brings back both. Answers also
 /// the scope the step is in after the repair: `scope`, or `None` when the repair took back all the
 /// step did and the step was dropped.
 pub fn run_since_in_step(
-    replica: &mut Replica,
+    kdm_state: &mut KdmState,
     changed: &BTreeSet<ObjectId>,
     before: &Before,
     index: &mut RepairIndex,
@@ -260,11 +260,11 @@ pub fn run_since_in_step(
     if changed.is_empty() {
         return Ok((false, BTreeSet::new(), Some(scope)));
     }
-    index.ensure(replica);
-    let from = replica.version();
-    let (wrote, kept) = model::transact_in_step(replica, scope, &Origin::system("repair"), |tx| repair_since(tx, changed, before, index))?;
-    let repaired = replica.take_changed();
-    index.advance(&from, replica, &repaired);
+    index.ensure(kdm_state);
+    let from = kdm_state.version();
+    let (wrote, kept) = model::transact_in_step(kdm_state, scope, &Origin::system("repair"), |tx| repair_since(tx, changed, before, index))?;
+    let repaired = kdm_state.take_changed();
+    index.advance(&from, kdm_state, &repaired);
     Ok((wrote, repaired, kept))
 }
 
@@ -328,9 +328,9 @@ fn repair_since(tx: &mut Tx<'_>, changed: &BTreeSet<ObjectId>, before: &Before, 
     Ok(wrote)
 }
 
-/// Runs [`repair`] in a `system:repair` transaction of `replica`.
-pub fn run(replica: &mut Replica, changed: &BTreeSet<ObjectId>) -> Result<bool> {
-    model::transact(replica, &Origin::system("repair"), |tx| repair(tx, changed))
+/// Runs [`repair`] in a `system:repair` transaction of `kdm_state`.
+pub fn run(kdm_state: &mut KdmState, changed: &BTreeSet<ObjectId>) -> Result<bool> {
+    model::transact(kdm_state, &Origin::system("repair"), |tx| repair(tx, changed))
 }
 
 fn repair_table(tx: &mut Tx<'_>, table: &ObjectId, reachable: &mut HashSet<ObjectId>, suspect: &impl Fn(&ObjectId) -> bool) -> Result<bool> {

@@ -5,7 +5,7 @@
 use std::fmt::Display;
 
 use kition_kdm::testing::Rng;
-use kition_kdm::{ActorId, DocId, ObjectId, Origin, OriginKind, Replica, Tx};
+use kition_kdm::{ActorId, DocId, KdmState, ObjectId, Origin, OriginKind, Tx};
 use kition_table_file::kdm::model::{self, Anchor, BaseSpec, TableIds};
 use kition_table_file::kdm::options::{IdKind, options_from_kdm, options_to_kdm};
 use kition_table_file::kdm::read::{FieldData, ModelView};
@@ -29,18 +29,18 @@ fn object(value: Value) -> Map<String, Value> {
     value.as_object().cloned().unwrap_or_default()
 }
 
-fn new_replica() -> Replica {
-    ok(Replica::create(schema(), DocId::new(), ok(ActorId::from_u64(1))))
+fn new_kdm_state() -> KdmState {
+    ok(KdmState::create(schema(), DocId::new(), ok(ActorId::from_u64(1))))
 }
 
-fn write<R>(replica: &mut Replica, f: impl FnOnce(&mut Tx<'_>) -> kition_table_file::Result<R>) -> R {
-    ok(model::transact(replica, &person(), f))
+fn write<R>(kdm_state: &mut KdmState, f: impl FnOnce(&mut Tx<'_>) -> kition_table_file::Result<R>) -> R {
+    ok(model::transact(kdm_state, &person(), f))
 }
 
 /// The table's base, made as `TableFile::create_on` makes it: a `system("create")` step, which no
 /// undo takes back.
-fn base_in(replica: &mut Replica) -> ObjectId {
-    ok(model::transact(replica, &Origin::system("create"), |tx| model::create_base(tx, &BaseSpec { title: "Base".into(), ..BaseSpec::default() })))
+fn base_in(kdm_state: &mut KdmState) -> ObjectId {
+    ok(model::transact(kdm_state, &Origin::system("create"), |tx| model::create_base(tx, &BaseSpec { title: "Base".into(), ..BaseSpec::default() })))
 }
 
 fn field(title: &str, field_type: &str) -> FieldSpec {
@@ -51,24 +51,24 @@ fn view(title: &str, view_type: &str) -> ViewSpec {
     ViewSpec { title: title.into(), view_type: view_type.into(), config: Value::Null }
 }
 
-fn table_with(replica: &mut Replica, base: &ObjectId, spec: &TableSpec) -> TableIds {
-    write(replica, |tx| model::create_table(tx, base, spec, None))
+fn table_with(kdm_state: &mut KdmState, base: &ObjectId, spec: &TableSpec) -> TableIds {
+    write(kdm_state, |tx| model::create_table(tx, base, spec, None))
 }
 
 /// A table with a primary "Name" text field, a "Notes" text field, and a grid view.
-fn simple_table(replica: &mut Replica, base: &ObjectId, title: &str) -> TableIds {
+fn simple_table(kdm_state: &mut KdmState, base: &ObjectId, title: &str) -> TableIds {
     let spec = TableSpec {
         title: title.into(),
         fields: vec![FieldSpec { primary: true, ..field("Name", "text") }, field("Notes", "text")],
         views: vec![view("Grid", "grid")],
         ..TableSpec::default()
     };
-    table_with(replica, base, &spec)
+    table_with(kdm_state, base, &spec)
 }
 
-fn records(replica: &mut Replica, table: &ObjectId, rows: Vec<Value>) -> Vec<ObjectId> {
+fn records(kdm_state: &mut KdmState, table: &ObjectId, rows: Vec<Value>) -> Vec<ObjectId> {
     let rows: Vec<Map<String, Value>> = rows.into_iter().map(object).collect();
-    write(replica, |tx| model::create_records(tx, table, None, &rows, 1_000, "user:test"))
+    write(kdm_state, |tx| model::create_records(tx, table, None, &rows, 1_000, "user:test"))
 }
 
 fn by_name<'a>(fields: &'a [FieldData], name: &str) -> &'a FieldData {
@@ -79,13 +79,13 @@ fn nth(ids: &[ObjectId], index: usize) -> ObjectId {
     ids.get(index).cloned().unwrap_or_else(|| panic!("no item {index} in {ids:?}"))
 }
 
-fn repair_now(replica: &mut Replica) -> bool {
-    let changed = replica.take_changed();
-    ok(repair::run(replica, &changed))
+fn repair_now(kdm_state: &mut KdmState) -> bool {
+    let changed = kdm_state.take_changed();
+    ok(repair::run(kdm_state, &changed))
 }
 
 // ---------------------------------------------------------------------------
-// Schema and single-replica behavior.
+// Schema and single-KDM-state behavior.
 
 #[test]
 fn the_schema_parses_and_names_the_kit() {
@@ -110,10 +110,10 @@ fn computed_field_types_are_exactly_the_derived_ones() {
 
 #[test]
 fn an_empty_table_spec_seeds_a_title_field_and_an_all_view() {
-    let mut replica = new_replica();
-    let base = base_in(&mut replica);
-    let ids = table_with(&mut replica, &base, &TableSpec { title: "Tasks".into(), ..TableSpec::default() });
-    let view = ModelView::new(&replica);
+    let mut kdm_state = new_kdm_state();
+    let base = base_in(&mut kdm_state);
+    let ids = table_with(&mut kdm_state, &base, &TableSpec { title: "Tasks".into(), ..TableSpec::default() });
+    let view = ModelView::new(&kdm_state);
     assert_eq!(view.base(), Some(base.clone()));
     assert_eq!(ok(view.tables()), vec![ids.table.clone()]);
     let table = ok(view.table(&ids.table));
@@ -135,8 +135,8 @@ fn an_empty_table_spec_seeds_a_title_field_and_an_all_view() {
 
 #[test]
 fn every_field_type_and_view_type_round_trips() {
-    let mut replica = new_replica();
-    let base = base_in(&mut replica);
+    let mut kdm_state = new_kdm_state();
+    let base = base_in(&mut kdm_state);
     let fields: Vec<FieldSpec> = FIELD_TYPES
         .iter()
         .enumerate()
@@ -163,7 +163,7 @@ fn every_field_type_and_view_type_round_trips() {
         })
         .collect();
     let ids = table_with(
-        &mut replica,
+        &mut kdm_state,
         &base,
         &TableSpec {
             name: "all_types".into(),
@@ -174,7 +174,7 @@ fn every_field_type_and_view_type_round_trips() {
             meta: json!({ "color": "blue" }),
         },
     );
-    let read = ModelView::new(&replica);
+    let read = ModelView::new(&kdm_state);
     let table = ok(read.table(&ids.table));
     assert_eq!((table.name.as_str(), table.description.as_str()), ("all_types", "Every type"));
     assert_eq!(table.meta, json!({ "color": "blue" }));
@@ -216,10 +216,10 @@ fn every_field_type_and_view_type_round_trips() {
         };
         row.insert(field.id.to_string(), value);
     }
-    let created = write(&mut replica, |tx| model::create_records(tx, &ids.table, None, std::slice::from_ref(&row), 42, "user:ann"));
+    let created = write(&mut kdm_state, |tx| model::create_records(tx, &ids.table, None, std::slice::from_ref(&row), 42, "user:ann"));
     let record = nth(&created, 0);
     assert_eq!(record.as_str().len(), 36, "a record id is a UUID row key");
-    let read = ModelView::new(&replica);
+    let read = ModelView::new(&kdm_state);
     let expected: Map<String, Value> = row
         .iter()
         .filter(|(key, _)| {
@@ -241,9 +241,9 @@ fn every_field_type_and_view_type_round_trips() {
 
 #[test]
 fn template_shapes_round_trip() {
-    let mut replica = new_replica();
-    let base = base_in(&mut replica);
-    let companies = simple_table(&mut replica, &base, "Companies");
+    let mut kdm_state = new_kdm_state();
+    let base = base_in(&mut kdm_state);
+    let companies = simple_table(&mut kdm_state, &base, "Companies");
     let ai_config = json!({
         "kind": "imageCustomization",
         "sourceFieldTitle": "Face Photo",
@@ -275,8 +275,8 @@ fn template_shapes_round_trip() {
         view("Gallery", "gallery"),
     ];
     let leads =
-        table_with(&mut replica, &base, &TableSpec { title: "Leads".into(), fields: fields.clone(), views: views.clone(), ..TableSpec::default() });
-    let read = ModelView::new(&replica);
+        table_with(&mut kdm_state, &base, &TableSpec { title: "Leads".into(), fields: fields.clone(), views: views.clone(), ..TableSpec::default() });
+    let read = ModelView::new(&kdm_state);
     let stored = ok(read.fields(&leads.table));
     let names: Vec<&str> = stored.iter().map(|field| field.name.as_str()).collect();
     assert_eq!(names, vec!["company", "company_size", "use_case", "thumbnail_16_9", "start_date", "parent", "score", "open"]);
@@ -292,10 +292,10 @@ fn template_shapes_round_trip() {
 
     // Links between the two tables.
     let link_field = by_name(&stored, "parent").id.clone();
-    let targets = records(&mut replica, &companies.table, vec![json!({}), json!({}), json!({})]);
-    let lead = nth(&records(&mut replica, &leads.table, vec![json!({})]), 0);
-    write(&mut replica, |tx| model::replace_links(tx, &lead, &link_field, &[nth(&targets, 2), nth(&targets, 0)]));
-    let read = ModelView::new(&replica);
+    let targets = records(&mut kdm_state, &companies.table, vec![json!({}), json!({}), json!({})]);
+    let lead = nth(&records(&mut kdm_state, &leads.table, vec![json!({})]), 0);
+    write(&mut kdm_state, |tx| model::replace_links(tx, &lead, &link_field, &[nth(&targets, 2), nth(&targets, 0)]));
+    let read = ModelView::new(&kdm_state);
     assert_eq!(ok(read.links_from(&lead, &link_field)), vec![nth(&targets, 2), nth(&targets, 0)]);
     assert_eq!(ok(read.links_to(&nth(&targets, 0))), vec![(lead.clone(), link_field.clone())]);
     assert!(ok(read.links_to(&nth(&targets, 1))).is_empty());
@@ -304,16 +304,16 @@ fn template_shapes_round_trip() {
 
 #[test]
 fn field_names_are_unique_within_a_table_and_order_inserts() {
-    let mut replica = new_replica();
-    let base = base_in(&mut replica);
-    let ids = simple_table(&mut replica, &base, "T");
-    let (a, b, c) = write(&mut replica, |tx| {
+    let mut kdm_state = new_kdm_state();
+    let base = base_in(&mut kdm_state);
+    let ids = simple_table(&mut kdm_state, &base, "T");
+    let (a, b, c) = write(&mut kdm_state, |tx| {
         let a = model::create_field(tx, &ids.table, &field("Status", "singleSelect"))?;
         let b = model::create_field(tx, &ids.table, &field("Status", "text"))?;
         let c = model::create_field(tx, &ids.table, &FieldSpec { order: Some(1), ..field("First", "text") })?;
         Ok((a, b, c))
     });
-    let read = ModelView::new(&replica);
+    let read = ModelView::new(&kdm_state);
     let fields = ok(read.fields(&ids.table));
     let order: Vec<(String, ObjectId)> = fields.iter().map(|field| (field.name.clone(), field.id.clone())).collect();
     assert_eq!(
@@ -327,19 +327,19 @@ fn field_names_are_unique_within_a_table_and_order_inserts() {
         ]
     );
     // A second table may reuse a table name only with a suffix.
-    let again = simple_table(&mut replica, &base, "T");
-    assert_eq!(ok(ModelView::new(&replica).table(&again.table)).name, "t_2");
+    let again = simple_table(&mut kdm_state, &base, "T");
+    assert_eq!(ok(ModelView::new(&kdm_state).table(&again.table)).name, "t_2");
 }
 
 #[test]
 fn updates_patch_tables_fields_and_views() {
-    let mut replica = new_replica();
-    let base = base_in(&mut replica);
-    let ids = simple_table(&mut replica, &base, "T");
+    let mut kdm_state = new_kdm_state();
+    let base = base_in(&mut kdm_state);
+    let ids = simple_table(&mut kdm_state, &base, "T");
     let name = nth(&ids.fields, 0);
     let notes = nth(&ids.fields, 1);
     let grid = nth(&ids.views, 0);
-    write(&mut replica, |tx| {
+    write(&mut kdm_state, |tx| {
         model::update_table(
             tx,
             &ids.table,
@@ -371,7 +371,7 @@ fn updates_patch_tables_fields_and_views() {
         model::set_view_width(tx, &grid, &notes, 5000)?;
         model::set_view_hidden(tx, &grid, &notes, true)
     });
-    let read = ModelView::new(&replica);
+    let read = ModelView::new(&kdm_state);
     let table = ok(read.table(&ids.table));
     assert_eq!((table.title.as_str(), table.description.as_str()), ("Renamed", "About"));
     assert_eq!(table.meta, json!({ "k": 1 }));
@@ -388,63 +388,64 @@ fn updates_patch_tables_fields_and_views() {
     assert_eq!(board.hidden.get(&notes), Some(&true));
 
     // Refusals: an unknown type, unsetting the primary field, a primary field of another table.
-    let bad_type = model::transact(&mut replica, &person(), |tx| {
+    let bad_type = model::transact(&mut kdm_state, &person(), |tx| {
         model::update_field(tx, &name, &FieldPatch { field_type: Some("nope".into()), ..FieldPatch::default() })
     });
     assert!(matches!(bad_type, Err(TableFileError::Invalid(_))));
-    let unset = model::transact(&mut replica, &person(), |tx| {
+    let unset = model::transact(&mut kdm_state, &person(), |tx| {
         model::update_field(tx, &notes, &FieldPatch { is_primary: Some(false), ..FieldPatch::default() })
     });
     assert!(matches!(unset, Err(TableFileError::Invalid(_))));
-    let other = simple_table(&mut replica, &base, "Other");
+    let other = simple_table(&mut kdm_state, &base, "Other");
     let foreign =
-        model::transact(&mut replica, &person(), |tx| model::update_table(tx, &ids.table, &TablePatch::default(), Some(&nth(&other.fields, 0))));
+        model::transact(&mut kdm_state, &person(), |tx| model::update_table(tx, &ids.table, &TablePatch::default(), Some(&nth(&other.fields, 0))));
     assert!(matches!(foreign, Err(TableFileError::NotFound)));
     // `isPrimary` on a field moves the table's primary field.
-    write(&mut replica, |tx| model::update_field(tx, &name, &FieldPatch { is_primary: Some(true), ..FieldPatch::default() }));
-    assert_eq!(ok(ModelView::new(&replica).table(&ids.table)).primary_field, Some(name));
+    write(&mut kdm_state, |tx| model::update_field(tx, &name, &FieldPatch { is_primary: Some(true), ..FieldPatch::default() }));
+    assert_eq!(ok(ModelView::new(&kdm_state).table(&ids.table)).primary_field, Some(name));
 }
 
 #[test]
 fn deleting_a_field_refuses_the_primary_and_hides_its_cells() {
-    let mut replica = new_replica();
-    let base = base_in(&mut replica);
-    let ids = simple_table(&mut replica, &base, "T");
+    let mut kdm_state = new_kdm_state();
+    let base = base_in(&mut kdm_state);
+    let ids = simple_table(&mut kdm_state, &base, "T");
     let name = nth(&ids.fields, 0);
     let notes = nth(&ids.fields, 1);
-    let record = nth(&records(&mut replica, &ids.table, vec![json!({ name.as_str(): "a", notes.as_str(): "b" })]), 0);
-    let refused = model::transact(&mut replica, &person(), |tx| model::delete_field(tx, &ids.table, &name));
+    let record = nth(&records(&mut kdm_state, &ids.table, vec![json!({ name.as_str(): "a", notes.as_str(): "b" })]), 0);
+    let refused = model::transact(&mut kdm_state, &person(), |tx| model::delete_field(tx, &ids.table, &name));
     assert!(matches!(refused, Err(TableFileError::Invalid(_))));
-    write(&mut replica, |tx| model::delete_field(tx, &ids.table, &notes));
-    let read = ModelView::new(&replica);
+    write(&mut kdm_state, |tx| model::delete_field(tx, &ids.table, &notes));
+    let read = ModelView::new(&kdm_state);
     assert_eq!(ok(read.fields(&ids.table)).len(), 1);
     assert_eq!(ok(read.cells(&record)), object(json!({ name.as_str(): "a" })));
     // The stored cell stays, so a concurrent edit of it still merges.
-    assert_eq!(ok(replica.map_get(&record, "values", notes.as_str())), json!("b"));
+    assert_eq!(ok(kdm_state.map_get(&record, "values", notes.as_str())), json!("b"));
 }
 
 #[test]
 fn records_insert_at_anchors_and_move() {
-    let mut replica = new_replica();
-    let base = base_in(&mut replica);
-    let ids = simple_table(&mut replica, &base, "T");
-    let first = records(&mut replica, &ids.table, vec![json!({}), json!({}), json!({})]);
+    let mut kdm_state = new_kdm_state();
+    let base = base_in(&mut kdm_state);
+    let ids = simple_table(&mut kdm_state, &base, "T");
+    let first = records(&mut kdm_state, &ids.table, vec![json!({}), json!({}), json!({})]);
     let (a, b, c) = (nth(&first, 0), nth(&first, 1), nth(&first, 2));
-    let before_b = write(&mut replica, |tx| model::create_records(tx, &ids.table, Some(&Anchor::Before(b.clone())), &[Map::new()], 1, ""));
-    let after_c = write(&mut replica, |tx| model::create_records(tx, &ids.table, Some(&Anchor::After(c.clone())), &[Map::new(), Map::new()], 1, ""));
+    let before_b = write(&mut kdm_state, |tx| model::create_records(tx, &ids.table, Some(&Anchor::Before(b.clone())), &[Map::new()], 1, ""));
+    let after_c =
+        write(&mut kdm_state, |tx| model::create_records(tx, &ids.table, Some(&Anchor::After(c.clone())), &[Map::new(), Map::new()], 1, ""));
     let (x, y, z) = (nth(&before_b, 0), nth(&after_c, 0), nth(&after_c, 1));
-    let list = |replica: &Replica| ok(ModelView::new(replica).record_ids(&ids.table));
-    assert_eq!(list(&replica), vec![a.clone(), x.clone(), b.clone(), c.clone(), y.clone(), z.clone()]);
-    write(&mut replica, |tx| model::move_records(tx, &ids.table, &[a.clone(), c.clone()], Some(&z)));
-    assert_eq!(list(&replica), vec![x.clone(), b.clone(), y.clone(), a.clone(), c.clone(), z.clone()]);
-    write(&mut replica, |tx| model::move_records(tx, &ids.table, std::slice::from_ref(&x), None));
-    assert_eq!(list(&replica), vec![b.clone(), y.clone(), a.clone(), c.clone(), z.clone(), x.clone()]);
+    let list = |kdm_state: &KdmState| ok(ModelView::new(kdm_state).record_ids(&ids.table));
+    assert_eq!(list(&kdm_state), vec![a.clone(), x.clone(), b.clone(), c.clone(), y.clone(), z.clone()]);
+    write(&mut kdm_state, |tx| model::move_records(tx, &ids.table, &[a.clone(), c.clone()], Some(&z)));
+    assert_eq!(list(&kdm_state), vec![x.clone(), b.clone(), y.clone(), a.clone(), c.clone(), z.clone()]);
+    write(&mut kdm_state, |tx| model::move_records(tx, &ids.table, std::slice::from_ref(&x), None));
+    assert_eq!(list(&kdm_state), vec![b.clone(), y.clone(), a.clone(), c.clone(), z.clone(), x.clone()]);
     // Fields move the same way, by target index among the rest.
-    let extra = write(&mut replica, |tx| model::create_field(tx, &ids.table, &field("Extra", "text")));
-    write(&mut replica, |tx| model::move_fields(tx, &ids.table, std::slice::from_ref(&extra), 0));
-    let fields: Vec<ObjectId> = ok(ModelView::new(&replica).fields(&ids.table)).into_iter().map(|field| field.id).collect();
+    let extra = write(&mut kdm_state, |tx| model::create_field(tx, &ids.table, &field("Extra", "text")));
+    write(&mut kdm_state, |tx| model::move_fields(tx, &ids.table, std::slice::from_ref(&extra), 0));
+    let fields: Vec<ObjectId> = ok(ModelView::new(&kdm_state).fields(&ids.table)).into_iter().map(|field| field.id).collect();
     assert_eq!(fields, vec![extra, nth(&ids.fields, 0), nth(&ids.fields, 1)]);
-    let missing = model::transact(&mut replica, &person(), |tx| {
+    let missing = model::transact(&mut kdm_state, &person(), |tx| {
         model::create_records(tx, &ids.table, Some(&Anchor::After(ObjectId::new())), &[Map::new()], 1, "")
     });
     assert!(matches!(missing, Err(TableFileError::NotFound)));
@@ -452,10 +453,10 @@ fn records_insert_at_anchors_and_move() {
 
 #[test]
 fn set_cells_writes_only_what_differs() {
-    let mut replica = new_replica();
-    let base = base_in(&mut replica);
+    let mut kdm_state = new_kdm_state();
+    let base = base_in(&mut kdm_state);
     let ids = table_with(
-        &mut replica,
+        &mut kdm_state,
         &base,
         &TableSpec {
             title: "T".into(),
@@ -464,40 +465,40 @@ fn set_cells_writes_only_what_differs() {
         },
     );
     let (name, count, total) = (nth(&ids.fields, 0), nth(&ids.fields, 1), nth(&ids.fields, 2));
-    let record = nth(&records(&mut replica, &ids.table, vec![json!({})]), 0);
-    write(&mut replica, |tx| {
+    let record = nth(&records(&mut kdm_state, &ids.table, vec![json!({})]), 0);
+    write(&mut kdm_state, |tx| {
         model::set_cells(tx, &ids.table, &record, &object(json!({ name.as_str(): "a", count.as_str(): 2, total.as_str(): 9, "unknown": 1 })))
     });
-    assert_eq!(ok(ModelView::new(&replica).cells(&record)), object(json!({ name.as_str(): "a", count.as_str(): 2 })));
-    assert_eq!(ok(replica.map_get(&record, "values", total.as_str())), Value::Null);
+    assert_eq!(ok(ModelView::new(&kdm_state).cells(&record)), object(json!({ name.as_str(): "a", count.as_str(): 2 })));
+    assert_eq!(ok(kdm_state.map_get(&record, "values", total.as_str())), Value::Null);
     // The same values (2.0 equals 2) write nothing at all.
-    let version = replica.version();
-    write(&mut replica, |tx| model::set_cells(tx, &ids.table, &record, &object(json!({ name.as_str(): "a", count.as_str(): 2.0 }))));
-    assert_eq!(replica.version(), version);
+    let version = kdm_state.version();
+    write(&mut kdm_state, |tx| model::set_cells(tx, &ids.table, &record, &object(json!({ name.as_str(): "a", count.as_str(): 2.0 }))));
+    assert_eq!(kdm_state.version(), version);
     // Null clears.
-    write(&mut replica, |tx| model::set_cells(tx, &ids.table, &record, &object(json!({ name.as_str(): null }))));
-    assert_eq!(ok(ModelView::new(&replica).cells(&record)), object(json!({ count.as_str(): 2 })));
+    write(&mut kdm_state, |tx| model::set_cells(tx, &ids.table, &record, &object(json!({ name.as_str(): null }))));
+    assert_eq!(ok(ModelView::new(&kdm_state).cells(&record)), object(json!({ count.as_str(): 2 })));
 }
 
 #[test]
 fn replace_links_changes_only_the_difference() {
-    let mut replica = new_replica();
-    let base = base_in(&mut replica);
-    let ids = simple_table(&mut replica, &base, "T");
-    let link = write(&mut replica, |tx| model::create_field(tx, &ids.table, &field("Related", "linkToRecord")));
-    let rows = records(&mut replica, &ids.table, vec![json!({}), json!({}), json!({}), json!({})]);
+    let mut kdm_state = new_kdm_state();
+    let base = base_in(&mut kdm_state);
+    let ids = simple_table(&mut kdm_state, &base, "T");
+    let link = write(&mut kdm_state, |tx| model::create_field(tx, &ids.table, &field("Related", "linkToRecord")));
+    let rows = records(&mut kdm_state, &ids.table, vec![json!({}), json!({}), json!({}), json!({})]);
     let (from, a, b, c) = (nth(&rows, 0), nth(&rows, 1), nth(&rows, 2), nth(&rows, 3));
-    write(&mut replica, |tx| model::replace_links(tx, &from, &link, &[a.clone(), b.clone()]));
-    let before: Vec<ObjectId> = ok(ModelView::new(&replica).links()).into_iter().filter(|data| data.to == b).map(|data| data.id).collect();
-    write(&mut replica, |tx| model::replace_links(tx, &from, &link, &[b.clone(), c.clone(), b.clone()]));
-    let read = ModelView::new(&replica);
+    write(&mut kdm_state, |tx| model::replace_links(tx, &from, &link, &[a.clone(), b.clone()]));
+    let before: Vec<ObjectId> = ok(ModelView::new(&kdm_state).links()).into_iter().filter(|data| data.to == b).map(|data| data.id).collect();
+    write(&mut kdm_state, |tx| model::replace_links(tx, &from, &link, &[b.clone(), c.clone(), b.clone()]));
+    let read = ModelView::new(&kdm_state);
     assert_eq!(ok(read.links_from(&from, &link)), vec![b.clone(), c.clone()]);
     let after: Vec<ObjectId> = ok(read.links()).into_iter().filter(|data| data.to == b).map(|data| data.id).collect();
     assert_eq!(before, after, "the kept link object is the same");
-    let version = replica.version();
-    write(&mut replica, |tx| model::replace_links(tx, &from, &link, &[b.clone(), c.clone()]));
-    assert_eq!(replica.version(), version, "no difference, no change");
-    let not_link = model::transact(&mut replica, &person(), |tx| model::replace_links(tx, &from, &nth(&ids.fields, 0), std::slice::from_ref(&a)));
+    let version = kdm_state.version();
+    write(&mut kdm_state, |tx| model::replace_links(tx, &from, &link, &[b.clone(), c.clone()]));
+    assert_eq!(kdm_state.version(), version, "no difference, no change");
+    let not_link = model::transact(&mut kdm_state, &person(), |tx| model::replace_links(tx, &from, &nth(&ids.fields, 0), std::slice::from_ref(&a)));
     assert!(matches!(not_link, Err(TableFileError::Invalid(_))));
 }
 
@@ -505,8 +506,8 @@ fn circular(result: kition_table_file::Result<ObjectId>) -> bool {
     matches!(&result, Err(TableFileError::Invalid(message)) if message.starts_with("circular reference"))
 }
 
-fn try_field(replica: &mut Replica, table: &ObjectId, spec: FieldSpec) -> kition_table_file::Result<ObjectId> {
-    model::transact(replica, &person(), |tx| model::create_field(tx, table, &spec))
+fn try_field(kdm_state: &mut KdmState, table: &ObjectId, spec: FieldSpec) -> kition_table_file::Result<ObjectId> {
+    model::transact(kdm_state, &person(), |tx| model::create_field(tx, table, &spec))
 }
 
 fn with_options(title: &str, field_type: &str, options: Value) -> FieldSpec {
@@ -515,40 +516,40 @@ fn with_options(title: &str, field_type: &str, options: Value) -> FieldSpec {
 
 #[test]
 fn circular_references_are_refused() {
-    let mut replica = new_replica();
-    let base = base_in(&mut replica);
-    let tasks = simple_table(&mut replica, &base, "Tasks");
-    let people = simple_table(&mut replica, &base, "People");
-    let to_people = write(&mut replica, |tx| {
+    let mut kdm_state = new_kdm_state();
+    let base = base_in(&mut kdm_state);
+    let tasks = simple_table(&mut kdm_state, &base, "Tasks");
+    let people = simple_table(&mut kdm_state, &base, "People");
+    let to_people = write(&mut kdm_state, |tx| {
         model::create_field(tx, &tasks.table, &with_options("Owner", "linkToRecord", json!({ "targetTable": people.table.as_str() })))
     });
-    let to_tasks = write(&mut replica, |tx| {
+    let to_tasks = write(&mut kdm_state, |tx| {
         model::create_field(tx, &people.table, &with_options("Tasks", "linkToRecord", json!({ "targetTable": tasks.table.as_str() })))
     });
-    let self_link = write(&mut replica, |tx| {
+    let self_link = write(&mut kdm_state, |tx| {
         model::create_field(tx, &tasks.table, &with_options("Parent", "linkToRecord", json!({ "targetTable": tasks.table.as_str() })))
     });
 
     // A formula naming itself, or two formulas naming each other.
     let selfish = FieldSpec { formula: "{me} + 1".into(), ..field("Me", "formula") };
-    assert!(circular(try_field(&mut replica, &tasks.table, selfish)));
+    assert!(circular(try_field(&mut kdm_state, &tasks.table, selfish)));
     let first =
-        write(&mut replica, |tx| model::create_field(tx, &tasks.table, &FieldSpec { formula: "{second} + 1".into(), ..field("First", "formula") }));
+        write(&mut kdm_state, |tx| model::create_field(tx, &tasks.table, &FieldSpec { formula: "{second} + 1".into(), ..field("First", "formula") }));
     let second = FieldSpec { formula: "{first} + 1".into(), ..field("Second", "formula") };
-    assert!(circular(try_field(&mut replica, &tasks.table, second)));
+    assert!(circular(try_field(&mut kdm_state, &tasks.table, second)));
     // A name inside a string literal is not a reference.
     let quoted = FieldSpec { formula: "concat('{first}', {notes})".into(), ..field("Quoted", "formula") };
-    assert!(try_field(&mut replica, &tasks.table, quoted).is_ok());
+    assert!(try_field(&mut kdm_state, &tasks.table, quoted).is_ok());
 
     // A lookup of itself through a link to its own table.
-    let lookup = write(&mut replica, |tx| {
+    let lookup = write(&mut kdm_state, |tx| {
         model::create_field(
             tx,
             &tasks.table,
             &with_options("Up", "lookup", json!({ "linkField": self_link.as_str(), "targetField": first.as_str() })),
         )
     });
-    let refused = model::transact(&mut replica, &person(), |tx| {
+    let refused = model::transact(&mut kdm_state, &person(), |tx| {
         model::update_field(
             tx,
             &lookup,
@@ -559,7 +560,7 @@ fn circular_references_are_refused() {
     assert!(circular(refused));
 
     // Two lookups across tables reading each other.
-    let back = write(&mut replica, |tx| {
+    let back = write(&mut kdm_state, |tx| {
         model::create_field(
             tx,
             &people.table,
@@ -567,10 +568,10 @@ fn circular_references_are_refused() {
         )
     });
     let mutual = with_options("Owner back", "lookup", json!({ "linkField": to_people.as_str(), "targetField": back.as_str() }));
-    let mutual_id = try_field(&mut replica, &tasks.table, mutual.clone());
+    let mutual_id = try_field(&mut kdm_state, &tasks.table, mutual.clone());
     assert!(mutual_id.is_ok(), "no cycle yet: Up reads First");
     // ... until Up reads Owner back, which reads Task up, which reads Up.
-    let refused = model::transact(&mut replica, &person(), |tx| {
+    let refused = model::transact(&mut kdm_state, &person(), |tx| {
         let target = ok(mutual_id.as_ref().map_err(ToString::to_string)).clone();
         model::update_field(
             tx,
@@ -583,8 +584,8 @@ fn circular_references_are_refused() {
 
     // A rollup of whole records of its own table, and two rollups reading each other.
     let whole = with_options("All", "rollup", json!({ "linkField": self_link.as_str(), "aggregation": "count" }));
-    assert!(circular(try_field(&mut replica, &tasks.table, whole)));
-    let count = write(&mut replica, |tx| {
+    assert!(circular(try_field(&mut kdm_state, &tasks.table, whole)));
+    let count = write(&mut kdm_state, |tx| {
         model::create_field(
             tx,
             &people.table,
@@ -593,8 +594,8 @@ fn circular_references_are_refused() {
     });
     let reads_count =
         with_options("Owner count", "rollup", json!({ "linkField": to_people.as_str(), "targetField": count.as_str(), "aggregation": "sum" }));
-    let reads_count = ok(try_field(&mut replica, &tasks.table, reads_count));
-    let refused = model::transact(&mut replica, &person(), |tx| {
+    let reads_count = ok(try_field(&mut kdm_state, &tasks.table, reads_count));
+    let refused = model::transact(&mut kdm_state, &person(), |tx| {
         model::update_field(
             tx,
             &count,
@@ -609,12 +610,12 @@ fn circular_references_are_refused() {
 
     // A running total is circular per field, though not per record.
     let cum =
-        write(&mut replica, |tx| model::create_field(tx, &tasks.table, &FieldSpec { formula: "{prev_cum} + 1".into(), ..field("Cum", "formula") }));
+        write(&mut kdm_state, |tx| model::create_field(tx, &tasks.table, &FieldSpec { formula: "{prev_cum} + 1".into(), ..field("Cum", "formula") }));
     let prev = with_options("Prev cum", "rollup", json!({ "linkField": self_link.as_str(), "targetField": cum.as_str(), "aggregation": "sum" }));
-    assert!(circular(try_field(&mut replica, &tasks.table, prev)));
+    assert!(circular(try_field(&mut kdm_state, &tasks.table, prev)));
 
     // A table spec with formulas naming each other.
-    let refused = model::transact(&mut replica, &person(), |tx| {
+    let refused = model::transact(&mut kdm_state, &person(), |tx| {
         model::create_table(
             tx,
             &base,
@@ -635,55 +636,55 @@ fn circular_references_are_refused() {
 
 #[test]
 fn deleting_records_and_tables_removes_their_links() {
-    let mut replica = new_replica();
-    let base = base_in(&mut replica);
-    let one = simple_table(&mut replica, &base, "One");
-    let two = simple_table(&mut replica, &base, "Two");
-    let link = write(&mut replica, |tx| model::create_field(tx, &one.table, &field("Two", "linkToRecord")));
-    let from = records(&mut replica, &one.table, vec![json!({}), json!({})]);
-    let to = records(&mut replica, &two.table, vec![json!({}), json!({})]);
-    write(&mut replica, |tx| {
+    let mut kdm_state = new_kdm_state();
+    let base = base_in(&mut kdm_state);
+    let one = simple_table(&mut kdm_state, &base, "One");
+    let two = simple_table(&mut kdm_state, &base, "Two");
+    let link = write(&mut kdm_state, |tx| model::create_field(tx, &one.table, &field("Two", "linkToRecord")));
+    let from = records(&mut kdm_state, &one.table, vec![json!({}), json!({})]);
+    let to = records(&mut kdm_state, &two.table, vec![json!({}), json!({})]);
+    write(&mut kdm_state, |tx| {
         model::replace_links(tx, &nth(&from, 0), &link, &to)?;
         model::replace_links(tx, &nth(&from, 1), &link, &to)
     });
-    assert_eq!(ok(ModelView::new(&replica).links()).len(), 4);
-    let deleted = write(&mut replica, |tx| model::delete_records(tx, &two.table, &[nth(&to, 0), ObjectId::new()]));
+    assert_eq!(ok(ModelView::new(&kdm_state).links()).len(), 4);
+    let deleted = write(&mut kdm_state, |tx| model::delete_records(tx, &two.table, &[nth(&to, 0), ObjectId::new()]));
     assert_eq!(deleted, 1);
-    let read = ModelView::new(&replica);
+    let read = ModelView::new(&kdm_state);
     assert_eq!(ok(read.links()).len(), 2);
     assert_eq!(ok(read.record_ids(&two.table)), vec![nth(&to, 1)]);
-    assert!(!replica.exists(&nth(&to, 0)));
-    write(&mut replica, |tx| model::delete_table(tx, &base, &two.table));
-    let read = ModelView::new(&replica);
+    assert!(!kdm_state.exists(&nth(&to, 0)));
+    write(&mut kdm_state, |tx| model::delete_table(tx, &base, &two.table));
+    let read = ModelView::new(&kdm_state);
     assert!(ok(read.links()).is_empty());
     assert_eq!(ok(read.tables()), vec![one.table.clone()]);
     for id in two.fields.iter().chain(&two.views).chain(&to) {
-        assert!(!replica.exists(id));
+        assert!(!kdm_state.exists(id));
     }
-    assert!(!replica.exists(&two.table));
+    assert!(!kdm_state.exists(&two.table));
     // Deleting a view.
-    write(&mut replica, |tx| model::delete_view(tx, &one.table, &nth(&one.views, 0)));
-    assert!(ok(ModelView::new(&replica).views(&one.table)).is_empty());
+    write(&mut kdm_state, |tx| model::delete_view(tx, &one.table, &nth(&one.views, 0)));
+    assert!(ok(ModelView::new(&kdm_state).views(&one.table)).is_empty());
 }
 
 #[test]
 fn dashboards_upsert_and_delete() {
-    let mut replica = new_replica();
-    let base = base_in(&mut replica);
+    let mut kdm_state = new_kdm_state();
+    let base = base_in(&mut kdm_state);
     let widgets = object(json!({
         "w1": { "id": "w1", "title": "Count", "kind": "metric", "query": { "aggregation": "count" } },
         "w2": { "id": "w2", "title": "By stage", "kind": "bar", "query": { "aggregation": "count", "groupByFieldName": "stage" } },
     }));
     let config =
         json!({ "title": "Sales", "order": 1, "sourceTable": "t", "layout": [{ "widgetId": "w1", "x": 0, "y": 0, "width": 3, "height": 2 }] });
-    let id = write(&mut replica, |tx| model::upsert_dashboard(tx, &base, None, "Sales", config.clone(), &widgets));
+    let id = write(&mut kdm_state, |tx| model::upsert_dashboard(tx, &base, None, "Sales", config.clone(), &widgets));
     let chosen = ObjectId::from_string("dashboard-ops");
-    write(&mut replica, |tx| model::upsert_dashboard(tx, &base, Some(&chosen), "Ops", Value::Null, &Map::new()));
+    write(&mut kdm_state, |tx| model::upsert_dashboard(tx, &base, Some(&chosen), "Ops", Value::Null, &Map::new()));
     let mut next = widgets.clone();
     next.remove("w2");
     next.insert("w3".into(), json!({ "id": "w3", "kind": "pie" }));
-    write(&mut replica, |tx| model::upsert_dashboard(tx, &base, Some(&id), "Sales 2", config.clone(), &next));
-    let read = ModelView::new(&replica);
+    write(&mut kdm_state, |tx| model::upsert_dashboard(tx, &base, Some(&id), "Sales 2", config.clone(), &next));
+    let read = ModelView::new(&kdm_state);
     let dashboards = ok(read.dashboards());
     assert_eq!(
         dashboards.iter().map(|data| (data.id.clone(), data.name.clone())).collect::<Vec<_>>(),
@@ -692,24 +693,24 @@ fn dashboards_upsert_and_delete() {
     let sales = dashboards.first().unwrap_or_else(|| panic!("a dashboard"));
     assert_eq!(sales.config, config);
     assert_eq!(sales.widgets, next);
-    write(&mut replica, |tx| model::delete_dashboard(tx, &base, &id));
-    let dashboards = ok(ModelView::new(&replica).dashboards());
+    write(&mut kdm_state, |tx| model::delete_dashboard(tx, &base, &id));
+    let dashboards = ok(ModelView::new(&kdm_state).dashboards());
     assert_eq!(dashboards.len(), 1);
-    assert!(!replica.exists(&id));
+    assert!(!kdm_state.exists(&id));
 }
 
 #[test]
 fn a_failed_model_call_changes_nothing() {
-    let mut replica = new_replica();
-    let base = base_in(&mut replica);
-    let ids = simple_table(&mut replica, &base, "T");
-    let version = replica.version();
-    let failed = model::transact(&mut replica, &person(), |tx| {
+    let mut kdm_state = new_kdm_state();
+    let base = base_in(&mut kdm_state);
+    let ids = simple_table(&mut kdm_state, &base, "T");
+    let version = kdm_state.version();
+    let failed = model::transact(&mut kdm_state, &person(), |tx| {
         model::create_field(tx, &ids.table, &field("Fine", "text"))?;
         model::delete_field(tx, &ids.table, &nth(&ids.fields, 0))
     });
     assert!(matches!(failed, Err(TableFileError::Invalid(_))));
-    assert_eq!(replica.version(), version);
+    assert_eq!(kdm_state.version(), version);
 }
 
 // ---------------------------------------------------------------------------
@@ -717,21 +718,21 @@ fn a_failed_model_call_changes_nothing() {
 
 #[test]
 fn repair_fixes_lists_primary_fields_and_links() {
-    let mut replica = new_replica();
-    let base = base_in(&mut replica);
-    let ids = simple_table(&mut replica, &base, "T");
-    let link = write(&mut replica, |tx| model::create_field(tx, &ids.table, &field("Rel", "linkToRecord")));
-    let rows = records(&mut replica, &ids.table, vec![json!({}), json!({})]);
+    let mut kdm_state = new_kdm_state();
+    let base = base_in(&mut kdm_state);
+    let ids = simple_table(&mut kdm_state, &base, "T");
+    let link = write(&mut kdm_state, |tx| model::create_field(tx, &ids.table, &field("Rel", "linkToRecord")));
+    let rows = records(&mut kdm_state, &ids.table, vec![json!({}), json!({})]);
     let (a, b) = (nth(&rows, 0), nth(&rows, 1));
-    write(&mut replica, |tx| model::replace_links(tx, &a, &link, std::slice::from_ref(&b)));
-    repair_now(&mut replica);
-    assert!(!repair_now(&mut replica), "a valid document needs no repair");
+    write(&mut kdm_state, |tx| model::replace_links(tx, &a, &link, std::slice::from_ref(&b)));
+    repair_now(&mut kdm_state);
+    assert!(!repair_now(&mut kdm_state), "a valid document needs no repair");
     let name = nth(&ids.fields, 0);
-    let other = simple_table(&mut replica, &base, "Other");
+    let other = simple_table(&mut kdm_state, &base, "Other");
     // Break the document behind the model's back: a duplicate record entry, an entry naming no
     // object, the primary field deleted, a dangling link, a duplicate link, and orphans (a
     // record, a field, a table, and a dashboard nothing lists, and a link to the orphan record).
-    let orphans = ok(replica.transact(&person(), |tx| {
+    let orphans = ok(kdm_state.transact(&person(), |tx| {
         tx.list_insert(&ids.table, "records", 2, &a)?;
         tx.list_insert(&ids.table, "records", 0, &ObjectId::from_string("ghost"))?;
         let index = tx.list_items(&ids.table, "fields")?.iter().position(|id| *id == name).unwrap_or_default();
@@ -763,64 +764,64 @@ fn repair_fixes_lists_primary_fields_and_links() {
         tx.list_remove(&base, "tables", index)?;
         Ok(vec![record, field, table, dashboard])
     }));
-    assert!(repair_now(&mut replica));
-    let read = ModelView::new(&replica);
+    assert!(repair_now(&mut kdm_state));
+    let read = ModelView::new(&kdm_state);
     assert_eq!(ok(read.record_ids(&ids.table)), vec![a.clone(), b.clone()]);
-    // The repeated entry stays (which copy to drop depends on the replica); readers skip it.
-    assert_eq!(ok(replica.list(&ids.table, "records")), vec![a.clone(), b.clone(), a.clone()]);
+    // The repeated entry stays (which copy to drop depends on the KDM state); readers skip it.
+    assert_eq!(ok(kdm_state.list(&ids.table, "records")), vec![a.clone(), b.clone(), a.clone()]);
     assert_eq!(ok(read.table(&ids.table)).primary_field, Some(nth(&ids.fields, 1)));
     assert_eq!(ok(read.links()).len(), 1);
     assert_eq!(ok(read.links_from(&a, &link)), vec![b.clone()]);
-    assert_eq!(replica.objects_of_type("Link").len(), 1);
+    assert_eq!(kdm_state.objects_of_type("Link").len(), 1);
     for orphan in orphans.iter().chain(std::iter::once(&other.table)).chain(&other.fields).chain(&other.views) {
-        assert!(!replica.exists(orphan), "{orphan} is collected");
+        assert!(!kdm_state.exists(orphan), "{orphan} is collected");
     }
-    assert!(!repair_now(&mut replica));
+    assert!(!repair_now(&mut kdm_state));
 }
 
 #[test]
 fn readers_and_positions_use_the_first_of_repeated_entries() {
-    let mut replica = new_replica();
-    let base = base_in(&mut replica);
-    let ids = simple_table(&mut replica, &base, "T");
-    let rows = records(&mut replica, &ids.table, vec![json!({}), json!({}), json!({})]);
+    let mut kdm_state = new_kdm_state();
+    let base = base_in(&mut kdm_state);
+    let ids = simple_table(&mut kdm_state, &base, "T");
+    let rows = records(&mut kdm_state, &ids.table, vec![json!({}), json!({}), json!({})]);
     let (a, b, c) = (nth(&rows, 0), nth(&rows, 1), nth(&rows, 2));
     // Raw [a, b, a, c]: readers see [a, b, c].
-    ok(replica.transact(&person(), |tx| tx.list_insert(&ids.table, "records", 2, &a)));
-    let list = |replica: &Replica| ok(ModelView::new(replica).record_ids(&ids.table));
-    assert_eq!(list(&replica), vec![a.clone(), b.clone(), c.clone()]);
-    write(&mut replica, |tx| model::move_records(tx, &ids.table, std::slice::from_ref(&a), None));
-    assert_eq!(list(&replica), vec![b.clone(), c.clone(), a.clone()]);
-    assert_eq!(ok(replica.list(&ids.table, "records")).len(), 4, "no copy is removed");
-    write(&mut replica, |tx| model::move_records(tx, &ids.table, std::slice::from_ref(&a), Some(&c)));
-    assert_eq!(list(&replica), vec![b.clone(), a.clone(), c.clone()]);
-    let created = write(&mut replica, |tx| model::create_records(tx, &ids.table, Some(&Anchor::After(a.clone())), &[Map::new()], 1, ""));
-    assert_eq!(list(&replica), vec![b.clone(), a.clone(), nth(&created, 0), c.clone()]);
+    ok(kdm_state.transact(&person(), |tx| tx.list_insert(&ids.table, "records", 2, &a)));
+    let list = |kdm_state: &KdmState| ok(ModelView::new(kdm_state).record_ids(&ids.table));
+    assert_eq!(list(&kdm_state), vec![a.clone(), b.clone(), c.clone()]);
+    write(&mut kdm_state, |tx| model::move_records(tx, &ids.table, std::slice::from_ref(&a), None));
+    assert_eq!(list(&kdm_state), vec![b.clone(), c.clone(), a.clone()]);
+    assert_eq!(ok(kdm_state.list(&ids.table, "records")).len(), 4, "no copy is removed");
+    write(&mut kdm_state, |tx| model::move_records(tx, &ids.table, std::slice::from_ref(&a), Some(&c)));
+    assert_eq!(list(&kdm_state), vec![b.clone(), a.clone(), c.clone()]);
+    let created = write(&mut kdm_state, |tx| model::create_records(tx, &ids.table, Some(&Anchor::After(a.clone())), &[Map::new()], 1, ""));
+    assert_eq!(list(&kdm_state), vec![b.clone(), a.clone(), nth(&created, 0), c.clone()]);
     // A field created at a position counts live fields only.
-    let extra = write(&mut replica, |tx| {
+    let extra = write(&mut kdm_state, |tx| {
         // Raw [ghost, name, notes, name]: live [name, notes].
         tx.list_insert(&ids.table, "fields", 0, &ObjectId::from_string("ghost"))?;
         tx.list_insert(&ids.table, "fields", 3, &nth(&ids.fields, 0))?;
         model::create_field(tx, &ids.table, &FieldSpec { order: Some(2), ..field("Extra", "text") })
     });
-    let fields: Vec<ObjectId> = ok(ModelView::new(&replica).fields(&ids.table)).into_iter().map(|field| field.id).collect();
+    let fields: Vec<ObjectId> = ok(ModelView::new(&kdm_state).fields(&ids.table)).into_iter().map(|field| field.id).collect();
     assert_eq!(fields, vec![nth(&ids.fields, 0), extra, nth(&ids.fields, 1)]);
 }
 
 #[test]
 fn links_group_by_field() {
-    let mut replica = new_replica();
-    let base = base_in(&mut replica);
-    let ids = simple_table(&mut replica, &base, "T");
-    let link = write(&mut replica, |tx| model::create_field(tx, &ids.table, &field("Rel", "linkToRecord")));
-    let rows = records(&mut replica, &ids.table, vec![json!({}), json!({}), json!({})]);
+    let mut kdm_state = new_kdm_state();
+    let base = base_in(&mut kdm_state);
+    let ids = simple_table(&mut kdm_state, &base, "T");
+    let link = write(&mut kdm_state, |tx| model::create_field(tx, &ids.table, &field("Rel", "linkToRecord")));
+    let rows = records(&mut kdm_state, &ids.table, vec![json!({}), json!({}), json!({})]);
     let (a, b, c) = (nth(&rows, 0), nth(&rows, 1), nth(&rows, 2));
-    write(&mut replica, |tx| model::replace_links_many(tx, &link, &[(a.clone(), vec![b.clone(), c.clone()]), (b.clone(), vec![c.clone()])]));
-    let grouped = ok(ModelView::new(&replica).links_of_field(&link));
+    write(&mut kdm_state, |tx| model::replace_links_many(tx, &link, &[(a.clone(), vec![b.clone(), c.clone()]), (b.clone(), vec![c.clone()])]));
+    let grouped = ok(ModelView::new(&kdm_state).links_of_field(&link));
     assert_eq!(grouped.len(), 2);
     assert_eq!(grouped.get(&a), Some(&vec![b.clone(), c.clone()]));
     assert_eq!(grouped.get(&b), Some(&vec![c.clone()]));
-    let read = ModelView::new(&replica);
+    let read = ModelView::new(&kdm_state);
     let mut to_c = ok(read.links_to(&c));
     to_c.sort();
     let mut expected = vec![(a.clone(), link.clone()), (b.clone(), link.clone())];
@@ -885,56 +886,56 @@ fn options_convert_between_relational_and_object_ids() {
 
 #[test]
 fn relational_ids_and_foreign_records_are_refused() {
-    let mut replica = new_replica();
-    let base = base_in(&mut replica);
-    let one = simple_table(&mut replica, &base, "One");
-    let two = simple_table(&mut replica, &base, "Two");
-    let refused = model::transact(&mut replica, &person(), |tx| {
+    let mut kdm_state = new_kdm_state();
+    let base = base_in(&mut kdm_state);
+    let one = simple_table(&mut kdm_state, &base, "One");
+    let two = simple_table(&mut kdm_state, &base, "Two");
+    let refused = model::transact(&mut kdm_state, &person(), |tx| {
         model::update_table(tx, &one.table, &TablePatch { primary_field_id: Some(1), ..TablePatch::default() }, None)
     });
     assert!(matches!(refused, Err(TableFileError::Invalid(_))));
-    let relational = model::transact(&mut replica, &person(), |tx| {
+    let relational = model::transact(&mut kdm_state, &person(), |tx| {
         model::create_field(tx, &one.table, &FieldSpec { options: json!({ "aiConfig": { "sourceField": 1 } }), ..field("AI", "ai") })
     });
     assert!(matches!(relational, Err(TableFileError::Invalid(_))));
     let relational =
-        model::transact(&mut replica, &person(), |tx| model::upsert_dashboard(tx, &base, None, "D", json!({ "sourceTable": 1 }), &Map::new()));
+        model::transact(&mut kdm_state, &person(), |tx| model::upsert_dashboard(tx, &base, None, "D", json!({ "sourceTable": 1 }), &Map::new()));
     assert!(matches!(relational, Err(TableFileError::Invalid(_))));
-    let record = nth(&records(&mut replica, &two.table, vec![json!({})]), 0);
-    let foreign = model::transact(&mut replica, &person(), |tx| {
+    let record = nth(&records(&mut kdm_state, &two.table, vec![json!({})]), 0);
+    let foreign = model::transact(&mut kdm_state, &person(), |tx| {
         model::set_cells(tx, &one.table, &record, &object(json!({ nth(&one.fields, 0).as_str(): "x" })))
     });
     assert!(matches!(foreign, Err(TableFileError::NotFound)));
     // Cells keyed by another table's field are not that record's cells.
-    write(&mut replica, |tx| {
+    write(&mut kdm_state, |tx| {
         model::set_cells(tx, &two.table, &record, &object(json!({ nth(&one.fields, 0).as_str(): "x", nth(&two.fields, 0).as_str(): "y" })))
     });
-    assert_eq!(ok(ModelView::new(&replica).cells(&record)), object(json!({ nth(&two.fields, 0).as_str(): "y" })));
+    assert_eq!(ok(ModelView::new(&kdm_state).cells(&record)), object(json!({ nth(&two.fields, 0).as_str(): "y" })));
 }
 
 // ---------------------------------------------------------------------------
-// Changes from another replica of the same session.
+// Changes from another KDM state of the same session.
 
-/// A replica with one base and one simple table.
-fn shared() -> (Replica, ObjectId, TableIds) {
-    let mut replica = new_replica();
-    let base = base_in(&mut replica);
-    let ids = simple_table(&mut replica, &base, "T");
-    (replica, base, ids)
+/// A KDM state with one base and one simple table.
+fn shared() -> (KdmState, ObjectId, TableIds) {
+    let mut kdm_state = new_kdm_state();
+    let base = base_in(&mut kdm_state);
+    let ids = simple_table(&mut kdm_state, &base, "T");
+    (kdm_state, base, ids)
 }
 
-/// `edit` made on a fork of `replica` (another replica of the document, as the editor's page or a
+/// `edit` made on a fork of `kdm_state` (another KDM state of the document, as the editor's page or a
 /// draft is) and imported into it, in order.
-fn imported<R>(replica: &mut Replica, edit: impl FnOnce(&mut Replica) -> R) -> R {
-    let mut peer = ok(replica.fork(ActorId::random()));
+fn imported<R>(kdm_state: &mut KdmState, edit: impl FnOnce(&mut KdmState) -> R) -> R {
+    let mut peer = ok(kdm_state.fork(ActorId::random()));
     let value = edit(&mut peer);
-    let changes = peer.export_changes(&replica.version()).unwrap_or_else(|err| panic!("the peer's export: {err}"));
-    replica.import_changes(&changes).unwrap_or_else(|err| panic!("the import of the peer's changes: {err}"));
+    let changes = peer.export_changes(&kdm_state.version()).unwrap_or_else(|err| panic!("the peer's export: {err}"));
+    kdm_state.import_changes(&changes).unwrap_or_else(|err| panic!("the import of the peer's changes: {err}"));
     value
 }
 
 // ---------------------------------------------------------------------------
-// Changes from another replica, repaired incrementally.
+// Changes from another KDM state, repaired incrementally.
 
 const NAMES: [&str; 4] = ["Status", "Owner", "Due", "Notes"];
 const TYPES: [&str; 8] = ["text", "number", "checkbox", "formula", "linkToRecord", "linkToRecord", "linkToRecord", "linkToRecord"];
@@ -969,7 +970,7 @@ fn some<T>(value: Option<T>) -> kition_table_file::Result<T> {
     value.ok_or(TableFileError::NotFound)
 }
 
-/// What one replica sees, read before a random operation.
+/// What one KDM state sees, read before a random operation.
 struct Seen {
     tables: Vec<ObjectId>,
     table: Option<ObjectId>,
@@ -980,10 +981,10 @@ struct Seen {
     dashboards: Vec<ObjectId>,
 }
 
-fn seen(replica: &Replica, rng: &mut Rng) -> Seen {
-    let read = ModelView::new(replica);
+fn seen(kdm_state: &KdmState, rng: &mut Rng) -> Seen {
+    let read = ModelView::new(kdm_state);
     let tables = ok(read.tables());
-    // Mostly the first table, so replicas edit the same objects.
+    // Mostly the first table, so KDM states edit the same objects.
     let table = if rng.below(4) == 0 { pick(rng, &tables) } else { tables.first().cloned() };
     let all_records = tables.iter().flat_map(|table| ok(read.record_ids(table))).collect();
     let (fields, records, views) = match &table {
@@ -994,10 +995,10 @@ fn seen(replica: &Replica, rng: &mut Rng) -> Seen {
     Seen { tables, table, fields, records, all_records, views, dashboards }
 }
 
-/// One random model operation on one replica; answers its kind when the model accepted it.
+/// One random model operation on one KDM state; answers its kind when the model accepted it.
 /// Operations the model refuses (deleting the primary field, ...) change nothing and are fine.
-fn random_op(replica: &mut Replica, rng: &mut Rng, base: &ObjectId) -> Option<&'static str> {
-    let seen = seen(replica, rng);
+fn random_op(kdm_state: &mut KdmState, rng: &mut Rng, base: &ObjectId) -> Option<&'static str> {
+    let seen = seen(kdm_state, rng);
     let kind = if seen.table.is_none() {
         16
     } else {
@@ -1011,7 +1012,7 @@ fn random_op(replica: &mut Replica, rng: &mut Rng, base: &ObjectId) -> Option<&'
     let field_ids: Vec<ObjectId> = seen.fields.iter().map(|field| field.id.clone()).collect();
     let links: Vec<ObjectId> = seen.fields.iter().filter(|field| field.field_type == "linkToRecord").map(|field| field.id.clone()).collect();
     let value = json!(rng.below(100));
-    let result = model::transact(replica, &person(), |tx| -> kition_table_file::Result<()> {
+    let result = model::transact(kdm_state, &person(), |tx| -> kition_table_file::Result<()> {
         let table = seen.table.clone().unwrap_or_default();
         match kind {
             0 => {
@@ -1150,23 +1151,23 @@ fn random_op(replica: &mut Replica, rng: &mut Rng, base: &ObjectId) -> Option<&'
 /// The file changed outside and read again (`reconcile_reread`): what another program wrote, taken
 /// in as one `import` change by object id, unrepaired. Here it gave one field of a table another
 /// field's name, which no write of the model makes.
-fn outside_write(replica: &mut Replica, rng: &mut Rng, base: &ObjectId) {
+fn outside_write(kdm_state: &mut KdmState, rng: &mut Rng, base: &ObjectId) {
     // Lists keep the items of deleted objects until a repair drops them: only live ones.
-    let live = |replica: &Replica, ids: Vec<ObjectId>| -> Vec<ObjectId> { ids.into_iter().filter(|id| replica.exists(id)).collect() };
-    let Some(table) = pick(rng, &live(replica, ok(replica.list(base, "tables")))) else { return };
-    let fields = live(replica, ok(replica.list(&table, "fields")));
+    let live = |kdm_state: &KdmState, ids: Vec<ObjectId>| -> Vec<ObjectId> { ids.into_iter().filter(|id| kdm_state.exists(id)).collect() };
+    let Some(table) = pick(rng, &live(kdm_state, ok(kdm_state.list(base, "tables")))) else { return };
+    let fields = live(kdm_state, ok(kdm_state.list(&table, "fields")));
     let (Some(from), Some(to)) = (pick(rng, &fields), pick(rng, &fields)) else { return };
     if from == to {
         return;
     }
-    let name = replica.get(&from, "name").unwrap_or_else(|err| panic!("outside write, reading {from}: {err}"));
-    replica
+    let name = kdm_state.get(&from, "name").unwrap_or_else(|err| panic!("outside write, reading {from}: {err}"));
+    kdm_state
         .transact(&Origin::new(OriginKind::Import, "file"), |tx| tx.set(&to, "name", name))
         .unwrap_or_else(|err| panic!("outside write, writing {to}: {err}"));
 }
 
 /// Random local writes, imports, merged drafts, outside writes of the file, undos, and redos on a
-/// replica that stays repaired (as a `TableFile`'s replica does): after each, the incremental
+/// KDM state that stays repaired (as a `TableFile`'s KDM state does): after each, the incremental
 /// repair writes exactly what a full pass writes on a copy of the same state, and the index it
 /// carries stays usable. A draft (a fork made some steps before, as an agent's draft is) takes
 /// random writes of its own and is merged in now and then; one the document refuses (both changed
@@ -1243,7 +1244,7 @@ fn incremental_repair_follows_a_field_turned_single_target() {
     let start = target.version();
     target.take_changed();
     let before = ok(index.before(&target));
-    // Another replica makes the field single-target; this one only learns of the field's change.
+    // Another KDM state makes the field single-target; this one only learns of the field's change.
     imported(&mut target, |peer| ok(peer.transact(&person(), |tx| tx.set(&link, "options", json!({ "allowMultiple": false })))));
     let changed = target.take_changed();
     assert!(changed.contains(&link));
@@ -1260,12 +1261,12 @@ fn incremental_repair_follows_a_field_turned_single_target() {
 #[test]
 #[ignore = "timing; run in release"]
 fn repair_cost_on_ten_thousand_records() {
-    let (mut replica, _, ids) = shared();
-    let link = write(&mut replica, |tx| model::create_field(tx, &ids.table, &field("Rel", "linkToRecord")));
+    let (mut kdm_state, _, ids) = shared();
+    let link = write(&mut kdm_state, |tx| model::create_field(tx, &ids.table, &field("Rel", "linkToRecord")));
     let name = nth(&ids.fields, 0);
     let rows: Vec<Map<String, Value>> = (0..10_000).map(|index| object(json!({ name.as_str(): format!("row {index}") }))).collect();
-    let created = write(&mut replica, |tx| model::create_records(tx, &ids.table, None, &rows, 1, ""));
-    write(&mut replica, |tx| {
+    let created = write(&mut kdm_state, |tx| model::create_records(tx, &ids.table, None, &rows, 1, ""));
+    write(&mut kdm_state, |tx| {
         for pair in created.chunks(2).take(2_000) {
             if let [from, to] = pair {
                 model::add_link(tx, from, &link, to)?;
@@ -1273,37 +1274,39 @@ fn repair_cost_on_ten_thousand_records() {
         }
         Ok(())
     });
-    replica.take_changed();
-    imported(&mut replica, |peer| write(peer, |tx| model::set_cells(tx, &ids.table, &nth(&created, 5), &object(json!({ name.as_str(): "edited" })))));
-    let changed = replica.take_changed();
+    kdm_state.take_changed();
+    imported(&mut kdm_state, |peer| {
+        write(peer, |tx| model::set_cells(tx, &ids.table, &nth(&created, 5), &object(json!({ name.as_str(): "edited" }))))
+    });
+    let changed = kdm_state.take_changed();
     let started = std::time::Instant::now();
-    let wrote = ok(repair::run(&mut replica, &changed));
+    let wrote = ok(repair::run(&mut kdm_state, &changed));
     println!("repair pass: {:?} (wrote {wrote})", started.elapsed());
     assert!(!wrote);
 }
 
 #[test]
 fn making_a_field_primary_cannot_close_a_cycle_through_link_chips() {
-    let mut replica = new_replica();
-    let base = base_in(&mut replica);
-    let tasks = simple_table(&mut replica, &base, "Tasks");
-    let people = simple_table(&mut replica, &base, "People");
-    write(&mut replica, |tx| {
+    let mut kdm_state = new_kdm_state();
+    let base = base_in(&mut kdm_state);
+    let tasks = simple_table(&mut kdm_state, &base, "Tasks");
+    let people = simple_table(&mut kdm_state, &base, "People");
+    write(&mut kdm_state, |tx| {
         model::create_field(tx, &tasks.table, &with_options("Owner", "linkToRecord", json!({ "targetTable": people.table.as_str() })))
     });
-    write(&mut replica, |tx| {
+    write(&mut kdm_state, |tx| {
         model::create_field(tx, &people.table, &with_options("Assigned", "linkToRecord", json!({ "targetTable": tasks.table.as_str() })))
     });
     // Each table gets a formula reading its link chips, which show the other table's primary field.
     let task_label =
-        write(&mut replica, |tx| model::create_field(tx, &tasks.table, &FieldSpec { formula: "{owner}".into(), ..field("Label", "formula") }));
+        write(&mut kdm_state, |tx| model::create_field(tx, &tasks.table, &FieldSpec { formula: "{owner}".into(), ..field("Label", "formula") }));
     let person_label =
-        write(&mut replica, |tx| model::create_field(tx, &people.table, &FieldSpec { formula: "{assigned}".into(), ..field("Label", "formula") }));
-    let make_primary = |replica: &mut Replica, field: &ObjectId| {
-        model::transact(replica, &person(), |tx| {
+        write(&mut kdm_state, |tx| model::create_field(tx, &people.table, &FieldSpec { formula: "{assigned}".into(), ..field("Label", "formula") }));
+    let make_primary = |kdm_state: &mut KdmState, field: &ObjectId| {
+        model::transact(kdm_state, &person(), |tx| {
             model::update_field(tx, field, &FieldPatch { is_primary: Some(true), ..FieldPatch::default() }).map(|()| field.clone())
         })
     };
-    assert!(make_primary(&mut replica, &task_label).is_ok(), "one primary formula alone is no cycle");
-    assert!(circular(make_primary(&mut replica, &person_label)), "the second closes Label -> chips -> Label");
+    assert!(make_primary(&mut kdm_state, &task_label).is_ok(), "one primary formula alone is no cycle");
+    assert!(circular(make_primary(&mut kdm_state, &person_label)), "the second closes Label -> chips -> Label");
 }

@@ -8,7 +8,7 @@ and the headless kit fit together. How to build and test it is in [development.m
 | Path | What |
 |---|---|
 | `kit.json` | The kit manifest (KHP 202612 and Kition platform fields) |
-| `crates/engine/file` | `kition-table-file`: the `.ktable` file (the shared Kition document container), the document's KDM replica, the in-memory index derived from it when the document opens (tables, fields, views and records by integer id, derived values, links; never stored), and what the session keeps beside it (record history, origin log, attachment bytes) |
+| `crates/engine/file` | `kition-table-file`: the `.ktable` file (the shared Kition document container), the document's KDM state, the in-memory index derived from it when the document opens (tables, fields, views and records by integer id, derived values, links; never stored), and what the session keeps beside it (record history, origin log, attachment bytes) |
 | `crates/engine/api` | `kition-table-api`: the request layer, `handle(file, method, params)` |
 | `crates/engine/time` | `kition-time`: millisecond timestamps that build for wasm32 |
 | `crates/engine/arrange` | `kition-table-arrange`: the view model, which records a view shows and in what order (filter, sorts, groups, search), kept up to date edit by edit: the editor's views (extras `gridOpen`, `gridSync`, `gridHits`, `gridSummary`, `gridStats`), the agent's `read` and the picture |
@@ -29,13 +29,13 @@ and the headless kit fit together. How to build and test it is in [development.m
   SDK's Kit Data Model (a plain object store with an ordered change log): a `.ktable` file holds
   the document's content (`content.json`; no history), and the session works it out into an index
   in memory when the document opens; the session keeps its change log, and the host stores the
-  replica's snapshot and a snapshot per checkpoint. `bindings/wasm` keeps passing
+  KDM state's snapshot and a snapshot per checkpoint. `bindings/wasm` keeps passing
   `kition_kit::testing::check_contract`; the contract and the platform are the Kition SDK's, and
   change there, not here.
 - **The saved file.** A saved `.ktable` holds the table's content, not its history (the Kition SDK's
   data model, 7.3 and 7.4): it is the Kition document container (`KitModel` M25 to M27), a ZIP of
   `mimetype` (`application/vnd.kition.table+zip`), `meta.json` and `content.json`
-  (`Replica::content_snapshot`), with no change log, origin log, record history or deleted
+  (`KdmState::content_snapshot`), with no change log, origin log, record history or deleted
   object; a document whose attachment bytes the session holds is saved as a package, the bytes
   under `assets/<sha256>` (`save` writes `TableFile::content_bytes`). What `content.json` holds,
   value by value, is in [format.md](format.md). The session keeps its change log; the host stores the
@@ -58,9 +58,9 @@ and the headless kit fit together. How to build and test it is in [development.m
 
 ### Ordered editing
 
-The editor negotiates `live-editing` with a host that offers replica storage and ordered
+The editor negotiates `live-editing` with a host that offers KDM state storage and ordered
 submission. The SDK's document macro serves start, export, receive, accept and batch object
-inspection through Table's replica port. The host sends one ordered batch at a time, supplies
+inspection through Table's KDM state port. The host sends one ordered batch at a time, supplies
 blobs before receiving it, and acknowledges the exact submitted bytes. Personal undo and redo
 are edits on the same line. A matching file and snapshot reopen on the saved version.
 

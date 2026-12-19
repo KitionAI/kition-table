@@ -237,7 +237,7 @@ fn main() -> Result<(), String> {
     doc.call("tableView.setConfig", json!({ "tableId": table_id, "viewId": tall, "rowHeight": "extraTall", "frozenColumnCount": 1 }))?;
 
     let bytes = doc.0.saved_bytes()?;
-    let content = doc.0.file().replica().content_snapshot().map_err(|error| error.to_string())?.len();
+    let content = doc.0.file().kdm_state().content_snapshot().map_err(|error| error.to_string())?.len();
     eprintln!("the file: {:.1} MB; its content.json: {:.1} MB before DEFLATE", bytes.len() as f64 / 1e6, content as f64 / 1e6);
     if let Some(dir) = std::path::Path::new(&out).parent() {
         std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;

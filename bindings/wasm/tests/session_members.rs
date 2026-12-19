@@ -35,10 +35,10 @@ fn document() -> TableDocument {
     TableDocument::open(FILE, &made.saved_bytes().unwrap()).unwrap()
 }
 
-/// A draft of `doc`: another replica of the document on its line of changes, as kit-editor makes
+/// A draft of `doc`: another KDM state of the document on its line of changes, as kit-editor makes
 /// one, with the version it starts at.
 fn draft(doc: &TableDocument) -> (TableDocument, Vec<u8>) {
-    let draft = TableDocument::open_with_replica(FILE, &[], &doc.snapshot().unwrap(), &doc.blobs().unwrap()).unwrap();
+    let draft = TableDocument::open_with_kdm_state(FILE, &[], &doc.snapshot().unwrap(), &doc.blobs().unwrap()).unwrap();
     let base = draft.version();
     (draft, base)
 }
@@ -88,11 +88,11 @@ fn model_reply_reads_only_the_objects_it_names_and_matches_the_full_read() {
     for n in 0..200 {
         add(&mut doc, &format!("Record {n}"));
     }
-    let replica = doc.file().replica();
-    let record = replica.objects_of_type("Record").into_iter().next().expect("a record");
+    let kdm_state = doc.file().kdm_state();
+    let record = kdm_state.objects_of_type("Record").into_iter().next().expect("a record");
     // A reply naming one record: the same as the whole document's tool ids show it.
     let naming = json!({ "updated": [record.as_str()], "count": 1 });
-    let full = kition_kdm::tool_ids::ToolIds::of_replica(replica);
+    let full = kition_kdm::tool_ids::ToolIds::of_kdm_state(kdm_state);
     let expected = if full.is_active() { full.show_json(&naming) } else { naming.clone() };
     assert_eq!(doc.model_reply(&naming), expected, "the reply's ids as the full read names them");
     // A reply naming no object comes back as it is.
@@ -114,7 +114,7 @@ fn engine_view(doc: &mut TableDocument) -> Value {
 }
 
 fn state_hash(doc: &TableDocument) -> String {
-    doc.file().replica().state_hash().unwrap()
+    doc.file().kdm_state().state_hash().unwrap()
 }
 
 #[test]
@@ -127,11 +127,11 @@ fn an_agent_s_draft_merged_is_one_step_of_the_person_and_undo_and_redo_are_exact
     add(&mut doc, "Meanwhile");
     let (before, before_view) = (state_hash(&doc), engine_view(&mut doc));
     let answer = doc.merge_changes(&changes, &Origin::agent("helper")).unwrap();
-    assert_eq!(answer["scope"], "person", "the merge's step is the person's, as the replica recorded it: {answer}");
+    assert_eq!(answer["scope"], "person", "the merge's step is the person's, as the KDM state recorded it: {answer}");
     assert_eq!(titles(&mut doc), ["From the agent's draft", "Kept", "Meanwhile"], "both records are there");
     let (merged, merged_view) = (state_hash(&doc), engine_view(&mut doc));
     // The merge is the person's undo step, though an agent made the draft (KitModel M12a): the
-    // replica and the engine agree on whose step it is.
+    // KDM state and the engine agree on whose step it is.
     assert!(doc.file().can_step_in(UndoScope::Person, true));
     assert!(!doc.file().can_step_in(UndoScope::Agent, true), "the agent has no step to undo");
     let agent = run(&mut doc, "edit.undo", json!({ "scope": "agent" }));
@@ -221,14 +221,14 @@ fn a_draft_s_preview_runs_the_repair_that_merging_it_runs() {
     // Meanwhile the document gets a field of the same name: after the merge the repair renames
     // the one with the higher id (`reviewer_2`).
     run(&mut doc, "field.add", json!({ "tableId": 1, "title": "Reviewer", "kind": "text" }));
-    let unrepaired = doc.file().replica().merged_state(&changes).unwrap();
-    let previewed = doc.file().merged_replica_state(&changes).unwrap();
+    let unrepaired = doc.file().kdm_state().merged_state(&changes).unwrap();
+    let previewed = doc.file().merged_kdm_state_state(&changes).unwrap();
     assert_ne!(previewed, unrepaired, "the merge leaves two fields named `reviewer`, which the repair renames");
     let version = doc.version();
     let preview = doc.compare_changes(&changes).unwrap();
     assert_eq!(doc.version(), version, "comparing changes nothing");
     let answer = doc.merge_changes(&changes, &Origin::agent("helper")).unwrap();
-    assert_eq!(doc.file().replica().state_json().unwrap(), previewed, "the preview's merged state is the state after merging");
+    assert_eq!(doc.file().kdm_state().state_json().unwrap(), previewed, "the preview's merged state is the state after merging");
     assert_eq!(answer["summary"], preview, "the comparison named what the merge and its repair did: {answer}");
     let names = field_names(&mut doc);
     assert!(names.iter().any(|name| name == "reviewer") && names.iter().any(|name| name == "reviewer_2"), "{names:?}");
@@ -277,7 +277,7 @@ fn a_draft_the_repair_cancels_records_nothing_and_undo_takes_back_the_person_s_s
     // An agent's draft links the kept record to the target.
     let (mut draft, base) = draft(&doc);
     run(&mut draft, "record.set", json!({ "tableId": 1, "recordId": kept, "values": { "related": [target_key] } }));
-    assert_eq!(draft.file().replica().objects_of_type("Link").len(), 1, "the draft made one link");
+    assert_eq!(draft.file().kdm_state().objects_of_type("Link").len(), 1, "the draft made one link");
     let changes = draft.export_changes(&base).unwrap();
     // Meanwhile the person deletes the target: the repair deletes a link whose end is gone, so
     // merging the draft leaves the document exactly as it is.
@@ -286,7 +286,7 @@ fn a_draft_the_repair_cancels_records_nothing_and_undo_takes_back_the_person_s_s
     doc.saved_bytes().unwrap();
     doc.mark_saved();
     let (hash, view, version, revision) = (state_hash(&doc), engine_view(&mut doc), doc.version(), doc.revision());
-    let depth = doc.file().replica().undo_depth(UndoScope::Person);
+    let depth = doc.file().kdm_state().undo_depth(UndoScope::Person);
     let answer = doc.merge_changes(&changes, &Origin::agent("helper")).unwrap();
     assert!(answer["scope"].is_null(), "a merge that changes nothing records no step: {answer}");
     assert_eq!(answer["damage"]["kind"], "none", "{answer}");
@@ -294,15 +294,15 @@ fn a_draft_the_repair_cancels_records_nothing_and_undo_takes_back_the_person_s_s
     assert_eq!(engine_view(&mut doc), view, "and the engine's view of it");
     assert_eq!(doc.version(), version, "no change is logged");
     assert_eq!(doc.revision(), revision, "the revision stays");
-    assert_eq!(doc.file().replica().undo_depth(UndoScope::Person), depth, "no undo step is recorded");
+    assert_eq!(doc.file().kdm_state().undo_depth(UndoScope::Person), depth, "no undo step is recorded");
     assert!(!doc.dirty(), "the kit's own history has no step for it: the document is still saved");
-    assert!(doc.file().replica().objects_of_type("Link").is_empty());
+    assert!(doc.file().kdm_state().objects_of_type("Link").is_empty());
     // The next undo takes back the person's deletion, exactly.
     let (done, _) = doc.undo().unwrap();
     assert!(done);
     assert_eq!(state_hash(&doc), before_delete, "the undo takes back the person's deletion exactly");
     assert_eq!(engine_view(&mut doc), before_delete_view);
-    assert_eq!(doc.file().replica().undo_depth(UndoScope::Person), depth - 1);
+    assert_eq!(doc.file().kdm_state().undo_depth(UndoScope::Person), depth - 1);
     assert!(doc.dirty());
 }
 
@@ -332,12 +332,12 @@ fn a_merge_and_its_repair_undo_as_one_step_to_the_exact_state_before() {
     run(&mut doc, "field.add", json!({ "tableId": 1, "title": "Reviewer", "kind": "text" }));
     let (before, before_view, before_names) = (state_hash(&doc), timeless_view(&mut doc), field_names(&mut doc));
     assert!(!before_names.iter().any(|name| name == "reviewer_2"), "{before_names:?}");
-    let depth = doc.file().replica().undo_depth(UndoScope::Person);
+    let depth = doc.file().kdm_state().undo_depth(UndoScope::Person);
     let answer = doc.merge_changes(&changes, &Origin::agent("helper")).unwrap();
     assert_eq!(answer["scope"], "person", "{answer}");
     let names = field_names(&mut doc);
     assert!(names.iter().any(|name| name == "reviewer") && names.iter().any(|name| name == "reviewer_2"), "{names:?}");
-    assert_eq!(doc.file().replica().undo_depth(UndoScope::Person), depth + 1, "the merge and its repair are one step");
+    assert_eq!(doc.file().kdm_state().undo_depth(UndoScope::Person), depth + 1, "the merge and its repair are one step");
     let (merged, merged_view) = (state_hash(&doc), timeless_view(&mut doc));
     let (done, _) = doc.undo().unwrap();
     assert!(done);

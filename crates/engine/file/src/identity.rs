@@ -3,25 +3,25 @@
 //!
 //! A `.ktable` is the Kition document file ([`crate::container`]): its `content.json` is its
 //! document's KDM content, with the document's id, so a byte copy of a file is the same document.
-//! [`embedded_replica`] reads that content without opening the file for editing;
-//! [`replace_replica`] writes the file again around another replica (the SDK's copy of it under a
+//! [`embedded_kdm_state`] reads that content without opening the file for editing;
+//! [`replace_kdm_state`] writes the file again around another KDM state (the SDK's copy of it under a
 //! new docId), keeping none of the source's identity.
 
 use std::collections::BTreeSet;
 
-use kition_kdm::Replica;
+use kition_kdm::KdmState;
 
 use crate::blobs::blob_hash_candidates;
 use crate::container;
 use crate::kdm::schema;
 use crate::{Result, TableFileError, file};
 
-/// The replica `bytes` (a `.ktable` file) embeds, as one KDM snapshot: its content
+/// The KDM state `bytes` (a `.ktable` file) embeds, as one KDM snapshot: its content
 /// (`content.json`), or `None` for an empty file (one made for the kit before it saved a table
 /// there). Refuses, as [`crate::TableFile::open_bytes`] does, bytes that are no table file
 /// (`not-a-table`), a damaged one (`damaged`, also a `meta.json` naming another document than its
 /// content) and a newer one (`too-new`). Never writes.
-pub fn embedded_replica(bytes: &[u8]) -> Result<Option<Vec<u8>>> {
+pub fn embedded_kdm_state(bytes: &[u8]) -> Result<Option<Vec<u8>>> {
     if bytes.is_empty() {
         return Ok(None);
     }
@@ -33,13 +33,13 @@ pub fn embedded_replica(bytes: &[u8]) -> Result<Option<Vec<u8>>> {
 /// `content.json` is the snapshot's content and `meta.json`'s docId the snapshot's, so no earlier
 /// identity stays in the file. A package keeps the attachments the new content names and no
 /// other; entries this build does not know are kept. Refuses bytes that are no table file (as
-/// [`embedded_replica`] does) and a snapshot that is no table document.
-pub fn replace_replica(bytes: &[u8], snapshot: &[u8]) -> Result<Vec<u8>> {
+/// [`embedded_kdm_state`] does) and a snapshot that is no table document.
+pub fn replace_kdm_state(bytes: &[u8], snapshot: &[u8]) -> Result<Vec<u8>> {
     let (mut parts, _) = file::read_file(bytes)?;
-    let replica = Replica::load(schema(), snapshot, crate::ids::actor()).map_err(file::refused_content)?;
-    parts.meta.doc_id = replica.doc_id().to_string();
-    parts.meta.schema_version = replica.schema().schema_version;
-    parts.content = replica.content_snapshot()?;
+    let kdm_state = KdmState::load(schema(), snapshot, crate::ids::actor()).map_err(file::refused_content)?;
+    parts.meta.doc_id = kdm_state.doc_id().to_string();
+    parts.meta.schema_version = kdm_state.schema().schema_version;
+    parts.content = kdm_state.content_snapshot()?;
     let named: BTreeSet<String> = blob_hash_candidates(&parts.content).into_iter().collect();
     parts.extra.retain(|(name, _)| name.strip_prefix(container::PACKED).is_none_or(|hash| named.contains(hash)));
     container::write(&parts).map_err(|error| TableFileError::invalid(error.to_string()))

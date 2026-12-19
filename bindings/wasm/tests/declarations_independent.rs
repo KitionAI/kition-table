@@ -127,7 +127,7 @@ fn fixture() -> (TableDocument, Vec<Role>) {
     // The editor's read of the document: its integers and stable ids, which this test pins.
     let inspect = doc.call("file.get", &json!({})).unwrap()["result"].clone();
     let mut roles = Vec::new();
-    let base = doc.file().replica().objects_of_type("Base")[0].as_str().to_owned();
+    let base = doc.file().kdm_state().objects_of_type("Base")[0].as_str().to_owned();
     roles.push(Role { role: "$Base", tool: base, local: None, name: None });
     roles.push(Role { role: "$D", tool: "d1".into(), local: None, name: None });
     let tables = inspect["tables"].as_array().unwrap();
@@ -151,14 +151,14 @@ fn fixture() -> (TableDocument, Vec<Role>) {
     let mut held = Vec::new();
     for (field, names) in [("$Status", &["$ToDo", "$InProgress", "$Done"][..]), ("$Tags", &["$TagA", "$TagB"][..])] {
         let field = kition_kit::kdm::ObjectId::from_string(tool_of(field));
-        let choices = kition_table_file::kdm::cells::listed_choices(doc.file().replica(), &field).unwrap();
+        let choices = kition_table_file::kdm::cells::listed_choices(doc.file().kdm_state(), &field).unwrap();
         assert_eq!(choices.len(), names.len());
         for (choice, role) in choices.iter().zip(names) {
             held.push(Role { role, tool: choice.id.to_string(), local: None, name: None });
         }
     }
     for (record, role) in [("$R1", "$N1"), ("$R2", "$N2")] {
-        let raw = doc.file().replica().map_get(&kition_kit::kdm::ObjectId::from_string(tool_of(record)), "values", &tool_of("$Notes")).unwrap();
+        let raw = doc.file().kdm_state().map_get(&kition_kit::kdm::ObjectId::from_string(tool_of(record)), "values", &tool_of("$Notes")).unwrap();
         held.push(Role { role, tool: raw.as_str().unwrap().to_owned(), local: None, name: None });
     }
     roles.extend(held);
@@ -845,11 +845,11 @@ fn classes(got: &Held, expected: &BTreeMap<String, (String, String)>, windows: &
 /// The window of the list an object is in, at its index (`$T.records[0..1]`): what a local
 /// integer address rests on (integers are local projection addresses).
 fn window_of(doc: &TableDocument, roles: &[Role], role: &str) -> Option<String> {
-    let replica = doc.file().replica();
+    let kdm_state = doc.file().kdm_state();
     let tool = &roles.iter().find(|r| r.role == role)?.tool;
-    for parent in replica.objects_of_type("Base").into_iter().chain(replica.objects_of_type("Table")) {
+    for parent in kdm_state.objects_of_type("Base").into_iter().chain(kdm_state.objects_of_type("Table")) {
         for list in ["tables", "fields", "views", "records"] {
-            if let Ok(items) = replica.list(&parent, list)
+            if let Ok(items) = kdm_state.list(&parent, list)
                 && let Some(at) = items.iter().position(|item| item.as_str() == tool)
             {
                 let parent = roles.iter().find(|r| r.tool == parent.as_str()).map_or("?", |r| r.role);

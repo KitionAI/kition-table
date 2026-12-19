@@ -1,5 +1,5 @@
 //! The one form an agent names a table file's objects in: `<type>:<id>` (`table:…`, `field:…`,
-//! `view:…`, `record:…`, `dashboard:…`, `widget:…`), the `<id>` the replica's own object id (a
+//! `view:…`, `record:…`, `dashboard:…`, `widget:…`), the `<id>` the KDM state's own object id (a
 //! record's is its row key, a widget's its key). Every read an agent gets answers it, and every
 //! parameter that names an object takes it and nothing else (no integer, no bare id, no title).
 //! The editor's own path keeps the integers the file assigns on opening; they are converted here,
@@ -58,7 +58,7 @@ pub fn form(kind: Kind) -> String {
     format!("`{}:<id>` as table_inspect lists it", kind.word())
 }
 
-/// The replica id inside a typed id of `kind`; `at` names the parameter in the refusal.
+/// The KDM state id inside a typed id of `kind`; `at` names the parameter in the refusal.
 pub fn bare<'v>(kind: Kind, value: &'v Value, at: &str) -> Result<&'v str, String> {
     value
         .as_str()

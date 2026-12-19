@@ -10,11 +10,11 @@
 //! filters, sorts and groups. The lists of other objects a table or the base holds are not their
 //! own members (adding a record does not change its table), and a derived value recomputed is no
 //! write of the record. A local write stamps what it changed ([`stamp`]) in its own undo step;
-//! imports, merges, undo and redo carry the times of the changes they bring, so replicas agree.
+//! imports, merges, undo and redo carry the times of the changes they bring, so KDM states agree.
 
 use std::collections::{BTreeSet, HashMap};
 
-use kition_kdm::{Changes, KdmError, ObjectId, Origin, Replica, Tx, UndoScope};
+use kition_kdm::{Changes, KdmError, KdmState, ObjectId, Origin, Tx, UndoScope};
 use serde_json::{Value, json};
 
 use super::model::{BASE, CELL_TEXT, CHOICE, FIELD, RECORD, TABLE, VIEW};
@@ -66,9 +66,9 @@ pub struct Times {
 }
 
 /// The times of `id`, an object of one of the [`TIMED`] types.
-pub fn of(replica: &Replica, id: &ObjectId) -> Result<Times> {
-    let created_at = millis(&replica.get(id, CREATED_AT)?).unwrap_or_default();
-    let updated_at = millis(&replica.get(id, UPDATED_AT)?).unwrap_or(created_at);
+pub fn of(kdm_state: &KdmState, id: &ObjectId) -> Result<Times> {
+    let created_at = millis(&kdm_state.get(id, CREATED_AT)?).unwrap_or_default();
+    let updated_at = millis(&kdm_state.get(id, UPDATED_AT)?).unwrap_or(created_at);
     Ok(Times { created_at, updated_at })
 }
 
@@ -120,14 +120,14 @@ pub struct Before {
 
 impl Before {
     /// Reads the own members of `base` and of the tables it lists.
-    pub fn read(replica: &Replica, base: Option<&ObjectId>) -> Result<Self> {
+    pub fn read(kdm_state: &KdmState, base: Option<&ObjectId>) -> Result<Self> {
         let mut own = HashMap::new();
-        let base = base.filter(|base| is(replica, base, BASE)).cloned();
+        let base = base.filter(|base| is(kdm_state, base, BASE)).cloned();
         if let Some(base) = &base {
-            own.insert(base.clone(), own_members(replica, base, BASE)?);
-            for table in replica.list(base, "tables")? {
-                if is(replica, &table, TABLE) {
-                    let members = own_members(replica, &table, TABLE)?;
+            own.insert(base.clone(), own_members(kdm_state, base, BASE)?);
+            for table in kdm_state.list(base, "tables")? {
+                if is(kdm_state, &table, TABLE) {
+                    let members = own_members(kdm_state, &table, TABLE)?;
                     own.insert(table, members);
                 }
             }
@@ -136,33 +136,33 @@ impl Before {
     }
 }
 
-fn is(replica: &Replica, id: &ObjectId, ty: &str) -> bool {
-    replica.object_type(id).is_ok_and(|found| found == ty)
+fn is(kdm_state: &KdmState, id: &ObjectId, ty: &str) -> bool {
+    kdm_state.object_type(id).is_ok_and(|found| found == ty)
 }
 
-fn own_members(replica: &Replica, id: &ObjectId, ty: &str) -> Result<Vec<Value>> {
+fn own_members(kdm_state: &KdmState, id: &ObjectId, ty: &str) -> Result<Vec<Value>> {
     let names: &[&str] = if ty == BASE { &BASE_OWN } else { &TABLE_OWN };
-    names.iter().map(|name| Ok(replica.get(id, name)?)).collect()
+    names.iter().map(|name| Ok(kdm_state.get(id, name)?)).collect()
 }
 
 /// The objects whose times a write that changed `changed` stamps (see the module documentation).
-fn targets(replica: &Replica, changed: &Changes, before: &Before) -> Result<BTreeSet<ObjectId>> {
+fn targets(kdm_state: &KdmState, changed: &Changes, before: &Before) -> Result<BTreeSet<ObjectId>> {
     let mut targets = BTreeSet::new();
     let mut owners: Option<HashMap<ObjectId, ObjectId>> = None;
     for id in changed.objects() {
         // A deleted object keeps no times.
-        let Ok(ty) = replica.object_type(id) else { continue };
+        let Ok(ty) = kdm_state.object_type(id) else { continue };
         let target = match ty.as_str() {
             BASE | TABLE => match before.own.get(id) {
-                Some(was) if *was == own_members(replica, id, &ty)? && !replica.get(id, CREATED_AT)?.is_null() => None,
+                Some(was) if *was == own_members(kdm_state, id, &ty)? && !kdm_state.get(id, CREATED_AT)?.is_null() => None,
                 _ => Some(id.clone()),
             },
             FIELD | VIEW | RECORD => Some(id.clone()),
-            CELL_TEXT => replica.get(id, "record")?.as_str().map(ObjectId::from_string).filter(|record| is(replica, record, RECORD)),
+            CELL_TEXT => kdm_state.get(id, "record")?.as_str().map(ObjectId::from_string).filter(|record| is(kdm_state, record, RECORD)),
             other if other == CHOICE || VIEW_ITEM_TYPES.contains(&other) => {
                 let owners = match &mut owners {
                     Some(owners) => owners,
-                    None => owners.insert(owners_of(replica, before.base.as_ref())?),
+                    None => owners.insert(owners_of(kdm_state, before.base.as_ref())?),
                 };
                 owners.get(id).cloned()
             }
@@ -175,20 +175,20 @@ fn targets(replica: &Replica, changed: &Changes, before: &Before) -> Result<BTre
 
 /// The field listing each choice and the view listing each filter, sort and group, of the
 /// tables `base` lists.
-fn owners_of(replica: &Replica, base: Option<&ObjectId>) -> Result<HashMap<ObjectId, ObjectId>> {
+fn owners_of(kdm_state: &KdmState, base: Option<&ObjectId>) -> Result<HashMap<ObjectId, ObjectId>> {
     let mut owners = HashMap::new();
     let Some(base) = base else { return Ok(owners) };
-    for table in replica.list(base, "tables")? {
-        if !is(replica, &table, TABLE) {
+    for table in kdm_state.list(base, "tables")? {
+        if !is(kdm_state, &table, TABLE) {
             continue;
         }
         for (list, items) in [("fields", &FIELD_CHOICES[..]), ("views", &VIEW_ITEMS[..])] {
-            for owner in replica.list(&table, list)? {
-                if !replica.exists(&owner) {
+            for owner in kdm_state.list(&table, list)? {
+                if !kdm_state.exists(&owner) {
                     continue;
                 }
                 for of in items {
-                    for item in replica.list(&owner, of)? {
+                    for item in kdm_state.list(&owner, of)? {
                         owners.entry(item).or_insert_with(|| owner.clone());
                     }
                 }
@@ -210,20 +210,20 @@ fn write_times(tx: &mut Tx<'_>, targets: &BTreeSet<ObjectId>, now: i64) -> kitio
 /// takes the write and its times back together and redo is kept, else (a `system` write, which
 /// records no step) as a `system` change of its own, which no undo takes back and which keeps
 /// redo too.
-pub fn stamp(replica: &mut Replica, changed: &Changes, before: &Before, origin: &Origin, now: i64) -> Result<()> {
-    let targets = targets(replica, changed, before)?;
+pub fn stamp(kdm_state: &mut KdmState, changed: &Changes, before: &Before, origin: &Origin, now: i64) -> Result<()> {
+    let targets = targets(kdm_state, changed, before)?;
     if targets.is_empty() {
         return Ok(());
     }
     let times = Origin::system("times");
     if let Some(scope) = UndoScope::of(origin.kind) {
-        match replica.transact_in_step(scope, &times, |tx| write_times(tx, &targets, now)) {
+        match kdm_state.transact_in_step(scope, &times, |tx| write_times(tx, &targets, now)) {
             Ok(_) => return Ok(()),
             // The write recorded no step (it changed nothing of its own origin).
             Err(KdmError::InvalidValue { ty, .. }) if ty == "$undo" => {}
             Err(err) => return Err(err.into()),
         }
     }
-    replica.transact(&times, |tx| write_times(tx, &targets, now))?;
+    kdm_state.transact(&times, |tx| write_times(tx, &targets, now))?;
     Ok(())
 }

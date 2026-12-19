@@ -1,17 +1,17 @@
-//! [`Index::build`]: the index of a replica, as the document's open gives it.
+//! [`Index::build`]: the index of a KDM state, as the document's open gives it.
 //!
 //! Tables, fields, views and records get their ids in creation order ([`super::order`]) (an
 //! object two tables list belongs to the first; a record two tables list ends in the later one,
 //! keeping its id); links get theirs by `(from record, field)` in object id order, each group in
 //! link order. Positions count from 1 along each list. Derived values are computed by the same
 //! code as an applied write's ([`derive::propagate`]), every record seeded. It answers what
-//! applying the whole replica to an empty index answers ([`Index::applied`]), which
+//! applying the whole KDM state to an empty index answers ([`Index::applied`]), which
 //! `tests/index_build.rs` checks.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
-use kition_kdm::{ObjectId, Replica};
+use kition_kdm::{KdmState, ObjectId};
 use serde_json::{Map, Value};
 
 use super::Index;
@@ -26,36 +26,36 @@ use crate::source::Field;
 use crate::{Result, json};
 
 impl Index {
-    /// The index of `replica` (see the module documentation of [`super`]). Refuses a replica with
-    /// two live tables, or two live fields of a table, of one name (`unrepaired replica: ...`).
-    pub fn build(replica: &Replica) -> Result<Index> {
-        objects::check_unique_names(replica, None)?;
-        let mut builder = Builder { replica, view: ModelView::new(replica), index: Index::default(), schemas: HashMap::new() };
+    /// The index of `kdm_state` (see the module documentation of [`super`]). Refuses a KDM state with
+    /// two live tables, or two live fields of a table, of one name (`unrepaired kdm_state: ...`).
+    pub fn build(kdm_state: &KdmState) -> Result<Index> {
+        objects::check_unique_names(kdm_state, None)?;
+        let mut builder = Builder { kdm_state, view: ModelView::new(kdm_state), index: Index::default(), schemas: HashMap::new() };
         builder.structure()?;
         builder.derive()?;
         let mut index = builder.index;
-        index.document_id = replica.doc_id().to_string();
+        index.document_id = kdm_state.doc_id().to_string();
         index.kept_base.clone_from(&index.base);
-        index.dashboards = Some(Index::dashboards_of(replica, index.base.as_ref())?);
-        index.init_view_states(replica)?;
+        index.dashboards = Some(Index::dashboards_of(kdm_state, index.base.as_ref())?);
+        index.init_view_states(kdm_state)?;
         index.next_link = index.next_link.max(1);
         Ok(index)
     }
 
-    /// The index applying the whole replica to an empty index gives ([`Index::apply_all`]), its
+    /// The index applying the whole KDM state to an empty index gives ([`Index::apply_all`]), its
     /// ids given in creation order first as [`Index::build`] gives them: what `build` must equal,
     /// by another way.
-    pub fn applied(replica: &Replica) -> Result<Index> {
+    pub fn applied(kdm_state: &KdmState) -> Result<Index> {
         let mut index = Index::default();
-        super::order::assign_creation_ids(&mut index, replica)?;
-        index.document_id = replica.doc_id().to_string();
-        index.apply_all(replica)?;
+        super::order::assign_creation_ids(&mut index, kdm_state)?;
+        index.document_id = kdm_state.doc_id().to_string();
+        index.apply_all(kdm_state)?;
         Ok(index)
     }
 }
 
 struct Builder<'r> {
-    replica: &'r Replica,
+    kdm_state: &'r KdmState,
     view: ModelView<'r>,
     index: Index,
     schemas: HashMap<i64, Rc<TableSchema>>,
@@ -67,9 +67,9 @@ fn position(at: usize) -> i64 {
 }
 
 /// The items of a list naming existing objects, first occurrence only, as readers see them.
-fn live(replica: &Replica, id: &ObjectId, field: &str) -> Result<Vec<ObjectId>> {
+fn live(kdm_state: &KdmState, id: &ObjectId, field: &str) -> Result<Vec<ObjectId>> {
     let mut seen = HashSet::new();
-    Ok(replica.list(id, field)?.into_iter().filter(|item| replica.exists(item) && seen.insert(item.clone())).collect())
+    Ok(kdm_state.list(id, field)?.into_iter().filter(|item| kdm_state.exists(item) && seen.insert(item.clone())).collect())
 }
 
 /// A JSON document column: `null` is `{}`.
@@ -79,17 +79,17 @@ fn json_text(value: &Value) -> String {
 
 impl Builder<'_> {
     fn structure(&mut self) -> Result<()> {
-        let replica = self.replica;
+        let kdm_state = self.kdm_state;
         self.index.base = self.view.base();
-        super::order::assign_creation_ids(&mut self.index, replica)?;
+        super::order::assign_creation_ids(&mut self.index, kdm_state)?;
         let tables = match &self.index.base {
-            Some(base) => live(replica, base, "tables")?,
+            Some(base) => live(kdm_state, base, "tables")?,
             None => Vec::new(),
         };
         // The tables sorted by object id: the order rows are reconciled in.
         let mut reconciled: Vec<ObjectId> = tables.clone();
         reconciled.sort();
-        let document_id = replica.doc_id().to_string();
+        let document_id = kdm_state.doc_id().to_string();
 
         // Tables.
         for (at, table) in tables.iter().enumerate() {
@@ -106,7 +106,7 @@ impl Builder<'_> {
                     meta_json: json_text(&data.meta),
                     primary_field: None,
                     position: position(at),
-                    times: times::of(replica, table)?,
+                    times: times::of(kdm_state, table)?,
                 },
             );
             self.index.table_order.push(id);
@@ -118,7 +118,7 @@ impl Builder<'_> {
         let mut owned: Vec<(ObjectId, i64)> = Vec::new();
         let mut owner: HashSet<ObjectId> = HashSet::new();
         for table in &tables {
-            let fields = live(replica, table, "fields")?;
+            let fields = live(kdm_state, table, "fields")?;
             for field in &fields {
                 if owner.insert(field.clone()) {
                     owned.push((field.clone(), table_id(&self.index, table)));
@@ -133,7 +133,7 @@ impl Builder<'_> {
         }
         for ((field, table), data) in owned.iter().zip(field_data) {
             let id = self.index.field_ids.id(field).unwrap_or_default();
-            let times = times::of(replica, field)?;
+            let times = times::of(kdm_state, field)?;
             let options = options_from_kdm(&data.options, |object| self.index.table_ids.id(object).or_else(|| self.index.field_ids.id(object)));
             let options_json = json_text(&options);
             let meta_json = json_text(&data.meta);
@@ -192,16 +192,16 @@ impl Builder<'_> {
         let mut listed_views: HashMap<ObjectId, Vec<ObjectId>> = HashMap::new();
         let mut owner: HashSet<ObjectId> = HashSet::new();
         for table in &tables {
-            let views = live(replica, table, "views")?;
+            let views = live(kdm_state, table, "views")?;
             let owner_id = table_id(&self.index, table);
             for view in &views {
                 if !owner.insert(view.clone()) {
                     continue;
                 }
-                let text = |field: &str| -> Result<String> { Ok(replica.get(view, field)?.as_str().unwrap_or_default().to_owned()) };
+                let text = |field: &str| -> Result<String> { Ok(kdm_state.get(view, field)?.as_str().unwrap_or_default().to_owned()) };
                 let (title, view_type) = (text("title")?, text("kind")?);
-                let locked = replica.get(view, "locked")? == Value::Bool(true);
-                let times = times::of(replica, view)?;
+                let locked = kdm_state.get(view, "locked")? == Value::Bool(true);
+                let times = times::of(kdm_state, view)?;
                 let id = self.index.view_ids.assign(view);
                 self.index.views.insert(id, ViewRow { id, object: view.clone(), table: owner_id, title, view_type, locked, position: 0, times });
             }
@@ -224,10 +224,10 @@ impl Builder<'_> {
         for table in &reconciled {
             let table_id = table_id(&self.index, table);
             let schema = self.derive_schema(table_id)?;
-            for (at, record) in live(replica, table, "records")?.iter().enumerate() {
-                let values = Value::Object(objects::stored_values(replica, &schema, record)?).to_string();
-                let times = times::of(replica, record)?;
-                let created_by = replica.get(record, "createdBy")?.as_str().unwrap_or_default().to_owned();
+            for (at, record) in live(kdm_state, table, "records")?.iter().enumerate() {
+                let values = Value::Object(objects::stored_values(kdm_state, &schema, record)?).to_string();
+                let times = times::of(kdm_state, record)?;
+                let created_by = kdm_state.get(record, "createdBy")?.as_str().unwrap_or_default().to_owned();
                 let id = self.index.record_ids.assign(record);
                 let row = RecordRow {
                     id,
@@ -356,7 +356,7 @@ impl DeriveHost for Builder<'_> {
     }
 
     fn record_stored_values(&self, schema: &TableSchema, key: &str) -> Result<Map<String, Value>> {
-        objects::stored_values(self.replica, schema, &ObjectId::from_string(key.to_owned()))
+        objects::stored_values(self.kdm_state, schema, &ObjectId::from_string(key.to_owned()))
     }
 
     fn store_derived(&mut self, id: i64, _table: i64, _key: &str, _current: String, values: Map<String, Value>) -> Result<HashSet<String>> {

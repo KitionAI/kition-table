@@ -5,7 +5,7 @@
 //!
 //! The commands, `on` and `table_inspect` name tables, fields, views and records by the file's
 //! integer ids; receipts (`changes`, `others`) name them by the object model's ids, which are the
-//! replica's object ids (a record's is its `rowKey`): the replica holds no integer ids, so no
+//! KDM state's object ids (a record's is its `rowKey`): the KDM state holds no integer ids, so no
 //! tool id can be declared.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 

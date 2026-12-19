@@ -38,14 +38,14 @@ fn rows(file: &TableFile, table_id: i64) -> Vec<Map<String, Value>> {
 fn a_saved_file_opens_in_memory_and_its_edits_open_again() {
     let mut file = ok(TableFile::create_in_memory(&CreateOptions::default()));
     let (table_id, title, status) = tasks(&mut file, 50);
-    let doc_id = file.replica().doc_id();
+    let doc_id = file.kdm_state().doc_id();
     let before = rows(&file, table_id);
     let on_disk = ok(file.content_bytes());
 
     let mut memory = ok(TableFile::open_bytes(&on_disk));
     memory.set_origin(Origin::person("user:test"));
     assert_eq!(memory.read_only(), None);
-    assert_eq!(memory.replica().doc_id(), doc_id);
+    assert_eq!(memory.kdm_state().doc_id(), doc_id);
     assert_eq!(rows(&memory, table_id), before);
 
     // Edit in memory: a new record, a changed one, and an undone change.
@@ -66,7 +66,7 @@ fn a_saved_file_opens_in_memory_and_its_edits_open_again() {
     let saved = ok(memory.content_bytes());
     let mut native = ok(TableFile::open_bytes(&saved));
     assert_eq!(native.read_only(), None);
-    assert_eq!(native.replica().doc_id(), doc_id);
+    assert_eq!(native.kdm_state().doc_id(), doc_id);
     assert_eq!(rows(&native, table_id), edited);
     ok(native.create_record(table_id, &values(json!({ &title: "Native" }))));
     assert_eq!(ok(native.count_records(table_id)), 52);
@@ -91,7 +91,7 @@ fn a_document_created_in_memory_saves_as_a_ktable_file() {
     assert_eq!(ok(native.info()).title, "Plan");
     assert_eq!(ok(native.list_tables()), tables);
     assert_eq!(rows(&native, table_id), rows(&memory, table_id));
-    assert_eq!(native.replica().doc_id(), memory.replica().doc_id());
+    assert_eq!(native.kdm_state().doc_id(), memory.kdm_state().doc_id());
 }
 
 #[test]

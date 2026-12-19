@@ -5,7 +5,7 @@ intent: >-
   A large write on a table (a whole column cleared, pasted or filled, one transact of one
   cells.set as the grid sends it) costs about the same per record whatever its size, is one undo
   step that undo and redo take back and bring again, and reaches a second copy of the document
-  that ends equal. Before, the replica noted each written record in its undo footprint with a
+  that ends equal. Before, the KDM state noted each written record in its undo footprint with a
   search and a sort of everything noted so far (kition-sdk's case
   regressions/issue-kition-table-bulk-write), each record's edit read the table's link fields
   again, and the projection read every written record twice, so clearing a column of 100,000

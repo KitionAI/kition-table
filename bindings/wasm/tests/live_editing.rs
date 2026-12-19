@@ -1,4 +1,4 @@
-//! The same public replica port used by the generated web document.
+//! The same public KDM state port used by the generated web document.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 use kition_kdm::live_port::LiveRequest;
 use kition_kit::KitDocument;
@@ -25,7 +25,7 @@ fn live_editing_long_text_and_undo_preserve_concurrent_first_typing() {
     for original in ["", "base"] {
         let mut a = TableDocument::create("Text.ktable", 0, 0).unwrap();
         let row = a.call("record.add", &json!({"tableId":1, "values":{"title":"first", "notes":original}})).unwrap()["result"]["id"].clone();
-        let mut b = TableDocument::open_with_replica("Text.ktable", &a.saved_bytes().unwrap(), &a.snapshot().unwrap(), &[]).unwrap();
+        let mut b = TableDocument::open_with_kdm_state("Text.ktable", &a.saved_bytes().unwrap(), &a.snapshot().unwrap(), &[]).unwrap();
         for doc in [&mut a, &mut b] {
             apply(doc, LiveRequest::Start(0));
         }
@@ -47,7 +47,7 @@ fn live_editing_long_text_and_undo_preserve_concurrent_first_typing() {
 fn live_editing_open_draft_keeps_intervening_characters() {
     let mut a = TableDocument::create("Draft.ktable", 0, 0).unwrap();
     let row = a.call("record.add", &json!({"tableId":1,"values":{"title":"draft","notes":"abcd"}})).unwrap()["result"]["id"].clone();
-    let mut b = TableDocument::open_with_replica("Draft.ktable", &a.saved_bytes().unwrap(), &a.snapshot().unwrap(), &[]).unwrap();
+    let mut b = TableDocument::open_with_kdm_state("Draft.ktable", &a.saved_bytes().unwrap(), &a.snapshot().unwrap(), &[]).unwrap();
     for doc in [&mut a, &mut b] {
         apply(doc, LiveRequest::Start(0));
     }

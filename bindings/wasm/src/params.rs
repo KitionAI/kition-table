@@ -1,5 +1,5 @@
 //! Object parameters audited against api::dispatch, kdm::options, transact and ai-field.
-//! Projection integers are resolved to persistent replica ids by place::under.
+//! Projection integers are resolved to persistent KDM state ids by place::under.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;

@@ -185,7 +185,7 @@ pub fn orphaned(file: &TableFile, anchor: &CommentAnchor) -> bool {
 /// (`kition_kit::comments::list`), with `orphaned: true` on a thread whose place is gone
 /// ([`orphaned`], KitCommon CM-C4).
 pub fn list(file: &TableFile, params: &Value) -> Result<Value> {
-    let mut listed = kition_kit::comments::list(file.replica(), params)?;
+    let mut listed = kition_kit::comments::list(file.kdm_state(), params)?;
     for thread in listed.get_mut("threads").and_then(Value::as_array_mut).into_iter().flatten() {
         let gone = thread
             .get("anchor")

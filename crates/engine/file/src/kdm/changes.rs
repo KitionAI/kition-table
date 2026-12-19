@@ -1,9 +1,9 @@
-//! Which records changed since a version of the replica, and who changed them.
+//! Which records changed since a version of the KDM state, and who changed them.
 //!
 //! Every write notes the version it reached and its origin in the session's origin log
 //! ([`crate::session::Session::record_origin`]). [`TableFile::record_changes_since`]
 //! walks the log from a version within the session's change log: for each write after it, the
-//! replica as it was before the write (`Replica::fork_at` the previous version, which takes back
+//! KDM state as it was before the write (`KdmState::fork_at` the previous version, which takes back
 //! the later changes by the old values their operations carry) takes the write's changes
 //! (exported from a fork at the version the write reached), and the records the import changed are
 //! compared before and after.
@@ -19,7 +19,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use kition_kdm::{ObjectId, Origin, OriginKind, Replica, Version};
+use kition_kdm::{KdmState, ObjectId, Origin, OriginKind, Version};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -74,22 +74,22 @@ fn render_encoded(encoded: &str) -> String {
 }
 
 impl TableFile {
-    /// The records created, updated, and deleted since `since` (a version of this file's replica;
+    /// The records created, updated, and deleted since `since` (a version of this file's KDM state;
     /// [`Version::empty`] for every change), each with the origin of the write that made it.
-    /// [`TableFileError::Invalid`] when `since` names changes the replica does not have.
+    /// [`TableFileError::Invalid`] when `since` names changes the KDM state does not have.
     pub fn record_changes_since(&self, since: &Version) -> Result<RecordChanges> {
-        let current = self.replica.version();
+        let current = self.kdm_state.version();
         if !current.includes(since) {
             return Err(TableFileError::invalid("the version names changes this document does not have"));
         }
-        // The replica holds the changes of its own session only: what came before the version it
+        // The KDM state holds the changes of its own session only: what came before the version it
         // was loaded at is the content it opened, not changes since `since`.
         let since = if since.includes(&self.floor) { since } else { &self.floor };
-        let mut walk = Walk { file: self, prev: fork(&self.replica, since)?, out: Collected::default() };
+        let mut walk = Walk { file: self, prev: fork(&self.kdm_state, since)?, out: Collected::default() };
         if since.includes(&current) {
             return Ok(walk.out.finish());
         }
-        // The log's floor: where the entries it dropped had brought the replica.
+        // The log's floor: where the entries it dropped had brought the KDM state.
         if let Some(floor) = self.session.origin_log_floor()
             && current.includes(floor)
             && !walk.prev.version().includes(floor)
@@ -97,7 +97,7 @@ impl TableFile {
             walk.step(Some(floor), UNKNOWN_ORIGIN)?;
         }
         for (version, encoded) in self.session.origin_log() {
-            // An entry the replica does not reach is skipped; whatever it holds is reported at
+            // An entry the KDM state does not reach is skipped; whatever it holds is reported at
             // the end.
             if walk.prev.version().includes(version) || !current.includes(version) {
                 continue;
@@ -112,14 +112,14 @@ impl TableFile {
     }
 }
 
-fn fork(replica: &Replica, at: &Version) -> Result<Replica> {
-    Ok(replica.fork_at(at, crate::ids::actor())?)
+fn fork(kdm_state: &KdmState, at: &Version) -> Result<KdmState> {
+    Ok(kdm_state.fork_at(at, crate::ids::actor())?)
 }
 
 struct Walk<'a> {
     file: &'a TableFile,
-    /// The replica as it was after the last step.
-    prev: Replica,
+    /// The KDM state as it was after the last step.
+    prev: KdmState,
     out: Collected,
 }
 
@@ -127,8 +127,8 @@ impl Walk<'_> {
     /// Moves `prev` to `to` (`None`: the current version), attributing what changed to `origin`.
     fn step(&mut self, to: Option<&Version>, origin: &str) -> Result<()> {
         let changes = match to {
-            Some(version) => fork(&self.file.replica, version)?.export_changes(&self.prev.version())?,
-            None => self.file.replica.export_changes(&self.prev.version())?,
+            Some(version) => fork(&self.file.kdm_state, version)?.export_changes(&self.prev.version())?,
+            None => self.file.kdm_state.export_changes(&self.prev.version())?,
         };
         let mut next = self.prev.fork(crate::ids::actor())?;
         let changed = next.import_changes(&changes)?;
@@ -174,16 +174,16 @@ impl Collected {
     }
 }
 
-fn is_type(replica: &Replica, id: &ObjectId, ty: &str) -> bool {
-    replica.object_type(id).is_ok_and(|found| found == ty)
+fn is_type(kdm_state: &KdmState, id: &ObjectId, ty: &str) -> bool {
+    kdm_state.object_type(id).is_ok_and(|found| found == ty)
 }
 
 /// A record's cells as plain values ([`super::cells::decode`]).
-fn cells(replica: &Replica, id: &ObjectId) -> Result<HashMap<String, Value>> {
-    if !replica.exists(id) {
+fn cells(kdm_state: &KdmState, id: &ObjectId) -> Result<HashMap<String, Value>> {
+    if !kdm_state.exists(id) {
         return Ok(HashMap::new());
     }
-    Ok(replica.map_entries(id, "values")?.into_iter().map(|(key, raw)| (key, super::cells::decode(replica, &raw))).collect())
+    Ok(kdm_state.map_entries(id, "values")?.into_iter().map(|(key, raw)| (key, super::cells::decode(kdm_state, &raw))).collect())
 }
 
 /// The record's `(id, table id)`, live or deleted (the table it was last in), in the index.
@@ -208,8 +208,8 @@ fn field_id(file: &TableFile, cache: &mut HashMap<String, Option<i64>>, object: 
 }
 
 /// Collects what one step changed in records: `changed` are the objects the step's import
-/// changed, `prev` and `next` the replica before and after it.
-fn diff(file: &TableFile, prev: &Replica, next: &Replica, changed: &BTreeSet<ObjectId>, origin: &str, out: &mut Collected) -> Result<()> {
+/// changed, `prev` and `next` the KDM state before and after it.
+fn diff(file: &TableFile, prev: &KdmState, next: &KdmState, changed: &BTreeSet<ObjectId>, origin: &str, out: &mut Collected) -> Result<()> {
     let before = ModelView::new(prev);
     let after = ModelView::new(next);
     let mut fields = HashMap::new();
@@ -280,7 +280,7 @@ fn diff(file: &TableFile, prev: &Replica, next: &Replica, changed: &BTreeSet<Obj
 }
 
 /// A point of the document's stored history the host names (a checkpoint, Kit UI protocol
-/// section 7m): the replica version it names, when it was recorded (milliseconds since the Unix
+/// section 7m): the KDM state version it names, when it was recorded (milliseconds since the Unix
 /// epoch), who made it when the host knows, and the snapshot the host keeps for it
 /// (`host/checkpointRead`), when the caller read it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -292,7 +292,7 @@ pub struct HistoryPoint {
 }
 
 /// How many of the newest checkpoints [`TableFile::stored_record_history`] reads: each one is
-/// the whole document's snapshot, loaded as a replica, so a record's history costs this many
+/// the whole document's snapshot, loaded as a KDM state, so a record's history costs this many
 /// loads of the document at most (the editor reads as many, `web/src/App.tsx`).
 pub const STORED_HISTORY_POINTS: usize = 10;
 
@@ -304,7 +304,7 @@ enum Stop<'a> {
 }
 
 impl TableFile {
-    /// The replica version this handle's session started at: the record history rows
+    /// The KDM state version this handle's session started at: the record history rows
     /// ([`TableFile::list_record_history`]) hold what happened after it.
     pub fn session_start(&self) -> &Version {
         &self.session_start
@@ -351,12 +351,12 @@ impl TableFile {
         if read.last().is_some_and(|last| last.version != end) {
             stops.push(Stop::SessionStart);
         }
-        let mut prev = self.point_replica(first)?;
+        let mut prev = self.point_kdm_state(first)?;
         for stop in stops {
-            // Each checkpoint's replica is loaded when its stretch is told, and dropped after the next.
+            // Each checkpoint's KDM state is loaded when its stretch is told, and dropped after the next.
             let (next, time, actor) = match stop {
-                Stop::Point(point) => (self.point_replica(point)?, point.time, point.author.clone().unwrap_or_default()),
-                Stop::SessionStart => match fork(&self.replica, &end) {
+                Stop::Point(point) => (self.point_kdm_state(point)?, point.time, point.author.clone().unwrap_or_default()),
+                Stop::SessionStart => match fork(&self.kdm_state, &end) {
                     Ok(start) => (start, 0, String::new()),
                     Err(_) => break,
                 },
@@ -402,13 +402,13 @@ impl TableFile {
 
     /// The document as the checkpoint `point` holds it (its snapshot, which [`HistoryPoint`]
     /// carries when the caller read it).
-    fn point_replica(&self, point: &HistoryPoint) -> Result<Replica> {
+    fn point_kdm_state(&self, point: &HistoryPoint) -> Result<KdmState> {
         let snapshot = point.snapshot.as_deref().unwrap_or_default();
-        let replica = Replica::load(super::schema(), snapshot, crate::ids::actor())?;
-        if replica.doc_id() != self.replica.doc_id() {
+        let kdm_state = KdmState::load(super::schema(), snapshot, crate::ids::actor())?;
+        if kdm_state.doc_id() != self.kdm_state.doc_id() {
             return Err(TableFileError::invalid("a checkpoint holds another document"));
         }
-        Ok(replica)
+        Ok(kdm_state)
     }
 }
 

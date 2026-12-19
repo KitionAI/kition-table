@@ -34,7 +34,7 @@ async fn creation_receipts_replay_with_required_defaults() {
     let env = EnvKit::new(definition, executable.clone());
     let start = kition_env::read_snapshot(&env, "Work.ktable", &bytes).await.unwrap();
     let kits = KitManager::new(Some(dir.path().to_owned()), vec![(definition, executable)]);
-    let table = doc.file().replica().objects_of_type("Table")[0].to_string();
+    let table = doc.file().kdm_state().objects_of_type("Table")[0].to_string();
     let schema = kition_kit::kdm::Schema::parse(include_str!("../../../model/schema.json")).unwrap();
     let mut failures = Vec::new();
     for (ty, place, fields) in [

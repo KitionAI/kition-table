@@ -330,11 +330,11 @@ impl TableFile {
         // type changes (they are written again in the new type's shape).
         let mut texts = if patch.field_type.is_some() {
             let table = table_object(&self.index, table_id)?;
-            Texts::of_records(&self.replica, &self.model_view().record_ids(&table)?)
+            Texts::of_records(&self.kdm_state, &self.model_view().record_ids(&table)?)
         } else {
             Texts::default()
         };
-        texts.read(&self.replica, &field, "aiPrompt");
+        texts.read(&self.kdm_state, &field, "aiPrompt");
         self.commit(|tx| model::update_field_known(tx, &field, &patch, &texts))?;
         self.get_field(table_id, field_id)
     }
@@ -393,7 +393,7 @@ impl TableFile {
         Ok(crate::kdm::view_refs::name_local_ids(&config, &|id| names.get(&id).cloned()))
     }
 
-    /// The document's base, or [`TableFileError::Invalid`] for a replica without one.
+    /// The document's base, or [`TableFileError::Invalid`] for a KDM state without one.
     pub(crate) fn require_base(&self) -> Result<ObjectId> {
         self.base.clone().ok_or_else(|| TableFileError::invalid("the table document has no base"))
     }
@@ -535,7 +535,7 @@ impl TableFile {
         let cells = by_field_id(&field_objects_by_name(&self.index, table_id), &cells);
         let moved =
             order.filter(|order| *order > 0).map(|order| self.index.record_at_or_after(table_id, order, Some(record_id)).map(|row| row.key.clone()));
-        let texts = Texts::of_records(&self.replica, [&record_object]);
+        let texts = Texts::of_records(&self.kdm_state, [&record_object]);
         self.commit_cells(
             |tx| crate::kdm::cells::prepare_live_texts(tx, &record_object, &cells),
             |tx| {
@@ -583,7 +583,7 @@ pub(crate) fn validate_record_values(fields: &[Field], values: &Map<String, Valu
 }
 
 /// Options from the relational API in the document's form: integer table and field ids become
-/// object ids. An id naming no row the replica knows becomes `null` (a dangling reference, as a
+/// object ids. An id naming no row the KDM state knows becomes `null` (a dangling reference, as a
 /// deleted table or field leaves behind); a value that is no id is [`TableFileError::Invalid`].
 pub(crate) fn options_in(index: &Index, options: &Value) -> Result<Value> {
     let Value::Object(map) = options else {
@@ -611,7 +611,7 @@ pub(crate) fn options_in(index: &Index, options: &Value) -> Result<Value> {
     options::options_to_kdm(&Value::Object(out), |kind, id| any_object(index, kind, id))
 }
 
-/// The kinds of object that have a local integer address next to their tool id (the replica's
+/// The kinds of object that have a local integer address next to their tool id (the KDM state's
 /// object id; a record's `rowKey`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ObjectKind {
@@ -622,7 +622,7 @@ pub enum ObjectKind {
 }
 
 impl ObjectKind {
-    /// The kind of a replica object type (`Table`, `Field`, `View`, `Record`); `None` for any other.
+    /// The kind of a KDM state object type (`Table`, `Field`, `View`, `Record`); `None` for any other.
     pub fn from_type(ty: &str) -> Option<Self> {
         Some(match ty {
             "Table" => Self::Table,

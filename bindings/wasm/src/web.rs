@@ -1,10 +1,10 @@
 //! `addFont` (the picture's faces), `createBlankDocument` (a person's New table), and the extras
 //! on the exported `TableDocument` class, reached with `KitEngine.invoke(name, …)`: `call` (one data-document request), `takeImported`, `gridOpen`, `gridSync` and `gridStats`
-//! (the editor's arrangement, `grid.rs`), and engine contract 2's replica members
-//! (`openWithReplica`, `snapshot`, `undo`, `redo`, the object model's `modelDescribe` and
+//! (the editor's arrangement, `grid.rs`), and engine contract 2's KDM state members
+//! (`openWithKdmState`, `snapshot`, `undo`, `redo`, the object model's `modelDescribe` and
 //! `modelBatch`, a draft's `mergeChanges` and `compareChanges`, `restoreState`, `changesSince`,
 //! `modelReply` and the rest) in the shapes kition-sdk's `session::web` gives them: the table's
-//! replica lives in its file, not in a `KitSession`, so they are added by hand.
+//! KDM state lives in its file, not in a `KitSession`, so they are added by hand.
 
 use kition_kit::wasm_bindgen::prelude::*;
 
@@ -63,7 +63,7 @@ impl WebDocument {
         self.0.execute_as(command, params, &origin).map(|value| value.to_string()).map_err(error)
     }
 
-    /// The `TableChange`s of the replica changes imported since the last call, as a JSON array
+    /// The `TableChange`s of the KDM state changes imported since the last call, as a JSON array
     /// of `table/changed` params.
     #[wasm_bindgen(js_name = takeImported)]
     pub fn take_imported(&mut self) -> String {
@@ -131,7 +131,7 @@ impl WebDocument {
         self.0.add_blobs(bytes).map(|_| ()).map_err(error)
     }
 
-    /// The replica as a snapshot, for a peer's `openWithReplica` (engine contract 2).
+    /// The KDM state as a snapshot, for a peer's `openWithKdmState` (engine contract 2).
     pub fn snapshot(&mut self) -> Result<Vec<u8>, JsError> {
         self.0.snapshot().map_err(error)
     }
@@ -146,13 +146,19 @@ impl WebDocument {
         self.0.redo().map(|(done, damage)| serde_json::json!({ "done": done, "damage": damage }).to_string()).map_err(error)
     }
 
-    /// Opens file bytes with the replica a host stored for them (engine contract 2): a snapshot of
+    /// Opens file bytes with the KDM state a host stored for them (engine contract 2): a snapshot of
     /// the file's own document (a co-editing room's) is merged into it, and empty `bytes` (no file
-    /// yet) open the replica alone. `fileUnchanged`: the file is as it was when the replica was
-    /// stored, so the replica's comments (a commenter's among them) stay.
-    #[wasm_bindgen(js_name = openWithReplica)]
-    pub fn open_with_replica(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8], file_unchanged: Option<bool>) -> Result<WebDocument, JsError> {
-        crate::TableDocument::open_with_replica_keeping(name, bytes, snapshot, blobs, file_unchanged == Some(true)).map(Self).map_err(error)
+    /// yet) open the KDM state alone. `fileUnchanged`: the file is as it was when the KDM state was
+    /// stored, so the KDM state's comments (a commenter's among them) stay.
+    #[wasm_bindgen(js_name = openWithKdmState)]
+    pub fn open_with_kdm_state(
+        name: &str,
+        bytes: &[u8],
+        snapshot: &[u8],
+        blobs: &[u8],
+        file_unchanged: Option<bool>,
+    ) -> Result<WebDocument, JsError> {
+        crate::TableDocument::open_with_kdm_state_keeping(name, bytes, snapshot, blobs, file_unchanged == Some(true)).map(Self).map_err(error)
     }
 
     #[wasm_bindgen(js_name = canUndo)]
@@ -223,9 +229,9 @@ impl WebDocument {
         self.0.collaboration_ids(&request).map(|answer| answer.to_string()).map_err(error)
     }
 
-    /// The file holds its replica: there always is one.
-    #[wasm_bindgen(getter, js_name = hasReplica)]
-    pub fn has_replica(&self) -> bool {
+    /// The file holds its KDM state: there always is one.
+    #[wasm_bindgen(getter, js_name = hasKdmState)]
+    pub fn has_kdm_state(&self) -> bool {
         true
     }
 

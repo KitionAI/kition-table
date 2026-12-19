@@ -119,7 +119,7 @@ export function refusalMessage(error: unknown): unknown {
 
 /**
  * Where a record's history before this session comes from (Kit UI protocol 7, 7m): `kept`, the
- * host keeps the document's replica; `checkpoints`, the host's checkpoints, oldest first, each
+ * host keeps the document's KDM state; `checkpoints`, the host's checkpoints, oldest first, each
  * with its snapshot (base64): the history before this session is what differs between
  * consecutive ones.
  */

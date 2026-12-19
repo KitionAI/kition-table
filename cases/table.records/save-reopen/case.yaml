@@ -3,7 +3,7 @@ id: table.records/save-reopen
 feature: table.records
 intent: >-
   A record made with record.add survives a save and a reopen: the reopened file lists it,
-  and keeps the same document id and replica version.
+  and keeps the same document id and KDM state version.
 layer: unit
 source:
   kind: synthetic
@@ -11,7 +11,7 @@ source:
   license: Apache-2.0
 input: []
 steps:
-  - cargo-test: { package: kition-table-kit, filter: "tests::saved_bytes_reopen_with_the_edits_and_the_same_replica" }
+  - cargo-test: { package: kition-table-kit, filter: "tests::saved_bytes_reopen_with_the_edits_and_the_same_kdm_state" }
 expected:
   - actual: out:exit
     compare: exit

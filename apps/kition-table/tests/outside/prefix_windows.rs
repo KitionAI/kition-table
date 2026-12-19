@@ -19,10 +19,10 @@ async fn field_integers_and_index_destinations_are_refused_naming_ids_and_before
                 let field = |name| {
                     json!(
                         doc.file()
-                            .replica()
+                            .kdm_state()
                             .objects_of_type("Field")
                             .iter()
-                            .find(|id| doc.file().replica().get(id, "name").unwrap() == name)
+                            .find(|id| doc.file().kdm_state().get(id, "name").unwrap() == name)
                             .unwrap()
                             .as_str()
                     )

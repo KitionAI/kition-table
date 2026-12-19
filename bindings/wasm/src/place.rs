@@ -1,4 +1,4 @@
-//! Per-call premises, in the replica's persistent id space. The relational API's integers
+//! Per-call premises, in the KDM state's persistent id space. The relational API's integers
 //! are local projection addresses, so resolving them here is essential even with objects
 //! declared on the command. Tombstone rows deliberately participate in that resolution.
 
@@ -31,12 +31,12 @@ pub fn raw_cell(file: &TableFile, params: &Value) -> Result<Under, String> {
     let key = params["key"].as_str().ok_or("a raw cell write names its field by its id, as the map key")?;
     let mut premises = vec![Premise::on(json!(record)).fields([format!("values.{key}")]).positions(Vec::<String>::new())];
     let field = ObjectId::from_string(key);
-    if file.replica().object_type(&field).is_ok_and(|ty| ty == "Field") {
+    if file.kdm_state().object_type(&field).is_ok_and(|ty| ty == "Field") {
         let select = is_select(file, &field);
         let read: &[&str] = if select { &["choices", "options", "kind"] } else { &["options", "kind"] };
         premises.push(Premise::on(json!(key)).fields(read.iter().map(|name| (*name).to_owned())).positions(Vec::<String>::new()));
         if select {
-            for choice in kition_table_file::kdm::cells::all_choices(file.replica(), &field) {
+            for choice in kition_table_file::kdm::cells::all_choices(file.kdm_state(), &field) {
                 premises.push(Premise::on(json!(choice.as_str())).fields(["name".to_owned()]).positions(Vec::<String>::new()));
             }
         }
@@ -51,13 +51,13 @@ fn with_texts(file: &TableFile, mut premises: Vec<Premise>) -> Vec<Premise> {
     let mut texts: Vec<String> = Vec::new();
     for premise in &premises {
         let Some(record) = premise.id.as_str().map(ObjectId::from_string) else { continue };
-        if !file.replica().object_type(&record).is_ok_and(|ty| ty == "Record") {
+        if !file.kdm_state().object_type(&record).is_ok_and(|ty| ty == "Record") {
             continue;
         }
-        let cells = file.replica().map_entries(&record, "values").unwrap_or_default();
+        let cells = file.kdm_state().map_entries(&record, "values").unwrap_or_default();
         for (key, raw) in cells {
             let held = premise.fields.as_ref().is_none_or(|fields| fields.iter().any(|field| field == "values" || *field == format!("values.{key}")));
-            if held && let Some(text) = kition_table_file::kdm::cells::cell_text_of(file.replica(), &raw) {
+            if held && let Some(text) = kition_table_file::kdm::cells::cell_text_of(file.kdm_state(), &raw) {
                 texts.push(text.to_string());
             }
         }
@@ -72,7 +72,7 @@ fn with_texts(file: &TableFile, mut premises: Vec<Premise>) -> Vec<Premise> {
 
 /// Whether a field is a select, whose values name its choices.
 fn is_select(file: &TableFile, field: &ObjectId) -> bool {
-    file.replica()
+    file.kdm_state()
         .get(field, "kind")
         .ok()
         .map(|ty| kition_table_file::kdm::words::field_type_of(&ty))
@@ -147,13 +147,13 @@ const SETTINGS: &[(&str, &str)] =
 
 pub fn derived(file: &TableFile, ids: &[Value], names: &[String]) -> Result<Vec<kition_kit::DerivedValues>, String> {
     let mut result = file
-        .replica()
+        .kdm_state()
         .objects_of_type("View")
         .into_iter()
         .filter(|id| ids.is_empty() || ids.iter().any(|v| v.as_str() == Some(id.as_str())))
         .map(|id| {
             // An absent config and an object without the key have the same effective value.
-            let config = kition_table_file::kdm::view_store::assemble(file.replica(), &id).map_err(|e| e.to_string())?;
+            let config = kition_table_file::kdm::view_store::assemble(file.kdm_state(), &id).map_err(|e| e.to_string())?;
             let values = SETTINGS
                 .iter()
                 .filter(|(_, name)| names.is_empty() || names.iter().any(|n| n == name))
@@ -169,7 +169,7 @@ pub fn derived(file: &TableFile, ids: &[Value], names: &[String]) -> Result<Vec<
     if names.is_empty() || names.iter().any(|n| n == "owner") {
         for ty in ["Field", "Record"] {
             for id in
-                file.replica().objects_of_type(ty).into_iter().filter(|id| ids.is_empty() || ids.iter().any(|v| v.as_str() == Some(id.as_str())))
+                file.kdm_state().objects_of_type(ty).into_iter().filter(|id| ids.is_empty() || ids.iter().any(|v| v.as_str() == Some(id.as_str())))
             {
                 result.push(kition_kit::DerivedValues {
                     id: json!(id.as_str()),
@@ -191,7 +191,7 @@ fn patches(params: &Value, keys: &[(&str, &str)]) -> Vec<String> {
 }
 
 fn gap(file: &TableFile, parent: &str, field: &str, at: usize) -> Within {
-    let len = file.replica().list(&ObjectId::from_string(parent), field).map_or(0, |v| v.len());
+    let len = file.kdm_state().list(&ObjectId::from_string(parent), field).map_or(0, |v| v.len());
     let at = at.min(len);
     Within { parent: json!(parent), field: field.into(), from: at, to: at, ..Default::default() }
 }
@@ -217,7 +217,7 @@ fn cells(file: &TableFile, needs: &mut Needs, table: i64, record: Option<String>
         };
         needs.add(id.clone(), strings(read));
         if select {
-            for choice in kition_table_file::kdm::cells::all_choices(file.replica(), &ObjectId::from_string(&id)) {
+            for choice in kition_table_file::kdm::cells::all_choices(file.kdm_state(), &ObjectId::from_string(&id)) {
                 needs.add(choice.to_string(), strings(&["name"]));
             }
         }
@@ -314,7 +314,7 @@ pub fn under(file: &TableFile, command: &KitCommand, params: &Value) -> Result<O
                 }
                 // New options name the choices: each of the field's choices is kept, renamed or
                 // left out by its name.
-                let choices = kition_table_file::kdm::cells::all_choices(file.replica(), &ObjectId::from_string(&field));
+                let choices = kition_table_file::kdm::cells::all_choices(file.kdm_state(), &ObjectId::from_string(&field));
                 if params.get("options").is_some() && (!choices.is_empty() || is_select(file, &ObjectId::from_string(&field))) {
                     needs.add(field.clone(), strings(&["choices"]));
                     for choice in choices {
@@ -426,7 +426,7 @@ pub fn under(file: &TableFile, command: &KitCommand, params: &Value) -> Result<O
                     }
                     Some("fields.move") => {
                         let moving: Vec<_> = params::values(op, "fieldIds").into_iter().filter_map(|v| resolve(file, "Field", v)).collect();
-                        let listing = file.replica().list(&ObjectId::from_string(&table), "fields").map_err(|e| e.to_string())?;
+                        let listing = file.kdm_state().list(&ObjectId::from_string(&table), "fields").map_err(|e| e.to_string())?;
                         let index = op["toIndex"].as_u64().unwrap_or_default() as usize;
                         let at = listing
                             .iter()
@@ -479,14 +479,14 @@ pub fn under(file: &TableFile, command: &KitCommand, params: &Value) -> Result<O
     let mut objects: Vec<Value> = within
         .iter()
         .filter(|w| w.from != w.to)
-        .filter_map(|w| file.replica().list(&ObjectId::from_string(w.parent.as_str()?), &w.field).ok()?.get(w.from).map(|id| json!(id.as_str())))
+        .filter_map(|w| file.kdm_state().list(&ObjectId::from_string(w.parent.as_str()?), &w.field).ok()?.get(w.from).map(|id| json!(id.as_str())))
         .collect();
     if covers {
         // A table or field named by a name the call reads is held by that name's membership
         // (`covered`), not by its other fields.
         for id in selected.objects(file) {
             if let Some(text) = id.as_str()
-                && file.replica().object_type(&ObjectId::from_string(text)).is_ok_and(|ty| ty != "Link")
+                && file.kdm_state().object_type(&ObjectId::from_string(text)).is_ok_and(|ty| ty != "Link")
                 && !needs.0.contains_key(text)
             {
                 needs.exists(text.to_owned());

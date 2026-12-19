@@ -154,7 +154,7 @@ pub fn history(file: &TableFile, table_id: i64, record_id: i64, limit: i64, offs
 }
 
 /// The `checkpoints` of `record.history`: the host's checkpoints, oldest first, each
-/// `{version, time, author?, snapshot?}` (`version` base64, as `replica/version` answers it;
+/// `{version, time, author?, snapshot?}` (`version` base64, as `kdmState/version` answers it;
 /// `snapshot` base64, the checkpoint's snapshot as `host/checkpointRead` answers it).
 pub fn history_points(value: Option<&Value>) -> ApiResult<Vec<HistoryPoint>> {
     use base64::Engine;

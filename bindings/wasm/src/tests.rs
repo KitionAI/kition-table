@@ -197,8 +197,8 @@ fn a_request_is_one_undo_step() {
 fn a_change_undo_does_not_revert_keeps_the_document_unsaved() {
     let bytes = new_document().saved_bytes().unwrap();
     let mut right = TableDocument::open("Tasks.ktable", &bytes).unwrap();
-    // Another replica on the same line of changes (the KDM takes changes in order).
-    let mut left = TableDocument::open_with_replica("Tasks.ktable", &[], &right.snapshot().unwrap(), &[]).unwrap();
+    // Another KDM state on the same line of changes (the KDM takes changes in order).
+    let mut left = TableDocument::open_with_kdm_state("Tasks.ktable", &[], &right.snapshot().unwrap(), &[]).unwrap();
     add_record(&mut right, "Mine");
     left.import_changes(&right.export_changes(&left.version()).unwrap()).unwrap();
     add_record(&mut left, "Theirs");
@@ -222,25 +222,25 @@ fn a_change_undo_does_not_revert_keeps_the_document_unsaved() {
 }
 
 #[test]
-fn saved_bytes_reopen_with_the_edits_and_the_same_replica() {
+fn saved_bytes_reopen_with_the_edits_and_the_same_kdm_state() {
     let mut doc = new_document();
     add_record(&mut doc, "Ada");
     let bytes = doc.saved_bytes().unwrap();
     let mut reopened = TableDocument::open("Tasks.ktable", &bytes).unwrap();
     assert_eq!(titles(&mut reopened), ["Ada"]);
     assert_eq!(reopened.doc_id(), doc.doc_id());
-    // The file holds the content, not the version: the reopened replica holds the same objects
+    // The file holds the content, not the version: the reopened KDM state holds the same objects
     // under the same ids, on a line of changes of its own.
-    let state = |doc: &TableDocument| kition_kit::session::state(doc.file().replica()).unwrap();
+    let state = |doc: &TableDocument| kition_kit::session::state(doc.file().kdm_state()).unwrap();
     assert_eq!(state(&reopened), state(&doc), "the same objects, ids and values");
 }
 
 #[test]
-fn two_replicas_on_one_line_exchange_changes() {
+fn two_kdm_state_on_one_line_exchange_changes() {
     let fixture = new_document().saved_bytes().unwrap();
     let mut left = TableDocument::open("Tasks.ktable", &fixture).unwrap();
-    // Another replica of the document on the same line of changes (the KDM takes changes in order).
-    let mut right = TableDocument::open_with_replica("Tasks.ktable", &[], &left.snapshot().unwrap(), &[]).unwrap();
+    // Another KDM state of the document on the same line of changes (the KDM takes changes in order).
+    let mut right = TableDocument::open_with_kdm_state("Tasks.ktable", &[], &left.snapshot().unwrap(), &[]).unwrap();
     add_record(&mut left, "Left");
     let to_right = left.export_changes(&right.version()).unwrap();
     assert_eq!(right.import_changes(&to_right).unwrap()["kind"], "full");
@@ -264,7 +264,7 @@ fn two_replicas_on_one_line_exchange_changes() {
     assert_eq!(imported[0]["recordsUpserted"].as_array().unwrap().len(), 1);
     assert!(right.take_imported().is_empty());
 
-    // Another replica's change is no undo step of this person's.
+    // Another KDM state's change is no undo step of this person's.
     right.execute("edit.undo", json!({})).unwrap();
     assert_eq!(titles(&mut right), ["Left"]);
 }
@@ -452,7 +452,7 @@ fn a_snapshot_opens_as_the_same_document_without_a_file() {
     let mut a = new_document();
     add_record(&mut a, "Shared row");
     let snapshot = a.snapshot().unwrap();
-    let mut b = TableDocument::open_with_replica("Shared.ktable", &[], &snapshot, &a.blobs().unwrap()).unwrap();
+    let mut b = TableDocument::open_with_kdm_state("Shared.ktable", &[], &snapshot, &a.blobs().unwrap()).unwrap();
     assert_eq!(b.doc_id(), a.doc_id(), "the same KDM document");
     assert_eq!(titles(&mut b), titles(&mut a));
     // From then on the two exchange changes.
@@ -462,15 +462,15 @@ fn a_snapshot_opens_as_the_same_document_without_a_file() {
     assert_eq!(titles(&mut a), titles(&mut b));
 }
 
-/// A single-user host stores the replica it saved with the file: the file already holds it, so
+/// A single-user host stores the KDM state it saved with the file: the file already holds it, so
 /// the document opens as the file, saved.
 #[test]
-fn file_bytes_open_saved_with_the_replica_saved_with_them() {
+fn file_bytes_open_saved_with_the_kdm_state_saved_with_them() {
     let mut a = new_document();
     add_record(&mut a, "In the file");
     let bytes = a.saved_bytes().unwrap();
     let snapshot = a.snapshot().unwrap();
-    let mut b = TableDocument::open_with_replica("Tasks.ktable", &bytes, &snapshot, &a.blobs().unwrap()).unwrap();
+    let mut b = TableDocument::open_with_kdm_state("Tasks.ktable", &bytes, &snapshot, &a.blobs().unwrap()).unwrap();
     assert_eq!(b.doc_id(), a.doc_id());
     assert_eq!(b.version(), a.version());
     assert_eq!(titles(&mut b), ["In the file"]);
@@ -478,15 +478,15 @@ fn file_bytes_open_saved_with_the_replica_saved_with_them() {
     assert!(!b.can_undo());
 }
 
-/// A `.ktable` holds its replica: with file bytes, a stored snapshot of another document is not
+/// A `.ktable` holds its KDM state: with file bytes, a stored snapshot of another document is not
 /// the file's, and the file opens as `open` opens it.
 #[test]
-fn file_bytes_open_with_their_own_replica() {
+fn file_bytes_open_with_their_own_kdm_state() {
     let mut a = new_document();
     add_record(&mut a, "In the file");
     let bytes = a.saved_bytes().unwrap();
     let mut other = new_document();
-    let mut b = TableDocument::open_with_replica("Tasks.ktable", &bytes, &other.snapshot().unwrap(), &[]).unwrap();
+    let mut b = TableDocument::open_with_kdm_state("Tasks.ktable", &bytes, &other.snapshot().unwrap(), &[]).unwrap();
     assert_eq!(b.doc_id(), a.doc_id());
     assert_eq!(titles(&mut b), vec!["In the file".to_owned()]);
     assert_ne!(b.doc_id(), other.doc_id());
@@ -494,13 +494,13 @@ fn file_bytes_open_with_their_own_replica() {
     assert!(!b.dirty());
 }
 
-/// A stored replica that is not one (damaged storage) is ignored: the file opens as it is.
+/// A stored KDM state that is not one (damaged storage) is ignored: the file opens as it is.
 #[test]
 fn a_damaged_snapshot_leaves_the_file_as_it_is() {
     let mut a = new_document();
     add_record(&mut a, "In the file");
     let bytes = a.saved_bytes().unwrap();
-    let mut b = TableDocument::open_with_replica("Tasks.ktable", &bytes, b"not a replica", &[]).unwrap();
+    let mut b = TableDocument::open_with_kdm_state("Tasks.ktable", &bytes, b"not a KDM state", &[]).unwrap();
     assert_eq!(b.doc_id(), a.doc_id());
     assert_eq!(titles(&mut b), ["In the file"]);
     assert!(!b.dirty());

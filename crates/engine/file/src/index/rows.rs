@@ -41,7 +41,7 @@ impl FieldRow {
     }
 }
 
-/// A live view. Its configuration is read from the replica
+/// A live view. Its configuration is read from the KDM state
 /// ([`crate::kdm::view_store::assemble`]), not kept here.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ViewRow {

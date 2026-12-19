@@ -1,5 +1,5 @@
 format: 1
-id: table.platform.document-identity/no-replica
+id: table.platform.document-identity/no-kdm-state
 feature: table.platform.document-identity
 intent: >-
   Through the real kition-table process: an empty .ktable (made for the kit before it saved a

@@ -7,7 +7,7 @@ use serde_json::json;
 
 fn agrees(doc: &mut TableDocument, label: &str) {
     let again = TableDocument::open("Saved.ktable", &doc.saved_bytes().unwrap()).unwrap();
-    assert_eq!(doc.file().replica().state_json().unwrap(), again.file().replica().state_json().unwrap(), "{label}: replica");
+    assert_eq!(doc.file().kdm_state().state_json().unwrap(), again.file().kdm_state().state_json().unwrap(), "{label}: KDM state");
     assert_eq!(
         serde_json::to_value(doc.derived(&[], &[]).unwrap()).unwrap(),
         serde_json::to_value(again.derived(&[], &[]).unwrap()).unwrap(),
@@ -55,8 +55,8 @@ fn representative_commands_on_every_conformance_file_reopen_as_told() {
 #[test]
 fn fractional_model_width_is_the_integer_width_the_api_and_file_hold() {
     let mut doc = TableDocument::create("Saved.ktable", 0, 0).unwrap();
-    let view = doc.file().replica().objects_of_type("View")[0].clone();
-    let field = doc.file().replica().objects_of_type("Field")[0].clone();
+    let view = doc.file().kdm_state().objects_of_type("View")[0].clone();
+    let field = doc.file().kdm_state().objects_of_type("Field")[0].clone();
     let field_id: i64 = doc.file().index().field_ids().id(&field).unwrap();
     doc.execute("tableView.setField", json!({"tableId":1,"viewId":1,"fieldId":field_id,"width":200})).unwrap();
     let answer = Exchange::new()
@@ -78,11 +78,11 @@ fn fractional_model_width_is_the_integer_width_the_api_and_file_hold() {
 }
 
 #[test]
-fn column_layout_changes_are_in_the_replica_receipt() {
+fn column_layout_changes_are_in_the_kdm_state_receipt() {
     let mut doc = TableDocument::create("Saved.ktable", 0, 0).unwrap();
     let before = doc.version();
     doc.execute("tableView.setField", json!({"tableId":1,"viewId":1,"fieldId":1,"position":2,"frozen":true})).unwrap();
-    assert_ne!(doc.version(), before, "a public document write must have a replica change");
+    assert_ne!(doc.version(), before, "a public document write must have a KDM state change");
     let mut again = TableDocument::open("Saved.ktable", &doc.saved_bytes().unwrap()).unwrap();
     let fields = again.execute("tableView.listFields", json!({"tableId":1,"viewId":1})).unwrap();
     assert_eq!(fields["result"]["items"][0]["position"], 2);

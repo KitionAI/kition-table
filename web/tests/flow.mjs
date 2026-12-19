@@ -1260,7 +1260,7 @@ try {
   // save, as Kition does, by an author of its own, so what the record's history panel shows is
   // checked against what the host recorded, through the editor's own reads of the checkpoints
   // (web/src/App.tsx: listCheckpoints, then readCheckpoint of each). Last: the page is the
-  // development host with the replica and checkpoints from here on.
+  // development host with the KDM state and checkpoints from here on.
   await test('a record keeps its history and authors across saves and reloads', async () => {
     await page.goto(`${origin}/dev.html?locale=en-US&replica=1&checkpoints=1`)
     await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 60000 })
@@ -1280,7 +1280,7 @@ try {
     }
     /**
      * Saves, records the host's checkpoint of the save (by `author`), and opens the document again
-     * as its last save left it, with its replica. Answers whether it saved and the checkpoint the
+     * as its last save left it, with its KDM state. Answers whether it saved and the checkpoint the
      * host recorded.
      */
     const saveAndReload = async (text, author) => {

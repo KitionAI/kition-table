@@ -4,7 +4,7 @@
 //! Commands and the document use one spelling for a field's `kind`, the members of a field's
 //! `options` (an AI action is told apart by `options.aiConfig.kind`), a view's `config`, a
 //! dashboard's `config` and a widget's `query`, `settings` and `layout`, and the words they hold.
-//! The one thing that changes where a value is written to the replica: a member that is not set
+//! The one thing that changes where a value is written to the KDM state: a member that is not set
 //! is left out (M28(d)), so `null` is never written inside a value.
 //!
 //! A member the kit does not know is stored as it was written and read back the same.
@@ -24,7 +24,7 @@ pub fn stored_field_types() -> Vec<&'static str> {
     crate::FIELD_TYPES.to_vec()
 }
 
-/// A field's `kind` as read from the replica (empty when unset).
+/// A field's `kind` as read from the KDM state (empty when unset).
 pub fn field_type_of(stored: &Value) -> String {
     stored.as_str().unwrap_or_default().to_owned()
 }

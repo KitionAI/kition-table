@@ -13,7 +13,7 @@
 
 use std::collections::HashMap;
 
-use kition_kdm::{ObjectId, Replica, Tx};
+use kition_kdm::{KdmState, ObjectId, Tx};
 use serde_json::{Map, Value, json};
 
 use super::model::{Listing, place_items};
@@ -220,30 +220,30 @@ pub fn store(tx: &mut Tx<'_>, dashboard: &ObjectId, widgets: &Map<String, Value>
 /// A dashboard's config and widgets as writers gave them ([`store`] in reverse, fields still by
 /// object id): the config with its `layout` (the widgets' places, in the list's order) and the
 /// widgets by key.
-pub fn assemble(replica: &Replica, dashboard: &ObjectId) -> Result<(Value, Map<String, Value>)> {
-    let mut config = replica.get(dashboard, "config")?;
+pub fn assemble(kdm_state: &KdmState, dashboard: &ObjectId) -> Result<(Value, Map<String, Value>)> {
+    let mut config = kdm_state.get(dashboard, "config")?;
     let mut seen = std::collections::HashSet::new();
     let mut layout = Vec::new();
     let mut widgets = Map::new();
-    for id in replica.list(dashboard, "widgets")? {
-        if !replica.exists(&id) || !seen.insert(id.clone()) {
+    for id in kdm_state.list(dashboard, "widgets")? {
+        if !kdm_state.exists(&id) || !seen.insert(id.clone()) {
             continue;
         }
-        let Some(key) = replica.get(&id, "key")?.as_str().map(str::to_owned) else { continue };
+        let Some(key) = kdm_state.get(&id, "key")?.as_str().map(str::to_owned) else { continue };
         if widgets.contains_key(&key) {
             continue;
         }
         let mut widget = Map::new();
         for name in ["title", "kind", "query"] {
-            let value = replica.get(&id, name)?;
+            let value = kdm_state.get(&id, name)?;
             if !value.is_null() {
                 widget.insert(name.into(), value);
             }
         }
-        if let Value::Object(settings) = replica.get(&id, "settings")? {
+        if let Value::Object(settings) = kdm_state.get(&id, "settings")? {
             widget.extend(settings);
         }
-        if let Value::Object(place) = replica.get(&id, "layout")? {
+        if let Value::Object(place) = kdm_state.get(&id, "layout")? {
             let mut item = Map::new();
             item.insert("widgetId".into(), json!(key));
             item.extend(place);

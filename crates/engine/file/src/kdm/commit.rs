@@ -1,16 +1,16 @@
 //! The write path of [`TableFile`]: every mutation is one KDM transaction, applied to the index.
 //!
-//! A write runs the transaction on the replica, repairs what it changed when it can break the
+//! A write runs the transaction on the KDM state, repairs what it changed when it can break the
 //! model's rules (imports, merges, undo and redo can bring back what others changed meanwhile: a
 //! name since taken), stamps the times of a local write, applies what changed to the index
 //! ([`Index::apply_with_history`], whose report is the write's [`TableChange`]), and notes the
 //! version it reached in the session's origin log. On a failure, the index's refusal included (a
-//! replica with two tables or two fields of one name), the replica is taken back to the version
-//! before the write ([`Replica::take_back_to`]): an error leaves nothing behind.
+//! KDM state with two tables or two fields of one name), the KDM state is taken back to the version
+//! before the write ([`KdmState::take_back_to`]): an error leaves nothing behind.
 
 use std::collections::BTreeSet;
 
-use kition_kdm::{Changes, ObjectId, Origin, OriginKind, Replica, Tx, UndoScope, Version};
+use kition_kdm::{Changes, KdmState, ObjectId, Origin, OriginKind, Tx, UndoScope, Version};
 use kition_time::now_millis;
 
 use super::model;
@@ -54,7 +54,7 @@ impl TableFile {
     fn commit_with<R>(&mut self, origin: &Origin, stamp: bool, f: impl FnOnce(&mut Tx<'_>) -> Result<R>) -> Result<(R, TableChange)> {
         let label = origin.encode();
         let stamp = stamped(origin, stamp);
-        self.write(&label, false, no_step, stamp, |replica| model::transact(replica, origin, f)).map(|(value, change, _)| (value, change))
+        self.write(&label, false, no_step, stamp, |kdm_state| model::transact(kdm_state, origin, f)).map(|(value, change, _)| (value, change))
     }
 
     /// In a live session two writers can be first to type into a sparse long-text
@@ -69,9 +69,9 @@ impl TableFile {
             return self.commit(edit);
         }
         let origin = self.origin.clone();
-        self.write(&origin.encode(), false, no_step, stamped(&origin, true), |replica| {
-            model::transact(replica, &Origin::system("cell-text"), prepare)?;
-            model::transact(replica, &origin, edit)
+        self.write(&origin.encode(), false, no_step, stamped(&origin, true), |kdm_state| {
+            model::transact(kdm_state, &Origin::system("cell-text"), prepare)?;
+            model::transact(kdm_state, &origin, edit)
         })
         .map(|(value, change, _)| (value, change))
     }
@@ -94,18 +94,18 @@ impl TableFile {
         repair_after: bool,
         in_step: InStep<R>,
         stamp: Option<Origin>,
-        step: impl FnOnce(&mut Replica) -> Result<R>,
+        step: impl FnOnce(&mut KdmState) -> Result<R>,
     ) -> Result<(R, TableChange, bool)> {
         self.writable()?;
         let actor = self.actor();
         let now = now_millis();
-        let start = self.replica.version();
+        let start = self.kdm_state.version();
         let outcome = (|| {
             let stamp = match &stamp {
-                Some(origin) => Some((origin, times::Before::read(&self.replica, self.base.as_ref())?)),
+                Some(origin) => Some((origin, times::Before::read(&self.kdm_state, self.base.as_ref())?)),
                 None => None,
             };
-            write_in(&mut self.replica, &mut self.repair_index, repair_after, in_step, stamp, now, step)
+            write_in(&mut self.kdm_state, &mut self.repair_index, repair_after, in_step, stamp, now, step)
         })();
         let (value, repaired, changed) = match outcome {
             Ok(written) => written,
@@ -115,8 +115,8 @@ impl TableFile {
             }
         };
         // The index takes what the write changed, and the session the record history of it. A
-        // write the index refuses (an unrepaired replica) is taken back.
-        let indexed = match self.index.apply_with_history(&self.replica, &changed) {
+        // write the index refuses (an unrepaired KDM state) is taken back.
+        let indexed = match self.index.apply_with_history(&self.kdm_state, &changed) {
             Ok((indexed, events)) => {
                 self.session.log(events, &actor, now);
                 indexed
@@ -125,53 +125,53 @@ impl TableFile {
                 self.index_change = None;
                 self.take_back(&start);
                 // What the index applied before it failed goes too.
-                let _ = self.index.apply_all(&self.replica);
+                let _ = self.index.apply_all(&self.kdm_state);
                 return Err(err);
             }
         };
-        if !start.includes(&self.replica.version()) {
-            self.session.record_origin(self.replica.version(), label);
+        if !start.includes(&self.kdm_state.version()) {
+            self.session.record_origin(self.kdm_state.version(), label);
         }
         if self.base.is_none() {
-            self.base = ModelView::new(&self.replica).base();
+            self.base = ModelView::new(&self.kdm_state).base();
         }
         self.index_change = Some(indexed.clone());
         self.last_change = Some(indexed.clone());
         Ok((value, indexed, repaired))
     }
 
-    /// Takes the replica back to `start`, the version before a write that failed: the index
-    /// never took the write, so it holds that state already. When the replica cannot be taken
-    /// back, the index takes the replica as it is instead, so the two still agree.
+    /// Takes the KDM state back to `start`, the version before a write that failed: the index
+    /// never took the write, so it holds that state already. When the KDM state cannot be taken
+    /// back, the index takes the KDM state as it is instead, so the two still agree.
     fn take_back(&mut self, start: &Version) {
-        if start.includes(&self.replica.version()) {
-            self.replica.take_changes();
+        if start.includes(&self.kdm_state.version()) {
+            self.kdm_state.take_changes();
             return;
         }
         // The repair's record of the document may hold what the write did.
         self.repair_index = repair::RepairIndex::default();
-        let taken = self.replica.take_back_to(start).is_ok();
-        let changed = self.replica.take_changes();
+        let taken = self.kdm_state.take_back_to(start).is_ok();
+        let changed = self.kdm_state.take_changes();
         if !taken {
             self.index_change = None;
-            if self.index.apply(&self.replica, &changed).is_err() {
-                let _ = self.index.apply_all(&self.replica);
+            if self.index.apply(&self.kdm_state, &changed).is_err() {
+                let _ = self.index.apply_all(&self.kdm_state);
             }
         }
-        self.base = file::find_base(&self.index, &self.replica);
+        self.base = file::find_base(&self.index, &self.kdm_state);
     }
 
-    /// Runs `f` as one transaction of the replica as `origin`, like every write: for writes the
-    /// model has no function for, such as a file's state written over the replica
+    /// Runs `f` as one transaction of the KDM state as `origin`, like every write: for writes the
+    /// model has no function for, such as a file's state written over the KDM state
     /// (`kition_kit::session::write_state`, when a file read again was saved from changes this
-    /// replica lacks).
+    /// KDM state lacks).
     /// The write brings the times it writes: nothing is stamped.
     pub fn transact_as<R>(&mut self, origin: &Origin, f: impl FnOnce(&mut Tx<'_>) -> Result<R>) -> Result<(R, TableChange)> {
         self.commit_with(origin, false, f)
     }
 
-    /// Takes a draft's changes (made on another replica of this document, forked from it) in as
-    /// one transaction of `origin` (`Replica::merge_changes_repaired`: one undo step of the person
+    /// Takes a draft's changes (made on another KDM state of this document, forked from it) in as
+    /// one transaction of `origin` (`KdmState::merge_changes_repaired`: one undo step of the person
     /// unless `origin` is `system` or `import`), like every write. This kit's
     /// repair runs in the merge's own change (a field renamed `name_2`, a link whose end is gone
     /// deleted), so one undo of the person takes the merge and its repair back to the exact state
@@ -181,57 +181,58 @@ impl TableFile {
     /// and changes nothing. Answers the change and the undo scope the merge's step was recorded in
     /// (`DraftMerge::scope`: the person's, even for an agent's draft; `None` when no step was
     /// recorded).
-    pub fn merge_replica_changes(&mut self, changes: &[u8], origin: &Origin) -> Result<(TableChange, Option<UndoScope>)> {
+    pub fn merge_kdm_state_changes(&mut self, changes: &[u8], origin: &Origin) -> Result<(TableChange, Option<UndoScope>)> {
         self.writable()?;
         let label = origin.encode();
         let previous = std::mem::replace(&mut self.origin, origin.clone());
-        let written = self.write(&label, true, merge_step, None, |replica| Ok(replica.merge_changes_repaired(changes, origin, repair_merged)?.scope));
+        let written =
+            self.write(&label, true, merge_step, None, |kdm_state| Ok(kdm_state.merge_changes_repaired(changes, origin, repair_merged)?.scope));
         self.origin = previous;
         written.map(|(scope, change, _)| (change, scope))
     }
 
-    /// What taking a draft's changes in ([`TableFile::merge_replica_changes`]) would change in the
+    /// What taking a draft's changes in ([`TableFile::merge_kdm_state_changes`]) would change in the
     /// document now, without changing it (`compareChanges`): the merge and this kit's repair run
-    /// on a copy of the replica (`Replica::compare_changes_repaired`), so the comparison is what
+    /// on a copy of the KDM state (`KdmState::compare_changes_repaired`), so the comparison is what
     /// accepting the draft gives, the repair's writes included (a field renamed `name_2`, a link
     /// whose end is gone deleted). Refuses what the merge refuses.
-    pub fn compare_replica_changes(&self, changes: &[u8]) -> Result<kition_kdm::diff::StateDiff> {
-        Ok(self.replica.compare_changes_repaired(changes, repair_merged)?)
+    pub fn compare_kdm_state_changes(&self, changes: &[u8]) -> Result<kition_kdm::diff::StateDiff> {
+        Ok(self.kdm_state.compare_changes_repaired(changes, repair_merged)?)
     }
 
     /// The document's canonical state after taking a draft's changes in, repaired as
-    /// [`TableFile::merge_replica_changes`] repairs it, without changing anything
-    /// (`Replica::merged_state_repaired`).
-    pub fn merged_replica_state(&self, changes: &[u8]) -> Result<serde_json::Value> {
-        Ok(self.replica.merged_state_repaired(changes, repair_merged)?)
+    /// [`TableFile::merge_kdm_state_changes`] repairs it, without changing anything
+    /// (`KdmState::merged_state_repaired`).
+    pub fn merged_kdm_state_state(&self, changes: &[u8]) -> Result<serde_json::Value> {
+        Ok(self.kdm_state.merged_state_repaired(changes, repair_merged)?)
     }
 
-    /// Makes `replica` (the replica a host stored for this document, with its history, the file
+    /// Makes `kdm_state` (the KDM state a host stored for this document, with its history, the file
     /// taken into it: `kition_kit::session::take_file`) this handle's: repaired, and applied to
     /// the index whole, so the integer ids of objects that stay are kept. Undo history starts
-    /// anew. A replica of another document is [`TableFileError::Invalid`].
-    pub fn adopt_replica(&mut self, mut replica: Replica) -> Result<TableChange> {
+    /// anew. A KDM state of another document is [`TableFileError::Invalid`].
+    pub fn adopt_kdm_state(&mut self, mut kdm_state: KdmState) -> Result<TableChange> {
         self.writable()?;
-        if replica.doc_id() != self.replica.doc_id() {
-            return Err(TableFileError::invalid("the replica is of another document"));
+        if kdm_state.doc_id() != self.kdm_state.doc_id() {
+            return Err(TableFileError::invalid("the KDM state is of another document"));
         }
-        let same = self.replica.same_state(&replica);
-        let changed = replica.take_changed();
+        let same = self.kdm_state.same_state(&kdm_state);
+        let changed = kdm_state.take_changed();
         if !same {
-            repair::run(&mut replica, &changed)?;
+            repair::run(&mut kdm_state, &changed)?;
         }
-        replica.take_changed();
-        // Applied to a copy first: a replica the index refuses changes nothing.
+        kdm_state.take_changed();
+        // Applied to a copy first: a KDM state the index refuses changes nothing.
         if !same {
             let mut index = self.index.clone();
-            index.apply_all(&replica)?;
+            index.apply_all(&kdm_state)?;
             self.index = index;
         }
         self.repair_index = repair::RepairIndex::default();
-        self.floor = replica.version();
-        self.session_start = replica.version();
-        self.replica = replica;
-        self.base = file::find_base(&self.index, &self.replica);
+        self.floor = kdm_state.version();
+        self.session_start = kdm_state.version();
+        self.kdm_state = kdm_state;
+        self.base = file::find_base(&self.index, &self.kdm_state);
         // Every live table, view and record: a reader's state may differ from it anywhere.
         let change = self.index.everything();
         self.index_change = Some(change.clone());
@@ -310,7 +311,7 @@ impl TableFile {
                     edits.push((ObjectId::from_string(edit.row_key.clone()), by_field_id(&names, &cells)));
                     links.push(link_cells);
                 }
-                let texts = super::cells::Texts::of_records(&self.replica, edits.iter().map(|(record, _)| record));
+                let texts = super::cells::Texts::of_records(&self.kdm_state, edits.iter().map(|(record, _)| record));
                 Resolved::Cells(table, edits, links, texts)
             }
             TableOp::RecordsCreate { table_id, at, records } => {
@@ -363,7 +364,7 @@ impl TableFile {
         self.writable()?;
         let label = self.origin.clone().with_label("undo").encode();
         // An undo can bring back what others changed meanwhile (a name since taken): repaired.
-        let (outcome, change, _) = self.write(&label, true, no_step, None, |replica| Ok(replica.undo_in(scope)?))?;
+        let (outcome, change, _) = self.write(&label, true, no_step, None, |kdm_state| Ok(kdm_state.undo_in(scope)?))?;
         self.passed = outcome.passed.len();
         Ok((outcome.is_done(), change))
     }
@@ -377,89 +378,89 @@ impl TableFile {
     pub fn redo_in(&mut self, scope: UndoScope) -> Result<(bool, TableChange)> {
         self.writable()?;
         let label = self.origin.clone().with_label("redo").encode();
-        let (outcome, change, _) = self.write(&label, true, no_step, None, |replica| Ok(replica.redo_in(scope)?))?;
+        let (outcome, change, _) = self.write(&label, true, no_step, None, |kdm_state| Ok(kdm_state.redo_in(scope)?))?;
         self.passed = outcome.passed.len();
         Ok((outcome.is_done(), change))
     }
 
     /// How many steps the last undo or redo passed over (their objects gone since, so nothing to
     /// take back) besides the one it took back, once: an editor that keeps its own list of steps
-    /// drops as many to stay in step with the replica's.
+    /// drops as many to stay in step with the KDM state's.
     pub fn take_passed_steps(&mut self) -> usize {
         std::mem::take(&mut self.passed)
     }
 
     /// Whether this handle's scope has a step to undo.
     pub fn can_undo(&self) -> bool {
-        self.replica.can_undo_in(self.undo_scope())
+        self.kdm_state.can_undo_in(self.undo_scope())
     }
 
     /// Whether this handle's scope has a step to redo.
     pub fn can_redo(&self) -> bool {
-        self.replica.can_redo_in(self.undo_scope())
+        self.kdm_state.can_redo_in(self.undo_scope())
     }
 
     /// Whether `scope` has a step to undo (`undo` true) or redo.
     pub fn can_step_in(&self, scope: UndoScope, undo: bool) -> bool {
-        if undo { self.replica.can_undo_in(scope) } else { self.replica.can_redo_in(scope) }
+        if undo { self.kdm_state.can_undo_in(scope) } else { self.kdm_state.can_redo_in(scope) }
     }
 
     /// The writes until [`TableFile::end_undo_group`] undo as one step (each is still its own
     /// write). Groups do not nest.
     pub fn begin_undo_group(&mut self) -> Result<()> {
-        Ok(self.replica.begin_undo_group()?)
+        Ok(self.kdm_state.begin_undo_group()?)
     }
 
     pub fn end_undo_group(&mut self) {
-        self.replica.end_undo_group();
+        self.kdm_state.end_undo_group();
     }
 
-    /// This handle's replica version, the `since` a peer passes to
-    /// [`TableFile::export_replica_changes`] to get only what it lacks.
-    pub fn replica_version(&self) -> Version {
-        self.replica.version()
+    /// This handle's KDM state version, the `since` a peer passes to
+    /// [`TableFile::export_kdm_state_changes`] to get only what it lacks.
+    pub fn kdm_state_version(&self) -> Version {
+        self.kdm_state.version()
     }
 
-    /// The replica's changes a replica at `since` lacks; every change from [`Version::empty`].
-    pub fn export_replica_changes(&self, since: &Version) -> Result<Vec<u8>> {
-        Ok(self.replica.export_changes(since)?)
+    /// The KDM state's changes a KDM state at `since` lacks; every change from [`Version::empty`].
+    pub fn export_kdm_state_changes(&self, since: &Version) -> Result<Vec<u8>> {
+        Ok(self.kdm_state.export_changes(since)?)
     }
 
-    /// Merges changes another replica of this document exported (a co-editor's, relayed through
+    /// Merges changes another KDM state of this document exported (a co-editor's, relayed through
     /// a sync room): imported with an `import` origin, so it is never an undo step and the undo
     /// history of this handle's own edits survives it; then repaired and applied to the index like
     /// any other write. Changes already known change nothing (an empty
     /// change). Changes of another document are refused ([`TableFileError::Kdm`]).
-    pub fn import_replica_changes(&mut self, changes: &[u8]) -> Result<ReplicaImport> {
+    pub fn import_kdm_state_changes(&mut self, changes: &[u8]) -> Result<KdmStateImport> {
         self.writable()?;
         let live = kition_kdm::live_port::LiveRequest::from_import(changes);
         let ordered = live.is_some();
         let import = Origin::new(OriginKind::Import, IMPORT_PRINCIPAL);
         let previous = std::mem::replace(&mut self.origin, import.clone());
-        let written = self.write(&import.encode(), !ordered, no_step, None, |replica| {
+        let written = self.write(&import.encode(), !ordered, no_step, None, |kdm_state| {
             if let Some(request) = live {
-                request.apply(replica, repair_merged)?;
+                request.apply(kdm_state, repair_merged)?;
             } else {
-                replica.import_changes(changes)?;
+                kdm_state.import_changes(changes)?;
             }
             Ok(())
         });
         self.origin = previous;
         let ((), change, repaired) = written?;
         self.ordered |= ordered;
-        Ok(ReplicaImport { change, repaired })
+        Ok(KdmStateImport { change, repaired })
     }
 }
 
-/// The principal of [`TableFile::import_replica_changes`]'s `import` origin.
+/// The principal of [`TableFile::import_kdm_state_changes`]'s `import` origin.
 pub const IMPORT_PRINCIPAL: &str = "sync";
 
-/// What [`TableFile::import_replica_changes`] did.
+/// What [`TableFile::import_kdm_state_changes`] did.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ReplicaImport {
+pub struct KdmStateImport {
     /// What the index reported.
     pub change: TableChange,
-    /// Whether the repair after the import wrote anything: changes of this replica's own that
+    /// Whether the repair after the import wrote anything: changes of this KDM state's own that
     /// the peers lack, so they must be exported to them like a local edit.
     pub repaired: bool,
 }
@@ -494,49 +495,49 @@ fn merge_step(scope: &mut Option<UndoScope>) -> Option<&mut Option<UndoScope>> {
 /// With `stamp` (a local write's origin, and the base's and tables' own members before it), what
 /// the step changed gets the times of the write ([`times::stamp`]).
 fn write_in<R>(
-    replica: &mut Replica,
+    kdm_state: &mut KdmState,
     index: &mut repair::RepairIndex,
     repair_after: bool,
     in_step: InStep<R>,
     stamp: Option<(&Origin, times::Before)>,
     now: i64,
-    step: impl FnOnce(&mut Replica) -> Result<R>,
+    step: impl FnOnce(&mut KdmState) -> Result<R>,
 ) -> Result<(R, bool, Changes)> {
     // Changes nothing has taken yet (none, after a successful write) are applied with this one.
-    let mut changed = replica.take_changes();
-    let before = if repair_after { Some(index.before(replica)?) } else { None };
-    let stepped_from = replica.version();
-    let mut value = step(replica)?;
-    let stepped = replica.take_changes();
+    let mut changed = kdm_state.take_changes();
+    let before = if repair_after { Some(index.before(kdm_state)?) } else { None };
+    let stepped_from = kdm_state.version();
+    let mut value = step(kdm_state)?;
+    let stepped = kdm_state.take_changes();
     let stepped_structure = structural(&stepped);
-    index.advance(&stepped_from, replica, &stepped_structure);
+    index.advance(&stepped_from, kdm_state, &stepped_structure);
     let mut repaired = false;
     if let Some(before) = before {
         let scope = in_step(&mut value);
         let (wrote, fixed) = match (scope.as_deref().copied().flatten(), scope) {
             (Some(step), Some(scope)) => {
-                let (wrote, fixed, kept) = repair::run_since_in_step(replica, &stepped_structure, &before, index, step)?;
+                let (wrote, fixed, kept) = repair::run_since_in_step(kdm_state, &stepped_structure, &before, index, step)?;
                 *scope = kept;
                 (wrote, fixed)
             }
-            _ => repair::run_since(replica, &stepped_structure, &before, index)?,
+            _ => repair::run_since(kdm_state, &stepped_structure, &before, index)?,
         };
         repaired = wrote;
         changed.extend(Changes::from(fixed));
     }
     let stamped_only = match stamp {
         Some((origin, before)) => {
-            let from = replica.version();
-            times::stamp(replica, &stepped, &before, origin, now)?;
-            let stamped = replica.take_changes();
-            index.advance(&from, replica, &structural(&stamped));
+            let from = kdm_state.version();
+            times::stamp(kdm_state, &stepped, &before, origin, now)?;
+            let stamped = kdm_state.take_changes();
+            index.advance(&from, kdm_state, &structural(&stamped));
             stamped.into_objects()
         }
         None => BTreeSet::new(),
     };
     changed.extend(stepped);
     // An object the step changed is applied whole or from its cells, its times read from the
-    // replica either way; one changed only by the stamp (the field of a renamed choice) is added.
+    // KDM state either way; one changed only by the stamp (the field of a renamed choice) is added.
     for id in stamped_only {
         if !changed.objects().contains(&id) {
             changed.insert_object(id);
@@ -546,8 +547,8 @@ fn write_in<R>(
 }
 
 /// This kit's repair of a draft's merge, in the merge's own change: the full pass
-/// ([`repair::repair`]), both for a draft's preview (on a copy of the replica) and for the merge
-/// itself ([`TableFile::merge_replica_changes`]), so the preview is what the merge gives.
+/// ([`repair::repair`]), both for a draft's preview (on a copy of the KDM state) and for the merge
+/// itself ([`TableFile::merge_kdm_state_changes`]), so the preview is what the merge gives.
 fn repair_merged(tx: &mut Tx<'_>, changed: &BTreeSet<ObjectId>) -> kition_kdm::Result<()> {
     repair::repair(tx, changed).map(|_| ()).map_err(|err| kition_kdm::KdmError::Engine(err.to_string()))
 }

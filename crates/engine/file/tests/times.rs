@@ -26,7 +26,7 @@ fn object(file: &TableFile, kind: ObjectKind, id: i64) -> ObjectId {
 }
 
 fn member(file: &TableFile, object: &ObjectId, name: &str) -> Value {
-    ok(file.replica().get(object, name))
+    ok(file.kdm_state().get(object, name))
 }
 
 /// Writes `updatedAt` of `object` without stamping anything (a write that brings its own times).
@@ -63,7 +63,7 @@ fn a_write_stamps_what_it_changed_and_not_the_lists_around_it() {
     assert_eq!(member(&file, &record, times::UPDATED_AT), json!(times::text(created)));
     // The API answers the stored times.
     let row = ok(file.get_table(table_id));
-    let stored = ok(times::of(file.replica(), &table));
+    let stored = ok(times::of(file.kdm_state(), &table));
     assert_eq!((row.created_at, row.updated_at), (stored.created_at, stored.updated_at));
 
     // A record added changes the table's list, not the table.

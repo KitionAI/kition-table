@@ -1,10 +1,10 @@
 format: 1
 id: regressions/issue-room-snapshot-ignored
-feature: table.collab.replica
+feature: table.collab.kdm-state
 intent: >-
-  A co-editing host stores the room's snapshot as the replica a table opens with (the embed's
+  A co-editing host stores the room's snapshot as the KDM state a table opens with (the embed's
   adoptRoom), so a fresh page after a restart opens with every change the room acknowledged.
-  `openWithReplica` with file bytes opens on a snapshot of the file's own document (the file's state
+  `openWithKdmState` with file bytes opens on a snapshot of the file's own document (the file's state
   written over it when they differ); a snapshot that holds the file's state leaves the document
   saved, and a damaged one is left out. (A room's changes the file lacks are not merged in: the
   file's content wins.) Before, file bytes opened as the file alone and the stored snapshot was
@@ -12,11 +12,11 @@ intent: >-
 layer: gate
 source:
   kind: issue
-  from: "co-editing cases: table keeps no replica the room can use"
+  from: "co-editing cases: table keeps no KDM state the room can use"
   license: owned
 input: []
 steps:
-  - cargo-test: { package: kition-table-kit, filter: "tests::file_bytes_open_saved_with_the_replica_saved_with_them" }
+  - cargo-test: { package: kition-table-kit, filter: "tests::file_bytes_open_saved_with_the_kdm_state_saved_with_them" }
   - cargo-test: { package: kition-table-kit, filter: "tests::a_damaged_snapshot_leaves_the_file_as_it_is" }
 expected:
   - actual: out:exit

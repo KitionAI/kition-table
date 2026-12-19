@@ -7,7 +7,7 @@ intent: >-
   comparison lists it and the document does not change; the person retitles again meanwhile; the
   person accepts the draft (`draft/merge`, the agent's origin) and the grid shows both. One click
   of Undo takes back the draft's record only, Redo brings it back. A labelled checkpoint recorded
-  at a save, a later retitle, the checkpoint restored (`replica/restore`): the title is the
+  at a save, a later retitle, the checkpoint restored (`kdmState/restore`): the title is the
   checkpoint's, and one Undo brings the later title back.
 layer: gate
 source:

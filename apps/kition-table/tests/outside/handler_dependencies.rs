@@ -5,7 +5,7 @@ fn table(f: &Fixture) -> Value {
 }
 fn field(f: &Fixture, name: &str) -> Value {
     let doc = f.disk();
-    json!(doc.file().replica().objects_of_type("Field").iter().find(|id| doc.file().replica().get(id, "name").unwrap() == name).unwrap().as_str())
+    json!(doc.file().kdm_state().objects_of_type("Field").iter().find(|id| doc.file().kdm_state().get(id, "name").unwrap() == name).unwrap().as_str())
 }
 fn row(f: &Fixture, id: i64) -> Value {
     json!(f.disk().file().get_record(1, id).unwrap().row_key)
@@ -37,7 +37,7 @@ async fn named_fields_moved_out_hold_their_previous_owner() {
         let doc = f.disk();
         let second = doc.inspect().unwrap()["tables"][1]["id"].bare().clone();
         let first = table(&f);
-        let listing = doc.file().replica().list(&kition_kit::kdm::ObjectId::from_string(first.as_str().unwrap()), "fields").unwrap();
+        let listing = doc.file().kdm_state().list(&kition_kit::kdm::ObjectId::from_string(first.as_str().unwrap()), "fields").unwrap();
         let index = listing.iter().position(|id| Some(id.as_str()) == source.as_str()).unwrap();
         let basis = f.basis().await;
         f.colleague_model(json!([

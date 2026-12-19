@@ -22,12 +22,12 @@ fn doc() -> TableDocument {
 }
 
 fn first(doc: &TableDocument, ty: &str) -> String {
-    doc.file().replica().objects_of_type(ty)[0].as_str().to_owned()
+    doc.file().kdm_state().objects_of_type(ty)[0].as_str().to_owned()
 }
 
 fn field_id(doc: &TableDocument, name: &str) -> String {
-    let replica = doc.file().replica();
-    replica.objects_of_type("Field").into_iter().find(|id| replica.get(id, "name").unwrap() == name).unwrap().as_str().to_owned()
+    let kdm_state = doc.file().kdm_state();
+    kdm_state.objects_of_type("Field").into_iter().find(|id| kdm_state.get(id, "name").unwrap() == name).unwrap().as_str().to_owned()
 }
 
 fn windows(doc: &TableDocument, command: &str, params: &Value) -> Vec<Within> {

@@ -1,5 +1,5 @@
-// Co-editing in the editor: it declares the replica, a viewer's session refuses every write the
-// table makes and lets every read through, and changes another replica of the document makes on
+// Co-editing in the editor: it declares the KDM state, a viewer's session refuses every write the
+// table makes and lets every read through, and changes another KDM state of the document makes on
 // the same line of changes reach the table editor through the data source. Over the built engine
 // (public/engine: `pnpm engine` first).
 import fs from 'node:fs'
@@ -28,7 +28,7 @@ type Doc = {
 type DocClass = {
   create(name: string, width: number, height: number): Doc
   open(name: string, bytes: Uint8Array): Doc
-  openWithReplica(name: string, bytes: Uint8Array, snapshot: Uint8Array, blobs: Uint8Array): Doc
+  openWithKdmState(name: string, bytes: Uint8Array, snapshot: Uint8Array, blobs: Uint8Array): Doc
 }
 
 const engine = path.resolve(__dirname, '..', 'public', 'engine')
@@ -57,8 +57,8 @@ function relay(from: Doc, to: Doc) {
 }
 
 describe('co-editing a table', () => {
-  it('declares the replica, which a co-editing host needs to relay the document', () => {
-    expect(CAPABILITIES).toContain('replica')
+  it('declares the KDM state, which a co-editing host needs to relay the document', () => {
+    expect(CAPABILITIES).toContain('kdm-state')
     expect(CAPABILITIES).toContain('ai')
   })
 
@@ -81,11 +81,11 @@ describe('co-editing a table', () => {
     doc.free()
   })
 
-  it("hears another replica's records once they are imported, and not its own", async () => {
+  it("hears another KDM state's records once they are imported, and not its own", async () => {
     const bytes = TableDocument.create('Tasks.ktable', 0, 0).save()
     const ann = TableDocument.open('Tasks.ktable', bytes)
-    // Bob's replica follows Ann's line of changes (the KDM takes changes in order).
-    const bob = TableDocument.openWithReplica('Tasks.ktable', new Uint8Array(), ann.snapshot(), ann.blobs())
+    // Bob's KDM state follows Ann's line of changes (the KDM takes changes in order).
+    const bob = TableDocument.openWithKdmState('Tasks.ktable', new Uint8Array(), ann.snapshot(), ann.blobs())
     const source = createWorkerTableDataSource(access(bob), 'Tasks.ktable')
     const heard: unknown[] = []
     source.onChange(1, (event) => heard.push(event))
@@ -131,7 +131,7 @@ describe('co-editing a table', () => {
   })
 })
 
-it('guards complete writes on the two replicas by record, field and table identity', async () => {
+it('guards complete writes on the two KDM states by record, field and table identity', async () => {
   const { TableCollaboration, LeaseRefused } = await import('./collaboration')
   const { kitLeases } = await import('@kition/sdk/editor')
   const a = TableDocument.create('Shared.ktable', 0, 0)
@@ -140,7 +140,7 @@ it('guards complete writes on the two replicas by record, field and table identi
   const other = run(a,'record.add',{tableId:1,values:{title:'two'}})
   const table = run(a,'file.get').tables[0]
   const field = table.fields.find(f => f.name === 'title')
-  const b = TableDocument.openWithReplica('Shared.ktable',a.save(),a.snapshot(),a.blobs())
+  const b = TableDocument.openWithKdmState('Shared.ktable',a.save(),a.snapshot(),a.blobs())
   const notices = []
   let broadcast
   const host = {

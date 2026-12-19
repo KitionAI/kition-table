@@ -1,12 +1,12 @@
 /**
  * A host for `tests/comments-by-hand.mjs`: it opens a table as an editor, a person who may only
- * comment, or a person who may only view, and keeps the document's replica beside the file
- * (capability `replica`) and the bytes a save writes, so a later page opens what an earlier one
+ * comment, or a person who may only view, and keeps the document's KDM state beside the file
+ * (capability `kdm-state`) and the bytes a save writes, so a later page opens what an earlier one
  * saved. Comments are the document's own: the host keeps no threads of its own.
  *
  * `?role=editor|commenter|viewer`; `?me=<id>&name=<name>` gives the person the host's identity
  * (`document.comments`). `window.commentHostSeed` (set before the page loads) is the file to open,
- * with the replica an earlier page saved (`commentHost.saved()`).
+ * with the KDM state an earlier page saved (`commentHost.saved()`).
  */
 import { mountKit, type KitConnection } from '@kition/sdk/host'
 
@@ -30,14 +30,14 @@ const decode = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt
 let connection: KitConnection | null = null
 let file = seed ? decode(seed.file) : await (await fetch('../sample/Sample.ktable')).arrayBuffer()
 let version = seed?.version ?? '1'
-// A replica without attachments has empty blobs, which encode as '': that is still a replica.
-let replica: { snapshot: ArrayBuffer; blobs: ArrayBuffer; fileStamp: string } | null =
+// A KDM state without attachments has empty blobs, which encode as '': that is still a KDM state.
+let kdmState: { snapshot: ArrayBuffer; blobs: ArrayBuffer; fileStamp: string } | null =
   seed?.snapshot && seed.blobs != null ? { snapshot: decode(seed.snapshot), blobs: decode(seed.blobs), fileStamp: seed.fileStamp ?? seed.version } : null
 
 const host = {
   connection: () => connection,
-  /** The file and its replica, for another page to open (`commentHostSeed`). */
-  saved: (): Seed => ({ file: encode(file), version, ...(replica ? { snapshot: encode(replica.snapshot), blobs: encode(replica.blobs), fileStamp: replica.fileStamp } : {}) }),
+  /** The file and its KDM state, for another page to open (`commentHostSeed`). */
+  saved: (): Seed => ({ file: encode(file), version, ...(kdmState ? { snapshot: encode(kdmState.snapshot), blobs: encode(kdmState.blobs), fileStamp: kdmState.fileStamp } : {}) }),
 }
 ;(window as unknown as { commentHost: typeof host }).commentHost = host
 
@@ -66,9 +66,9 @@ connection = await mountKit(frame, {
       version = String(Number(version) + 1)
       return { path, version }
     },
-    replicaRead: () => replica,
-    replicaWrite: ({ snapshot, blobs, fileStamp }) => {
-      replica = { snapshot, blobs, fileStamp }
+    kdmStateRead: () => kdmState,
+    kdmStateWrite: ({ snapshot, blobs, fileStamp }) => {
+      kdmState = { snapshot, blobs, fileStamp }
     },
     changed: () => {},
   },

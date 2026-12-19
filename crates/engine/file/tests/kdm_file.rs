@@ -247,10 +247,10 @@ fn reopening_after_many_writes_reads_the_same() {
         ok(file.update_record(table_id, record_id, &values(json!({ "status": format!("v{index}") })), None));
     }
     let before = picture(&file);
-    let state = ok(file.replica().state_hash());
+    let state = ok(file.kdm_state().state_hash());
     let mut reopened = reopen(&file);
     assert_eq!(picture(&reopened), before);
-    assert_eq!(ok(reopened.replica().state_hash()), state);
+    assert_eq!(ok(reopened.kdm_state().state_hash()), state);
     ok(reopened.update_record(table_id, record_id, &values(json!({ "status": "after" })), None));
     let again = reopen(&reopened);
     assert_eq!(ok(again.get_record(table_id, record_id)).values.get("status"), Some(&json!("after")));
@@ -296,12 +296,12 @@ fn an_undo_that_revives_a_taken_name_is_repaired() {
     let status = ok(first.list_fields(table_id)).into_iter().find(|field| field.name == "status").unwrap_or_else(|| panic!("a status field"));
     ok(first.delete_field(table_id, status.id));
     // Another copy of the document takes the name, and its change reaches this one.
-    let mut second = ok(TableFile::create_from_replica_in_memory(&ok(first.export_replica_changes(&kition_kdm::Version::empty()))));
+    let mut second = ok(TableFile::create_from_kdm_state_in_memory(&ok(first.export_kdm_state_changes(&kition_kdm::Version::empty()))));
     second.set_origin(Origin::person("user:other"));
     let taken = ok(second.create_field(table_id, &field("Status", "text")));
     assert_eq!(taken.name, "status");
-    let since = first.replica_version();
-    ok(first.import_replica_changes(&ok(second.export_replica_changes(&since))));
+    let since = first.kdm_state_version();
+    ok(first.import_kdm_state_changes(&ok(second.export_kdm_state_changes(&since))));
     let (done, _) = ok(first.undo());
     assert!(done);
     let mut names: Vec<String> = ok(first.list_fields(table_id)).into_iter().map(|field| field.name).collect();

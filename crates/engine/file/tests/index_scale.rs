@@ -1,15 +1,15 @@
 //! Opt-in benchmark of the in-memory index (plan 2026-12-06-table-no-sqlite, stage 2), not a
 //! correctness test: at 10,000 and 100,000 records of 10 text fields, how long it takes to load
-//! the replica from its content, build the index, sort by two keys and filter over the index, edit
+//! the KDM state from its content, build the index, sort by two keys and filter over the index, edit
 //! one cell and paste 1,000, and write the document out. It prints a table and compares it with
 //! the plan's gates (section 4), without enforcing them: a gate missed changes the design, it is
 //! not a reason to fail CI on a shared, noisy machine.
 //!
-//! An edit is measured as the replica's transaction plus a full `Index::build` after it (the cost
+//! An edit is measured as the KDM state's transaction plus a full `Index::build` after it (the cost
 //! of keeping the index current without an incremental apply), and, since stage 6a, plus
 //! `Index::apply` of the transaction's changes instead: one cell, a 1,000-cell paste, and one
 //! table, field or view edit (a table renamed, a field's title changed, a field added, a view
-//! renamed, a column widened). "write" is the replica's content (`Replica::content_snapshot`,
+//! renamed, a column widened). "write" is the KDM state's content (`KdmState::content_snapshot`,
 //! what `content.json` holds), not the `.ktable` ZIP.
 //!
 //! Since stage 6b the apply is `Index::apply_with_history` (what a `TableFile` runs: the index and
@@ -37,7 +37,7 @@
 
 use std::time::{Duration, Instant};
 
-use kition_kdm::{ActorId, DocId, ObjectId, Origin, Replica, Tx};
+use kition_kdm::{ActorId, DocId, KdmState, ObjectId, Origin, Tx};
 use kition_table_file::collate::natural_cmp;
 use kition_table_file::index::Index;
 use kition_table_file::kdm::model::{self, BaseSpec};
@@ -94,26 +94,26 @@ fn row(fields: &[ObjectId], seed: usize) -> Map<String, Value> {
 
 /// A document of one table with [`FIELD_COUNT`] fields and `count` records, created in chunks
 /// under a `system` origin; answers it, the table, its fields and its records, and the base.
-fn build(count: usize) -> (Replica, ObjectId, Vec<ObjectId>, Vec<ObjectId>, ObjectId) {
-    let mut replica = ok(Replica::create(schema(), DocId::new(), ok(ActorId::from_u64(1))));
+fn build(count: usize) -> (KdmState, ObjectId, Vec<ObjectId>, Vec<ObjectId>, ObjectId) {
+    let mut kdm_state = ok(KdmState::create(schema(), DocId::new(), ok(ActorId::from_u64(1))));
     let setup = Origin::system("bench-setup");
-    let base = ok(model::transact(&mut replica, &setup, |tx| model::create_base(tx, &BaseSpec { title: "Bench".into(), ..BaseSpec::default() })));
-    let ids = ok(model::transact(&mut replica, &setup, |tx| {
+    let base = ok(model::transact(&mut kdm_state, &setup, |tx| model::create_base(tx, &BaseSpec { title: "Bench".into(), ..BaseSpec::default() })));
+    let ids = ok(model::transact(&mut kdm_state, &setup, |tx| {
         model::create_table(tx, &base, &TableSpec { name: "Items".into(), fields: field_specs(), ..Default::default() }, None)
     }));
     let mut records = Vec::with_capacity(count);
     while records.len() < count {
         let chunk = CREATE_CHUNK.min(count - records.len());
         let rows: Vec<Map<String, Value>> = (0..chunk).map(|index| row(&ids.fields, records.len() + index)).collect();
-        records.extend(ok(model::transact(&mut replica, &setup, |tx| model::create_records(tx, &ids.table, None, &rows, 1, "bench"))));
+        records.extend(ok(model::transact(&mut kdm_state, &setup, |tx| model::create_records(tx, &ids.table, None, &rows, 1, "bench"))));
     }
-    (replica, ids.table, ids.fields, records, base)
+    (kdm_state, ids.table, ids.fields, records, base)
 }
 
 /// Runs each edit as one transaction of `person` and applies it to `index`, as a `TableFile`
 /// does; adds each one's times to `applied`.
 fn timed(
-    replica: &mut Replica,
+    kdm_state: &mut KdmState,
     index: &mut Index,
     person: &Origin,
     edits: Vec<(&'static str, Edit<'_>)>,
@@ -121,11 +121,11 @@ fn timed(
 ) {
     for (label, edit) in edits {
         let start = Instant::now();
-        model::transact(replica, person, edit).unwrap_or_else(|err| panic!("{label}: {err}"));
+        model::transact(kdm_state, person, edit).unwrap_or_else(|err| panic!("{label}: {err}"));
         let transaction = start.elapsed();
-        let changes = replica.take_changes();
+        let changes = kdm_state.take_changes();
         let start = Instant::now();
-        index.apply_with_history(replica, &changes).unwrap_or_else(|err| panic!("{label}, applied: {err}"));
+        index.apply_with_history(kdm_state, &changes).unwrap_or_else(|err| panic!("{label}, applied: {err}"));
         applied.push((label, transaction, start.elapsed()));
     }
 }
@@ -161,18 +161,18 @@ fn text<'a>(values: &'a Map<String, Value>, name: &str) -> &'a str {
 }
 
 fn bench_size(count: usize) -> Timings {
-    let (replica, table, fields, records, base) = build(count);
-    let content = ok(replica.content_snapshot());
-    drop(replica);
+    let (kdm_state, table, fields, records, base) = build(count);
+    let content = ok(kdm_state.content_snapshot());
+    drop(kdm_state);
 
-    // Load: the replica from its content, as opening a file will.
+    // Load: the KDM state from its content, as opening a file will.
     let start = Instant::now();
-    let mut replica = ok(Replica::load(schema(), &content, ok(ActorId::from_u64(2))));
+    let mut kdm_state = ok(KdmState::load(schema(), &content, ok(ActorId::from_u64(2))));
     let load = start.elapsed();
 
     // Build the index.
     let start = Instant::now();
-    let index = ok(Index::build(&replica));
+    let index = ok(Index::build(&kdm_state));
     let build = start.elapsed();
     let table_id = index.table_ids().id(&table).unwrap_or_else(|| panic!("the table has no id"));
     assert_eq!(index.records(table_id).count(), count, "records indexed at {count}");
@@ -203,11 +203,11 @@ fn bench_size(count: usize) -> Timings {
     let person = Origin::person("bench");
     let edited = records.get(count / 3).cloned().unwrap_or_else(|| panic!("no record to edit"));
     let group = fields.get(1).cloned().unwrap_or_else(|| panic!("no second field"));
-    ok(model::transact(&mut replica, &person, |tx| {
+    ok(model::transact(&mut kdm_state, &person, |tx| {
         model::set_cells(tx, &table, &edited, &Map::from_iter([(group.to_string(), Value::from("group 0"))]))
     }));
-    let changes = replica.take_changes();
-    ok(index.apply_with_history(&replica, &changes));
+    let changes = kdm_state.take_changes();
+    ok(index.apply_with_history(&kdm_state, &changes));
     let (sort_edited, _) = sort_view(&index, table_id, &names);
     drop(index);
 
@@ -218,10 +218,10 @@ fn bench_size(count: usize) -> Timings {
 
     // One cell edit, then the index again.
     let start = Instant::now();
-    ok(model::transact(&mut replica, &person, |tx| model::set_cells(tx, &table, &first, &cell(&field_0, "edited"))));
+    ok(model::transact(&mut kdm_state, &person, |tx| model::set_cells(tx, &table, &first, &cell(&field_0, "edited"))));
     let edit = start.elapsed();
     let start = Instant::now();
-    let index = ok(Index::build(&replica));
+    let index = ok(Index::build(&kdm_state));
     let edit_build = start.elapsed();
     drop(index);
 
@@ -229,19 +229,20 @@ fn bench_size(count: usize) -> Timings {
     let edits: Vec<(ObjectId, Map<String, Value>)> =
         records.iter().take(PASTE_CELLS).map(|record| (record.clone(), cell(&field_1, "pasted"))).collect();
     let start = Instant::now();
-    ok(model::transact(&mut replica, &person, |tx| model::set_cells_many(tx, &table, &edits)));
+    ok(model::transact(&mut kdm_state, &person, |tx| model::set_cells_many(tx, &table, &edits)));
     let paste = start.elapsed();
     let start = Instant::now();
-    let index = ok(Index::build(&replica));
+    let index = ok(Index::build(&kdm_state));
     let paste_build = start.elapsed();
     drop(index);
 
     // The same edits and table, field and view edits, each applied to the index it changes.
-    let mut index = ok(Index::build(&replica));
-    let view =
-        ok(model::transact(&mut replica, &person, |tx| model::create_view(tx, &table, &ViewSpec { title: "Grid 2".into(), ..ViewSpec::default() })));
-    let changes = replica.take_changes();
-    ok(index.apply(&replica, &changes));
+    let mut index = ok(Index::build(&kdm_state));
+    let view = ok(model::transact(&mut kdm_state, &person, |tx| {
+        model::create_view(tx, &table, &ViewSpec { title: "Grid 2".into(), ..ViewSpec::default() })
+    }));
+    let changes = kdm_state.take_changes();
+    ok(index.apply(&kdm_state, &changes));
     let pasted: Vec<(ObjectId, Map<String, Value>)> =
         records.iter().skip(PASTE_CELLS).take(PASTE_CELLS).map(|record| (record.clone(), cell(&field_1, "pasted again"))).collect();
     let edits: Vec<(&'static str, Edit<'_>)> = vec![
@@ -262,7 +263,7 @@ fn bench_size(count: usize) -> Timings {
         ("column widened", Box::new(|tx| model::set_view_width(tx, &view, &field_0, 320))),
     ];
     let mut applied = Vec::new();
-    timed(&mut replica, &mut index, &person, edits, &mut applied);
+    timed(&mut kdm_state, &mut index, &person, edits, &mut applied);
 
     // Record edits.
     let last = records.last().cloned().unwrap_or_else(|| panic!("no records"));
@@ -276,7 +277,7 @@ fn bench_size(count: usize) -> Timings {
         ("record deleted", Box::new(|tx| model::delete_records(tx, &table, std::slice::from_ref(&last)).map(|_| ()))),
         ("record moved", Box::new(|tx| model::move_records(tx, &table, std::slice::from_ref(&middle), Some(&first)))),
     ];
-    timed(&mut replica, &mut index, &person, edits, &mut applied);
+    timed(&mut kdm_state, &mut index, &person, edits, &mut applied);
 
     // Derived values: Owners, every item linked to one of them, a lookup, a sum, a count and a
     // formula; set up untimed, then the index is built again.
@@ -287,7 +288,7 @@ fn bench_size(count: usize) -> Timings {
     ];
     let owners_ids = at(
         "create Owners",
-        model::transact(&mut replica, &setup, |tx| {
+        model::transact(&mut kdm_state, &setup, |tx| {
             model::create_table(tx, &base, &TableSpec { name: "Owners".into(), fields: owner_fields, ..TableSpec::default() }, None)
         }),
     );
@@ -298,7 +299,7 @@ fn bench_size(count: usize) -> Timings {
         .map(|at| Map::from_iter([(owner_name.to_string(), Value::from(format!("owner {at}"))), (owner_score.to_string(), Value::from(at))]))
         .collect();
     let owners =
-        at("create owners", model::transact(&mut replica, &setup, |tx| model::create_records(tx, &owners_table, None, &owner_rows, 1, "bench")));
+        at("create owners", model::transact(&mut kdm_state, &setup, |tx| model::create_records(tx, &owners_table, None, &owner_rows, 1, "bench")));
     let spec = |title: &str, field_type: &str, options: Value, formula: &str| FieldSpec {
         title: title.into(),
         field_type: field_type.into(),
@@ -308,7 +309,7 @@ fn bench_size(count: usize) -> Timings {
     };
     let link = at(
         "create the link field",
-        model::transact(&mut replica, &setup, |tx| {
+        model::transact(&mut kdm_state, &setup, |tx| {
             model::create_field(tx, &table, &spec("Owner", "linkToRecord", json!({ "targetTable": owners_table.as_str() }), ""))
         }),
     );
@@ -322,7 +323,7 @@ fn bench_size(count: usize) -> Timings {
             .filter(|(_, record)| **record != last)
             .filter_map(|(at, record)| Some((record.clone(), vec![owners.get(at % OWNERS)?.clone()])))
             .collect();
-        at("link the items", model::transact(&mut replica, &setup, |tx| model::replace_links_many(tx, &link, &edits)));
+        at("link the items", model::transact(&mut kdm_state, &setup, |tx| model::replace_links_many(tx, &link, &edits)));
     }
     let link_options = |target: &ObjectId, aggregation: Option<&str>| {
         let mut options = json!({ "linkField": link.as_str(), "targetField": target.as_str() });
@@ -333,16 +334,16 @@ fn bench_size(count: usize) -> Timings {
     };
     at(
         "create the derived fields",
-        model::transact(&mut replica, &setup, |tx| {
+        model::transact(&mut kdm_state, &setup, |tx| {
             model::create_field(tx, &table, &spec("Owner name", "lookup", link_options(&owner_name, None), ""))?;
             model::create_field(tx, &table, &spec("Owner score", "rollup", link_options(&owner_score, Some("sum")), ""))?;
             model::create_field(tx, &table, &spec("Owner count", "rollup", link_options(&owner_name, Some("count")), ""))?;
             model::create_field(tx, &owners_table, &spec("Double", "formula", Value::Null, "{score} * 2")).map(|_| ())
         }),
     );
-    replica.take_changes();
+    kdm_state.take_changes();
     drop(index);
-    let mut index = ok(Index::build(&replica));
+    let mut index = ok(Index::build(&kdm_state));
 
     let owner = |at: usize| owners.get(at).cloned().unwrap_or_else(|| panic!("no owner {at}"));
     let (owner_0, owner_1, owner_2) = (owner(0), owner(1), owner(2));
@@ -362,12 +363,12 @@ fn bench_size(count: usize) -> Timings {
         ("owner deleted (derived)", Box::new(|tx| model::delete_records(tx, &owners_table, std::slice::from_ref(&owner_2)).map(|_| ()))),
         ("record created, derived", Box::new(|tx| model::create_records(tx, &table, None, &derived_row, 2, "bench").map(|_| ()))),
     ];
-    timed(&mut replica, &mut index, &person, edits, &mut applied);
+    timed(&mut kdm_state, &mut index, &person, edits, &mut applied);
     drop(index);
 
     // Write: the document's content (`content.json`), not in a container.
     let start = Instant::now();
-    let bytes = ok(replica.content_snapshot());
+    let bytes = ok(kdm_state.content_snapshot());
     let write = start.elapsed();
 
     Timings {
@@ -457,7 +458,7 @@ fn index_scale() {
         );
     }
     println!();
-    println!("(\"+ build\": a full Index::build after the transaction. \"write content\": Replica::content_snapshot.)");
+    println!("(\"+ build\": a full Index::build after the transaction. \"write content\": KdmState::content_snapshot.)");
     println!();
     println!("{:>8} | {:>26} | {:>11} | {:>11}", "records", "edit", "tx", "apply");
     for t in &rows {
@@ -499,7 +500,7 @@ fn index_scale() {
         let open = t.load + t.build;
         let share = t.load.as_secs_f64() / open.as_secs_f64().max(f64::MIN_POSITIVE);
         let verdict = if share > 0.5 { "MOST of opening: an SDK matter, stop and report" } else { "less than half of opening" };
-        println!("[gate] replica load at {}: {:.0}% of load + build ({verdict})", t.records, share * 100.0);
+        println!("[gate] KDM state load at {}: {:.0}% of load + build ({verdict})", t.records, share * 100.0);
     }
 }
 

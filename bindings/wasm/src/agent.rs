@@ -124,7 +124,7 @@ fn query_params(method: &str) -> Vec<(&'static str, Value)> {
                         "type": "object",
                         "additionalProperties": false,
                         "properties": {
-                            "version": { "type": "string", "required": true, "description": "The replica version, base64, as replica/version answers it." },
+                            "version": { "type": "string", "required": true, "description": "The KDM state version, base64, as kdmState/version answers it." },
                             "time": { "type": "integer", "description": "When it was recorded, in milliseconds since the Unix epoch." },
                             "author": { "type": "string", "description": "Who made it, when the host knows." },
                             "snapshot": { "type": "string", "description": "The document as the checkpoint holds it, base64, as host/checkpointRead answers it; a checkpoint without it tells nothing." }

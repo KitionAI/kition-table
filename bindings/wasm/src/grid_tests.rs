@@ -203,10 +203,10 @@ fn the_view_s_engine_sorts_and_a_changed_schema_arrange_again() {
 }
 
 #[test]
-fn changes_imported_from_another_replica_are_arranged() {
+fn changes_imported_from_another_kdm_state_are_arranged() {
     let mut t = table();
-    // Another replica of the document on its line of changes (the KDM takes changes in order).
-    let mut peer = TableDocument::open_with_replica("Tasks.ktable", &[], &t.doc.snapshot().unwrap(), &[]).unwrap();
+    // Another KDM state of the document on its line of changes (the KDM takes changes in order).
+    let mut peer = TableDocument::open_with_kdm_state("Tasks.ktable", &[], &t.doc.snapshot().unwrap(), &[]).unwrap();
     let params = t.sorted_by_title();
     t.open(params);
     let since = t.doc.version();

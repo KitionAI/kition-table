@@ -18,21 +18,21 @@ impl TableDocument {
         let mut objects = Vec::new();
         for id in request["objects"].as_array().into_iter().flatten().filter_map(Value::as_str) {
             let object = kition_kdm::ObjectId::from_string(id);
-            let replica = file.replica();
-            let Ok(ty) = replica.object_type(&object) else { continue };
+            let kdm_state = file.kdm_state();
+            let Ok(ty) = kdm_state.object_type(&object) else { continue };
             let local = |ty, value: &Value| address::local(file, ty, value).ok();
-            if !replica.exists(&object) {
+            if !kdm_state.exists(&object) {
                 continue;
             }
             let owner = |kind: &str, list: &str| {
-                replica.objects_of_type(kind).into_iter().find(|item| replica.list(item, list).is_ok_and(|children| children.contains(&object)))
+                kdm_state.objects_of_type(kind).into_iter().find(|item| kdm_state.list(item, list).is_ok_and(|children| children.contains(&object)))
             };
             let target = match ty.as_str() {
                 "Base" => json!({"document":true}),
                 "Dashboard" => json!({"dashboard":id}),
                 "Widget" => {
                     let Some(dashboard) = owner("Dashboard", "widgets") else { continue };
-                    json!({"dashboard":dashboard.as_str(), "widget":replica.get(&object, "key").map_err(|e| e.to_string())?})
+                    json!({"dashboard":dashboard.as_str(), "widget":kdm_state.get(&object, "key").map_err(|e| e.to_string())?})
                 }
                 "Choice" => {
                     let Some(field) = owner("Field", "choices") else { continue };
@@ -48,8 +48,8 @@ impl TableDocument {
                     json!({"view":local("View", &json!(view.as_str()))})
                 }
                 "CellText" | "Link" => {
-                    let record = replica.get(&object, if ty == "Link" { "from" } else { "record" }).map_err(|e| e.to_string())?;
-                    let field = replica.get(&object, "field").map_err(|e| e.to_string())?;
+                    let record = kdm_state.get(&object, if ty == "Link" { "from" } else { "record" }).map_err(|e| e.to_string())?;
+                    let field = kdm_state.get(&object, "field").map_err(|e| e.to_string())?;
                     json!({"record":local("Record",&record), "field":local("Field",&field)})
                 }
                 "Table" | "Record" | "Field" | "View" => json!({(ty.to_lowercase()):local(&ty,&json!(id))}),

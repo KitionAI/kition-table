@@ -93,7 +93,7 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
         },
         path,
         {
-          kept: host.replica,
+          kept: host.kdmState,
           checkpoints: async () => {
             // The newest checkpoints with the snapshots the host keeps for them: the history
             // before this session is what differs between consecutive ones.

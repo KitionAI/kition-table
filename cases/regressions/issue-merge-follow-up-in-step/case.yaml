@@ -7,7 +7,7 @@ intent: >-
   `reviewer_2`, the merge and its repair are one step of the person, one Undo restores the exact
   state hash from before the merge (no `reviewer_2` left behind) and Redo the exact merged state.
   Before, the repair was a separate `system:repair` change after the merge (now
-  Replica::merge_changes_repaired and Replica::transact_in_step).
+  KdmState::merge_changes_repaired and KdmState::transact_in_step).
 layer: gate
 source:
   kind: issue

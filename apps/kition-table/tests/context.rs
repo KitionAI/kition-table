@@ -15,7 +15,7 @@ fn params(value: Value) -> Map<String, Value> {
 }
 
 fn kit() -> Headless<TableDocument> {
-    Headless::<TableDocument>::with_replica_port(
+    Headless::<TableDocument>::with_kdm_state_port(
         KitInfo::from_manifest(include_str!("../../../kit.json"), &[], kition_table_kit::EDITOR_STATE).unwrap(),
     )
 }

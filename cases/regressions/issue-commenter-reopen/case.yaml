@@ -3,10 +3,10 @@ id: regressions/issue-commenter-reopen
 feature: table.review.comments
 intent: >-
   A commenter's thread survives reopening the document. A person who may only comment writes their
-  thread to the stored replica alone: the document is read-only for them, so its file is never
-  written. Opened again with that replica while the file is as it was when the replica was stored
+  thread to the stored KDM state alone: the document is read-only for them, so its file is never
+  written. Opened again with that KDM state while the file is as it was when the KDM state was stored
   (the frame's fileUnchanged), the table has the file's threads and the commenter's. With a file
-  that may have changed (fileUnchanged false, or the four-argument openWithReplica) the file wins,
+  that may have changed (fileUnchanged false, or the four-argument openWithKdmState) the file wins,
   its comments with it. Before, the reopen took the file in whole, which deleted the commenter's
   thread.
 layer: gate
@@ -16,7 +16,7 @@ source:
   license: owned
 input: []
 steps:
-  - cargo-test: { package: kition-table-kit, test: comments, filter: a_commenters_thread_in_the_stored_replica_stays_while_the_file_is_unchanged }
+  - cargo-test: { package: kition-table-kit, test: comments, filter: a_commenters_thread_in_the_stored_kdm_state_stays_while_the_file_is_unchanged }
 expected:
   - actual: out:exit
     compare: exit

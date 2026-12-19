@@ -23,7 +23,7 @@
 
 use std::collections::HashMap;
 
-use kition_kdm::{ObjectId, Replica, Tx};
+use kition_kdm::{KdmState, ObjectId, Tx};
 use serde_json::{Map, Value, json};
 
 use super::model::{Listing, place_items};
@@ -311,31 +311,31 @@ fn store_filters(tx: &mut Tx<'_>, view: &ObjectId, tree: &Value) -> Result<()> {
 }
 
 /// The live items of a list, once each, in order.
-fn live(replica: &Replica, id: &ObjectId, field: &str) -> Vec<ObjectId> {
+fn live(kdm_state: &KdmState, id: &ObjectId, field: &str) -> Vec<ObjectId> {
     let mut seen = std::collections::HashSet::new();
-    replica.list(id, field).unwrap_or_default().into_iter().filter(|item| replica.exists(item) && seen.insert(item.clone())).collect()
+    kdm_state.list(id, field).unwrap_or_default().into_iter().filter(|item| kdm_state.exists(item) && seen.insert(item.clone())).collect()
 }
 
 /// `view`'s settings in the document's form: what [`store`] wrote (the `config` register with
 /// the collections put back under their keys). `null` for a view with neither.
-pub fn assemble(replica: &Replica, view: &ObjectId) -> Result<Value> {
-    let register = replica.get(view, "config")?;
+pub fn assemble(kdm_state: &KdmState, view: &ObjectId) -> Result<Value> {
+    let register = kdm_state.get(view, "config")?;
     let mut out = register.as_object().cloned().unwrap_or_default();
     let mut any = register.is_object();
     for (key, field, _) in LISTS {
-        let items: Vec<Value> = live(replica, view, field)
+        let items: Vec<Value> = live(kdm_state, view, field)
             .iter()
             .map(|id| {
                 let mut item = Map::new();
-                let key = replica.get(id, "key").unwrap_or(Value::Null);
+                let key = kdm_state.get(id, "key").unwrap_or(Value::Null);
                 if !key.is_null() {
                     item.insert("id".into(), key);
                 }
-                item.insert("field".into(), replica.get(id, "field").unwrap_or(Value::Null));
+                item.insert("field".into(), kdm_state.get(id, "field").unwrap_or(Value::Null));
                 item.insert(
                     "direction".into(),
                     json!(
-                        replica.get(id, "direction").ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "ascending".into())
+                        kdm_state.get(id, "direction").ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "ascending".into())
                     ),
                 );
                 Value::Object(item)
@@ -346,18 +346,18 @@ pub fn assemble(replica: &Replica, view: &ObjectId) -> Result<Value> {
             any = true;
         }
     }
-    if let Some(tree) = filter_tree(replica, view) {
+    if let Some(tree) = filter_tree(kdm_state, view) {
         out.insert(FILTER_TREE.into(), tree);
         any = true;
     }
     let mut hidden: Vec<(i64, String)> =
-        replica.map_entries(view, HIDDEN.1)?.into_iter().map(|(id, place)| (place.as_i64().unwrap_or(i64::MAX), id)).collect();
+        kdm_state.map_entries(view, HIDDEN.1)?.into_iter().map(|(id, place)| (place.as_i64().unwrap_or(i64::MAX), id)).collect();
     hidden.sort();
     if !hidden.is_empty() {
         out.insert(HIDDEN.0.into(), Value::Array(hidden.into_iter().map(|(_, id)| json!(id)).collect()));
         any = true;
     }
-    let layout: Map<String, Value> = replica.map_entries(view, LAYOUT.1)?.into_iter().collect();
+    let layout: Map<String, Value> = kdm_state.map_entries(view, LAYOUT.1)?.into_iter().collect();
     if !layout.is_empty() {
         out.insert(LAYOUT.0.into(), Value::Object(layout));
         any = true;
@@ -367,12 +367,12 @@ pub fn assemble(replica: &Replica, view: &ObjectId) -> Result<Value> {
 
 /// The filter tree `View.filters` holds: one root group (the first; the children of any other
 /// root, which two people starting a filter at once make, are its children too).
-fn filter_tree(replica: &Replica, view: &ObjectId) -> Option<Value> {
-    let items = live(replica, view, "filters");
+fn filter_tree(kdm_state: &KdmState, view: &ObjectId) -> Option<Value> {
+    let items = live(kdm_state, view, "filters");
     if items.is_empty() {
         return None;
     }
-    let get = |id: &ObjectId, name: &str| replica.get(id, name).unwrap_or(Value::Null);
+    let get = |id: &ObjectId, name: &str| kdm_state.get(id, name).unwrap_or(Value::Null);
     let is_group = |id: &ObjectId| get(id, "kind") == json!("group");
     let listed: std::collections::HashSet<&ObjectId> = items.iter().collect();
     // A node's group: its parent when that is a listed group, else the root.

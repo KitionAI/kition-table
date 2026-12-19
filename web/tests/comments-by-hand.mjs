@@ -11,7 +11,7 @@
 // writes <dir>/result.json ({kit, browser, commit, steps: [{id, rule, title, status, note, shot}]}).
 // A step is `missing` when the editor has no way at all to do it (no such entry, no such mark).
 //
-// On the comments test host (tests/comments-host.html, which keeps the replica and opens the saved
+// On the comments test host (tests/comments-host.html, which keeps the KDM state and opens the saved
 // table again as an editor, a commenter or a viewer), on a launch plan of 40 tasks (Title, Status,
 // Notes) the built engine makes here. In a table a person comments on a cell, a range of cells, whole
 // records or whole fields: the thread is on those records and fields; text selected inside a cell
@@ -587,11 +587,11 @@ try {
   await step('8-reopen', ['H5', 'H8'], 'Save, open again: the threads, their places and their marks', async () => {
     let before = (await threads()).map((t) => ({ id: t.id, anchor: t.anchor, comments: t.comments?.map((c) => c.body) }))
     // The commenter's save: the document is read-only for them; the SDK keeps a commenter's
-    // comments only once it writes the replica alone (after its release).
+    // comments only once it writes the KDM state alone (after its release).
     const saved = await save()
     const kept = saved.seed?.snapshot && saved.seed.snapshot !== seed?.snapshot
     if (!kept) {
-      skip("the commenter's comment is kept", 'the installed SDK writes the replica only with a save of the file, which a commenter may not make')
+      skip("the commenter's comment is kept", 'the installed SDK writes the KDM state only with a save of the file, which a commenter may not make')
       before = before.filter((t) => t.id !== theirs?.id)
       theirs = null
     } else seed = saved.seed

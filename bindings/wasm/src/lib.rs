@@ -16,21 +16,21 @@
 //! - `file.get` answers the one document, as the runtime's `GET /data-documents/{id}`
 //!   does, with its tables and dashboard summaries.
 //! - `edit.undo` and `edit.redo` are `history.undo` and `history.redo`.
-//! - The replica members (`version`, `exportChanges`, `importChanges`, `docId`, `hasReplica`) are
-//!   the file's own replica, so the document keeps its KDM identity across saves without the
-//!   host keeping a replica. Imported changes queue their `TableChange` for `takeImported`.
+//! - The KDM state members (`version`, `exportChanges`, `importChanges`, `docId`, `hasKdmState`) are
+//!   the file's own KDM state, so the document keeps its KDM identity across saves without the
+//!   host keeping a KDM state. Imported changes queue their `TableChange` for `takeImported`.
 //! - `render` is the document's picture (what the editor shows), and `file.render` (the
 //!   manifest's `agent.render`) the same of a diagnostic's target, a table, a view or a range of
 //!   its rows as PNG at a scale and size budget (KHP A39); the editor never draws with them.
 //! - `save` answers the document's content, not its history (kition-sdk data model 7.3 and 7.4;
-//!   `kition_table_file`'s `content`): the file holds the replica's content (`content.json`), and a
+//!   `kition_table_file`'s `content`): the file holds the KDM state's content (`content.json`), and a
 //!   package also the bytes of the blobs it names (`assets/<sha256>`). The session keeps its
-//!   change log; the host stores the replica's snapshot and its checkpoints.
+//!   change log; the host stores the KDM state's snapshot and its checkpoints.
 //! - Attachments are blobs the session holds (`kition_table_file::blobs`): `attachment.add`
 //!   stores a file's bytes and answers the attachment value naming them, `attachment.get` answers
 //!   a blob's bytes, and a save carries them in the package, so an embedding application shows
 //!   and adds pictures with nothing but the file.
-//!   The replica's blob members (`blobs`, `blobsSince`, `addBlobs`) carry them to co-editors
+//!   The KDM state's blob members (`blobs`, `blobsSince`, `addBlobs`) carry them to co-editors
 //!   beside the changes that name them.
 
 use std::cell::{Cell, RefCell};
@@ -79,7 +79,7 @@ mod web;
 
 pub use context::EDITOR_STATE;
 
-/// The `kit.table` KDM schema (`model/schema.json`): the schema of the replica every `.ktable`
+/// The `kit.table` KDM schema (`model/schema.json`): the schema of the KDM state every `.ktable`
 /// file holds, as Kition's `kition-table-file` embeds it, for the object model and its typings.
 pub const MODEL_SCHEMA: &str = include_str!("../../../model/schema.json");
 
@@ -157,8 +157,8 @@ pub const READ_METHODS: &[&str] = &[
 /// Where a document is in its edit history, so that undoing back to the saved state makes it
 /// saved again. Every state the edits reach is a step: an edit makes a new one and keeps the one
 /// it left for undo; undo and redo go back to the steps they left. Each request is one undo step
-/// of the replica (see [`TableDocument::call`]), so these steps follow the replica's undo stack.
-/// A change undo does not revert (another replica's, or a `system` write) leaves the history:
+/// of the KDM state (see [`TableDocument::call`]), so these steps follow the KDM state's undo stack.
+/// A change undo does not revert (another KDM state's, or a `system` write) leaves the history:
 /// no step before it holds the document any more, so none of them is saved.
 #[derive(Debug, Clone, Default)]
 struct History {
@@ -189,7 +189,7 @@ impl History {
         self.saved = None;
     }
 
-    /// Drops `count` steps of the undo list (`undo`) or the redo list that the replica passed
+    /// Drops `count` steps of the undo list (`undo`) or the redo list that the KDM state passed
     /// over (their objects gone since), so the two lists stay in step.
     fn pass(&mut self, undo: bool, count: usize) {
         for _ in 0..count {
@@ -226,7 +226,7 @@ pub struct TableDocument {
     history: History,
     /// The history step the last `save` wrote, until `mark_saved` records it (`save` takes `&self`).
     save_pending: Cell<Option<u64>>,
-    /// `TableChange`s of imported replica changes, as `table/changed` carries them, until taken.
+    /// `TableChange`s of imported KDM state changes, as `table/changed` carries them, until taken.
     imported: Vec<Value>,
     /// What the document's picture shows (`preview.show`); not saved.
     shown: kition_table_picture::Shown,
@@ -238,7 +238,7 @@ pub struct TableDocument {
     grid: grid::Grid,
     /// The editor's grid in bands (`gridAxes`, `gridBands`); not saved.
     bands: bands::Bands,
-    /// The object model's scratch replica (`modelDescribe`, `modelBatch`; [`model`]); not saved.
+    /// The object model's scratch KDM state (`modelDescribe`, `modelBatch`; [`model`]); not saved.
     exchange: kition_kit::session::model::Exchange,
 }
 
@@ -324,13 +324,13 @@ fn decode_version(text: &str) -> Result<Version, String> {
     Version::decode(&bytes).map_err(error)
 }
 
-/// Whether the replica's undo reverts writes of `origin`: `system` and `import` writes are not
+/// Whether the KDM state's undo reverts writes of `origin`: `system` and `import` writes are not
 /// undo steps.
 fn undoable(origin: &Origin) -> bool {
     !matches!(origin.kind, OriginKind::System | OriginKind::Import)
 }
 
-/// The origin imported changes carry (`import:sync`), as the runtime's replica routes name it.
+/// The origin imported changes carry (`import:sync`), as the runtime's KDM state routes name it.
 fn import_origin() -> Origin {
     Origin::new(OriginKind::Import, kition_table_file::kdm::commit::IMPORT_PRINCIPAL)
 }
@@ -428,14 +428,14 @@ impl TableDocument {
         let Some(origin) = as_origin.or_else(|| method_origin(method)) else {
             return self.run(method, &params);
         };
-        let backup = if method == "file.runImport" { Some((self.file.session_copy().map_err(error)?, self.file.replica_version())) } else { None };
+        let backup = if method == "file.runImport" { Some((self.file.session_copy().map_err(error)?, self.file.kdm_state_version())) } else { None };
         let history = backup.as_ref().map(|_| self.history.clone());
         let previous = self.file.origin().clone();
         self.file.set_origin(origin);
         let answer = self.run(method, &params);
         self.file.set_origin(previous.clone());
         if let (Err(_), Some((mut file, version)), Some(history)) = (&answer, backup, history)
-            && self.file.replica_version() != version
+            && self.file.kdm_state_version() != version
         {
             file.set_origin(previous);
             self.file = file;
@@ -469,7 +469,7 @@ impl TableDocument {
     /// [`TableDocument::run`]; when it makes `several` requests, a failure puts the document back
     /// as it was before the first.
     pub(crate) fn run_steps(&mut self, several: bool, work: impl FnOnce(&mut Self) -> Result<Value, String>) -> Result<Value, String> {
-        let before = self.file.replica_version();
+        let before = self.file.kdm_state_version();
         self.file.take_last_change();
         let backup = if several { Some((self.file.session_copy().map_err(error)?, self.history.clone())) } else { None };
         let grouped = self.file.begin_undo_group().is_ok();
@@ -479,7 +479,7 @@ impl TableDocument {
         }
         if result.is_err()
             && let Some((mut file, history)) = backup
-            && self.file.replica_version() != before
+            && self.file.kdm_state_version() != before
         {
             file.set_origin(self.file.origin().clone());
             self.file = file;
@@ -488,7 +488,7 @@ impl TableDocument {
             return result;
         }
         self.file.take_last_change();
-        let after = self.file.replica_version();
+        let after = self.file.kdm_state_version();
         self.grid.note(&before, &after, None);
         if after != before {
             self.revision += 1;
@@ -502,7 +502,7 @@ impl TableDocument {
 
     /// [`TableDocument::call`] as the file's current origin.
     fn run(&mut self, method: &str, params: &Value) -> Result<Value, String> {
-        let before = self.file.replica_version();
+        let before = self.file.kdm_state_version();
         self.file.take_last_change();
         let undo_or_redo = matches!(method, "history.undo" | "history.redo");
         let grouped = !undo_or_redo && !READ_METHODS.contains(&method) && self.file.begin_undo_group().is_ok();
@@ -511,7 +511,7 @@ impl TableDocument {
             self.file.end_undo_group();
         }
         let change = self.file.take_last_change();
-        let after = self.file.replica_version();
+        let after = self.file.kdm_state_version();
         self.grid.note(&before, &after, change.as_ref());
         let moved = after != before;
         if moved {
@@ -578,30 +578,30 @@ impl TableDocument {
             "dashboards": dashboards_of(&self.file),
         });
         // The base's colour as stored, `{"preset": "<tone>"}`; left out when it has none.
-        if let Some(color) = self.file.base_object().and_then(|base| self.file.replica().get(base, "color").ok()).filter(Value::is_object) {
+        if let Some(color) = self.file.base_object().and_then(|base| self.file.kdm_state().get(base, "color").ok()).filter(Value::is_object) {
             document["color"] = color;
         }
         document
     }
 
-    /// The replica's version.
+    /// The KDM state's version.
     pub fn version(&self) -> Vec<u8> {
-        self.file.replica_version().encode()
+        self.file.kdm_state_version().encode()
     }
 
-    /// The changes a replica at `since` lacks (every change when `since` is empty).
+    /// The changes a KDM state at `since` lacks (every change when `since` is empty).
     pub fn export_changes(&self, since: &[u8]) -> Result<Vec<u8>, String> {
         let since = if since.is_empty() { Version::empty() } else { Version::decode(since).map_err(error)? };
-        self.file.export_replica_changes(&since).map_err(error)
+        self.file.export_kdm_state_changes(&since).map_err(error)
     }
 
-    /// Imports another replica's changes (never an undo step); answers the damage
+    /// Imports another KDM state's changes (never an undo step); answers the damage
     /// (`{"kind":"full"}` when the document changed, else `{"kind":"none"}`) and queues the
     /// change for [`TableDocument::take_imported`].
     pub fn import_changes(&mut self, changes: &[u8]) -> Result<Value, String> {
-        let before = self.file.replica_version();
-        let imported = self.file.import_replica_changes(changes).map_err(error)?;
-        let after = self.file.replica_version();
+        let before = self.file.kdm_state_version();
+        let imported = self.file.import_kdm_state_changes(changes).map_err(error)?;
+        let after = self.file.kdm_state_version();
         self.grid.note(&before, &after, Some(&imported.change));
         if after == before {
             return Ok(json!({ "kind": "none" }));
@@ -616,49 +616,49 @@ impl TableDocument {
         Ok(json!({ "kind": "full" }))
     }
 
-    /// Takes a draft's changes (another replica of this document, forked from it, as kit-editor's
+    /// Takes a draft's changes (another KDM state of this document, forked from it, as kit-editor's
     /// drafts are) in as one step of the person's undo recorded as `origin`
-    /// ([`TableFile::merge_replica_changes`]); answers `{damage, summary, scope}`, the summary the
+    /// ([`TableFile::merge_kdm_state_changes`]); answers `{damage, summary, scope}`, the summary the
     /// comparison of the document's states before and after, without the times a write stamps
     /// (bookkeeping fields, `KitModel` M4d; `mergeChanges`, as kition-sdk's `export_kit_session!`
     /// answers it). A draft that conflicts with what changed since is refused.
     pub fn merge_changes(&mut self, changes: &[u8], origin: &Origin) -> Result<Value, String> {
-        let before_state = self.file.replica().state_json().map_err(error)?;
-        let before = self.file.replica_version();
-        let (change, scope) = self.file.merge_replica_changes(changes, origin).map_err(error)?;
-        // The engine's history follows the scope the replica recorded the step in (the person's).
+        let before_state = self.file.kdm_state().state_json().map_err(error)?;
+        let before = self.file.kdm_state_version();
+        let (change, scope) = self.file.merge_kdm_state_changes(changes, origin).map_err(error)?;
+        // The engine's history follows the scope the KDM state recorded the step in (the person's).
         let damage = self.took(&before, &change, scope == Some(UndoScope::Person));
-        let after_state = self.file.replica().state_json().map_err(error)?;
+        let after_state = self.file.kdm_state().state_json().map_err(error)?;
         Ok(json!({
             "damage": damage,
-            "summary": kition_kdm::diff::diff_states(&before_state, &after_state).without_bookkeeping(self.file.replica().schema()).to_json(),
+            "summary": kition_kdm::diff::diff_states(&before_state, &after_state).without_bookkeeping(self.file.kdm_state().schema()).to_json(),
             "scope": scope.map(UndoScope::as_str),
         }))
     }
 
     /// What merging a draft's changes would change in the document now, as `StateDiff` JSON
     /// (`compareChanges`), the kit's repair of the merge included
-    /// ([`TableFile::compare_replica_changes`]); nothing changes. Refuses what the merge refuses.
+    /// ([`TableFile::compare_kdm_state_changes`]); nothing changes. Refuses what the merge refuses.
     pub fn compare_changes(&self, changes: &[u8]) -> Result<Value, String> {
-        Ok(self.file.compare_replica_changes(changes).map_err(error)?.to_json())
+        Ok(self.file.compare_kdm_state_changes(changes).map_err(error)?.to_json())
     }
 
     /// Writes the state `snapshot` holds (a snapshot or the content of this document, as a
     /// checkpoint keeps it) over the document as one change of `origin`, one step of the person's
     /// undo unless `origin` is `system` or `import` (`restoreState`, the protocol's
-    /// `replica/restore`); answers the damage. Refuses a snapshot of another document.
+    /// `kdmState/restore`); answers the damage. Refuses a snapshot of another document.
     pub fn restore_state(&mut self, snapshot: &[u8], origin: &Origin) -> Result<Value, String> {
-        let earlier = kition_kdm::Replica::load(kition_table_file::kdm::schema(), snapshot, kition_table_file::ids::actor()).map_err(error)?;
-        if earlier.doc_id() != self.file.replica().doc_id() {
+        let earlier = kition_kdm::KdmState::load(kition_table_file::kdm::schema(), snapshot, kition_table_file::ids::actor()).map_err(error)?;
+        if earlier.doc_id() != self.file.kdm_state().doc_id() {
             return Err("the snapshot holds another document".into());
         }
-        let now = kition_kit::session::state(self.file.replica()).map_err(error)?;
+        let now = kition_kit::session::state(self.file.kdm_state()).map_err(error)?;
         let then = kition_kit::session::state(&earlier).map_err(error)?;
         if now == then {
             return Ok(json!({ "kind": "none" }));
         }
         let schema = kition_table_file::kdm::schema();
-        let before = self.file.replica_version();
+        let before = self.file.kdm_state_version();
         let ((), change) = self
             .file
             .transact_as(origin, |tx| {
@@ -671,7 +671,7 @@ impl TableDocument {
     /// After a write outside [`TableDocument::call`] (a merge, a restore) from `before`: the
     /// grid, the revision and the edit history follow; answers the damage.
     fn took(&mut self, before: &Version, change: &TableChange, step: bool) -> Value {
-        let after = self.file.replica_version();
+        let after = self.file.kdm_state_version();
         self.grid.note(before, &after, Some(change));
         if after == *before {
             return json!({ "kind": "none" });
@@ -685,14 +685,14 @@ impl TableDocument {
         json!({ "kind": "full" })
     }
 
-    /// What changed since the replica version `since` (a receipt, `Replica::changes_since`):
-    /// `{"changes": StateDiff}`, or `{"changes": null, "unavailable": "<why>"}` when the replica's
+    /// What changed since the KDM state version `since` (a receipt, `KdmState::changes_since`):
+    /// `{"changes": StateDiff}`, or `{"changes": null, "unavailable": "<why>"}` when the KDM state's
     /// log does not hold `since` (`changesSince`, as kition-sdk's `export_kit_session!` answers it).
     pub fn receipt_since(&self, since: &[u8]) -> Value {
-        let replica = self.file.replica();
+        let kdm_state = self.file.kdm_state();
         let since = if since.is_empty() { Ok(Version::empty()) } else { Version::decode(since) };
-        match since.and_then(|since| replica.changes_since(&since)) {
-            Ok(changes) => json!({ "changes": changes.to_recorded_json(replica.schema()) }),
+        match since.and_then(|since| kdm_state.changes_since(&since)) {
+            Ok(changes) => json!({ "changes": changes.to_recorded_json(kdm_state.schema()) }),
             Err(err) => json!({ "changes": null, "unavailable": err.to_string() }),
         }
     }
@@ -703,7 +703,7 @@ impl TableDocument {
     /// tool ids are read only at the objects the reply names (`ToolIds::show_reply`), never for the
     /// whole table per call.
     pub fn model_reply(&self, value: &Value) -> Value {
-        kition_kdm::tool_ids::ToolIds::show_reply(self.file.replica(), value)
+        kition_kdm::tool_ids::ToolIds::show_reply(self.file.kdm_state(), value)
     }
 
     /// The blank document a person starts (Kition Desktop's New table, through the page module's
@@ -726,7 +726,7 @@ impl TableDocument {
     }
 
     /// Runs a command ([`KitDocument::execute`]) as `origin` (a person, an agent, an extension)
-    /// instead of the editor's person: the replica records the write as theirs.
+    /// instead of the editor's person: the KDM state records the write as theirs.
     pub fn execute_as(&mut self, command: &str, params: Value, origin: &Origin) -> Result<Value, String> {
         let previous = self.file.origin().clone();
         self.file.set_origin(origin.clone());
@@ -805,9 +805,9 @@ impl TableDocument {
         self.file.add_blob_section(section).map_err(error)
     }
 
-    /// The replica's KDM document id.
+    /// The KDM state's KDM document id.
     pub fn doc_id(&self) -> String {
-        self.file.replica().doc_id().to_string()
+        self.file.kdm_state().doc_id().to_string()
     }
 
     pub fn can_undo(&self) -> bool {
@@ -818,38 +818,38 @@ impl TableDocument {
         self.file.can_redo()
     }
 
-    /// The replica as a snapshot (every change, from the empty version): a peer opens it as the
-    /// same document with [`TableDocument::open_with_replica`].
+    /// The KDM state as a snapshot (every change, from the empty version): a peer opens it as the
+    /// same document with [`TableDocument::open_with_kdm_state`].
     pub fn snapshot(&self) -> Result<Vec<u8>, String> {
         self.export_changes(&[])
     }
 
-    /// Opens a document with the replica a host stored for it (engine contract 2), with `blobs`
+    /// Opens a document with the KDM state a host stored for it (engine contract 2), with `blobs`
     /// (a blob section) the attachments its changes name. Empty `bytes` (no file yet: a shared
-    /// table opened from its room) open the replica alone from `snapshot`.
+    /// table opened from its room) open the KDM state alone from `snapshot`.
     ///
     /// A `.ktable` holds its document's content alone, so file `bytes` open as
     /// [`KitDocument::open`] opens them, and a snapshot of the file's own document (the host's
     /// store) takes the file in (`kition_kit::session::take_file`: nothing when it holds the
     /// file's state, else the file's state by object id as one `system` import) and becomes the
-    /// document's replica, on the stored line of changes. One that holds the file's state opens
+    /// document's KDM state, on the stored line of changes. One that holds the file's state opens
     /// the document saved; one that took the file's state in opens it unsaved, since the store
     /// lacks it. A snapshot of another document, or one that is no snapshot, is not the file's
-    /// and is left out. The file wins in the comments too: [`Self::open_with_replica_keeping`]
+    /// and is left out. The file wins in the comments too: [`Self::open_with_kdm_state_keeping`]
     /// keeps the stored ones when the file is unchanged since.
-    pub fn open_with_replica(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
-        Self::open_with_replica_keeping(name, bytes, snapshot, blobs, false)
+    pub fn open_with_kdm_state(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
+        Self::open_with_kdm_state_keeping(name, bytes, snapshot, blobs, false)
     }
 
-    /// [`Self::open_with_replica`], with `file_unchanged` (the frame's `fileUnchanged`, the fifth
-    /// argument of `openWithReplica`): the file is as it was when the replica was stored, so the
-    /// replica's comment threads and comments are the document's and stay
+    /// [`Self::open_with_kdm_state`], with `file_unchanged` (the frame's `fileUnchanged`, the fifth
+    /// argument of `openWithKdmState`): the file is as it was when the KDM state was stored, so the
+    /// KDM state's comment threads and comments are the document's and stay
     /// (`kition_kit::session::take_file_keeping_comments`). A commenter's live there alone, since
     /// a read-only document's file is never written (Kit UI protocol UI-R7). A file changed since
     /// wins whole, its comments with it.
-    pub fn open_with_replica_keeping(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8], file_unchanged: bool) -> Result<Self, String> {
+    pub fn open_with_kdm_state_keeping(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8], file_unchanged: bool) -> Result<Self, String> {
         if bytes.is_empty() {
-            let mut file = TableFile::create_from_replica_in_memory(snapshot).map_err(error)?;
+            let mut file = TableFile::create_from_kdm_state_in_memory(snapshot).map_err(error)?;
             if !blobs.is_empty() {
                 file.add_blob_section(blobs).map_err(error)?;
             }
@@ -860,26 +860,27 @@ impl TableDocument {
             return Ok(doc);
         }
         let merged = (|| {
-            let mut stored = kition_kdm::Replica::load(kition_table_file::kdm::schema(), snapshot, kition_table_file::ids::actor()).map_err(error)?;
-            if stored.doc_id() != doc.file.replica().doc_id() {
+            let mut stored =
+                kition_kdm::KdmState::load(kition_table_file::kdm::schema(), snapshot, kition_table_file::ids::actor()).map_err(error)?;
+            if stored.doc_id() != doc.file.kdm_state().doc_id() {
                 return Err("another document".to_owned());
             }
             if !blobs.is_empty() {
                 doc.file.add_blob_section(blobs).map_err(error)?;
             }
             let took = if file_unchanged {
-                kition_kit::session::take_file_keeping_comments(&mut stored, doc.file.replica())
+                kition_kit::session::take_file_keeping_comments(&mut stored, doc.file.kdm_state())
             } else {
-                kition_kit::session::take_file(&mut stored, doc.file.replica())
+                kition_kit::session::take_file(&mut stored, doc.file.kdm_state())
             }
             .map_err(error)?;
-            doc.file.adopt_replica(stored).map_err(error)?;
+            doc.file.adopt_kdm_state(stored).map_err(error)?;
             Ok(took)
         })();
         match merged {
             Ok(took) => {
                 if took {
-                    // The stored replica took the file's state: the store lacks it. The editor
+                    // The stored KDM state took the file's state: the store lacks it. The editor
                     // reads the document whole when it opens: nothing to queue.
                     doc.history.left();
                 }
@@ -1592,15 +1593,15 @@ impl KitDocument for TableDocument {
     /// A file read again after an outside write: when it is this document and the session holds
     /// nothing unsaved, what it adds is taken in, outside both undo histories, so this session
     /// keeps its own: its state (it holds the document's content alone), compared with this
-    /// replica's and written by object id as one `import` change, with its blobs, after which the
+    /// KDM state's and written by object id as one `import` change, with its blobs, after which the
     /// session holds what the file holds (saved). A file of another document, or one read while
     /// the session holds an unsaved change, cannot be reconciled: `false`, nothing changed.
     fn reconcile_reread(&mut self, fresh: &Self) -> Result<bool, String> {
-        if fresh.file.replica().doc_id() != self.file.replica().doc_id() {
+        if fresh.file.kdm_state().doc_id() != self.file.kdm_state().doc_id() {
             return Ok(false);
         }
-        let ours = self.file.replica_version();
-        if ours.includes(&fresh.file.replica_version()) {
+        let ours = self.file.kdm_state_version();
+        if ours.includes(&fresh.file.kdm_state_version()) {
             return Ok(true);
         }
         // A file opened from its bytes is on a line of its own: it is reconciled only when the
@@ -1612,19 +1613,19 @@ impl KitDocument for TableDocument {
         if !blobs.is_empty() {
             self.add_blobs(&blobs)?;
         }
-        let before = kition_kit::session::state(self.file.replica()).map_err(error)?;
-        let after = kition_kit::session::state(fresh.file.replica()).map_err(error)?;
+        let before = kition_kit::session::state(self.file.kdm_state()).map_err(error)?;
+        let after = kition_kit::session::state(fresh.file.kdm_state()).map_err(error)?;
         if before == after {
             return Ok(true);
         }
         let schema = kition_table_file::kdm::schema();
-        let version = self.file.replica_version();
+        let version = self.file.kdm_state_version();
         let ((), change) = self
             .file
             .transact_as(&import_origin(), |tx| {
                 let failed = |err: kition_kdm::KdmError| kition_table_file::TableFileError::Kdm(err.to_string());
                 // A text the file changed is the file's, all of it: written whole, as the file's
-                // own characters, not merged into this replica's (whose undo would put its own
+                // own characters, not merged into this KDM state's (whose undo would put its own
                 // back in among them).
                 let mut before = before;
                 for (id, object) in &after {
@@ -1650,7 +1651,7 @@ impl KitDocument for TableDocument {
                 kition_kit::session::write_state(tx, &schema, &before, &after).map_err(|err| kition_table_file::TableFileError::Kdm(err.to_string()))
             })
             .map_err(error)?;
-        self.grid.note(&version, &self.file.replica_version(), Some(&change));
+        self.grid.note(&version, &self.file.kdm_state_version(), Some(&change));
         self.revision += 1;
         self.history.left();
         // The session holds what the file holds.

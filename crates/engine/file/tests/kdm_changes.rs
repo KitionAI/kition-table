@@ -44,7 +44,7 @@ fn change(table: i64, record: i64, fields: Option<Vec<i64>>, origin: &str) -> Re
 #[test]
 fn reports_each_write_with_its_origin() {
     let mut fx = fixture();
-    let start = fx.file.replica_version();
+    let start = fx.file.kdm_state_version();
     fx.file.set_origin(Origin::person("session:a"));
     let ada = fx.file.create_record(fx.table, &values(&[(&fx.name, "Ada")])).unwrap();
     fx.file.set_origin(Origin::system("workflow"));
@@ -59,8 +59,8 @@ fn reports_each_write_with_its_origin() {
     assert_eq!(changes.deleted, [change(fx.table, bot.id, None, "agent:turn-1")]);
 
     // From the current version, nothing; from a version in between, only what came after it.
-    assert_eq!(fx.file.record_changes_since(&fx.file.replica_version()).unwrap(), Default::default());
-    let middle = fx.file.replica_version();
+    assert_eq!(fx.file.record_changes_since(&fx.file.kdm_state_version()).unwrap(), Default::default());
+    let middle = fx.file.kdm_state_version();
     fx.file.set_origin(Origin::person("session:a"));
     fx.file.update_record(fx.table, ada.id, &values(&[(&fx.name, "Ada L.")]), None).unwrap();
     fx.file.undo().unwrap();
@@ -72,7 +72,7 @@ fn reports_each_write_with_its_origin() {
     // A version the document never reached is refused.
     let mut other = fixture();
     other.file.create_record(other.table, &values(&[(&other.name, "Elsewhere")])).unwrap();
-    assert!(fx.file.record_changes_since(&other.file.replica_version()).is_err());
+    assert!(fx.file.record_changes_since(&other.file.kdm_state_version()).is_err());
 }
 
 fn ada_name_field(fx: &Fixture) -> i64 {
@@ -96,7 +96,7 @@ fn link_edits_update_the_linking_record() {
         .unwrap();
     let a = fx.file.create_record(fx.table, &values(&[(&fx.name, "A")])).unwrap();
     let b = fx.file.create_record(fx.table, &values(&[(&fx.name, "B")])).unwrap();
-    let start = fx.file.replica_version();
+    let start = fx.file.kdm_state_version();
     fx.file.set_origin(Origin::person("session:a"));
     fx.file.replace_record_links(fx.table, a.id, link.id, std::slice::from_ref(&b.row_key)).unwrap();
     let changes = fx.file.record_changes_since(&start).unwrap();
@@ -106,7 +106,7 @@ fn link_edits_update_the_linking_record() {
 #[test]
 fn origins_of_a_write_of_more_than_a_mebibyte_are_kept() {
     let mut fx = fixture();
-    let start = fx.file.replica_version();
+    let start = fx.file.kdm_state_version();
     fx.file.set_origin(Origin::new(kition_kdm::OriginKind::Import, "import"));
     // More than a mebibyte of changes in one write.
     let long = "x".repeat(2000);

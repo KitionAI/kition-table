@@ -1,9 +1,9 @@
 //! Checks shared by the index tests (plan 2026-12-06-table-no-sqlite, stage 8): what an index
 //! applied write by write holds, against references that do not share its incremental path.
 //!
-//! - [`agrees_with_replica`]: the whole replica applied again to a copy of the index changes
+//! - [`agrees_with_kdm_state`]: the whole KDM state applied again to a copy of the index changes
 //!   nothing ([`index::dump`], line for line): every row, position, value (derived ones included),
-//!   link and the field dependency graph are what the replica gives, with every id kept.
+//!   link and the field dependency graph are what the KDM state gives, with every id kept.
 //! - [`ids_kept`]: an object keeps the id it had, deleted or not, and new objects take the next
 //!   ids (plan D7).
 //! - [`change_names_what_changed`]: the change a write reports names every table, field list,
@@ -17,7 +17,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use kition_kdm::Replica;
+use kition_kdm::KdmState;
 use kition_table_file::index::{self, Index};
 use kition_table_file::kdm::model::is_computed;
 use kition_table_file::{HistoryEntry, TableChange};
@@ -27,19 +27,19 @@ fn first_difference(left: &str, right: &str) -> usize {
     left.lines().zip(right.lines()).position(|(a, b)| a != b).unwrap_or(left.lines().count().min(right.lines().count()))
 }
 
-/// Fails with the first line where `index` differs from a copy of it the whole `replica` was
+/// Fails with the first line where `index` differs from a copy of it the whole `kdm_state` was
 /// applied to again ([`Index::apply_all`]).
-pub fn agrees_with_replica(index: &Index, replica: &Replica, context: &str) {
+pub fn agrees_with_kdm_state(index: &Index, kdm_state: &KdmState, context: &str) {
     let mut again = index.clone();
-    if let Err(err) = again.apply_all(replica) {
-        panic!("{context}: applying the whole replica again failed: {err}");
+    if let Err(err) = again.apply_all(kdm_state) {
+        panic!("{context}: applying the whole KDM state again failed: {err}");
     }
     let indexed = index::dump(index);
     let reapplied = index::dump(&again);
     if indexed != reapplied {
         let at = first_difference(&indexed, &reapplied);
         panic!(
-            "{context}: the index differs from the whole replica applied again at line {at}\n   index: {:?}\n again: {:?}\n\nindex dump:\n{indexed}\nagain dump:\n{reapplied}",
+            "{context}: the index differs from the whole KDM state applied again at line {at}\n   index: {:?}\n again: {:?}\n\nindex dump:\n{indexed}\nagain dump:\n{reapplied}",
             indexed.lines().nth(at),
             reapplied.lines().nth(at),
         );

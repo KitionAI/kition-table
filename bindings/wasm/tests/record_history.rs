@@ -66,7 +66,7 @@ fn checkpoint(doc: &TableDocument, time: i64, author: Option<&str>) -> Value {
     point
 }
 
-/// Saved as a host saves, with the replica taken with the file; answers both.
+/// Saved as a host saves, with the KDM state taken with the file; answers both.
 fn host_save(doc: &mut TableDocument) -> (Vec<u8>, Vec<u8>) {
     let saved = doc.saved_bytes().unwrap();
     doc.mark_saved();
@@ -74,7 +74,7 @@ fn host_save(doc: &mut TableDocument) -> (Vec<u8>, Vec<u8>) {
 }
 
 #[test]
-fn a_record_keeps_its_history_and_author_through_the_stored_replica() {
+fn a_record_keeps_its_history_and_author_through_the_stored_kdm_state() {
     let (bytes, record, created) = saved_file();
     let mut doc = TableDocument::open(FILE, &bytes).unwrap();
     run(&mut doc, "record.set", json!({ "tableId": 1, "recordId": record, "values": { "title": "Reviewed" } }));
@@ -88,12 +88,12 @@ fn a_record_keeps_its_history_and_author_through_the_stored_replica() {
     // The file alone holds no history: only the content.
     let mut alone = TableDocument::open(FILE, &saved).unwrap();
     assert!(title_updates(&history(&mut alone, record, None)).is_empty(), "a file opened alone has no history before its session");
-    // Opened with the stored replica, without checkpoints: nothing tells what came before. The
+    // Opened with the stored KDM state, without checkpoints: nothing tells what came before. The
     // stored snapshot holds the state and its version, not the changes that led there (data model
     // 7.3, 7.4): the reopened session's change log starts empty at its start, so what came before
-    // it is told by checkpoints alone. A host that keeps the replica but no checkpoints shows the
+    // it is told by checkpoints alone. A host that keeps the KDM state but no checkpoints shows the
     // session's history only, and the editor says so (`drawer.historySessionOnly`).
-    let mut reopened = TableDocument::open_with_replica(FILE, &saved, &stored, &[]).unwrap();
+    let mut reopened = TableDocument::open_with_kdm_state(FILE, &saved, &stored, &[]).unwrap();
     assert!(title_updates(&history(&mut reopened, record, None)).is_empty(), "no checkpoint, no history before the session");
     // With the host's checkpoints: the change between them, by the later one's author and at its time.
     let checkpoints = json!([created, reviewed]);
@@ -113,14 +113,14 @@ fn two_sessions_saved_and_reopened_keep_both_edits_and_their_authors() {
     let person = title_updates(&history(&mut first, record, None))[0].2.clone();
     let (saved, stored) = host_save(&mut first);
     let by_person = checkpoint(&first, 1_000, Some(&person));
-    let mut second = TableDocument::open_with_replica(FILE, &saved, &stored, &[]).unwrap();
+    let mut second = TableDocument::open_with_kdm_state(FILE, &saved, &stored, &[]).unwrap();
     second
         .execute_as("record.set", json!({ "tableId": 1, "recordId": record, "values": { "title": "By the agent" } }), &Origin::agent("helper"))
         .unwrap();
     let (saved, stored) = host_save(&mut second);
     // The host's checkpoint after the agent's run names the agent.
     let by_agent = checkpoint(&second, 2_000, Some("helper"));
-    let mut third = TableDocument::open_with_replica(FILE, &saved, &stored, &[]).unwrap();
+    let mut third = TableDocument::open_with_kdm_state(FILE, &saved, &stored, &[]).unwrap();
     assert_eq!(
         title_updates(&history(&mut third, record, Some(json!([created, by_person, by_agent])))),
         vec![(json!("By the person"), json!("By the agent"), "helper".to_owned(), 2_000), (json!("Draft"), json!("By the person"), person, 1_000)],
@@ -142,7 +142,7 @@ fn a_checkpoint_dates_the_changes_it_holds() {
     doc.execute_as("record.set", json!({ "tableId": 1, "recordId": record, "values": { "title": "By the agent" } }), &Origin::agent("helper"))
         .unwrap();
     let (saved, stored) = host_save(&mut doc);
-    let mut reopened = TableDocument::open_with_replica(FILE, &saved, &stored, &[]).unwrap();
+    let mut reopened = TableDocument::open_with_kdm_state(FILE, &saved, &stored, &[]).unwrap();
     let dated = title_updates(&history(&mut reopened, record, Some(json!([opened, first_save]))));
     // After the newest checkpoint no checkpoint dates the change, nor names who made it.
     assert_eq!(
@@ -181,10 +181,10 @@ fn record_titled(doc: &mut TableDocument, title: &str) -> i64 {
         .unwrap()
 }
 
-/// `doc` reopened as a host reopens it after a save: its file and its stored replica.
+/// `doc` reopened as a host reopens it after a save: its file and its stored KDM state.
 fn reopen(doc: &mut TableDocument) -> TableDocument {
     let (saved, stored) = host_save(doc);
-    TableDocument::open_with_replica(FILE, &saved, &stored, &[]).unwrap()
+    TableDocument::open_with_kdm_state(FILE, &saved, &stored, &[]).unwrap()
 }
 
 #[test]

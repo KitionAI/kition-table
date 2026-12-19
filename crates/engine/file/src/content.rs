@@ -1,18 +1,18 @@
 //! A `.ktable` as a person's file: the document's content, not its history (kition-sdk data model
 //! 7.3 and 7.4, KitModel M25).
 //!
-//! The session keeps everything editing needs: the replica with its change log and undo, the
+//! The session keeps everything editing needs: the KDM state with its change log and undo, the
 //! origin log and the record history the `record.history` command reads. The file it saves holds
 //! none of that ([`TableFile::content_bytes`]): it is the Kition document file
-//! ([`crate::container`]) whose `content.json` is the replica's content
-//! (`Replica::content_snapshot`: the state and nothing else, no version, no origin, no deleted or
+//! ([`crate::container`]) whose `content.json` is the KDM state's content
+//! (`KdmState::content_snapshot`: the state and nothing else, no version, no origin, no deleted or
 //! overwritten value), so a document saved again unchanged is the same bytes. When the session
 //! holds the bytes of attachments the content names (blobs: `attachment.add` without a host), the
 //! file is a package carrying them under `assets/<sha256>` (plan D4: an engine with attachment
-//! bytes and no host saves a package). The history stays with the host's store (the replica's
+//! bytes and no host saves a package). The history stays with the host's store (the KDM state's
 //! snapshot and its checkpoints), never in the file.
 //!
-//! A file opens with [`TableFile::open_bytes`]: its replica holds the document's id and its
+//! A file opens with [`TableFile::open_bytes`]: its KDM state holds the document's id and its
 //! objects' ids, on a new line of changes.
 
 use std::collections::BTreeMap;
@@ -27,12 +27,12 @@ impl TableFile {
     /// The file's bytes as a person's file holds them (see the module documentation). A document
     /// that did not change since saves the same bytes.
     pub fn content_bytes(&self) -> Result<Vec<u8>> {
-        let content = self.replica.content_snapshot()?;
+        let content = self.kdm_state.content_snapshot()?;
         let assets = self.named_blobs(&content)?;
         let meta = Meta {
             kdm: KDM_VERSION,
-            schema_version: self.replica.schema().schema_version,
-            doc_id: self.replica.doc_id().to_string(),
+            schema_version: self.kdm_state.schema().schema_version,
+            doc_id: self.kdm_state.doc_id().to_string(),
             ..Meta::default()
         };
         let mut file = Container { meta, content, extra: self.extra.clone() };

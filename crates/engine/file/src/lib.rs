@@ -3,7 +3,7 @@
 //! A `.ktable` file is the Kition document file ([`container`], KitModel M25 to M27): a ZIP whose
 //! `content.json` is the table document's KDM content (its tables, fields, views, view
 //! configuration, records and record links), with no history. A [`TableFile`] is a document open
-//! for editing, held in memory: the replica, the [`index`] derived from it, and what the
+//! for editing, held in memory: the KDM state, the [`index`] derived from it, and what the
 //! [`session`] keeps beside them. Attachments are assets the host keeps, which records name by
 //! hash (see [`assets`]); blobs the session holds ([`blobs`]) are what `attachment.add` still
 //! writes for a caller without a host, and a file saved with them is a package carrying their
@@ -38,7 +38,7 @@ pub use history::{HistoryAction, HistoryEntry};
 pub use index::{DEFAULT_WIDTH as DEFAULT_COLUMN_WIDTH, TableChange};
 pub use json::internal_name;
 pub use kdm::changes::{RecordChange, RecordChanges};
-pub use kdm::commit::ReplicaImport;
+pub use kdm::commit::KdmStateImport;
 pub use kdm::ops::{CellEdit, CreateAt, TableOp};
 pub use links::LinkRef;
 pub use session::Session;

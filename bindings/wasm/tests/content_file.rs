@@ -1,9 +1,9 @@
 //! A `.ktable` file holds the document's content, not its history (kition-sdk data model 7.3 and
 //! 7.4; feature `table.file.content-only`): it is the Kition document file whose `content.json`
-//! is the replica's content, with no other entry (no change log), and neither it nor any other
+//! is the KDM state's content, with no other entry (no change log), and neither it nor any other
 //! byte of the file holds deleted or overwritten content; an unchanged table saves to the same bytes; a file opened alone is the
 //! same document, with its ids, and edits; undo after a save takes back the last edit; a file
-//! opens on top of a stored replica, by its state.
+//! opens on top of a stored KDM state, by its state.
 //!
 //! The needles are written once each and share no run of four characters with anything else in
 //! the table: every test checks the session's change log holds them (the control) before it
@@ -83,7 +83,7 @@ fn an_unchanged_table_saves_to_the_same_bytes() {
     for needle in NEEDLES {
         assert!(contains(&history, needle), "the control: the session's change log holds {needle}");
     }
-    let version = doc.file().replica_version();
+    let version = doc.file().kdm_state_version();
     let first = host_save(&mut doc);
     let (content, changes) = stored(&first);
     assert_eq!(changes, 0, "no other entry");
@@ -96,7 +96,7 @@ fn an_unchanged_table_saves_to_the_same_bytes() {
         assert!(state.get(key).is_none(), "the content holds no {key}");
     }
     assert_eq!(state["docId"], doc.doc_id(), "the content names its document");
-    assert_eq!(doc.file().replica_version(), version, "a save writes nothing into the session");
+    assert_eq!(doc.file().kdm_state_version(), version, "a save writes nothing into the session");
     assert_eq!(host_save(&mut doc), first, "two saves with nothing between");
     doc.mark_saved();
     assert_eq!(host_save(&mut doc), first, "and after the host stored the first");
@@ -122,7 +122,7 @@ fn a_file_opened_alone_is_the_same_document_with_its_ids_and_edits() {
     let ids = |doc: &TableDocument| {
         let mut ids: Vec<String> = ["Table", "Field", "View", "Record", "Choice", "CellText"]
             .iter()
-            .flat_map(|ty| doc.file().replica().objects_of_type(ty))
+            .flat_map(|ty| doc.file().kdm_state().objects_of_type(ty))
             .map(|id| id.to_string())
             .collect();
         ids.sort();
@@ -148,22 +148,22 @@ fn undo_after_a_save_takes_back_the_last_edit() {
 }
 
 #[test]
-fn a_file_opens_on_the_replica_a_host_stored_by_its_changes_or_by_its_state() {
+fn a_file_opens_on_the_kdm_state_a_host_stored_by_its_changes_or_by_its_state() {
     let (mut doc, kept) = table_with_history();
     let bytes = host_save(&mut doc);
     let history = doc.snapshot().unwrap();
-    // The stored replica holds the file's state: the document opens saved, on the stored line.
-    let opened = TableDocument::open_with_replica(FILE, &bytes, &history, &[]).unwrap();
+    // The stored KDM state holds the file's state: the document opens saved, on the stored line.
+    let opened = TableDocument::open_with_kdm_state(FILE, &bytes, &history, &[]).unwrap();
     assert_eq!(opened.doc_id(), doc.doc_id());
-    assert_eq!(opened.version(), doc.version(), "the stored replica is the document's");
+    assert_eq!(opened.version(), doc.version(), "the stored KDM state is the document's");
     assert!(!opened.dirty());
     assert_eq!(records(&opened), records(&doc));
     // A file saved elsewhere from changes the store never saw: its state, written over the
-    // stored replica.
+    // stored KDM state.
     let mut elsewhere = TableDocument::open(FILE, &bytes).unwrap();
     run(&mut elsewhere, "record.set", json!({ "tableId": 1, "recordId": kept, "values": { "title": "Saved elsewhere" } }));
     let later = host_save(&mut elsewhere);
-    let reopened = TableDocument::open_with_replica(FILE, &later, &history, &[]).unwrap();
+    let reopened = TableDocument::open_with_kdm_state(FILE, &later, &history, &[]).unwrap();
     assert_eq!(reopened.file().get_record(1, kept).unwrap().values["title"], "Saved elsewhere");
     assert_eq!(records(&reopened), records(&elsewhere));
 }
@@ -183,9 +183,9 @@ fn a_file_with_a_new_link_is_taken_in_by_its_state() {
     );
     let key = elsewhere.file().get_record(1, kept).unwrap().row_key;
     run(&mut elsewhere, "record.add", json!({ "tableId": 1, "values": { "title": "Linking", "related": [key] } }));
-    assert_eq!(elsewhere.file().replica().objects_of_type("Link").len(), 1, "the edit made one link");
+    assert_eq!(elsewhere.file().kdm_state().objects_of_type("Link").len(), 1, "the edit made one link");
     let later = host_save(&mut elsewhere);
-    let reopened = TableDocument::open_with_replica(FILE, &later, &history, &[]).unwrap();
-    assert_eq!(reopened.file().replica().objects_of_type("Link").len(), 1, "the link is taken in");
+    let reopened = TableDocument::open_with_kdm_state(FILE, &later, &history, &[]).unwrap();
+    assert_eq!(reopened.file().kdm_state().objects_of_type("Link").len(), 1, "the link is taken in");
     assert_eq!(records(&reopened), records(&elsewhere));
 }

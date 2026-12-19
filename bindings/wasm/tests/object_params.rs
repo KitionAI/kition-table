@@ -4,7 +4,7 @@
 use kition_table_kit::{KitDocument, TableDocument};
 use serde_json::Value;
 
-// This denotes the host's singleton document, not an object in the table replica.
+// This denotes the host's singleton document, not an object in the table KDM state.
 const ALLOW: &[(&str, &str)] = &[("file.runImport", "target.documentId")];
 
 fn walk(node: &Value, path: &str, visit: &mut impl FnMut(&str, &Value)) {

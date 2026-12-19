@@ -1,4 +1,4 @@
-//! Typed writes of the `kit.table` document, on a [`Tx`] of its replica.
+//! Typed writes of the `kit.table` document, on a [`Tx`] of its KDM state.
 //!
 //! The document is one `Base` holding ordered lists of `Table`s and `Dashboard`s. A `Table` holds
 //! ordered lists of its `Field`s, `View`s, and `Record`s, and names its primary field. A
@@ -11,11 +11,11 @@
 //! store them in that shape. View configs name fields by object id ([`super::view_refs`]).
 //!
 //! Every function here only stages operations: run them inside [`transact`] (or
-//! [`kition_kdm::Replica::transact`]) so a failure anywhere leaves the document unchanged. Object
+//! [`kition_kdm::KdmState::transact`]) so a failure anywhere leaves the document unchanged. Object
 //! ids are UUID v7 (a record's is its `rowKey`). Options and configs
 //! name tables and fields by object id; see [`super::options`] for the relational form.
 //!
-//! Lists can hold an id more than once after a merge (two replicas inserting one object); the
+//! Lists can hold an id more than once after a merge (two KDM states inserting one object); the
 //! first occurrence counts and later ones are ignored, by readers and by positions here
 //! ("the n-th field" counts live, distinct items). Functions that look up links scan the
 //! document's `Link` objects once per call, O(objects); batch link edits go through
@@ -23,7 +23,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use kition_kdm::{KdmError, ObjectId, Origin, Replica, Tx, UndoScope};
+use kition_kdm::{KdmError, KdmState, ObjectId, Origin, Tx, UndoScope};
 use serde_json::{Map, Value, json};
 
 use super::cells::{self, CellKind, Encoder, Texts};
@@ -86,11 +86,11 @@ pub enum Anchor {
     After(ObjectId),
 }
 
-/// Runs `f` as one transaction of `replica`, like [`Replica::transact`] but with this crate's
+/// Runs `f` as one transaction of `kdm_state`, like [`KdmState::transact`] but with this crate's
 /// errors: an error from `f` aborts the transaction (nothing is applied) and is returned as is.
-pub fn transact<R>(replica: &mut Replica, origin: &Origin, f: impl FnOnce(&mut Tx<'_>) -> Result<R>) -> Result<R> {
+pub fn transact<R>(kdm_state: &mut KdmState, origin: &Origin, f: impl FnOnce(&mut Tx<'_>) -> Result<R>) -> Result<R> {
     let mut failure = None;
-    let outcome = replica.transact(origin, |tx| {
+    let outcome = kdm_state.transact(origin, |tx| {
         f(tx).map_err(|err| {
             failure = Some(err);
             KdmError::Engine("the transaction was aborted".into())
@@ -99,16 +99,16 @@ pub fn transact<R>(replica: &mut Replica, origin: &Origin, f: impl FnOnce(&mut T
     outcome.map_err(|err| failure.take().unwrap_or_else(|| err.into()))
 }
 
-/// [`transact`] joining the top undo step of `scope` ([`Replica::transact_in_step`]): answers also
+/// [`transact`] joining the top undo step of `scope` ([`KdmState::transact_in_step`]): answers also
 /// the scope the step is in afterwards (`None`: the step now changes nothing and was dropped).
 pub fn transact_in_step<R>(
-    replica: &mut Replica,
+    kdm_state: &mut KdmState,
     scope: UndoScope,
     origin: &Origin,
     f: impl FnOnce(&mut Tx<'_>) -> Result<R>,
 ) -> Result<(R, Option<UndoScope>)> {
     let mut failure = None;
-    let outcome = replica.transact_in_step(scope, origin, |tx| {
+    let outcome = kdm_state.transact_in_step(scope, origin, |tx| {
         f(tx).map_err(|err| {
             failure = Some(err);
             KdmError::Engine("the transaction was aborted".into())
@@ -278,7 +278,7 @@ pub fn delete_table(tx: &mut Tx<'_>, base: &ObjectId, table: &ObjectId) -> Resul
 /// `None` appends. `spec.primary` makes it the table's primary field.
 ///
 /// Field names are immutable internal keys: view configs and formulas name fields by them. Two
-/// replicas can still create one name concurrently; [`super::repair`] then renames the field with
+/// KDM states can still create one name concurrently; [`super::repair`] then renames the field with
 /// the higher id (`status` to `status_2`), which can happen again in a later merge (`status_2`
 /// to `status_3`), and references by name follow the field that keeps the name.
 ///
@@ -530,7 +530,7 @@ pub fn check_acyclic(tx: &Tx<'_>, field: &ObjectId) -> Result<()> {
 ///
 /// Its cells stay in the records: readers ignore cells of fields that are gone. Clearing them
 /// would cost a write per record and would not merge cleanly with concurrent cell edits, which
-/// another replica may still be making; keeping them keeps every concurrent edit mergeable.
+/// another KDM state may still be making; keeping them keeps every concurrent edit mergeable.
 pub fn delete_field(tx: &mut Tx<'_>, table: &ObjectId, field: &ObjectId) -> Result<()> {
     require(tx, table, TABLE)?;
     if !Listing::read(tx, table, "fields")?.contains(field) {
@@ -895,7 +895,7 @@ pub fn move_records(tx: &mut Tx<'_>, table: &ObjectId, records: &[ObjectId], bef
 /// ([`TableFileError::Invalid`]); `from` and every target must be records
 /// ([`TableFileError::NotFound`]).
 ///
-/// Concurrent replaces of one field of one record merge as a union: each replica only adds and
+/// Concurrent replaces of one field of one record merge as a union: each KDM state only adds and
 /// removes its own difference. For a single-target field (`allowMultiple: false`),
 /// [`super::repair`] then keeps the link with the lowest id.
 pub fn replace_links(tx: &mut Tx<'_>, from: &ObjectId, field: &ObjectId, targets: &[ObjectId]) -> Result<()> {

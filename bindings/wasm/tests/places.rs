@@ -1,4 +1,4 @@
-//! Facts held by a call, using the replica's stable addresses.
+//! Facts held by a call, using the KDM state's stable addresses.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 use kition_kit::Premise;
@@ -12,7 +12,7 @@ fn doc() -> TableDocument {
 }
 
 fn object(doc: &TableDocument, ty: &str) -> Value {
-    json!(doc.file().replica().objects_of_type(ty)[0].as_str())
+    json!(doc.file().kdm_state().objects_of_type(ty)[0].as_str())
 }
 
 #[test]
@@ -25,8 +25,8 @@ fn a_table_property_holds_only_the_replaced_property() {
 #[test]
 fn a_cell_write_holds_the_named_field_definition_and_only_that_cell() {
     let doc = doc();
-    let fields = doc.file().replica().objects_of_type("Field");
-    let title = fields.iter().find(|id| doc.file().replica().get(id, "name").unwrap() == "title").unwrap();
+    let fields = doc.file().kdm_state().objects_of_type("Field");
+    let title = fields.iter().find(|id| doc.file().kdm_state().get(id, "name").unwrap() == "title").unwrap();
     let under = doc.editor_under("record.set", &json!({"tableId":1,"recordId":1,"values":{"title":"Changed"}})).unwrap().unwrap();
     assert!(
         under.premises.iter().any(|p| p.id == object(&doc, "Record") && p.fields.as_ref().unwrap().contains(&format!("values.{title}"))),
@@ -90,11 +90,11 @@ fn a_transaction_holds_all_cells_written_to_the_same_record() {
     let premise = under.premises.iter().find(|p| p.id == row).unwrap();
     let mut expected = doc
         .file()
-        .replica()
+        .kdm_state()
         .objects_of_type("Field")
         .iter()
         .filter_map(|field| {
-            let name = doc.file().replica().get(field, "name").ok()?;
+            let name = doc.file().kdm_state().get(field, "name").ok()?;
             matches!(name.as_str(), Some("title" | "notes")).then(|| format!("values.{field}"))
         })
         .collect::<Vec<_>>();

@@ -28,8 +28,8 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    paths: [bindings/wasm/src/model.rs, apps/kition-table/tests/replica.rs]
-    cases: [regressions/issue-draft-replica-open, table.agent.recover/number-as-word, regressions/issue-unknown-params, regressions/issue-strict-params]
+    paths: [bindings/wasm/src/model.rs, apps/kition-table/tests/kdm_state.rs]
+    cases: [regressions/issue-draft-kdm-state-open, table.agent.recover/number-as-word, regressions/issue-unknown-params, regressions/issue-strict-params]
     since: "2026-11-16"
   - id: table.agent.context
     title: No agent call depends on or leaves behind what the picture shows; previews draw a named table or view
@@ -48,7 +48,7 @@ features:
     status: partial
     paths: [model/schema.json, crates/engine/file/src/index/ids.rs, crates/engine/file/src/index/order.rs, crates/engine/file/src/index/build.rs, crates/engine/file/tests/reproducible_ids.rs, bindings/wasm/src/params.rs, bindings/wasm/tests/object_params.rs, apps/kition-table/tests/premise.rs]
     requirements: [AX13]
-    gap: "Receipts and the object model (table_query) name objects by the replica's own ids, without the type the reads and commands give them (`record:<id>`)."
+    gap: "Receipts and the object model (table_query) name objects by the KDM state's own ids, without the type the reads and commands give them (`record:<id>`)."
     cases: [table.agent.ids/field-rename-receipt, table.agent.ids/guard-others, table.agent.ids/new-server, regressions/issue-object-params, regressions/issue-outside-id-windows, regressions/issue-stable-read-addresses]
     since: "2026-11-16"
   - id: table.agent.premises
@@ -101,14 +101,14 @@ features:
     gap: "A hand-made raw Record create needs its read-only createdAt, and replaying a creation receipt by hand mints fresh UUIDs and drops required empty strings; untyped cell values limit generation."
     cases: [table.agent.environment/schema-words, regressions/issue-env-creation-defaults, regressions/issue-env-generation-classified, regressions/issue-creation-receipts-replay]
     since: "2026-11-16"
-  - id: table.collab.replica
-    title: A shared table opens from its replica (engine contract 2)
+  - id: table.collab.kdm-state
+    title: A shared table opens from its KDM state (engine contract 2)
     dimension: [collab, function]
     priority: P1
     status: has
     requirements: [E2]
     paths: [bindings/wasm/src/web.rs, bindings/wasm/src/lib.rs, crates/engine/file/src/file.rs, kit.json]
-    cases: [table.collab.replica/open-from-snapshot, regressions/issue-room-snapshot-ignored]
+    cases: [table.collab.kdm-state/open-from-snapshot, regressions/issue-room-snapshot-ignored]
     since: "2026-11-16"
   - id: table.platform.document-identity
     title: "A host reads the document id a .ktable carries and forks a copied table into a new document with no history (file.identity, file.fork; Kit Process Protocol 5.6)"
@@ -116,10 +116,10 @@ features:
     priority: P1
     status: has
     paths: [apps/kition-table/src/main.rs, crates/engine/file/src/identity.rs, kit.json]
-    cases: [table.platform.document-identity/fork, table.platform.document-identity/no-replica]
+    cases: [table.platform.document-identity/fork, table.platform.document-identity/no-kdm-state]
     since: "2026-11-20"
   - id: table.collab.merge-inside
-    title: "A select's options, a long text and an AI prompt are edited inside (objects and texts), and travel to another replica as such; view configs name fields by id and keep no search (schema version 1)"
+    title: "A select's options, a long text and an AI prompt are edited inside (objects and texts), and travel to another KDM state as such; view configs name fields by id and keep no search (schema version 1)"
     dimension: [collab, data-safety]
     priority: P0
     status: has
@@ -151,7 +151,7 @@ features:
     paths: [web/src/capabilities.ts, web/src/main.tsx, web/src/dataSource.ts, web/src/collaboration.ts, web/src/collaborationLease.spec.ts, web/tests/live.mjs, bindings/wasm/src/lib.rs]
     gap: >-
       The KDM does not merge concurrent edits, so two people cannot edit one table at the same
-      time. Replicas of one document take each other's changes in order, and an imported change
+      time. KDM states of one document take each other's changes in order, and an imported change
       reaches the table editor through the data source.
     cases: [table.collab.live/two-editors, table.collab.live/ordered-editors, regressions/issue-lease-holder-color]
     since: "2026-11-16"
@@ -181,8 +181,8 @@ features:
       Across sessions a record's history is told only between the host's checkpoints (Kition
       records one with each save), so several changes between two saves show as one, by the later
       checkpoint's author and at its time, not each change's; what changed after the newest
-      checkpoint before the session (a replica write without one) shows with no author or time; a
-      host that keeps the replica without checkpoints shows the session's history only (the panel
+      checkpoint before the session (a KDM state write without one) shows with no author or time; a
+      host that keeps the KDM state without checkpoints shows the session's history only (the panel
       says so); only the newest 10 checkpoints are read, each the whole document's snapshot sent to
       the engine as base64, so on very large tables (tests/historyCost.mjs, printed by
       tests/perf.mjs on 100,000 x 50) the panel falls back to the session's history when the

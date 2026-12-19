@@ -1,5 +1,5 @@
 //! New ids: the document's, its objects' (tables, fields, views, records, links, dashboards), the
-//! replica's actor, and the editor's filter nodes. Random, except in a reproducible build for
+//! KDM state's actor, and the editor's filter nodes. Random, except in a reproducible build for
 //! tests and sample builds: with the Cargo feature `reproducible-ids` **and**
 //! `KITION_REPRODUCIBLE_IDS` (a number, the seed) set, they come from a counter in the process,
 //! hashed with the seed, so the same commands save the same bytes. The feature is enabled in
@@ -45,7 +45,7 @@ pub fn uuid() -> Uuid {
     counted().map_or_else(Uuid::new_v4, |bytes| uuid::Builder::from_random_bytes(bytes).into_uuid())
 }
 
-/// A new object id for the replica: a UUID v7, as the KDM makes them, so ids sort in the order
+/// A new object id for the KDM state: a UUID v7, as the KDM makes them, so ids sort in the order
 /// they were made (links are read in that order). In a reproducible build its time is the seed's
 /// second and the counter follows it.
 pub fn object() -> ObjectId {
@@ -74,7 +74,7 @@ pub fn document() -> DocId {
     DocId::parse(&uuid().to_string()).unwrap_or_default()
 }
 
-/// A new actor for a writable replica session. The top bit is cleared, as `ActorId::random`
+/// A new actor for a writable KDM state session. The top bit is cleared, as `ActorId::random`
 /// does: the engine reserves `u64::MAX`.
 pub fn actor() -> ActorId {
     match counted() {

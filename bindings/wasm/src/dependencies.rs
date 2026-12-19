@@ -47,8 +47,8 @@ impl Selection {
                 }
             }
         }
-        for id in file.replica().objects_of_type("Link") {
-            let value = |key| file.replica().get(&id, key).unwrap_or(Value::Null);
+        for id in file.kdm_state().objects_of_type("Link") {
+            let value = |key| file.kdm_state().get(&id, key).unwrap_or(Value::Null);
             if let (Some(from), Some(field)) = (value("from").as_str(), value("field").as_str())
                 && self.links.contains(&(from.to_owned(), field.to_owned()))
             {
@@ -62,7 +62,7 @@ impl Selection {
     /// reading's comparison (`tests/declarations_independent.rs`): name membership, link
     /// membership, partners, row identities and field lists.
     pub fn facts(&self, file: &TableFile) -> Vec<(String, String)> {
-        let root = file.replica().objects_of_type("Base").first().map(|id| id.to_string()).unwrap_or_default();
+        let root = file.kdm_state().objects_of_type("Base").first().map(|id| id.to_string()).unwrap_or_default();
         let table_id = |table: &i64| resolve(file, "Table", &json!(table)).unwrap_or_default();
         let mut facts = Vec::new();
         for (table, names) in self.names.iter().chain(&self.generated_names) {
@@ -123,7 +123,7 @@ fn select_labels(file: &TableFile, labels: &mut Labels, table: i64, values: &Val
         let Some(id) = resolve(file, "Field", &json!(field.id)) else { continue };
         let written: Vec<String> =
             value.as_array().map(Vec::as_slice).unwrap_or(std::slice::from_ref(value)).iter().filter_map(Value::as_str).map(str::to_owned).collect();
-        let choices = kition_table_file::kdm::cells::listed_choices(file.replica(), &ObjectId::from_string(&id)).unwrap_or_default();
+        let choices = kition_table_file::kdm::cells::listed_choices(file.kdm_state(), &ObjectId::from_string(&id)).unwrap_or_default();
         let entry = labels.entry(id).or_insert_with(|| Some(BTreeSet::new()));
         if !written.iter().all(|label| choices.iter().any(|choice| &choice.name == label)) {
             *entry = None;
@@ -141,9 +141,9 @@ fn narrow_select_labels(file: &TableFile, needs: &mut Needs, labels: &Labels) {
     for (id, written) in labels {
         let Some(written) = written else { continue };
         let field = ObjectId::from_string(id);
-        let choices = kition_table_file::kdm::cells::listed_choices(file.replica(), &field).unwrap_or_default();
+        let choices = kition_table_file::kdm::cells::listed_choices(file.kdm_state(), &field).unwrap_or_default();
         let named: Vec<String> = choices.iter().filter(|choice| written.contains(&choice.name)).map(|choice| choice.id.to_string()).collect();
-        let others: Vec<String> = kition_table_file::kdm::cells::all_choices(file.replica(), &field)
+        let others: Vec<String> = kition_table_file::kdm::cells::all_choices(file.kdm_state(), &field)
             .into_iter()
             .map(|choice| choice.to_string())
             .filter(|choice| !named.contains(choice))
@@ -268,10 +268,10 @@ fn link_write(file: &TableFile, needs: &mut Needs, selected: &mut Selection, fie
     needs.add(partner_id.clone(), strings(&["options", "kind"]));
     selected.owners.insert(partner_id.clone());
     let mut touched: BTreeSet<_> = targets.iter().cloned().collect();
-    for link in file.replica().objects_of_type("Link") {
-        if file.replica().get(&link, "field").ok().as_ref() == Some(&json!(field_id))
-            && file.replica().get(&link, "from").ok().as_ref().and_then(Value::as_str) == record
-            && let Ok(Value::String(to)) = file.replica().get(&link, "to")
+    for link in file.kdm_state().objects_of_type("Link") {
+        if file.kdm_state().get(&link, "field").ok().as_ref() == Some(&json!(field_id))
+            && file.kdm_state().get(&link, "from").ok().as_ref().and_then(Value::as_str) == record
+            && let Ok(Value::String(to)) = file.kdm_state().get(&link, "to")
         {
             touched.insert(to);
         }
@@ -317,8 +317,8 @@ fn source_value(file: &TableFile, needs: &mut Needs, selected: &mut Selection, f
             let target = field.options.get("targetField").and_then(Value::as_i64);
             file.list_tables().unwrap_or_default().into_iter().flat_map(|t| t.fields).find(|f| Some(f.id) == target)
         };
-        for object in file.replica().objects_of_type("Link") {
-            let get = |key| file.replica().get(&object, key).unwrap_or(Value::Null);
+        for object in file.kdm_state().objects_of_type("Link") {
+            let get = |key| file.kdm_state().get(&object, key).unwrap_or(Value::Null);
             if get("from") == record
                 && get("field") == link_id
                 && let Some(to) = get("to").as_str()
@@ -622,7 +622,7 @@ pub(crate) fn refine(file: &TableFile, method: &str, params: &Value, needs: &mut
         selected.field_links.extend(file.list_fields(table).unwrap_or_default().iter().filter_map(|f| resolve(file, "Field", &json!(f.id))));
         if let Some(id) = resolve(file, "Table", &json!(table)) {
             for list in ["fields", "views", "records"] {
-                for child in file.replica().list(&ObjectId::from_string(&id), list).unwrap_or_default() {
+                for child in file.kdm_state().list(&ObjectId::from_string(&id), list).unwrap_or_default() {
                     needs.full(child.to_string());
                 }
             }
@@ -654,7 +654,7 @@ pub(crate) fn refine(file: &TableFile, method: &str, params: &Value, needs: &mut
 /// guard's (`within`), not a derived fact.
 pub(crate) fn field_order(file: &TableFile, table: &ObjectId) -> Value {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for id in file.replica().list(table, "fields").unwrap_or_default() {
+    for id in file.kdm_state().list(table, "fields").unwrap_or_default() {
         for byte in id.as_str().bytes().chain(*b"\n") {
             hash ^= u64::from(byte);
             hash = hash.wrapping_mul(0x0100_0000_01b3);
@@ -667,12 +667,12 @@ pub(crate) fn derived(file: &TableFile, ids: &[Value], names: &[String]) -> Vec<
     let wanted = |id: &str| ids.is_empty() || ids.iter().any(|v| v.as_str() == Some(id));
     let mut result = Vec::new();
     if names.is_empty() || names.iter().any(|n| n == "fieldOrder") {
-        for table in file.replica().objects_of_type("Table").into_iter().filter(|id| wanted(id.as_str())) {
+        for table in file.kdm_state().objects_of_type("Table").into_iter().filter(|id| wanted(id.as_str())) {
             let values = serde_json::Map::from_iter([("fieldOrder".to_owned(), field_order(file, &table))]);
             result.push(kition_kit::DerivedValues { id: json!(table.as_str()), values });
         }
     }
-    let Some(root) = file.replica().objects_of_type("Base").first().cloned() else { return result };
+    let Some(root) = file.kdm_state().objects_of_type("Base").first().cloned() else { return result };
     if !wanted(root.as_str()) {
         return result;
     }
@@ -680,7 +680,7 @@ pub(crate) fn derived(file: &TableFile, ids: &[Value], names: &[String]) -> Vec<
     for table in file.list_tables().unwrap_or_default() {
         let Some(id) = resolve(file, "Table", &json!(table.id)) else { continue };
         let mut records: Vec<String> =
-            file.replica().list(&ObjectId::from_string(&id), "records").unwrap_or_default().into_iter().map(|r| r.to_string()).collect();
+            file.kdm_state().list(&ObjectId::from_string(&id), "records").unwrap_or_default().into_iter().map(|r| r.to_string()).collect();
         records.sort();
         rows.insert(id, json!(records));
     }
@@ -697,8 +697,8 @@ pub(crate) fn derived(file: &TableFile, ids: &[Value], names: &[String]) -> Vec<
             Some((id, partner))
         })
         .collect();
-    for id in file.replica().objects_of_type("Link") {
-        let get = |key| file.replica().get(&id, key).ok().and_then(|v| v.as_str().map(str::to_owned));
+    for id in file.kdm_state().objects_of_type("Link") {
+        let get = |key| file.kdm_state().get(&id, key).ok().and_then(|v| v.as_str().map(str::to_owned));
         if let (Some(from), Some(field), Some(to)) = (get("from"), get("field"), get("to")) {
             links.entry(from).or_default().entry(field).or_default().insert(to);
         }
@@ -713,7 +713,7 @@ pub(crate) fn derived(file: &TableFile, ids: &[Value], names: &[String]) -> Vec<
 }
 
 pub(crate) fn owner(file: &TableFile, id: &str) -> Value {
-    let ty = file.replica().object_type(&ObjectId::from_string(id)).ok();
+    let ty = file.kdm_state().object_type(&ObjectId::from_string(id)).ok();
     let Some(kind) = ty.as_deref().and_then(ObjectKind::from_type) else {
         return Value::Null;
     };
@@ -736,7 +736,7 @@ pub(crate) fn covered(file: &TableFile, selected: &Selection, asks: &[CoveredAsk
     for w in &selected.windows {
         if w.from != w.to
             && let Some(parent) = w.parent.as_str()
-            && let Ok(items) = file.replica().list(&ObjectId::from_string(parent), &w.field)
+            && let Ok(items) = file.kdm_state().list(&ObjectId::from_string(parent), &w.field)
         {
             under.extend(items.iter().skip(w.from).take(w.to - w.from).map(|id| id.to_string()));
         }
@@ -748,7 +748,7 @@ pub(crate) fn covered(file: &TableFile, selected: &Selection, asks: &[CoveredAsk
         .flat_map(|w| {
             w.parent
                 .as_str()
-                .and_then(|parent| file.replica().list(&ObjectId::from_string(parent), &w.field).ok())
+                .and_then(|parent| file.kdm_state().list(&ObjectId::from_string(parent), &w.field).ok())
                 .unwrap_or_default()
                 .into_iter()
                 .skip(w.from)
@@ -760,7 +760,7 @@ pub(crate) fn covered(file: &TableFile, selected: &Selection, asks: &[CoveredAsk
     for ask in asks {
         let Some(id) = ask.id.as_str() else { continue };
         let object = ObjectId::from_string(id);
-        let ty = file.replica().object_type(&object).ok();
+        let ty = file.kdm_state().object_type(&object).ok();
         // A call reading a table's schema rests on its field order (`~fieldOrder`, one small
         // value per table, so the journal keeps its before).
         let schema = if !selected.schema_tables.contains(id) || ask.created {
@@ -830,7 +830,7 @@ pub(crate) fn covered(file: &TableFile, selected: &Selection, asks: &[CoveredAsk
                 Some(changed)
             }
         } else if ty.as_deref() == Some("Link") || ask.before.contains_key("from") {
-            let old = |key| ask.before.get(key).cloned().or_else(|| file.replica().get(&object, key).ok());
+            let old = |key| ask.before.get(key).cloned().or_else(|| file.kdm_state().get(&object, key).ok());
             match (old("from"), old("field")) {
                 (Some(Value::String(from)), Some(Value::String(field))) => Some(selected.links.contains(&(from, field))),
                 _ if selected.links.is_empty() => Some(false),
@@ -845,7 +845,7 @@ pub(crate) fn covered(file: &TableFile, selected: &Selection, asks: &[CoveredAsk
                 ask.before
                     .get("name")
                     .cloned()
-                    .or_else(|| file.replica().get(&object, "name").ok())
+                    .or_else(|| file.kdm_state().get(&object, "name").ok())
                     .and_then(|value| value.as_str().map(|name| selected.table_names.contains(name)))
             }
         } else if ty.as_deref() == Some("Field") || ask.before.contains_key("name") {
@@ -864,7 +864,7 @@ pub(crate) fn covered(file: &TableFile, selected: &Selection, asks: &[CoveredAsk
                     .before
                     .get("name")
                     .cloned()
-                    .or_else(|| file.replica().get(&object, "name").ok())
+                    .or_else(|| file.kdm_state().get(&object, "name").ok())
                     .and_then(|v| v.as_str().map(|name| names.contains(name))),
             }
         } else {

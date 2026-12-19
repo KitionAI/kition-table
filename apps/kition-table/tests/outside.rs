@@ -149,7 +149,7 @@ impl Fixture {
     }
 }
 
-/// The replica's own id inside a typed id (`table:<id>` → `<id>`): what receipts and the object
+/// The KDM state's own id inside a typed id (`table:<id>` → `<id>`): what receipts and the object
 /// model name an object by.
 trait Bare {
     fn bare(&self) -> Value;
@@ -221,9 +221,9 @@ async fn a_field_name_swap_is_refused() {
     let f = Fixture::new(Guard::Premise);
     let basis = f.basis().await;
     let doc = f.disk();
-    let fields = doc.file().replica().objects_of_type("Field");
-    let title = fields.iter().find(|id| doc.file().replica().get(id, "name").unwrap() == "title").unwrap();
-    let notes = fields.iter().find(|id| doc.file().replica().get(id, "name").unwrap() == "notes").unwrap();
+    let fields = doc.file().kdm_state().objects_of_type("Field");
+    let title = fields.iter().find(|id| doc.file().kdm_state().get(id, "name").unwrap() == "title").unwrap();
+    let notes = fields.iter().find(|id| doc.file().kdm_state().get(id, "name").unwrap() == "notes").unwrap();
     f.colleague_model(json!([
         {"op":"set","target":title.as_str(),"field":"name","value":"notes"},
         {"op":"set","target":notes.as_str(),"field":"name","value":"title"}
@@ -237,8 +237,8 @@ async fn a_field_renamed_away_is_refused_before_invalid_params() {
     let f = Fixture::new(Guard::Premise);
     let basis = f.basis().await;
     let doc = f.disk();
-    let fields = doc.file().replica().objects_of_type("Field");
-    let title = fields.iter().find(|id| doc.file().replica().get(id, "name").unwrap() == "title").unwrap();
+    let fields = doc.file().kdm_state().objects_of_type("Field");
+    let title = fields.iter().find(|id| doc.file().kdm_state().get(id, "name").unwrap() == "title").unwrap();
     f.colleague_model(json!([{"op":"set","target":title.as_str(),"field":"name","value":"renamed"}]));
     conflict(f.write(basis, "record.set", json!({"tableId":1,"recordId":1,"values":{"title":"Mine"}})).await, "relocated");
     f.kits.shutdown().await;
@@ -252,7 +252,7 @@ async fn a_title_write_by_id_survives_record_and_parent_list_moves() {
     let record = f.disk().file().get_record(1, 1).unwrap().row_key;
     let basis = f.basis().await;
     f.colleague("record.set", json!({"tableId":1,"recordId":1,"order":3}));
-    let base = f.disk().file().replica().objects_of_type("Base")[0].clone();
+    let base = f.disk().file().kdm_state().objects_of_type("Base")[0].clone();
     f.colleague_model(json!([{"op":"list.move","target":base.as_str(),"field":"tables","from":0,"to":2}]));
     f.write(basis, "record.set", json!({"tableId":table,"recordId":record,"values":{"title":"Mine"}})).await.unwrap();
     f.kits.shutdown().await;
@@ -263,8 +263,8 @@ async fn an_unrelated_field_name_change_applies() {
     let f = Fixture::new(Guard::Premise);
     let basis = f.basis().await;
     let doc = f.disk();
-    let fields = doc.file().replica().objects_of_type("Field");
-    let notes = fields.iter().find(|id| doc.file().replica().get(id, "name").unwrap() == "notes").unwrap();
+    let fields = doc.file().kdm_state().objects_of_type("Field");
+    let notes = fields.iter().find(|id| doc.file().kdm_state().get(id, "name").unwrap() == "notes").unwrap();
     f.colleague_model(json!([{"op":"set","target":notes.as_str(),"field":"name","value":"renamed"}]));
     f.write(basis, "record.set", json!({"tableId":1,"recordId":1,"values":{"title":"Mine"}})).await.unwrap();
     f.kits.shutdown().await;
@@ -448,7 +448,7 @@ async fn receipt_sizes() {
         );
         f.colleague("table.add", json!({"title":"Second"}));
         let doc = f.disk();
-        let base = doc.file().replica().objects_of_type("Base")[0].clone();
+        let base = doc.file().kdm_state().objects_of_type("Base")[0].clone();
         let basis = f.basis().await;
         let answer = f
             .batch(json!({"basis":basis,"ops":[{"op":"list.move","target":base.as_str(),"field":"tables","from":0,"to":2}],"check":false}))
