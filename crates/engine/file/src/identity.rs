@@ -44,3 +44,28 @@ pub fn replace_kdm_state(bytes: &[u8], snapshot: &[u8]) -> Result<Vec<u8>> {
     parts.extra.retain(|(name, _)| name.strip_prefix(container::PACKED).is_none_or(|hash| named.contains(hash)));
     container::write(&parts).map_err(|error| TableFileError::invalid(error.to_string()))
 }
+
+/// `bytes` (a `.ktable` file) without the comment threads and comments its document holds
+/// (`KitTemplates 1.0` TI5, a table made from a template with `comments: "drop"`), everything else
+/// as it was; unchanged when it holds none, or for an empty file. Refuses what
+/// [`embedded_kdm_state`] refuses. A pure function.
+pub fn without_comments(bytes: &[u8]) -> Result<Vec<u8>> {
+    use kition_kdm::Origin;
+    use kition_kdm::comment::{COMMENT_THREAD_TYPE, COMMENT_TYPE};
+    let Some(content) = embedded_kdm_state(bytes)? else { return Ok(bytes.to_vec()) };
+    let mut kdm_state = KdmState::load(schema(), &content, crate::ids::actor()).map_err(file::refused_content)?;
+    let comments = kdm_state.objects_of_type(COMMENT_TYPE);
+    let threads = kdm_state.objects_of_type(COMMENT_THREAD_TYPE);
+    if comments.is_empty() && threads.is_empty() {
+        return Ok(bytes.to_vec());
+    }
+    kdm_state.transact(&Origin::system("template"), |tx| {
+        for id in comments.iter().chain(&threads) {
+            if tx.exists(id) {
+                tx.delete(id)?;
+            }
+        }
+        Ok(())
+    })?;
+    replace_kdm_state(bytes, &kdm_state.content_snapshot()?)
+}

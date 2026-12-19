@@ -363,6 +363,7 @@
       "view.describe",
       "file.check",
       "file.identity",
+      "template.instantiate",
       "model.open",
       "model.import",
       "model.export",

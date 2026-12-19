@@ -1,0 +1,16 @@
+format: 1
+id: table.platform.templates/conformance
+feature: table.platform.templates
+intent: >-
+  The SDK's template conformance check (kition_headless::template_ready) on two sample templates through template.instantiate as a host calls it: a .ktable with a comment, and a .ktable whose attachment the host keeps (written as a template package). Each new table has a new id that refuses the template's changes, no history, no comments unless comments "keep" (then all of them), a package's home comments part only with keep; the package's objects go with the new table, a missing one is reported, and the refusals (unsupported, invalid, an existing target) write nothing.
+layer: gate
+source:
+  kind: synthetic
+  from: apps/kition-table/tests/templates.rs (table_instantiates_templates_by_the_rules)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-table, test: templates, filter: table_instantiates_templates_by_the_rules }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-19"

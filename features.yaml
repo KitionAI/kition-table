@@ -118,6 +118,14 @@ features:
     paths: [apps/kition-table/src/main.rs, crates/engine/file/src/identity.rs, kit.json]
     cases: [table.platform.document-identity/fork, table.platform.document-identity/no-kdm-state]
     since: "2026-11-20"
+  - id: table.platform.templates
+    title: "A template becomes a new document (template.instantiate; KitTemplates 1.0): a .ktable gets a new id and no history, its comments stay out unless kept, and a .ktable whose attachments the host keeps comes back as a package holding them"
+    dimension: [platform, data-safety]
+    priority: P1
+    status: has
+    paths: [apps/kition-table/tests/templates.rs, bindings/wasm/src/lib.rs, crates/engine/file/src/identity.rs, kit.json]
+    cases: [table.platform.templates/conformance, table.platform.templates/engine]
+    since: "2026-12-19"
   - id: table.collab.merge-inside
     title: "A select's options, a long text and an AI prompt are edited inside (objects and texts), and travel to another KDM state as such; view configs name fields by id and keep no search (schema version 1)"
     dimension: [collab, data-safety]

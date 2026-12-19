@@ -1678,6 +1678,30 @@ impl KitDocument for TableDocument {
     fn check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
         check::check(&self.file)
     }
+
+    /// A file as a new document (`KitTemplates 1.0` TI1): a `.ktable` holds a copy of its KDM
+    /// state under a new id (`kition_table_file::identity`, the functions the headless
+    /// `file.fork` uses).
+    fn fork_file(bytes: &[u8], _format: &str) -> Result<Vec<u8>, String> {
+        use kition_table_file::identity::{embedded_kdm_state, replace_kdm_state};
+        kition_kit::session::fork_embedded(bytes, kition_table_file::kdm::schema(), embedded_kdm_state, replace_kdm_state)
+    }
+
+    /// A template as a new document (TI5): a `.ktable` keeps no times, revision or properties and
+    /// Table has no template format, so only its comments change: left out unless the caller
+    /// keeps them (`kition_table_file::identity::without_comments`).
+    fn instantiate_format(
+        bytes: &[u8],
+        format: &str,
+        params: &kition_kit::template::InstantiateFormatParams,
+    ) -> Result<kition_kit::template::InstantiatedFormat, kition_kit::template::TemplateError> {
+        use kition_kit::template::{InstantiatedFormat, TemplateComments};
+        if params.comments == TemplateComments::Keep {
+            return Ok(InstantiatedFormat::unchanged(bytes, format));
+        }
+        let bytes = kition_table_file::identity::without_comments(bytes).map_err(|error| error.to_string())?;
+        Ok(InstantiatedFormat::unchanged(&bytes, format))
+    }
 }
 
 kition_kit::export_kit_document!(TableDocument as "TableDocument");
