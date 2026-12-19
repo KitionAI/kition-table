@@ -1353,9 +1353,9 @@ impl TableDocument {
             return comments::list(&self.file, params).map_err(String::from);
         }
         let origin = self.file.origin().clone();
-        let caller = kition_kit::comments::Caller::at(&origin, kition_kit::comments::now())
-            .with_role(self.comment_role)
-            .with_person_name(self.comment_name.as_deref());
+        // The person's name goes on their comments and on those of a step the editor runs for them
+        // (`editor.commands.run`, an `ai/run` origin); any other agent keeps its own.
+        let caller = kition_kit::comments::Caller::serving(&origin, self.comment_role, self.comment_name.as_deref());
         self.run_steps(false, |doc| {
             let mut refused = None;
             let written = doc.file.transact_as(&origin, |tx| {
