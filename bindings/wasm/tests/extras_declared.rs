@@ -39,8 +39,6 @@ const CONTRACT: &[&str] = &[
     "restoreState",
     "changesSince",
     "modelReply",
-    "reconcileComments",
-    "setCommentRole",
 ];
 
 /// The `TableDocument` methods the binding's source exports, by their JavaScript names, with the

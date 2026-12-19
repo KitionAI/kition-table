@@ -3,8 +3,9 @@
 //! (the editor's arrangement, `grid.rs`), and engine contract 2's KDM state members
 //! (`openWithKdmState`, `snapshot`, `undo`, `redo`, the object model's `modelDescribe` and
 //! `modelBatch`, a draft's `mergeChanges` and `compareChanges`, `restoreState`, `changesSince`,
-//! `modelReply`, `reconcileComments`, `setCommentRole` and the rest) in the shapes kition-sdk's `session::web` gives them: the table's
+//! `modelReply` and the rest) in the shapes kition-sdk's `session::web` gives them: the table's
 //! KDM state lives in its file, not in a `KitSession`, so they are added by hand.
+//! `reconcileComments` and `setCommentRole` come from `export_comment_members!` (`lib.rs`).
 
 use kition_kit::wasm_bindgen::prelude::*;
 
@@ -207,19 +208,6 @@ impl WebDocument {
     pub fn restore_state(&mut self, snapshot: &[u8], origin: &str) -> Result<String, JsError> {
         let origin = origin_of(origin)?;
         self.0.restore_state(snapshot, &origin).map(|damage| damage.to_string()).map_err(error)
-    }
-
-    /// The comments part the host stored, brought into the document once it opened (UI-R8);
-    /// answers the damage JSON.
-    #[wasm_bindgen(js_name = reconcileComments)]
-    pub fn reconcile_comments(&mut self, part: &str) -> Result<String, JsError> {
-        self.0.reconcile_comments(part).map(|damage| damage.to_string()).map_err(error)
-    }
-
-    /// The person's comment role, `edit`, `comment` or `view` (KitCommon CM-C12).
-    #[wasm_bindgen(js_name = setCommentRole)]
-    pub fn set_comment_role(&mut self, role: &str) -> Result<(), JsError> {
-        self.0.set_comment_role(role).map_err(error)
     }
 
     /// What changed since the version `since` (a receipt) as JSON.
