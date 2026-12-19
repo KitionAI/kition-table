@@ -4,6 +4,14 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- Comments keep the people they mention (`Comment.mentions`, `kdm.CommentMentions`): `comment.add`,
+  `comment.reply` and `comment.edit` take `mentions`, and `comment.list` gives them back.
+- One comment permission rule by the person's role (KitCommon CM-C12): the editor sets the role
+  (`setCommentRole`) and every comment command runs with it; the editor's own Delete rule is gone
+  (the panel's default follows the same rule).
+- The engine takes in the comments part the host stored (`reconcileComments`): a `.ktable` holds
+  its comments, so the part only gives back user ids.
+
 ## 0.2.4
 
 - A command refuses a parameter in a form it does not take, naming where it is, what it got and

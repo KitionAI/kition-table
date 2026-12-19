@@ -52,7 +52,7 @@ connection = await mountKit(frame, {
     bytes: file.slice(0),
     version,
     ...(readOnly ? { readOnly: true } : {}),
-    comments: { me, name, canComment: role !== 'viewer', othersReadOnly: true },
+    comments: { me, name, canComment: role !== 'viewer' },
   },
   theme: { colorScheme: 'light', tokens: {} },
   locale: 'en-US',

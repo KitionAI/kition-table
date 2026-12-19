@@ -189,7 +189,8 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
   // Comments (KitCommon CM-C): the table's own threads, on records and fields
   // (`editor/table/lib/commentBridge.ts`). The grid shown gives the selection's anchor and shows a
   // thread's place chosen in the panel, after showing its table; pressing a mark shows its thread
-  // beside its cells (`markers: 'kit'`). A commenter deletes only their own comments.
+  // beside its cells (`markers: 'kit'`). Who may edit or delete a comment is KitCommon CM-C12's one
+  // rule, the panel's default (`commentRights`) and the engine's (`setCommentRole`).
   const bridge = useMemo(
     () =>
       new CommentBridge(async (query) => {
@@ -200,17 +201,14 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
     [],
   )
   bridge.showTable = (tableId) => setChosen({ kind: 'table', id: tableId })
-  const me = host.init.document.comments?.me ?? null
-  const commenter = host.readOnly === true && host.init.document.comments?.canComment === true
   const commentOptions = useMemo<CommentsOptions>(
     () => ({
       markers: 'kit',
       markerVariant: () => 'cell',
       selectionAnchor: () => bridge.anchor(),
       onActivate: (thread) => void bridge.reveal({ ...thread.anchor, ids: [...(thread.anchor.ids ?? [])] }).catch(() => undefined),
-      canDelete: (comment) => !commenter || (me !== null && comment.author === me),
     }),
-    [bridge, commenter, me],
+    [bridge],
   )
 
   // Export (KitCommon CM-F): the frame's export dialog (File ▸ Export…, Mod+Shift+E) with the formats of kit.json `exports`, for the table shown or every

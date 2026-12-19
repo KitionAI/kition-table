@@ -231,7 +231,8 @@
         "author": { "kind": "string" },
         "name": { "kind": "string", "optional": true },
         "body": { "kind": "text" },
-        "created": { "kind": "string", "optional": true }
+        "created": { "kind": "string", "optional": true },
+        "mentions": { "kind": "json", "type": "kdm.CommentMentions", "optional": true }
       }
     }
   },

@@ -240,6 +240,9 @@ pub struct TableDocument {
     bands: bands::Bands,
     /// The object model's scratch KDM state (`modelDescribe`, `modelBatch`; [`model`]); not saved.
     exchange: kition_kit::session::model::Exchange,
+    /// What the person the editor serves may do with comments (`setCommentRole`, KitCommon
+    /// CM-C12): every comment command runs with it.
+    comment_role: kition_kit::comments::Role,
 }
 
 /// A picture's size, and the revision and `shown` it was measured at.
@@ -360,6 +363,7 @@ impl TableDocument {
             grid: grid::Grid::default(),
             bands: bands::Bands::default(),
             exchange: kition_kit::session::model::Exchange::default(),
+            comment_role: kition_kit::comments::Role::Edit,
         }
     }
 
@@ -666,6 +670,37 @@ impl TableDocument {
             })
             .map_err(error)?;
         Ok(self.took(&before, &change, undoable(origin)))
+    }
+
+    /// Brings the comment threads in line with the comments part `part` the host stored
+    /// (`reconcileComments`, Kit UI protocol UI-R8, [`kition_kit::comments::reconciled`]): a
+    /// `.ktable` holds its comments, so its part is a mirror and only gives back user ids. One
+    /// `system` change labelled `comments`, no undo step; answers the damage.
+    pub fn reconcile_comments(&mut self, part: &str) -> Result<Value, String> {
+        let part = kition_kdm::comments_part::parse(part.as_bytes())?;
+        let schema = kition_table_file::kdm::schema();
+        let now = kition_kit::session::state(self.file.kdm_state()).map_err(error)?;
+        let then = kition_kit::comments::reconciled(&now, &schema, &part).map_err(error)?;
+        if now == then {
+            return Ok(json!({ "kind": "none" }));
+        }
+        let before = self.file.kdm_state_version();
+        let origin = Origin::system("comments");
+        let ((), change) = self
+            .file
+            .transact_as(&origin, |tx| {
+                kition_kit::session::write_state(tx, &schema, &now, &then).map_err(|err| kition_table_file::TableFileError::Kdm(err.to_string()))
+            })
+            .map_err(error)?;
+        Ok(self.took(&before, &change, false))
+    }
+
+    /// What the person the editor serves may do with comments (`setCommentRole`): `edit`,
+    /// `comment` or `view` (KitCommon CM-C12).
+    pub fn set_comment_role(&mut self, role: &str) -> Result<(), String> {
+        self.comment_role =
+            kition_kit::comments::Role::parse(role).ok_or_else(|| format!("{role:?} is not a comment role: edit, comment or view"))?;
+        Ok(())
     }
 
     /// After a write outside [`TableDocument::call`] (a merge, a restore) from `before`: the
@@ -1345,7 +1380,7 @@ impl TableDocument {
             return comments::list(&self.file, params).map_err(String::from);
         }
         let origin = self.file.origin().clone();
-        let caller = kition_kit::comments::Caller::at(&origin, kition_kit::comments::now());
+        let caller = kition_kit::comments::Caller::at(&origin, kition_kit::comments::now()).with_role(self.comment_role);
         self.run_steps(false, |doc| {
             let mut refused = None;
             let written = doc.file.transact_as(&origin, |tx| {

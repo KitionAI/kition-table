@@ -191,6 +191,28 @@ tool id `choice:` + `$id`.
 | `color` | json | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) | optional, The option's colour, one of the editor's named tones: { "preset": "green" \| "blue" \| "yellow" \| "red" \| "purple" \| "gray" }; left out, the editor picks one from the name. |
 | `name` | string |  |  |
 
+### `Comment`
+
+tool id `comment:` + `$id`.
+
+| Field | Kind | Value | Notes |
+| --- | --- | --- | --- |
+| `author` | string |  |  |
+| `body` | text | plain text |  |
+| `created` | string |  | optional |
+| `mentions` | json | [`kdm.CommentMentions`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentmentions) | optional |
+| `name` | string |  | optional |
+
+### `CommentThread`
+
+tool id `thread:` + `$id`.
+
+| Field | Kind | Value | Notes |
+| --- | --- | --- | --- |
+| `anchor` | json | [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor) |  |
+| `comments` | list | `Comment` |  |
+| `resolved` | boolean |  | optional |
+
 ### `Dashboard`
 
 tool id `dashboard:` + `$id`.
@@ -524,6 +546,8 @@ The shared types this format stores, defined in kition-sdk:
 
 - [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref)
 - [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
+- [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor)
+- [`kdm.CommentMentions`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentmentions)
 - [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink)
 
 ## Not yet described
