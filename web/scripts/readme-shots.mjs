@@ -231,16 +231,6 @@ try {
     await shot('dashboard')
     await context.close()
   }
-
-  if (wanted('templates')) {
-    // The template library, opened from the add-table button.
-    const { context, kit, shot } = await open({ path: `tables/${SAMPLE.tasks}` })
-    await kit.getByTestId('ktable-editor').waitFor({ timeout: 60000 })
-    await kit.getByTestId('table-add').click()
-    await kit.getByTestId('table-template-library-dialog').waitFor({ timeout: 30000 })
-    await shot('templates')
-    await context.close()
-  }
 } finally {
   await browser.close()
   await server.close()

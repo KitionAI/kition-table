@@ -473,98 +473,6 @@
       "other": "Autre"
     }
   },
-  "templateLibrary": {
-    "title": "Discover templates",
-    "description": "Production-ready table workspaces with realistic sample data.",
-    "blank": "Start with a blank table",
-    "cancel": "Cancel",
-    "createFailed": "The table workspace could not be created.",
-    "templates": {
-      "taskTracker": {
-        "title": "Task Tracker",
-        "description": "Manage tasks, owners, progress, priorities, and delivery dates."
-      },
-      "thumbnailGenerator": {
-        "title": "Video Thumbnail Generator",
-        "description": "Upload one portrait, generate concise titles, and create two original 16:9 plus two 9:16 image variants."
-      },
-      "receiptOcrDatabase": {
-        "title": "Receipt OCR Table",
-        "description": "Upload receipt images and turn them into searchable fields, structured JSON, and plain text."
-      },
-      "leadsLandingPage": {
-        "title": "Leads Landing Page",
-        "description": "Track inbound leads and move qualified prospects through follow-up."
-      },
-      "sdrColdCallManager": {
-        "title": "SDR Cold Call Manager",
-        "description": "Prioritize outbound calls, record attempts, and schedule the next action."
-      },
-      "productLaunchWebsite": {
-        "title": "Product Launch Website",
-        "description": "Coordinate website sections, assets, owners, and launch readiness."
-      },
-      "batchProductDesigner": {
-        "title": "Batch Product Designer",
-        "description": "Turn product briefs into a repeatable concept, asset, and copy pipeline."
-      },
-      "simpleClientCrm": {
-        "title": "Simple Client CRM",
-        "description": "Track prospects, quotes, active clients, revenue, and follow-up."
-      },
-      "lumiereRestaurant": {
-        "title": "Restaurant Operations",
-        "description": "Coordinate reservations, guest preferences, private events, and service follow-up."
-      },
-      "businessAnalyticsDashboard": {
-        "title": "Tableau de bord d’analyse commerciale",
-        "description": "Suivez le chiffre d’affaires, les coûts, la marge et les encaissements par période."
-      },
-      "projectGantt": {
-        "title": "Planificateur Gantt de projet",
-        "description": "Planifiez les tâches, les dépendances, les responsables et les dates de livraison."
-      }
-    },
-    "blankWorkspace": "Nouvel espace de tables vierge",
-    "newWorkspace": "Nouvel espace de tables",
-    "readOnly": "Lecture seule",
-    "liveReporting": "Rapports en direct à partir des enregistrements du modèle",
-    "progressDistribution": "Répartition de l’avancement",
-    "tasksByAssignee": "Tâches par responsable",
-    "previewLoading": "Chargement de l’aperçu de l’image",
-    "previewUnavailable": "Aperçu de l’image indisponible",
-    "searchPlaceholder": "Rechercher des modèles",
-    "categories": "Catégories",
-    "includedResources": "Ressources incluses",
-    "center": "Centre de modèles",
-    "centerDescription": "Choisissez un modèle ou un espace vide pour créer un nouvel espace de tables.",
-    "category": {
-      "recommended": "Recommandés",
-      "aiWorkflows": "Flux avec IA",
-      "business": "Entreprise",
-      "projects": "Projets"
-    },
-    "searchResults": "Résultats pour « {{query}} »",
-    "categoryHint": "Choisissez un point de départ ciblé et personnalisez-le après sa création.",
-    "noMatches": "Aucun modèle ne correspond à cette recherche.",
-    "blankHint": "Partez d’un espace de données vierge.",
-    "preview": "Aperçu",
-    "use": "Utiliser",
-    "allTemplates": "Tous les modèles",
-    "readOnlyPreview": "Aperçu en lecture seule",
-    "resourceCount_one": "{{count}} ressource",
-    "resourceCount_other": "{{count}} ressources",
-    "sampleData": "Données d’exemple incluses",
-    "structureOnly": "Structure uniquement",
-    "useTemplate": "Utiliser le modèle",
-    "stats": {
-      "total": "Tâches au total",
-      "completed": "Terminées",
-      "important": "Importantes",
-      "notStarted": "Non commencées"
-    },
-    "assetAlt": "Aperçu {{index}} de {{field}}"
-  },
   "fileImport": {
     "title": "Importer une feuille de calcul",
     "fileSize": "{{size}} Ko",
@@ -776,6 +684,7 @@
     "tableName": "Nom de la table",
     "renameFailed": "La table n’a pas pu être renommée",
     "deleteFailed": "La table n’a pas pu être supprimée",
+    "newTableFailed": "La table n'a pas pu être créée",
     "dashboardFailed": "Le tableau de bord n’a pas pu être créé"
   },
   "comments": {

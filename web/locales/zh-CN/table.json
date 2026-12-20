@@ -471,97 +471,6 @@
       "other": "其他"
     }
   },
-  "templateLibrary": {
-    "title": "探索模板",
-    "description": "包含真实示例数据、可直接使用的表格工作区。",
-    "blank": "从空白表格开始",
-    "cancel": "取消",
-    "createFailed": "无法创建表工作区。",
-    "templates": {
-      "taskTracker": {
-        "title": "任务跟踪器",
-        "description": "管理任务、所有者、进度、优先级和交付日期。"
-      },
-      "thumbnailGenerator": {
-        "title": "视频缩略图生成器",
-        "description": "上传一张人物照片，生成精简标题，并创建两张原创 16:9 和两张 9:16 图片。"
-      },
-      "receiptOcrDatabase": {
-        "title": "票据 OCR 表格",
-        "description": "上传票据图片，并将其转换为可搜索字段、结构化 JSON 和纯文本。"
-      },
-      "leadsLandingPage": {
-        "title": "潜在客户落地页",
-        "description": "跟踪潜在客户，并推进合格潜在客户的后续跟进。"
-      },
-      "sdrColdCallManager": {
-        "title": "SDR 外呼管理",
-        "description": "确定外呼优先级、记录联系尝试并安排下一步行动。"
-      },
-      "productLaunchWebsite": {
-        "title": "产品发布网站",
-        "description": "协调网站部分、资产、所有者和发布准备。"
-      },
-      "batchProductDesigner": {
-        "title": "批量产品设计师",
-        "description": "将产品简介转化为可重复的概念、素材和文案流程。"
-      },
-      "simpleClientCrm": {
-        "title": "简单客户CRM",
-        "description": "跟踪潜在客户、报价、活跃客户、收入和后续行动。"
-      },
-      "lumiereRestaurant": {
-        "title": "餐厅运营",
-        "description": "协调预订、宾客偏好、私人活动和服务跟进。"
-      },
-      "businessAnalyticsDashboard": {
-        "title": "经营分析仪表盘",
-        "description": "按期间监控收入、成本、毛利和回款情况。"
-      },
-      "projectGantt": {
-        "title": "项目甘特计划",
-        "description": "规划项目任务、依赖关系、负责人和交付日期。"
-      }
-    },
-    "blankWorkspace": "新建空白数据表工作区",
-    "newWorkspace": "新建数据表工作区",
-    "readOnly": "只读",
-    "liveReporting": "基于模板记录的实时报表",
-    "progressDistribution": "进度分布",
-    "tasksByAssignee": "按负责人统计任务",
-    "previewLoading": "正在加载图片预览",
-    "previewUnavailable": "图片预览不可用",
-    "searchPlaceholder": "搜索模板",
-    "categories": "分类",
-    "includedResources": "包含的资源",
-    "center": "模板中心",
-    "centerDescription": "选择一个模板或空白工作区，新建一个数据表工作区。",
-    "category": {
-      "recommended": "推荐",
-      "aiWorkflows": "AI 工作流",
-      "business": "商业",
-      "projects": "项目"
-    },
-    "searchResults": "“{{query}}”的搜索结果",
-    "categoryHint": "选择一个合适的起点，创建后再按需调整。",
-    "noMatches": "没有与此搜索匹配的模板。",
-    "blankHint": "从空白的数据工作区开始。",
-    "preview": "预览",
-    "use": "使用",
-    "allTemplates": "全部模板",
-    "readOnlyPreview": "只读预览",
-    "resourceCount": "{{count}} 个资源",
-    "sampleData": "包含示例数据",
-    "structureOnly": "仅结构",
-    "useTemplate": "使用模板",
-    "stats": {
-      "total": "任务总数",
-      "completed": "已完成",
-      "important": "重要",
-      "notStarted": "未开始"
-    },
-    "assetAlt": "{{field}} 预览 {{index}}"
-  },
   "fileImport": {
     "title": "导入电子表格",
     "fileSize": "{{size}} KB",
@@ -769,6 +678,7 @@
     "tableName": "表名称",
     "renameFailed": "无法重命名表",
     "deleteFailed": "无法删除表",
+    "newTableFailed": "无法新建表格",
     "dashboardFailed": "无法创建仪表盘"
   },
   "comments": {

@@ -240,7 +240,7 @@ fn every_field_type_and_view_type_round_trips() {
 }
 
 #[test]
-fn template_shapes_round_trip() {
+fn rich_field_and_view_shapes_round_trip() {
     let mut kdm_state = new_kdm_state();
     let base = base_in(&mut kdm_state);
     let companies = simple_table(&mut kdm_state, &base, "Companies");

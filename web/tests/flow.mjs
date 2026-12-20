@@ -811,22 +811,17 @@ try {
     step("the person's Undo does not undo the workflow's write", titles.includes('From a workflow') && !titles.includes('Mine') && titles.includes('Phase 3 deferred'), titles.join())
   })
 
-  // Adding a table from a template: New table in the sidebar of tables and dashboards.
-  await test('adds a table from a template', async () => {
+  // New table in the sidebar of tables and dashboards adds a blank table and shows it.
+  await test('adds a blank table', async () => {
     const before = await tables()
     await kit.getByTestId('table-add').click()
-    await kit.getByTestId('table-template-library-dialog').waitFor({ timeout: 10000 })
-    // A card shows its Preview and Use buttons on hover.
-    const card = kit.getByTestId('table-template-card-simple-client-crm')
-    await card.hover()
-    await card.getByRole('button', { name: 'Use', exact: true }).click()
     await until(async () => (await tables()).length > before.length, 100)
     const after = await tables()
     const added = after.find((table) => !before.some((old) => old.id === table.id))
-    await until(async () => (await kit.getByTestId('table-template-library-dialog').count()) === 0)
     const tab = added ? kit.getByTestId(`table-tab-${added.id}`) : null
+    if (tab) await until(async () => (await tab.getAttribute('aria-current')) === 'page')
     const current = tab ? await tab.getAttribute('aria-current') : null
-    step('adds a table from a template and shows it', Boolean(added) && current === 'page', JSON.stringify(after.map((table) => table.title)))
+    step('adds a blank table and shows it', Boolean(added) && current === 'page', JSON.stringify(after.map((table) => table.title)))
   })
 
   // Importing a CSV file as a new table through the import dialog.

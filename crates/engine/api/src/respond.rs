@@ -99,7 +99,7 @@ mod tests {
     fn origin_renders_as_the_contract_describes() {
         assert_eq!(render_origin(&Origin::person("session:abc")), "person:session:abc");
         assert_eq!(render_origin(&Origin::agent("turn-1")), "agent:turn-1");
-        assert_eq!(render_origin(&Origin::system("template")), "template");
+        assert_eq!(render_origin(&Origin::system("workflow")), "workflow");
     }
 
     #[test]

@@ -61,10 +61,6 @@ else goes through.
 <img src="assets/readme/dashboard.png" alt="A dashboard over the tasks: four counts, a donut chart by status, and bar charts by area and by priority of the open tasks." />
 <p><b>Dashboards.</b> Counts, charts and tables over a table's records, laid out on a grid, kept live as the records change.</p>
 </td>
-<td width="50%">
-<img src="assets/readme/templates.png" alt="The Template Center: recommended starter tables such as Task Tracker, Receipt OCR Table and Product Launch Website, by category." />
-<p><b>Start from a template.</b> Add a table from the Template Center, with its fields, views, sample records and dashboards, or start from a blank one.</p>
-</td>
 </tr>
 </table>
 

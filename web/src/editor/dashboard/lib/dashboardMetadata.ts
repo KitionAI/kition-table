@@ -4,7 +4,7 @@ import type {
   DataDocument,
 } from '../../types/dataDocument'
 
-/** Seeds (template dashboards, naming their source table by name) into dashboards ready for
+/** Seeds (dashboards naming their source table by name) into dashboards ready for
  * the data source's `dashboard.set`, once `document`'s tables exist to resolve
  * `sourceTableName` against. */
 export function materializeDashboardSeeds(

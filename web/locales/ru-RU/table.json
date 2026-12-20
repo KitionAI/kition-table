@@ -471,97 +471,6 @@
       "other": "Другое"
     }
   },
-  "templateLibrary": {
-    "title": "Discover templates",
-    "description": "Production-ready table workspaces with realistic sample data.",
-    "blank": "Start with a blank table",
-    "cancel": "Cancel",
-    "createFailed": "The table workspace could not be created.",
-    "templates": {
-      "taskTracker": {
-        "title": "Task Tracker",
-        "description": "Manage tasks, owners, progress, priorities, and delivery dates."
-      },
-      "thumbnailGenerator": {
-        "title": "Video Thumbnail Generator",
-        "description": "Upload one portrait, generate concise titles, and create two original 16:9 plus two 9:16 image variants."
-      },
-      "receiptOcrDatabase": {
-        "title": "Receipt OCR Table",
-        "description": "Upload receipt images and turn them into searchable fields, structured JSON, and plain text."
-      },
-      "leadsLandingPage": {
-        "title": "Leads Landing Page",
-        "description": "Track inbound leads and move qualified prospects through follow-up."
-      },
-      "sdrColdCallManager": {
-        "title": "SDR Cold Call Manager",
-        "description": "Prioritize outbound calls, record attempts, and schedule the next action."
-      },
-      "productLaunchWebsite": {
-        "title": "Product Launch Website",
-        "description": "Coordinate website sections, assets, owners, and launch readiness."
-      },
-      "batchProductDesigner": {
-        "title": "Batch Product Designer",
-        "description": "Turn product briefs into a repeatable concept, asset, and copy pipeline."
-      },
-      "simpleClientCrm": {
-        "title": "Simple Client CRM",
-        "description": "Track prospects, quotes, active clients, revenue, and follow-up."
-      },
-      "lumiereRestaurant": {
-        "title": "Restaurant Operations",
-        "description": "Coordinate reservations, guest preferences, private events, and service follow-up."
-      },
-      "businessAnalyticsDashboard": {
-        "title": "Панель бизнес-аналитики",
-        "description": "Следите за выручкой, затратами, маржой и поступлениями по периодам."
-      },
-      "projectGantt": {
-        "title": "Диаграмма Ганта для проекта",
-        "description": "Планируйте задачи, зависимости, ответственных и сроки сдачи."
-      }
-    },
-    "blankWorkspace": "Новое пустое пространство таблиц",
-    "newWorkspace": "Новое пространство таблиц",
-    "readOnly": "Только чтение",
-    "liveReporting": "Живые отчёты по записям шаблона",
-    "progressDistribution": "Распределение прогресса",
-    "tasksByAssignee": "Задачи по исполнителям",
-    "previewLoading": "Загрузка предпросмотра изображения",
-    "previewUnavailable": "Предпросмотр изображения недоступен",
-    "searchPlaceholder": "Поиск шаблонов",
-    "categories": "Категории",
-    "includedResources": "Включённые ресурсы",
-    "center": "Центр шаблонов",
-    "centerDescription": "Выберите шаблон или пустое пространство, чтобы создать новое пространство таблиц.",
-    "category": {
-      "recommended": "Рекомендуемые",
-      "aiWorkflows": "Процессы с ИИ",
-      "business": "Бизнес",
-      "projects": "Проекты"
-    },
-    "searchResults": "Результаты поиска «{{query}}»",
-    "categoryHint": "Выберите подходящую отправную точку и настройте её после создания.",
-    "noMatches": "Нет шаблонов, подходящих под этот поиск.",
-    "blankHint": "Начните с пустого пространства данных.",
-    "preview": "Просмотр",
-    "use": "Использовать",
-    "allTemplates": "Все шаблоны",
-    "readOnlyPreview": "Просмотр только для чтения",
-    "resourceCount": "Ресурсов: {{count}}",
-    "sampleData": "С примерами данных",
-    "structureOnly": "Только структура",
-    "useTemplate": "Использовать шаблон",
-    "stats": {
-      "total": "Всего задач",
-      "completed": "Завершено",
-      "important": "Важные",
-      "notStarted": "Не начаты"
-    },
-    "assetAlt": "{{field}}: просмотр {{index}}"
-  },
   "fileImport": {
     "title": "Импорт таблицы",
     "fileSize": "{{size}} КБ",
@@ -781,6 +690,7 @@
     "tableName": "Название таблицы",
     "renameFailed": "Не удалось переименовать таблицу",
     "deleteFailed": "Не удалось удалить таблицу",
+    "newTableFailed": "Не удалось создать таблицу",
     "dashboardFailed": "Не удалось создать панель"
   },
   "comments": {

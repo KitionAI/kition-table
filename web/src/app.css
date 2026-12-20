@@ -371,7 +371,7 @@ body,
 /* @kition/sdk/editor's styles.css (0.5.2-stage.41) still draws .kui-gallery and .kui-gallery-item
    as its old ribbon gallery (a 60 px flex row, items 68 to 92 px wide on a bordered surface), after
    and over Tessera's Gallery, which has the same class names. Table draws no ribbon gallery, so its
-   Galleries (the template catalog, the record gallery, the preview's thumbnails) take Tessera's
+   Galleries (the record gallery, the preview's thumbnails) take Tessera's
    rules back here. */
 .kui-gallery {
   display: grid;

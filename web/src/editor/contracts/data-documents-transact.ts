@@ -85,7 +85,7 @@ export type DataDocumentsTransactTableRowRef = [number, DataDocumentsTransactRow
 export type DataDocumentsTransactTableChange = {
   documentId: string
   /**
-   * Who made the change: person:session:<uuid> for a window, agent:<turnId> for the agent, or template for seeding.
+   * Who made the change: person:session:<uuid> for a window, agent:<turnId> for the agent, or the name of a system write (system:workflow).
    */
   origin: string
   /**

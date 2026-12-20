@@ -473,98 +473,6 @@
       "other": "Outro"
     }
   },
-  "templateLibrary": {
-    "title": "Discover templates",
-    "description": "Production-ready table workspaces with realistic sample data.",
-    "blank": "Start with a blank table",
-    "cancel": "Cancel",
-    "createFailed": "The table workspace could not be created.",
-    "templates": {
-      "taskTracker": {
-        "title": "Task Tracker",
-        "description": "Manage tasks, owners, progress, priorities, and delivery dates."
-      },
-      "thumbnailGenerator": {
-        "title": "Video Thumbnail Generator",
-        "description": "Upload one portrait, generate concise titles, and create two original 16:9 plus two 9:16 image variants."
-      },
-      "receiptOcrDatabase": {
-        "title": "Receipt OCR Table",
-        "description": "Upload receipt images and turn them into searchable fields, structured JSON, and plain text."
-      },
-      "leadsLandingPage": {
-        "title": "Leads Landing Page",
-        "description": "Track inbound leads and move qualified prospects through follow-up."
-      },
-      "sdrColdCallManager": {
-        "title": "SDR Cold Call Manager",
-        "description": "Prioritize outbound calls, record attempts, and schedule the next action."
-      },
-      "productLaunchWebsite": {
-        "title": "Product Launch Website",
-        "description": "Coordinate website sections, assets, owners, and launch readiness."
-      },
-      "batchProductDesigner": {
-        "title": "Batch Product Designer",
-        "description": "Turn product briefs into a repeatable concept, asset, and copy pipeline."
-      },
-      "simpleClientCrm": {
-        "title": "Simple Client CRM",
-        "description": "Track prospects, quotes, active clients, revenue, and follow-up."
-      },
-      "lumiereRestaurant": {
-        "title": "Restaurant Operations",
-        "description": "Coordinate reservations, guest preferences, private events, and service follow-up."
-      },
-      "businessAnalyticsDashboard": {
-        "title": "Painel de análise de negócios",
-        "description": "Acompanhe receita, custo, margem e recebimentos por período."
-      },
-      "projectGantt": {
-        "title": "Planejador Gantt de projetos",
-        "description": "Planeje tarefas, dependências, responsáveis e datas de entrega."
-      }
-    },
-    "blankWorkspace": "Novo espaço de tabelas em branco",
-    "newWorkspace": "Novo espaço de tabelas",
-    "readOnly": "Somente leitura",
-    "liveReporting": "Relatórios ao vivo a partir dos registros do modelo",
-    "progressDistribution": "Distribuição do progresso",
-    "tasksByAssignee": "Tarefas por responsável",
-    "previewLoading": "Carregando a prévia da imagem",
-    "previewUnavailable": "Prévia da imagem indisponível",
-    "searchPlaceholder": "Pesquisar modelos",
-    "categories": "Categorias",
-    "includedResources": "Recursos incluídos",
-    "center": "Central de modelos",
-    "centerDescription": "Escolha um modelo ou um espaço em branco para criar um novo espaço de tabelas.",
-    "category": {
-      "recommended": "Recomendados",
-      "aiWorkflows": "Fluxos com IA",
-      "business": "Negócios",
-      "projects": "Projetos"
-    },
-    "searchResults": "Resultados para “{{query}}”",
-    "categoryHint": "Escolha um ponto de partida específico e personalize-o depois de criar.",
-    "noMatches": "Nenhum modelo corresponde a esta pesquisa.",
-    "blankHint": "Comece com um espaço de dados vazio.",
-    "preview": "Visualizar",
-    "use": "Usar",
-    "allTemplates": "Todos os modelos",
-    "readOnlyPreview": "Visualização somente leitura",
-    "resourceCount_one": "{{count}} recurso",
-    "resourceCount_other": "{{count}} recursos",
-    "sampleData": "Inclui dados de exemplo",
-    "structureOnly": "Somente estrutura",
-    "useTemplate": "Usar modelo",
-    "stats": {
-      "total": "Total de tarefas",
-      "completed": "Concluídas",
-      "important": "Importantes",
-      "notStarted": "Não iniciadas"
-    },
-    "assetAlt": "Visualização {{index}} de {{field}}"
-  },
   "fileImport": {
     "title": "Importar planilha",
     "fileSize": "{{size}} KB",
@@ -776,6 +684,7 @@
     "tableName": "Nome da tabela",
     "renameFailed": "Não foi possível renomear a tabela",
     "deleteFailed": "Não foi possível excluir a tabela",
+    "newTableFailed": "Não foi possível criar a tabela",
     "dashboardFailed": "Não foi possível criar o painel"
   },
   "comments": {

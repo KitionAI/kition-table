@@ -33,10 +33,6 @@ these third-party libraries. Versions are the ones `Cargo.lock` and `web/pnpm-lo
 
 | Path | Author | Source | License | Notes |
 |---|---|---|---|---|
-| `web/public/templates/batch-product-designer/`, `web/public/templates/youtube-tiktok-thumbnail-generator/`, `web/public/templates/receipt-ocr-database/cover.webp` (56 pictures) | Kition, generated with OpenAI gpt-image 2.0 through Kition Cloud | The original PNGs carried C2PA Content Credentials signed by OpenAI ("OpenAI Media Service API", action `c2pa.created` by `gpt-image` 2.0, no input ingredients); they were converted to WebP, which dropped the metadata. The template manifests record "Original Kition Cloud AI generation" | Output owned by Kition under OpenAI's terms; no third-party author | AI-generated (IPTC digital source type `trainedAlgorithmicMedia`). Checked: generated products and people only, no real brands, trademarks or addresses |
-| `web/public/templates/receipt-ocr-database/records/` (10 pictures) | Kition authors | Rendered by `web/scripts/render-receipts.mjs` from `web/src/templates/receiptSamples.json`: fictional stores, addresses and items (the template seeds its records from the same data) | Apache-2.0 | Text set in Cousine and Inter (SIL OFL 1.1), which are not shipped |
-| `web/public/templates/table-covers/` (11 pictures) | Kition authors | Rendered by `web/scripts/render-covers.mjs` from HTML and CSS (Kition's brand colours) | Apache-2.0 | Text set in Inter (SIL OFL 1.1), which is not shipped |
-| `web/public/templates/**/manifest.json` | Kition authors | written for the templates | Apache-2.0 | Template definitions |
 | `conformance/*.ktable`, `conformance/edit.json` | Kition Table contributors | written for the conformance suite | Apache-2.0 | Fixtures, one per diagnostic code |
 | `conformance/expected/*.png`, `conformance/expected/tolerance.json` | Kition Table contributors | rendered by this repository's engine | Apache-2.0 | Reference renders |
 | `cases/**/input/*.ktable` | Kition Table contributors | written for the cases | Apache-2.0 | Case inputs |

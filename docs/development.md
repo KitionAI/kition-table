@@ -201,10 +201,6 @@ here: `web/.pnpmfile.cjs` links them. The linked install rewrites `web/pnpm-lock
 do not commit that. A plain `pnpm install` (or `pnpm install --frozen-lockfile`) always installs
 from npm, even when the checkouts are there.
 
-The template pictures under `web/public/templates/` are rendered by `web/scripts/render-covers.mjs`
-and `web/scripts/render-receipts.mjs` (see [attribution.md](attribution.md)); they are tools,
-not tests.
-
 ## Native hosts
 
 `bindings/wasm` also builds as a native Rust library. Depend on this kit's SDK crate and

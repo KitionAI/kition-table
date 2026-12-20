@@ -472,98 +472,6 @@
       "other": "Other"
     }
   },
-  "templateLibrary": {
-    "title": "Discover templates",
-    "description": "Production-ready table workspaces with realistic sample data.",
-    "blank": "Start with a blank table",
-    "cancel": "Cancel",
-    "createFailed": "The table workspace could not be created.",
-    "templates": {
-      "taskTracker": {
-        "title": "Task Tracker",
-        "description": "Manage tasks, owners, progress, priorities, and delivery dates."
-      },
-      "thumbnailGenerator": {
-        "title": "Video Thumbnail Generator",
-        "description": "Upload one portrait, generate concise titles, and create two original 16:9 plus two 9:16 image variants."
-      },
-      "receiptOcrDatabase": {
-        "title": "Receipt OCR Table",
-        "description": "Upload receipt images and turn them into searchable fields, structured JSON, and plain text."
-      },
-      "leadsLandingPage": {
-        "title": "Leads Landing Page",
-        "description": "Track inbound leads and move qualified prospects through follow-up."
-      },
-      "sdrColdCallManager": {
-        "title": "SDR Cold Call Manager",
-        "description": "Prioritize outbound calls, record attempts, and schedule the next action."
-      },
-      "productLaunchWebsite": {
-        "title": "Product Launch Website",
-        "description": "Coordinate website sections, assets, owners, and launch readiness."
-      },
-      "batchProductDesigner": {
-        "title": "Batch Product Designer",
-        "description": "Turn product briefs into a repeatable concept, asset, and copy pipeline."
-      },
-      "simpleClientCrm": {
-        "title": "Simple Client CRM",
-        "description": "Track prospects, quotes, active clients, revenue, and follow-up."
-      },
-      "lumiereRestaurant": {
-        "title": "Restaurant Operations",
-        "description": "Coordinate reservations, guest preferences, private events, and service follow-up."
-      },
-      "businessAnalyticsDashboard": {
-        "title": "Business Analytics Dashboard",
-        "description": "Monitor revenue, cost, margin, and collection performance by period."
-      },
-      "projectGantt": {
-        "title": "Project Gantt Planner",
-        "description": "Plan project tasks, dependencies, ownership, and delivery dates."
-      }
-    },
-    "blankWorkspace": "New blank table workspace",
-    "newWorkspace": "New table workspace",
-    "readOnly": "Read only",
-    "liveReporting": "Live reporting from template records",
-    "progressDistribution": "Progress distribution",
-    "tasksByAssignee": "Tasks by assignee",
-    "previewLoading": "Loading image preview",
-    "previewUnavailable": "Image preview unavailable",
-    "searchPlaceholder": "Search templates",
-    "categories": "Categories",
-    "includedResources": "Included resources",
-    "center": "Template Center",
-    "centerDescription": "Choose a template or a blank workspace to create a new table workspace.",
-    "category": {
-      "recommended": "Recommended",
-      "aiWorkflows": "AI workflows",
-      "business": "Business",
-      "projects": "Projects"
-    },
-    "searchResults": "Search results for “{{query}}”",
-    "categoryHint": "Choose a focused starting point and customize it after creation.",
-    "noMatches": "No templates match this search.",
-    "blankHint": "Start from a clean data workspace.",
-    "preview": "Preview",
-    "use": "Use",
-    "allTemplates": "All templates",
-    "readOnlyPreview": "Read-only preview",
-    "resourceCount_one": "{{count}} resource",
-    "resourceCount_other": "{{count}} resources",
-    "sampleData": "Sample data included",
-    "structureOnly": "Structure only",
-    "useTemplate": "Use template",
-    "stats": {
-      "total": "Total tasks",
-      "completed": "Completed",
-      "important": "Important",
-      "notStarted": "Not started"
-    },
-    "assetAlt": "{{field}} preview {{index}}"
-  },
   "fileImport": {
     "title": "Import spreadsheet",
     "fileSize": "{{size}} KB",
@@ -775,6 +683,7 @@
     "tableName": "Table name",
     "renameFailed": "The table could not be renamed",
     "deleteFailed": "The table could not be deleted",
+    "newTableFailed": "The table could not be made",
     "dashboardFailed": "The dashboard could not be made"
   },
   "comments": {

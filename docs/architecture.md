@@ -17,7 +17,7 @@ and the headless kit fit together. How to build and test it is in [development.m
 | `crates/view/*` | The picture and the grid: fonts (`fonts`), the grid's layout (`grid`), its display list and rasterizer (`display`), the whole picture (`picture`) |
 | `bindings/wasm` | `kition-table-kit`: `TableDocument` (`KitDocument`, engine contract 2, extras) |
 | `apps/kition-table` | `kition-table`: the engine served headless over the Kit Protocol, with the object model |
-| `web/` | The editor on `@kition/sdk/editor`: the table editor, its UI primitives, theme, strings (`web/locales/<locale>/`) and starter templates |
+| `web/` | The editor on `@kition/sdk/editor`: the table editor, its UI primitives, theme and strings (`web/locales/<locale>/`) |
 | `model/schema.json` | The document's KDM schema |
 | `agent/` | The agent guide, the command list and the check catalogue |
 | `cases/`, `features.yaml`, `conformance/` | The feature catalogue, its test cases, and one fixture per check code |
@@ -115,7 +115,7 @@ An attachment is an asset the host keeps (Kit UI protocol section 7k, `asset.put
 see the attachment as `{ url: "kition-asset:<sha256>", name, mimeType, sizeBytes, sha256 }`. The
 file and its checkpoints hold only the shared asset reference (`{ "asset": "kition-asset:<sha256>",
 "mime", "name", "size" }`, `KitModel` M30). Every add path (the cell's add button, drop and paste, the record
-drawer, a table from files, template pictures, an AI image field's results) goes through the data
+drawer, a table from files, an AI image field's results) goes through the data
 source (`web/src/assets.ts`); every view reads the bytes back through `TableAssetScope` and
 `attachments.read`. A host without these services takes no attachment: adding one is refused
 with a notice, and an AI image field does not run. The engine never reads an asset's bytes, so

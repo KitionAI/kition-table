@@ -473,98 +473,6 @@
       "other": "Otro"
     }
   },
-  "templateLibrary": {
-    "title": "Discover templates",
-    "description": "Production-ready table workspaces with realistic sample data.",
-    "blank": "Start with a blank table",
-    "cancel": "Cancel",
-    "createFailed": "The table workspace could not be created.",
-    "templates": {
-      "taskTracker": {
-        "title": "Task Tracker",
-        "description": "Manage tasks, owners, progress, priorities, and delivery dates."
-      },
-      "thumbnailGenerator": {
-        "title": "Video Thumbnail Generator",
-        "description": "Upload one portrait, generate concise titles, and create two original 16:9 plus two 9:16 image variants."
-      },
-      "receiptOcrDatabase": {
-        "title": "Receipt OCR Table",
-        "description": "Upload receipt images and turn them into searchable fields, structured JSON, and plain text."
-      },
-      "leadsLandingPage": {
-        "title": "Leads Landing Page",
-        "description": "Track inbound leads and move qualified prospects through follow-up."
-      },
-      "sdrColdCallManager": {
-        "title": "SDR Cold Call Manager",
-        "description": "Prioritize outbound calls, record attempts, and schedule the next action."
-      },
-      "productLaunchWebsite": {
-        "title": "Product Launch Website",
-        "description": "Coordinate website sections, assets, owners, and launch readiness."
-      },
-      "batchProductDesigner": {
-        "title": "Batch Product Designer",
-        "description": "Turn product briefs into a repeatable concept, asset, and copy pipeline."
-      },
-      "simpleClientCrm": {
-        "title": "Simple Client CRM",
-        "description": "Track prospects, quotes, active clients, revenue, and follow-up."
-      },
-      "lumiereRestaurant": {
-        "title": "Restaurant Operations",
-        "description": "Coordinate reservations, guest preferences, private events, and service follow-up."
-      },
-      "businessAnalyticsDashboard": {
-        "title": "Panel de análisis de negocio",
-        "description": "Supervisa ingresos, costes, margen y cobros por periodo."
-      },
-      "projectGantt": {
-        "title": "Planificador Gantt de proyectos",
-        "description": "Planifica tareas, dependencias, responsables y fechas de entrega."
-      }
-    },
-    "blankWorkspace": "Nuevo espacio de tablas en blanco",
-    "newWorkspace": "Nuevo espacio de tablas",
-    "readOnly": "Solo lectura",
-    "liveReporting": "Informes en vivo a partir de los registros de la plantilla",
-    "progressDistribution": "Distribución del progreso",
-    "tasksByAssignee": "Tareas por responsable",
-    "previewLoading": "Cargando la vista previa de la imagen",
-    "previewUnavailable": "Vista previa de imagen no disponible",
-    "searchPlaceholder": "Buscar plantillas",
-    "categories": "Categorías",
-    "includedResources": "Recursos incluidos",
-    "center": "Centro de plantillas",
-    "centerDescription": "Elige una plantilla o un espacio en blanco para crear un nuevo espacio de tablas.",
-    "category": {
-      "recommended": "Recomendadas",
-      "aiWorkflows": "Flujos con IA",
-      "business": "Negocio",
-      "projects": "Proyectos"
-    },
-    "searchResults": "Resultados para «{{query}}»",
-    "categoryHint": "Elige un punto de partida concreto y personalízalo después de crearlo.",
-    "noMatches": "Ninguna plantilla coincide con esta búsqueda.",
-    "blankHint": "Empieza desde un espacio de datos vacío.",
-    "preview": "Vista previa",
-    "use": "Usar",
-    "allTemplates": "Todas las plantillas",
-    "readOnlyPreview": "Vista previa de solo lectura",
-    "resourceCount_one": "{{count}} recurso",
-    "resourceCount_other": "{{count}} recursos",
-    "sampleData": "Incluye datos de ejemplo",
-    "structureOnly": "Solo estructura",
-    "useTemplate": "Usar plantilla",
-    "stats": {
-      "total": "Tareas totales",
-      "completed": "Completadas",
-      "important": "Importantes",
-      "notStarted": "Sin empezar"
-    },
-    "assetAlt": "Vista previa {{index}} de {{field}}"
-  },
   "fileImport": {
     "title": "Importar hoja de cálculo",
     "fileSize": "{{size}} KB",
@@ -776,6 +684,7 @@
     "tableName": "Nombre de la tabla",
     "renameFailed": "No se pudo cambiar el nombre de la tabla",
     "deleteFailed": "No se pudo eliminar la tabla",
+    "newTableFailed": "No se pudo crear la tabla",
     "dashboardFailed": "No se pudo crear el panel"
   },
   "comments": {

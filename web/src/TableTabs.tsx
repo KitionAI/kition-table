@@ -27,9 +27,7 @@ import { createStarterDataDashboard, useTableEditorCommands, type DataImportResu
 import { TableFileImportDialog } from './editor/TableFileImportDialog'
 import type { EngineTableDataSource } from './dataSource'
 import { addTemplateToDocument } from './templates/addTemplate'
-import { TemplateLibraryDialog } from './templates/TemplateLibraryDialog'
 import { TableFromFilesDialog, type FromFilesRun } from './TableFromFilesDialog'
-import type { TableTemplateDefinition } from './templates/tableTemplates'
 import type { Shown } from './shown'
 import { FROM_FILES, TABLE_MENUS, VIEW_MENUS, hiddenRow, tablePhrases } from './menus'
 import { viewIconComponent, type DataInlineViewMode, type GridRowHeightKey } from './editor/table/lib/tableEditorShared'
@@ -56,8 +54,6 @@ type TableBarProps = {
 }
 
 type TableBarState = TableBarProps & {
-  libraryOpen: boolean
-  setLibraryOpen: (open: boolean) => void
   importFile: File | null
   setImportFile: (file: File | null) => void
   documentId: number
@@ -102,7 +98,6 @@ function useNarrow() {
  * (`TableBarDialogs`, drawn in the frame's body).
  */
 export function TableBar({ children, tables, dashboards, shown, onSelect, source, readOnly, documentPath, fromFiles, commands }: TableBarProps & { children: ReactNode }) {
-  const [libraryOpen, setLibraryOpen] = useState(false)
   const [importFile, setImportFile] = useState<File | null>(null)
   const [documentId, setDocumentId] = useState(0)
   const [fromFilesOpen, setFromFilesOpen] = useState(false)
@@ -142,8 +137,6 @@ export function TableBar({ children, tables, dashboards, shown, onSelect, source
       documentPath,
       fromFiles,
       commands,
-      libraryOpen,
-      setLibraryOpen,
       importFile,
       setImportFile,
       documentId,
@@ -157,7 +150,7 @@ export function TableBar({ children, tables, dashboards, shown, onSelect, source
       sidebarOpen,
       toggleSidebar,
     }),
-    [tables, dashboards, shown, onSelect, source, readOnly, documentPath, fromFiles, commands, libraryOpen, importFile, documentId, fromFilesOpen, sidebarOpen, toggleSidebar],
+    [tables, dashboards, shown, onSelect, source, readOnly, documentPath, fromFiles, commands, importFile, documentId, fromFilesOpen, sidebarOpen, toggleSidebar],
   )
   return <TableBarContext.Provider value={value}>{children}</TableBarContext.Provider>
 }
@@ -165,12 +158,12 @@ export function TableBar({ children, tables, dashboards, shown, onSelect, source
 /**
  * The document's tables and dashboards, a narrow panel left of the records (KitCommon CM-S9): a
  * heading for each kind, a row each (its icon and name; the one shown in the soft primary tint,
- * aria-current="page"), New table (the template library), and a table's Rename and Delete (its ⋯,
+ * aria-current="page"), New table (a blank table), and a table's Rename and Delete (its ⋯,
  * or a right-click). Its toggle hides it to a thin strip with the button that shows it again.
  */
 export function TableSidebar() {
   const { t } = useTranslation('table')
-  const { tables, dashboards, shown, onSelect, readOnly, setLibraryOpen, sidebarOpen, toggleSidebar } = useTableBar()
+  const { tables, dashboards, shown, onSelect, readOnly, sidebarOpen, toggleSidebar } = useTableBar()
   const [renaming, setRenaming] = useState<number | null>(null)
   const [menuFor, setMenuFor] = useState<number | null>(null)
   const actions = useTableActions()
@@ -184,7 +177,7 @@ export function TableSidebar() {
         <div className="table-kit-sidebar-head">
           <span>{t('sidebar.tables')}</span>
           <span className="table-kit-sidebar-head-actions">
-            {readOnly ? null : <IconButton icon={Plus} label={t('sidebar.newTable')} size="2xs" onClick={() => setLibraryOpen(true)} data-testid="table-add" />}
+            {readOnly ? null : <IconButton icon={Plus} label={t('sidebar.newTable')} size="2xs" onClick={() => void actions.newTable()} data-testid="table-add" />}
             <IconButton icon={ChevronsLeft} label={t('sidebar.hide')} size="2xs" onClick={toggleSidebar} data-testid="table-sidebar-toggle" aria-expanded />
           </span>
         </div>
@@ -328,7 +321,7 @@ function NameField({ title, label, testId, onDone }: { title: string; label: str
   )
 }
 
-/** The file's own actions the sidebar and the menus run: rename and delete a table, a new dashboard. */
+/** The file's own actions the sidebar and the menus run: a new table, rename and delete a table, a new dashboard. */
 function useTableActions() {
   const { t } = useTranslation('table')
   const editor = useKitEditor()
@@ -357,6 +350,15 @@ function useTableActions() {
         }
       } catch (error) {
         failed(t('sidebar.deleteFailed'), error)
+      }
+    },
+    /** A blank table with its empty records to type into (one step), shown once made. */
+    newTable: async () => {
+      try {
+        const document = await source.documents.get({ documentId: 0 })
+        onSelect({ kind: 'table', id: await addTemplateToDocument(source, document) })
+      } catch (error) {
+        failed(t('sidebar.newTableFailed'), error)
       }
     },
     /** A starter dashboard of the table shown (or the first), shown once made. */
@@ -408,7 +410,7 @@ registerCommandIcons({
 export function TableMenus({ children }: { children: (tabs: readonly FrameTab[]) => ReactNode }) {
   const { t } = useTranslation('table')
   const editor = useKitEditor()
-  const { readOnly, fromFiles, setFromFilesOpen, setLibraryOpen, commands, sidebarOpen, toggleSidebar } = useTableBar()
+  const { readOnly, fromFiles, setFromFilesOpen, commands, sidebarOpen, toggleSidebar } = useTableBar()
   const shownEditor = useTableEditorCommands(commands)
   const actions = useTableActions()
   const latestActions = useRef(actions)
@@ -421,7 +423,7 @@ export function TableMenus({ children }: { children: (tabs: readonly FrameTab[])
       const name = command.slice('kit:'.length)
       const run = commands.get()?.run
       if (name === 'from-files') setFromFilesOpen(true)
-      else if (name === 'new-table') setLibraryOpen(true)
+      else if (name === 'new-table') void latestActions.current.newTable()
       else if (name === 'new-dashboard') void latestActions.current.newDashboard()
       else if (name === 'sidebar') toggleSidebar()
       else if (!run) return
@@ -435,7 +437,7 @@ export function TableMenus({ children }: { children: (tabs: readonly FrameTab[])
       else if (name === 'delete-records') run({ kind: 'deleteSelected' })
       else if (name === 'search-records') run({ kind: 'search' })
     },
-    [commands, setFromFilesOpen, setLibraryOpen, toggleSidebar],
+    [commands, setFromFilesOpen, toggleSidebar],
   )
   const hidden = useCallback((row: MenuRow) => hiddenRow(row.command, shownEditor, readOnly), [readOnly, shownEditor])
   const checked = useCallback(
@@ -499,26 +501,12 @@ export function TableActions() {
 
 /** The dialogs the bar's actions open; none in a read-only document. */
 export function TableBarDialogs() {
-  const { source, readOnly, fromFiles, onSelect, libraryOpen, setLibraryOpen, importFile, setImportFile, documentId, fromFilesOpen, setFromFilesOpen } = useTableBar()
-
-  async function addTemplate(template?: TableTemplateDefinition) {
-    try {
-      const document = await source.documents.get({ documentId: 0 })
-      const tableId = await addTemplateToDocument(source, document, template)
-      onSelect({ kind: 'table', id: tableId })
-      setLibraryOpen(false)
-      return true
-    } catch {
-      return false
-    }
-  }
+  const { readOnly, fromFiles, onSelect, importFile, setImportFile, documentId, fromFilesOpen, setFromFilesOpen } = useTableBar()
 
   if (readOnly) return null
   return (
     <>
       {fromFiles ? <TableFromFilesDialog open={fromFilesOpen} onOpenChange={setFromFilesOpen} run={fromFiles} onCompleted={(tableId) => onSelect({ kind: 'table', id: tableId })} /> : null}
-      {/* Mounted while open, so it opens on the catalog each time. */}
-      {libraryOpen ? <TemplateLibraryDialog open onOpenChange={setLibraryOpen} onSelect={addTemplate} /> : null}
       <TableFileImportDialog
         open={Boolean(importFile)}
         file={importFile}
