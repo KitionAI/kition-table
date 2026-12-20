@@ -4,6 +4,8 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+## 0.2.5
+
 - Comments keep the people they mention (`Comment.mentions`, `kdm.CommentMentions`): `comment.add`,
   `comment.reply` and `comment.edit` take `mentions`, and `comment.list` gives them back.
 - One comment permission rule by the person's role (KitCommon CM-C12): the editor sets the role
