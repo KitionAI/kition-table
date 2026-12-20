@@ -39,7 +39,7 @@ fn shape(doc: &mut TableDocument, table: i64) -> Vec<(String, String, bool)> {
 }
 
 /// The fields the editor's Add table, Blank table sends (`BLANK_TABLE_FIELDS`,
-/// web/src/templates/addTemplate.ts).
+/// web/src/blankTable.ts).
 fn editor_blank_fields() -> Value {
     json!([
         { "title": "Title", "kind": "text", "primary": true, "required": false },

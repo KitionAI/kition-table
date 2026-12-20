@@ -26,7 +26,7 @@ import { IconButton, KitElement, MenuButton, MenuItem, catalogTabs, fileTab, reg
 import { createStarterDataDashboard, useTableEditorCommands, type DataImportResult, type TableEditorCommandsStore } from './editor'
 import { TableFileImportDialog } from './editor/TableFileImportDialog'
 import type { EngineTableDataSource } from './dataSource'
-import { addTemplateToDocument } from './templates/addTemplate'
+import { addBlankTable } from './blankTable'
 import { TableFromFilesDialog, type FromFilesRun } from './TableFromFilesDialog'
 import type { Shown } from './shown'
 import { FROM_FILES, TABLE_MENUS, VIEW_MENUS, hiddenRow, tablePhrases } from './menus'
@@ -356,7 +356,7 @@ function useTableActions() {
     newTable: async () => {
       try {
         const document = await source.documents.get({ documentId: 0 })
-        onSelect({ kind: 'table', id: await addTemplateToDocument(source, document) })
+        onSelect({ kind: 'table', id: await addBlankTable(source, document) })
       } catch (error) {
         failed(t('sidebar.newTableFailed'), error)
       }

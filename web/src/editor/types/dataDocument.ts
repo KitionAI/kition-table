@@ -219,10 +219,6 @@ export type DataDashboard = {
   widgets: DataDashboardWidget[]
 }
 
-export type DataDashboardSeed = Omit<DataDashboard, 'sourceTable'> & {
-  sourceTableName: string
-}
-
 export type DataDocument = {
   id: number
   userId: number

@@ -1,18 +1,16 @@
 // Add table, Blank table over the built engine (public/engine: `pnpm engine` first): the table
-// comes with 10 empty records to type into, made with it in one step, so one Undo takes both back;
-// a table from a template gets only the template's records.
+// comes with 10 empty records to type into, made with it in one step, so one Undo takes both back.
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { createWorkerTableDataSource, type TableEngineAccess } from '../dataSource'
-import { addTemplateToDocument } from './addTemplate'
-import type { TableTemplateDefinition } from './tableTemplates'
+import { addBlankTable } from './blankTable'
+import { createWorkerTableDataSource, type TableEngineAccess } from './dataSource'
 
 type Doc = { execute(command: string, params: string): string; readonly revision: bigint | number; free(): void }
 type DocClass = { create(name: string, width: number, height: number): Doc }
 
-const engine = path.resolve(__dirname, '..', '..', 'public', 'engine')
+const engine = path.resolve(__dirname, '..', 'public', 'engine')
 let TableDocument: DocClass
 
 beforeAll(async () => {
@@ -40,26 +38,13 @@ describe('Add table, Blank table', () => {
     const doc = TableDocument.create('Tasks.ktable', 0, 0)
     const source = sourceOf(doc)
     const before = tableIds(doc)
-    const tableId = await addTemplateToDocument(source, await source.documents.get({ documentId: 0 }))
+    const tableId = await addBlankTable(source, await source.documents.get({ documentId: 0 }))
     const records = recordsOf(doc, tableId)
     expect(records).toHaveLength(10)
     expect(records.every((record) => Object.values(record.values).every((value) => value == null))).toBe(true)
     // The blank table and its records are one step.
     call(doc, 'history.undo')
     expect(tableIds(doc)).toEqual(before)
-    doc.free()
-  })
-
-  it('gives a table from a template only the template\'s records', async () => {
-    const doc = TableDocument.create('Tasks.ktable', 0, 0)
-    const source = sourceOf(doc)
-    const template = {
-      id: 'leads',
-      tables: [{ title: 'Leads', fields: [{ title: 'Name', kind: 'text', primary: true }], views: [{ title: 'Grid', kind: 'grid' }], records: [{ Name: 'Ada' }] }],
-      snapshot: { includeData: true },
-    } as unknown as TableTemplateDefinition
-    const tableId = await addTemplateToDocument(source, await source.documents.get({ documentId: 0 }), template)
-    expect(recordsOf(doc, tableId).map((record) => Object.values(record.values).filter((value) => value != null))).toEqual([['Ada']])
     doc.free()
   })
 })
