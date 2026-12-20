@@ -1,6 +1,7 @@
-//! The guard still protects (`kition-plan/standards/agent-interface.md`, section 4): every premise
-//! the kit answers names an object by the id the guard reads others' changes by: its typed id
-//! (`table:…`, `record:…`), the tool id the schema declares.
+//! The guard still protects (the agent interface standard, kition-sdk
+//! `docs/standards/agent-interface.md`, test T7): every premise the kit answers names an object by
+//! the id the guard reads others' changes by: its typed id (`table:…`, `record:…`), the tool id the
+//! schema declares.
 //! For each kept write command (one per handler), through the agent's tools with `basis`: another
 //! writer changes what the write reads of an object → refused as a conflict naming that object by
 //! its typed id, the file unchanged; another writer changes something unrelated → the write

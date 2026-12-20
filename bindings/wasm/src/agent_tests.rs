@@ -395,10 +395,11 @@ fn every_command_is_described() {
     kition_kit::testing::check_commands(&doc.editor_commands(), &[]).unwrap();
 }
 
-/// The kit's own check is an allow-list (`kition-plan/standards/agent-interface.md`, section 4):
-/// every engine command is in exactly one of the agent's commands, the shared commands
-/// (`agent_gate::SHARED`, listed by name) and `agent.editorOnly`; an agent's call of anything
-/// else is refused by the kit, naming the one way where `agent.editorOnly` names it.
+/// The kit's own check is an allow-list (the agent interface standard, kition-sdk
+/// `docs/standards/agent-interface.md`, test T8): every engine command is in exactly one of the
+/// agent's commands, the shared commands (`agent_gate::SHARED`, listed by name) and
+/// `agent.editorOnly`; an agent's call of anything else is refused by the kit, naming the one way
+/// where `agent.editorOnly` names it.
 #[test]
 fn every_engine_command_is_in_exactly_one_of_three_sets_and_the_kit_refuses_an_agent_the_rest() {
     use std::sync::Arc;

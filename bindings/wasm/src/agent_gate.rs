@@ -1,9 +1,10 @@
-//! The kit's own check of an agent's call: an allow-list (`kition-plan/standards/agent-interface.md`,
-//! section 4). Every engine command is in exactly one of three sets: the agent's
-//! ([`crate::agent_write::COMMANDS`]), the commands every kit shares that an agent's tools run
-//! ([`SHARED`], listed here by name), and the editor's (`agent.editorOnly` in `kit.json`). An
-//! agent's call of a command in neither of the first two is refused before its parameters are
-//! read, so a command the engine gains later is the editor's until it is added to one of them.
+//! The kit's own check of an agent's call: an allow-list (the agent interface standard, kition-sdk
+//! `docs/standards/agent-interface.md`, test T8). Every engine command is in exactly one of three
+//! sets: the agent's ([`crate::agent_write::COMMANDS`]), the commands every kit shares that an
+//! agent's tools run ([`SHARED`], listed here by name), and the editor's (`agent.editorOnly` in
+//! `kit.json`). An agent's call of a command in neither of the first two is refused before its
+//! parameters are read, so a command the engine gains later is the editor's until it is added to
+//! one of them.
 
 /// The shared commands an agent's tools run: the whole read (`table_inspect`), the export and the
 /// picture.

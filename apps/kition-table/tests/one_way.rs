@@ -1,9 +1,10 @@
-//! One way per thing (`kition-plan/standards/agent-interface.md`, section 4), through the agent's
-//! real tools (`kition-kits`, which runs the headless `kition-table`): the guide's examples run
-//! as written; every written type takes the members its schema lists and refuses others; an
-//! object read and written back is the same; every command `agent.editorOnly` closes is refused
-//! naming the one an agent uses; a call with `basis` of two steps runs on every file of the
-//! corpus; and a file of the corpus opened and saved unchanged keeps its bytes and its ids.
+//! One way per thing (the agent interface standard, kition-sdk `docs/standards/agent-interface.md`,
+//! tests T1-T6), through the agent's real tools (`kition-kits`, which runs the headless
+//! `kition-table`): the guide's examples run as written; every written type takes the members its
+//! schema lists and refuses others; an object read and written back is the same; every command
+//! `agent.editorOnly` closes is refused naming the one an agent uses; a call with `basis` of two
+//! steps runs on every file of the corpus; and a file of the corpus opened and saved unchanged
+//! keeps its bytes and its ids.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 use std::path::{Path, PathBuf};

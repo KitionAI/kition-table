@@ -1,7 +1,7 @@
-//! The commands an agent runs, each the one way to do its thing (one way per thing,
-//! `kition-plan/standards/agent-interface.md`): what each takes ([`input_schema`]), what it
-//! answers, and how it runs on the engine's requests (the editor's path, `kition-table-api`,
-//! which keeps its integer ids and field names).
+//! The commands an agent runs, each the one way to do its thing (one way per thing, the agent
+//! interface standard, kition-sdk `docs/standards/agent-interface.md`): what each takes
+//! ([`input_schema`]), what it answers, and how it runs on the engine's requests (the editor's
+//! path, `kition-table-api`, which keeps its integer ids and field names).
 //!
 //! An agent names every object by its typed id ([`crate::agent_ids`]) in the command's own
 //! parameters: `id` for the one object a command changes, `ids` for several, `table` (or `view`)
