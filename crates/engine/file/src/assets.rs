@@ -18,25 +18,22 @@
 //! co-editor's changes, or carried by the package it was opened from under `assets/<sha256>`); then
 //! it names them as the session's (`kition-blob:<sha256>`, [`held_urls`]).
 
-use kition_kdm::asset::{AssetRef, asset_hash_of, is_asset_ref_value};
+use kition_kdm::asset::{AssetRef, asset_hash_of, asset_ref, is_asset_ref_value};
 use serde_json::{Map, Value, json};
 
-use crate::blobs::{blob_hash_of_url, blob_url, is_blob_hash};
+use crate::blobs::{blob_hash_of_url, blob_url};
 
 /// The MIME type of an attachment whose value gives none.
 const UNKNOWN_MIME: &str = "application/octet-stream";
 
-/// The URL scheme of an attachment value that names an asset the host keeps.
-pub const ASSET_URL_SCHEME: &str = "kition-asset:";
-
 /// The attachment URL that names the asset `hash`.
 pub fn asset_url(hash: &str) -> String {
-    format!("{ASSET_URL_SCHEME}{hash}")
+    asset_ref(hash)
 }
 
 /// The asset hash an attachment URL names (64 lowercase hex characters), when it names one.
 pub fn asset_hash_of_url(url: &str) -> Option<&str> {
-    url.trim().strip_prefix(ASSET_URL_SCHEME).filter(|hash| is_blob_hash(hash))
+    asset_hash_of(url.trim())
 }
 
 /// The attachment value (an attachment cell's list item) for the asset `hash`, named `name`.

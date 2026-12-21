@@ -14,9 +14,9 @@
 //! Blobs are session bookkeeping, not part of the table document: holding one is never an undo
 //! step, and nothing deletes them (undo may bring back a value that names one).
 
+use kition_kdm::asset::{is_asset_hash, sha256_hex};
 use serde::Serialize;
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 
 use crate::{Result, TableFile, TableFileError};
 
@@ -52,12 +52,12 @@ pub struct Blob {
 
 /// Lowercase hex SHA-256 of `bytes`: a blob's hash.
 pub fn blob_hash(bytes: &[u8]) -> String {
-    Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
+    sha256_hex(bytes)
 }
 
 /// Whether `text` is a blob hash: 64 lowercase hex characters.
 pub fn is_blob_hash(text: &str) -> bool {
-    text.len() == HASH_LENGTH && text.bytes().all(is_hex)
+    is_asset_hash(text)
 }
 
 /// The attachment URL that names the blob `hash`.
