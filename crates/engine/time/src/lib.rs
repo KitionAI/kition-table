@@ -1,8 +1,8 @@
 //! Millisecond timestamps.
 //!
-//! Every instant Kition stores or returns is a Unix timestamp in milliseconds
-//! (`i64`): HTTP JSON and the files Kition writes. A file stores an instant as RFC 3339 text
-//! ([`to_rfc3339`]), read back by [`parse_rfc3339`].
+//! Kition works with an instant as a Unix timestamp in milliseconds (`i64`), the form HTTP JSON
+//! returns. A file stores an instant as RFC 3339 text ([`to_rfc3339`]), read back by
+//! [`parse_rfc3339`], which reads that form only.
 //!
 //! This crate has no runtime dependencies, so table documents
 //! (`kition-table-file`) build for `wasm32-unknown-unknown`.
@@ -47,9 +47,14 @@ pub fn now_millis() -> Millis {
     js_sys::Date::now() as Millis
 }
 
-/// Parses an RFC 3339 timestamp and returns Unix milliseconds; any other text is `None`.
+/// Parses an RFC 3339 timestamp (date and time joined by `T`, with its offset) and returns Unix
+/// milliseconds; any other text is `None`, a space for the `T` included.
 pub fn parse_rfc3339(raw: &str) -> Option<Millis> {
-    DateTime::parse_from_rfc3339(raw.trim()).ok().map(|parsed| parsed.timestamp_millis())
+    let raw = raw.trim();
+    if raw.as_bytes().get(10) != Some(&b'T') {
+        return None;
+    }
+    DateTime::parse_from_rfc3339(raw).ok().map(|parsed| parsed.timestamp_millis())
 }
 
 /// Formats milliseconds as RFC 3339 in UTC, for logs and external services
@@ -69,6 +74,10 @@ mod tests {
         assert_eq!(parse_rfc3339("2026-10-09T11:57:06+08:00"), Some(utc));
         // Layouts without an offset, minute precision and dates are no stored time.
         for raw in ["2026-10-09 03:57:06.25", "2026-10-09 03:57:06", "2026-10-09T03:57:06", "2026-10-09 03:57", "2026-10-09", "not a time", ""] {
+            assert_eq!(parse_rfc3339(raw), None, "{raw}");
+        }
+        // Nor is a time with a space for the `T`, even with its offset (a SQLite layout).
+        for raw in ["2026-10-09 11:57:06.334767+08:00", "0001-01-01 00:00:00+00:00", "2026-10-09 03:57:06Z"] {
             assert_eq!(parse_rfc3339(raw), None, "{raw}");
         }
     }

@@ -56,7 +56,7 @@ fn copies() -> Copies {
             FieldSpec { primary: true, ..field("Title", "text") },
             FieldSpec { options: json!({ "choices": ["To do", "Done"] }), ..field("Status", "singleSelect") },
             field("Notes", "longText"),
-            FieldSpec { ai_prompt: "Summarize notes".into(), ..field("Summary", "ai") },
+            FieldSpec { options: json!({ "aiConfig": { "kind": "customize" } }), ai_prompt: "Summarize notes".into(), ..field("Summary", "ai") },
         ],
         ..TableSpec::default()
     }));

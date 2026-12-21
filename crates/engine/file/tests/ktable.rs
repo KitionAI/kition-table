@@ -664,6 +664,41 @@ fn a_custom_prompt_member_is_no_instruction() {
     assert_eq!(created.options["aiConfig"]["customPrompt"], json!("Write a tagline"));
 }
 
+/// An AI field's instruction (`aiPrompt`) is the instruction of its action (`options.aiConfig.kind`):
+/// a field given one without an action is refused when it is written, by a create and by an
+/// update, not stored to be refused when it runs.
+#[test]
+fn an_ai_prompt_without_an_action_is_refused_when_written() {
+    let mut file = create();
+    let table = ok(file.create_table(&TableSpec { fields: vec![primary("name")], ..Default::default() }));
+    let refused = file.create_field(table.id, &FieldSpec { ai_prompt: "Summarize notes".into(), ..field("summary", "ai") });
+    assert!(matches!(refused, Err(TableFileError::Invalid(_))), "{refused:?}");
+    let options = json!({ "aiConfig": { "enabled": true } });
+    let refused = file.create_field(table.id, &FieldSpec { options, ai_prompt: "Summarize notes".into(), ..field("summary", "ai") });
+    assert!(matches!(refused, Err(TableFileError::Invalid(_))), "{refused:?}");
+    assert!(ok(file.get_table(table.id)).fields.iter().all(|field| field.name != "summary"), "nothing was stored");
+    // With its action, the same instruction is stored and read back under the action's key.
+    let options = json!({ "aiConfig": { "kind": "customize" } });
+    let created = ok(file.create_field(table.id, &FieldSpec { options, ai_prompt: "Summarize notes".into(), ..field("summary", "ai") }));
+    assert_eq!(created.ai_prompt, "Summarize notes");
+    assert_eq!(created.options["aiConfig"]["prompt"], json!("Summarize notes"));
+    // An AI field without an action yet takes no instruction either.
+    let bare = ok(file.create_field(table.id, &field("draft", "ai")));
+    let refused = file.update_field(table.id, bare.id, &FieldPatch { ai_prompt: Some("Summarize notes".into()), ..FieldPatch::default() });
+    assert!(matches!(refused, Err(TableFileError::Invalid(_))), "{refused:?}");
+    assert_eq!(
+        ok(file.get_table(table.id)).fields.iter().find(|field| field.id == bare.id).map(|field| field.ai_prompt.clone()),
+        Some(String::new())
+    );
+    let options = json!({ "aiConfig": { "kind": "customize" } });
+    let updated = ok(file.update_field(
+        table.id,
+        bare.id,
+        &FieldPatch { options: Some(options), ai_prompt: Some("Summarize notes".into()), ..FieldPatch::default() },
+    ));
+    assert_eq!(updated.ai_prompt, "Summarize notes");
+}
+
 /// No compatibility (D13): a file Kition wrote (`kition-kitable`) and any other SQLite database
 /// are refused, and left exactly as they were.
 #[test]

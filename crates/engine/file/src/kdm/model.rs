@@ -308,6 +308,9 @@ fn create_field_as(tx: &mut Tx<'_>, table: &ObjectId, spec: &FieldSpec, check_cy
     let options = object_ids_only(decode_json(&spec.options)?)?;
     cells::check_column_tone(&options)?;
     let (options, choices) = cells::split_choices(&options)?;
+    if !spec.ai_prompt.trim().is_empty() {
+        check_instruction_has_action(&options)?;
+    }
     let (options, instruction) = split_instruction(options);
     put_json(&mut values, "options", &words::to_stored(&options))?;
     put_json(&mut values, "meta", &spec.meta)?;
@@ -351,6 +354,13 @@ pub fn update_field(tx: &mut Tx<'_>, field: &ObjectId, patch: &FieldPatch) -> Re
 /// [`TableFileError::Invalid`]).
 pub fn update_field_known(tx: &mut Tx<'_>, field: &ObjectId, patch: &FieldPatch, texts: &Texts) -> Result<()> {
     require(tx, field, FIELD)?;
+    if patch.ai_prompt.as_deref().is_some_and(|prompt| !prompt.trim().is_empty()) {
+        let options = match &patch.options {
+            Some(options) => decode_json(options)?,
+            None => tx.get(field, "options")?,
+        };
+        check_instruction_has_action(&options)?;
+    }
     let old_type = field_type(tx, field)?;
     if let Some(title) = patch.title.as_deref().map(str::trim)
         && !title.is_empty()
@@ -1317,6 +1327,16 @@ pub(crate) fn instruction_key(ai_config: &Value) -> Option<&'static str> {
         "summarize" => Some("summaryInstruction"),
         _ => None,
     }
+}
+
+/// A field's instruction (`aiPrompt`) is the instruction of its AI action: a field given one has
+/// options whose `aiConfig.kind` names the action ([`TableFileError::Invalid`] otherwise).
+fn check_instruction_has_action(options: &Value) -> Result<()> {
+    let action = options.get("aiConfig").and_then(|config| config.get("kind")).and_then(Value::as_str).map(str::trim);
+    if action.is_none_or(str::is_empty) {
+        return Err(TableFileError::invalid("an AI instruction (aiPrompt) needs an AI action: options.aiConfig.kind"));
+    }
+    Ok(())
 }
 
 /// Takes the instruction out of `options.aiConfig` (`prompt` for the actions that write one; the

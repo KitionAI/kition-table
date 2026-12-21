@@ -147,7 +147,13 @@ fn every_field_type_and_view_type_round_trips() {
             primary: index == 0,
             required: index % 3 == 0,
             readonly: index % 4 == 0,
-            options: json!({ "index": index, "choices": ["A", "B"] }),
+            // An AI field's instruction is its action's (an `aiPrompt` needs `aiConfig.kind`), and
+            // reads back in the options under the action's key.
+            options: if *ty == "ai" {
+                json!({ "index": index, "choices": ["A", "B"], "aiConfig": { "kind": "summarize", "summaryInstruction": "Summarize {f_text}" } })
+            } else {
+                json!({ "index": index, "choices": ["A", "B"] })
+            },
             formula: if *ty == "formula" { "{f_number} * 2".into() } else { String::new() },
             ai_prompt: if *ty == "ai" { "Summarize {f_text}".into() } else { String::new() },
             meta: json!({ "hint": ty }),

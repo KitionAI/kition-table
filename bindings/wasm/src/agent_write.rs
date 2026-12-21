@@ -1514,7 +1514,7 @@ impl TableDocument {
             "dashboard.add" | "dashboard.set" => {
                 let (method, mut body) = planned.into_iter().next().ok_or("nothing to run")?;
                 if command == "dashboard.add" {
-                    body["dashboardId"] = json!(kition_table_file::ids::uuid().to_string());
+                    body["dashboardId"] = json!(kition_table_file::ids::object().as_str());
                 }
                 let answer = self.dispatch(&method, &body)?;
                 let key = answer["id"].as_str().unwrap_or_default().to_owned();

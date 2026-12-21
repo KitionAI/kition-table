@@ -429,3 +429,16 @@ fn the_minimal_file_on_the_format_page_is_what_the_kit_stores() {
     let report = kition_kit::kdm::testing::conformance(doc.file().kdm_state()).unwrap();
     assert!(report.is_clean(), "{report}");
 }
+
+/// A dashboard an agent adds gets an id the kit mints, in the KDM's compact form like every other
+/// object id it mints (22 characters, no hyphens).
+#[test]
+fn a_dashboard_an_agent_adds_has_a_compact_id() {
+    let mut doc = TableDocument::create("Plan.ktable", 0, 0).unwrap();
+    let added = run(&mut doc, "dashboard.add", json!({ "title": "Overview" }));
+    let typed = added["id"].as_str().unwrap_or_else(|| panic!("no id: {added}"));
+    let id = typed.strip_prefix("dashboard:").unwrap_or_else(|| panic!("not a dashboard id: {typed}"));
+    assert_eq!(id.len(), 22, "{typed}");
+    assert!(!id.contains('-'), "{typed}");
+    assert!(kition_kdm::ObjectId::from_string(id.to_owned()).to_u128().is_some(), "{typed}");
+}

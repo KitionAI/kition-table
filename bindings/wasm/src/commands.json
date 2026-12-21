@@ -329,7 +329,7 @@
                         },
                         "aiPrompt": {
                           "type": "string",
-                          "description": "A legacy AI prompt."
+                          "description": "An AI field's instruction: what its action (`options.aiConfig.kind`) is told to do."
                         },
                         "meta": {
                           "type": "object",
@@ -730,7 +730,7 @@
                         },
                         "aiPrompt": {
                           "type": "string",
-                          "description": "A legacy AI prompt."
+                          "description": "An AI field's instruction: what its action (`options.aiConfig.kind`) is told to do."
                         },
                         "meta": {
                           "type": "object",
@@ -2821,7 +2821,7 @@
                   },
                   "aiPrompt": {
                     "type": "string",
-                    "description": "A legacy AI prompt."
+                    "description": "An AI field's instruction: what its action (`options.aiConfig.kind`) is told to do."
                   },
                   "meta": {
                     "type": "object",
@@ -13122,7 +13122,7 @@
                 },
                 "aiPrompt": {
                   "type": "string",
-                  "description": "A legacy AI prompt."
+                  "description": "An AI field's instruction: what its action (`options.aiConfig.kind`) is told to do."
                 },
                 "meta": {
                   "type": "object",

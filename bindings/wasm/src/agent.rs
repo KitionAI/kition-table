@@ -709,7 +709,7 @@ fn field_shape() -> Value {
             "order": int("Its position among the table's fields, from 1."),
             "options": map("The settings its type reads (choices, targetTable, …)."),
             "formula": text("A formula field's expression."),
-            "aiPrompt": text("A legacy AI prompt."),
+            "aiPrompt": text("An AI field's instruction: what its action (`options.aiConfig.kind`) is told to do."),
             "meta": map("Metadata the host keeps with the field."),
         })),
     )
