@@ -183,7 +183,10 @@ try {
   const adaEdits = { ...held, scope:held.scope.replace(records[0].rowKey, records[1].rowKey) }
   await page.evaluate(({peer, adaEdits}) => window.devHost.setPeers([peer],[adaEdits]), {peer, adaEdits})
   const beforeAgent = await version()
-  const agentRefused = await agentRun([{command:'record.set', params:{tableId:table.id, recordId:records[1].id, values:{[primary.name]:'agent overwrite'}}}])
+  // The agent names the record and the field by the ids it reads.
+  const agentField = JSON.parse(remote.inspect()).tables.flatMap(read => read.fields).find(field => field.name === primary.name).id
+  const agentSet = (record, text) => [{command:'record.set', params:{records:[{id:'record:' + record.rowKey, values:{[agentField]:text}}]}}]
+  const agentRefused = await agentRun(agentSet(records[1], 'agent overwrite'))
   assert.ok(agentRefused.error, 'the held cell refuses the agent step: ' + JSON.stringify(agentRefused))
   await page.waitForFunction(() => /Ada is editing this part of the document, so the agent's edit was not made/.test(document.querySelector('#status').textContent))
     .catch(async error => {
@@ -192,7 +195,7 @@ try {
     })
   assert.equal(await refusalColor(), 'rgb(189, 71, 118)')
   assert.deepEqual(await version(), beforeAgent, 'the refused agent step changed nothing')
-  const agentGranted = await agentRun([{command:'record.set', params:{tableId:table.id, recordId:records[2].id, values:{[primary.name]:'agent neighbour'}}}])
+  const agentGranted = await agentRun(agentSet(records[2], 'agent neighbour'))
   assert.equal(agentGranted.completed?.length, 1, 'a cell nobody holds takes the agent step: ' + JSON.stringify(agentGranted))
   assert.notDeepEqual(await version(), beforeAgent)
   await page.evaluate(() => window.devHost.setPeers([], []))

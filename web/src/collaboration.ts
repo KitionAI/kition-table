@@ -122,12 +122,16 @@ function editing(engine: KitEngine) {
 /**
  * The lease an agent's `ai/run` step takes (`useKitSession`'s `agentLeaseScope`): the same leases
  * the person's equivalent edit takes, as one JSON array when there are several. A read takes none;
- * nor does an edit that merges (long text) or makes something new.
+ * nor does an edit that merges (long text) or makes something new. The agent's step comes in the
+ * published form (`record.set {records: [{id, values}]}`): the engine names the requests it makes,
+ * which are the person's (`agentCalls`; null for a host's step, in the editor's form already).
  */
 export async function agentLeaseScope(command: string, params: Params, engine: KitEngine): Promise<string | null> {
   if (!(await editing(engine)).has(command)) return null
   const ids: IdsOf = async query => JSON.parse(await engine.invoke<string>('collaborationIds', JSON.stringify(query)))
-  const scopes = [...new Set(await editScopes(ids, command, params))].sort()
+  const planned = JSON.parse(await engine.invoke<string>('agentCalls', command, JSON.stringify(params))) as [string, Params][] | null
+  const plans = await Promise.all((planned ?? [[command, params] as [string, Params]]).map(([method, body]) => editScopes(ids, method, body)))
+  const scopes = [...new Set(plans.flat())].sort()
   return scopes.length > 1 ? JSON.stringify(scopes) : (scopes[0] ?? null)
 }
 

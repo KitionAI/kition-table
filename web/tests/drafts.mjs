@@ -40,20 +40,30 @@ const until = async (check, message) => {
   }
   assert.fail(message)
 }
-/** Runs one engine command as the agent, on the document or (`draft`) on the agent's draft; answers its result. */
-const engine = async (command, params = {}, draft = false) => {
+/** Runs one step through the host with `options`; answers what the engine answered. */
+const step = async (command, params, options) => {
   const answer = await page.evaluate(
-    async ({ command, params, draft }) => window.devHost.connection().ai.run([{ command, params }], false, draft ? { draft: true } : {}),
-    { command, params, draft },
+    async ({ command, params, options }) => window.devHost.connection().ai.run([{ command, params }], false, options),
+    { command, params, options },
   )
-  const result = answer.completed[0].result
-  return (typeof result === 'string' ? JSON.parse(result) : result).result
+  const { result } = answer.completed[0]
+  return typeof result === 'string' ? JSON.parse(result) : result
 }
+/** Runs one engine command on the document as the host (`origin: 'system'`), in the editor's form; answers its result. */
+const engine = async (command, params = {}) => (await step(command, params, { origin: 'system' })).result
+/** Runs one command as the agent, on its draft, in the form an agent is offered; answers it. */
+const onDraft = (command, params) => step(command, params, { draft: true })
 const PATH = 'Sample.ktable'
 let table
 let title
+/** The table and its title field by the ids an agent names them by. */
+let agentTable
+let agentTitle
 /** The titles of the sample table's records, in order, in the document or (`draft`) in the agent's draft. */
-const titles = async (draft = false) => (await engine('record.list', { tableId: table.id }, draft)).items.map((record) => record.values[title])
+const titles = async (draft = false) =>
+  draft
+    ? (await onDraft('file.read', { table: agentTable })).records.map((record) => record.values[agentTitle])
+    : (await engine('record.list', { tableId: table.id })).items.map((record) => record.values[title])
 /** How many texts the grid drew so far. */
 const drawn = () => frame().evaluate(() => window.__textDraws.length)
 /** Whether the grid drew `text` since the count `from`. */
@@ -86,13 +96,16 @@ try {
   await until(async () => (await frame()?.evaluate(() => window.__textDraws.includes('Write the brief'))) === true, 'the grid draws the sample')
   ;[table] = (await engine('file.get')).tables
   title = table.fields.find((field) => field.isPrimary).name
+  const [read] = (await page.evaluate(() => window.devHost.connection().ai.inspect())).details.tables
+  agentTable = read.id
+  agentTitle = read.fields.find((field) => field.name === title).id
   const sample = await titles()
   assert.deepEqual(sample, ['Write the brief', 'Collect feedback', 'Plan the launch'])
 
   // a. The person retitles a record; the agent's draft adds one; the comparison lists it and the
   // document stays as it is; the person retitles again meanwhile; the person accepts the draft.
   await retitle('Write the brief', 'Brief by hand')
-  await engine('record.add', { tableId: table.id, values: { [title]: 'From the draft' } }, true)
+  await onDraft('record.add', { table: agentTable, records: [{ values: { [agentTitle]: 'From the draft' } }] })
   assert.ok((await titles(true)).includes('From the draft'), "the draft holds the agent's record")
   const compared = await page.evaluate(() => window.devHost.connection().draft.compare())
   assert.ok(compared.summary.created.some((object) => object.type === 'Record'), `the comparison lists the draft's record: ${JSON.stringify(compared.summary)}`)

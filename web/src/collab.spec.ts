@@ -13,6 +13,7 @@ import { READS, createWorkerTableDataSource, type TableEngineAccess } from './da
 type Doc = {
   execute(command: string, params: string): string
   commands(): string
+  inspect(): string
   takeImported(): string
   version(): Uint8Array
   exportChanges(since: Uint8Array): Uint8Array
@@ -290,6 +291,29 @@ it("takes for an agent's step the leases the person's edit takes, refusing it wh
     for (const [command, params] of [['record.list', { tableId: 1 }], ['tableView.getSorts', { tableId: 1, viewId: view.id }], ['file.read', { tableId: 1 }]] as const) {
       expect([command, await agentLeaseScope(command, params, engine)]).toEqual([command, null])
     }
+    // The same leases for a step in the published form, which is what `ai/run` gives.
+    const read = JSON.parse(doc.inspect()).tables[0]
+    const fieldId = (name: string) => read.fields.find((f: { name: string }) => f.name === name).id
+    const recordId = (record: { rowKey: string }) => `record:${record.rowKey}`
+    const scopesOf = async (command: string, params: Record<string, unknown>) => {
+      const scope = await agentLeaseScope(command, params, engine)
+      return scope === null ? [] : scope.startsWith('[') ? JSON.parse(scope) : [scope]
+    }
+    const personal = async (method: string, params: Record<string, unknown>) => [...new Set(await person.scopes(method, params))].sort()
+    const published: Array<[string, Record<string, unknown>, string[]]> = [
+      ['record.set', { records: [{ id: recordId(row), values: { [fieldId('title')]: 'agent' } }] }, await personal('record.set', { tableId: 1, recordId: row.id, values: { title: 'agent' } })],
+      ['record.delete', { ids: [recordId(row)] }, await personal('record.delete', { tableId: 1, recordId: row.id })],
+      ['field.set', { id: fieldId('title'), title: 'Renamed' }, await personal('field.set', { tableId: 1, fieldId: title.id, title: 'Renamed' })],
+      ['tableView.set', { id: read.views[0].id, sorts: [] }, await personal('tableView.setSorts', { tableId: 1, viewId: view.id, items: [] })],
+      ['table.set', { id: read.id, title: 'Renamed' }, await personal('table.set', { tableId: 1, title: 'Renamed' })],
+    ]
+    for (const [command, params, leases] of published) {
+      expect([command, leases.length > 0]).toEqual([command, true])
+      expect([command, await scopesOf(command, params)]).toEqual([command, leases])
+    }
+    expect(await scopesOf('file.import', { path: 'People.csv' })).toEqual(['*'])
+    expect(await scopesOf('record.set', { records: [{ id: recordId(row), values: { [fieldId('notes')]: 'long text' } }] })).toEqual([])
+    expect(await scopesOf('record.add', { table: read.id, records: [{ values: { [fieldId('title')]: 'new' } }] })).toEqual([])
     // Every lease a granted step took is let go when it ends.
     expect(acquired.length).toBeGreaterThan(0)
     expect([...released].sort()).toEqual([...acquired].sort())

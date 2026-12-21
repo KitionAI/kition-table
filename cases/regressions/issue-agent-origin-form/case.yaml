@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-agent-origin-form
+feature: table.agent.one-way
+intent: >-
+  An agent's step in the open editor (`ai/run`, which reaches the engine as `executeAs` with an
+  `agent` origin) takes the commands in the form `ai/commands` publishes, answers in it, and is
+  refused the editor's commands, as the headless kit refuses them; the person's calls and a host's
+  keep the editor's form. The engine asked only the headless host's gate who was calling, so in the
+  editor a published `record.set {records}` failed and the closed `edit.transact` ran.
+layer: gate
+source:
+  kind: issue
+  from: khp-kca-kdm-1221, reading executeAs against the agent interface standard (T4, T8)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-kit, test: agent_origin }
+expected:
+  - {actual: out:exit, compare: exit, value: 0}
+since: "2026-12-21"

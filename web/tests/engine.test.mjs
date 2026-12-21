@@ -184,20 +184,28 @@ test('a large table opens, pages, and edits within budget', () => {
 
 test('a step run as the agent is the agent’s: the agent’s undo and redo take it back and put it back', () => {
   // The editor's worker runs an agent's step through executeAs (KitModel M12a): without it the
-  // step lands in the person's history and `edit.undo` with `scope: agent` finds nothing.
+  // step lands in the person's history and `edit.undo` with `scope: agent` finds nothing. The step
+  // comes and answers in the published form, as from any agent, and the editor's commands are
+  // refused it (regressions/issue-agent-origin-form).
   const doc = TableDocument.create('Tasks.ktable', 0, 0)
   const agent = JSON.stringify(['agent', 'agent:kition', null])
   const table = firstTable(doc)
   const primary = table.fields.find((field) => field.id === table.primaryField).name
+  const read = JSON.parse(doc.inspect()).tables[0]
+  const title = read.fields.find((field) => field.name === primary).id
   assert.equal(typeof doc.executeAs, 'function')
-  const edit = JSON.parse(doc.executeAs('record.add', JSON.stringify({ tableId: table.id, values: { [primary]: 'From the agent' } }), agent))
-  assert.equal(edit.change.origin, 'agent:agent:kition')
+  assert.throws(() => doc.executeAs('record.add', JSON.stringify({ tableId: table.id, values: { [primary]: 'x' } }), agent), /tableId/)
+  assert.throws(() => doc.executeAs('record.list', JSON.stringify({ tableId: table.id }), agent), /agent\.editorOnly/)
+  const edit = JSON.parse(doc.executeAs('record.add', JSON.stringify({ table: read.id, records: [{ values: { [title]: 'From the agent' } }] }), agent))
+  assert.equal(edit.ids.length, 1)
+  const { created } = call(doc, 'change.list', { version: '' }).result
+  assert.deepEqual(created.map((change) => change.origin), ['agent:agent:kition'])
   assert.deepEqual(titles(doc), ['From the agent'])
   const undone = JSON.parse(doc.executeAs('edit.undo', JSON.stringify({ scope: 'agent' }), agent))
-  assert.equal(undone.result.done, true)
+  assert.equal(undone.done, true)
   assert.deepEqual(titles(doc), [])
   const redone = JSON.parse(doc.executeAs('edit.redo', JSON.stringify({ scope: 'agent' }), agent))
-  assert.equal(redone.result.done, true)
+  assert.equal(redone.done, true)
   assert.deepEqual(titles(doc), ['From the agent'])
   doc.free()
 })

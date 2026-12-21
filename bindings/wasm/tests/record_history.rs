@@ -45,6 +45,17 @@ fn title_updates(items: &[Value]) -> Vec<(Value, Value, String, i64)> {
         .collect()
 }
 
+/// Sets the title of `record` as the agent `helper`, in the form an agent writes.
+fn set_as_agent(doc: &mut TableDocument, record: i64, title: &str) -> Result<Value, String> {
+    let page = run(doc, "record.list", json!({ "tableId": 1 }));
+    let row = page["items"].as_array().unwrap().iter().find(|item| item["id"] == record).unwrap()["rowKey"].as_str().unwrap().to_owned();
+    let read = doc.inspect().unwrap();
+    let fields = read["tables"][0]["fields"].as_array().unwrap();
+    let field = fields.iter().find(|field| field["name"] == "title").unwrap()["id"].as_str().unwrap().to_owned();
+    let params = json!({ "records": [{ "id": format!("record:{row}"), "values": { field: title } }] });
+    doc.execute_as("record.set", params, &Origin::agent("helper"))
+}
+
 /// A saved file with one record ("Draft"), opened alone: the person's session starts at its
 /// content. Answers the file, the record and the host's checkpoint of that save (time 100).
 fn saved_file() -> (Vec<u8>, i64, Value) {
@@ -114,9 +125,7 @@ fn two_sessions_saved_and_reopened_keep_both_edits_and_their_authors() {
     let (saved, stored) = host_save(&mut first);
     let by_person = checkpoint(&first, 1_000, Some(&person));
     let mut second = TableDocument::open_with_kdm_state(FILE, &saved, &stored, &[]).unwrap();
-    second
-        .execute_as("record.set", json!({ "tableId": 1, "recordId": record, "values": { "title": "By the agent" } }), &Origin::agent("helper"))
-        .unwrap();
+    set_as_agent(&mut second, record, "By the agent").unwrap();
     let (saved, stored) = host_save(&mut second);
     // The host's checkpoint after the agent's run names the agent.
     let by_agent = checkpoint(&second, 2_000, Some("helper"));
@@ -139,8 +148,7 @@ fn a_checkpoint_dates_the_changes_it_holds() {
     doc.saved_bytes().unwrap();
     doc.mark_saved();
     let first_save = checkpoint(&doc, 1_000, Some(&person));
-    doc.execute_as("record.set", json!({ "tableId": 1, "recordId": record, "values": { "title": "By the agent" } }), &Origin::agent("helper"))
-        .unwrap();
+    set_as_agent(&mut doc, record, "By the agent").unwrap();
     let (saved, stored) = host_save(&mut doc);
     let mut reopened = TableDocument::open_with_kdm_state(FILE, &saved, &stored, &[]).unwrap();
     let dated = title_updates(&history(&mut reopened, record, Some(json!([opened, first_save]))));
@@ -269,7 +277,7 @@ fn checkpoints_without_a_snapshot_or_taken_in_this_session_are_skipped_and_the_s
     let record = record_titled(&mut reopened, "Two");
     // In this session, after the newest checkpoint before it, an agent edits the record; the host
     // then records a checkpoint of this session.
-    reopened.execute_as("record.set", json!({ "tableId": 1, "recordId": record, "values": { "title": "Three" } }), &Origin::agent("helper")).unwrap();
+    set_as_agent(&mut reopened, record, "Three").unwrap();
     let in_session = checkpoint(&reopened, 400, Some("dee"));
     let told = title_updates(&history(&mut reopened, record, Some(json!([first, unread, third.clone(), third, in_session]))));
     assert_eq!(told.len(), 2, "{told:?}");

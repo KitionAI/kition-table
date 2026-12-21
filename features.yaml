@@ -83,6 +83,7 @@ features:
       - table.agent.one-way/save-unchanged
       - table.agent.one-way/guard-protects
       - table.agent.one-way/allow-list
+      - regressions/issue-agent-origin-form
     since: "2026-12-11"
   - id: table.agent.conversation
     title: An agent builds and refines a view over a conversation

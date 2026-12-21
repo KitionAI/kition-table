@@ -303,10 +303,14 @@ fn the_model_schema_is_the_one_the_engine_embeds() {
 #[test]
 fn execute_as_records_the_given_origin_and_keeps_the_editors() {
     let mut doc = new_document();
-    let (table_id, field) = first_table(&mut doc);
+    let (_, field) = first_table(&mut doc);
     let origin = kition_kdm::Origin::agent("agent-1");
-    let answer = doc.execute_as("record.add", json!({ "tableId": table_id, "values": { field: "From the agent" } }), &origin).unwrap();
-    assert_eq!(answer["change"]["origin"], "agent:agent-1");
+    let table = doc.inspect().unwrap()["tables"][0].clone();
+    let title = table["fields"].as_array().unwrap().iter().find(|shown| shown["name"] == field.as_str()).unwrap()["id"].as_str().unwrap().to_owned();
+    let records = json!([{ "values": { title: "From the agent" } }]);
+    doc.execute_as("record.add", json!({ "table": table["id"], "records": records }), &origin).unwrap();
+    let changes = doc.call("change.list", &json!({ "version": "" })).unwrap();
+    assert_eq!(changes["result"]["created"][0]["origin"], "agent:agent-1");
     let mine = add_record(&mut doc, "Mine");
     assert_eq!(mine["change"]["origin"], "person:kit");
 }

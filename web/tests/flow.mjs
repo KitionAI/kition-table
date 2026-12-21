@@ -230,10 +230,10 @@ const editorHolds = (text) => until(async () => (await cellEditor().inputValue()
 const mark = async () => frame().evaluate(() => window.__engineCalls.length)
 const sent = async (from, command) => (await frame().evaluate((from) => window.__engineCalls.slice(from), from)).filter((call) => call.ok !== undefined && (!command || call.command === command))
 const writes = async (from) => (await sent(from)).filter((call) => /^(edit\.transact|history\.(undo|redo)|record\.(add|set|delete|bulk\w*)|field\.\w+|tableView\.(set|setField|add)|table\.\w+)$/.test(call.command) && !/linkCandidates|listFields/.test(call.command))
-/** Runs engine commands from the host (the agent's `ai/run`), as `origin` when given. */
-const run = (steps) => page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false), steps)
+/** Runs engine commands from the host (`ai/run`) as `options` say: the host's own (`origin: 'system'`), in the editor's form, or else the agent's, in the form an agent is offered. */
+const run = (steps, options = {}) => page.evaluate(async ({ steps, options }) => window.devHost.connection().ai.run(steps, false, options), { steps, options })
 const engine = async (method, params = {}) => {
-  const answer = await run([{ command: method, params }])
+  const answer = await run([{ command: method, params }], { origin: 'system' })
   const result = answer.completed[0].result
   return (typeof result === 'string' ? JSON.parse(result) : result).result
 }
@@ -783,7 +783,9 @@ try {
     page.on('framenavigated', (navigated) => {
       if (navigated === editorFrame) reloaded = true
     })
-    await engine('record.set', { tableId: table.id, recordId: (await records(table.id))[0].id, values: { title: 'Changed remotely' } })
+    const [read] = (await page.evaluate(() => window.devHost.connection().ai.inspect())).details.tables
+    const key = (await records(table.id))[0].rowKey.replace(/^record:/, '')
+    await run([{ command: 'record.set', params: { records: [{ id: `record:${key}`, values: { [read.fields.find((field) => field.name === 'title').id]: 'Changed remotely' } }] } }])
     const agent = await until(async () => (await drew((draw) => draw.text === 'Changed remotely')) && (await kit.locator('.data-inline-footer').textContent()).includes('2 records'))
     step('an agent edit appears in the open grid', agent && !reloaded)
     // The person's own edit, then a workflow's record (a system origin).

@@ -2,9 +2,19 @@
 //! identities cross between sessions. A history entry can name a CellText or Choice.
 use serde_json::{Value, json};
 
-use crate::{TableDocument, address, place};
+use crate::{TableDocument, address, agent_write, place};
 
 impl TableDocument {
+    /// The requests an agent's call in the published form makes (`[[method, params]]`, as the
+    /// editor makes them), for the leases its step takes; null for a call that is not in that form
+    /// or makes no request known beforehand (`file.import`, a read).
+    pub fn agent_calls(&self, command: &str, params: &Value) -> Value {
+        match agent_write::calls(&self.file, command, params) {
+            Ok(calls) if !calls.is_empty() => json!(calls),
+            _ => Value::Null,
+        }
+    }
+
     pub fn collaboration_ids(&self, request: &Value) -> Result<Value, String> {
         let file = &self.file;
         let ids = |ty: &str, key: &str| {

@@ -230,6 +230,14 @@ impl WebDocument {
         self.0.collaboration_ids(&request).map(|answer| answer.to_string()).map_err(error)
     }
 
+    /// The requests an agent's step makes, as JSON (`TableDocument::agent_calls`): what
+    /// `agentLeaseScope` plans the step's leases from.
+    #[wasm_bindgen(js_name = agentCalls)]
+    pub fn agent_calls(&self, command: &str, params: &str) -> Result<String, JsError> {
+        let params = kition_kit::parse_params(params).map_err(error)?;
+        Ok(self.0.agent_calls(command, &params).to_string())
+    }
+
     /// The file holds its KDM state: there always is one.
     #[wasm_bindgen(getter, js_name = hasKdmState)]
     pub fn has_kdm_state(&self) -> bool {

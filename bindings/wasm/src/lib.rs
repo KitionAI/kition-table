@@ -734,7 +734,9 @@ impl TableDocument {
     }
 
     /// Runs a command ([`KitDocument::execute`]) as `origin` (a person, an agent, an extension)
-    /// instead of the editor's person: the KDM state records the write as theirs.
+    /// instead of the editor's person: the KDM state records the write as theirs. An `agent`
+    /// origin's call is an agent's: in the published form, refused the editor's commands
+    /// (`agent.editorOnly`); any other origin's is in the editor's form.
     pub fn execute_as(&mut self, command: &str, params: Value, origin: &Origin) -> Result<Value, String> {
         let previous = self.file.origin().clone();
         self.file.set_origin(origin.clone());
@@ -1283,15 +1285,23 @@ impl TableDocument {
 }
 
 impl TableDocument {
+    /// Whether the call running now is an agent's: the host's gate says so (the headless kit), or
+    /// the origin it runs as ([`TableDocument::execute_as`]: a step of the open editor's `ai/run`,
+    /// a model batch's command), where no gate is set.
+    fn for_agent(&self) -> bool {
+        kition_kit::dispatch::role() == Some(kition_kit::dispatch::Role::Agent) || self.file.origin().kind == OriginKind::Agent
+    }
+
     fn run_command(&mut self, command: &str, params: Value) -> Result<Value, String> {
         // The shared comment commands (`kition_kit::comments`, the table's anchor): a person's in
         // the editor; closed to agents (`agent.editorOnly`).
         if kition_kit::comments::COMMANDS.contains(&command) {
             return self.comment_command(command, &params);
         }
-        // A call through a host (an agent's, or anyone's through the headless kit) takes the
-        // commands in the form the catalogue publishes; the editor's own calls keep theirs.
-        if agent_write::NEW_COMMANDS.contains(&command) || (kition_kit::dispatch::role().is_some() && agent_write::offered(command)) {
+        // An agent's call, and anyone's through the headless kit, takes the commands in the form
+        // the catalogue publishes; the calls of the editor's own person and host keep theirs.
+        let published = self.for_agent() || kition_kit::dispatch::role().is_some();
+        if agent_write::NEW_COMMANDS.contains(&command) || (published && agent_write::offered(command)) {
             if let Some(schema) = agent_write::input_schema(command) {
                 kition_kit::schema::refuse_unknown(command, &schema, &params)?;
                 // Every member, at any depth, in the declared form, as the headless host's gate
@@ -1353,8 +1363,7 @@ impl TableDocument {
             return comments::list(&self.file, params).map_err(String::from);
         }
         let origin = self.file.origin().clone();
-        // The person's name goes on their comments and on those of a step the editor runs for them
-        // (`editor.commands.run`, an `ai/run` origin); any other agent keeps its own.
+        // The person's name goes on their comments; an agent makes none (`agent.editorOnly`).
         let caller = kition_kit::comments::Caller::serving(&origin, self.comment_role, self.comment_name.as_deref());
         self.run_steps(false, |doc| {
             let mut refused = None;
@@ -1480,7 +1489,7 @@ impl KitDocument for TableDocument {
     /// fails; only `preview.show`, whose work is moving the picture, keeps its effect. A
     /// person's commands run as they always did.
     fn execute(&mut self, command: &str, params: Value) -> Result<Value, String> {
-        let agent = kition_kit::dispatch::role() == Some(kition_kit::dispatch::Role::Agent);
+        let agent = self.for_agent();
         // An agent runs only its own commands and the shared ones it is listed ([`agent_gate`]).
         if agent {
             agent_gate::refuse_outside(command)?;
