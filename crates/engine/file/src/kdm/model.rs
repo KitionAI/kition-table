@@ -1319,8 +1319,8 @@ pub(crate) fn instruction_key(ai_config: &Value) -> Option<&'static str> {
     }
 }
 
-/// Takes the instruction out of `options.aiConfig` (`prompt`, or `customPrompt`, for the
-/// actions that write one; the action's own instruction key otherwise): the options left and the
+/// Takes the instruction out of `options.aiConfig` (`prompt` for the actions that write one; the
+/// action's own instruction key otherwise): the options left and the
 /// instruction, `Some("")` for an action whose config has none, `None` when the options configure
 /// no action with an instruction.
 fn split_instruction(options: Value) -> (Value, Option<String>) {
@@ -1331,13 +1331,7 @@ fn split_instruction(options: Value) -> (Value, Option<String>) {
     let Some(key) = instruction_key(&Value::Object(config.clone())) else {
         return (options, None);
     };
-    let mut text = config.remove(key).and_then(|value| value.as_str().map(str::to_owned));
-    if key == "prompt"
-        && let Some(alias) = config.remove("customPrompt")
-        && text.as_deref().is_none_or(str::is_empty)
-    {
-        text = alias.as_str().map(str::to_owned);
-    }
+    let text = config.remove(key).and_then(|value| value.as_str().map(str::to_owned));
     (options, Some(text.unwrap_or_default()))
 }
 

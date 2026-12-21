@@ -652,29 +652,16 @@ fn dashboards_round_trip_through_the_relational_api() {
     assert!(matches!(file.delete_dashboard(&created.id), Err(TableFileError::NotFound)));
 }
 
+/// An AI action's instruction is its `prompt`: a `customPrompt` member is not taken as the
+/// instruction, and stays in the options as a member the kit does not read.
 #[test]
-fn import_dashboards_moves_legacy_dashboards_in_as_one_transaction() {
+fn a_custom_prompt_member_is_no_instruction() {
     let mut file = create();
     let table = ok(file.create_table(&TableSpec { fields: vec![primary("name")], ..Default::default() }));
-
-    ok(file.import_dashboards(&[
-        (
-            "legacy-a".into(),
-            "Legacy A".into(),
-            json!({ "sourceTable": table.id, "order": 0 }),
-            values(json!({ "w1": { "id": "w1", "kind": "metric" } })),
-        ),
-        ("legacy-b".into(), "Legacy B".into(), json!({ "sourceTable": table.id, "order": 1 }), Map::new()),
-    ]));
-
-    let mut listed = ok(file.list_dashboards());
-    listed.sort_by(|a, b| a.id.cmp(&b.id));
-    assert_eq!(listed.len(), 2);
-    assert_eq!(listed[0].id, "legacy-a");
-    assert_eq!(listed[0].name, "Legacy A");
-    assert_eq!(listed[0].config["sourceTable"], json!(table.id));
-    assert_eq!(listed[1].id, "legacy-b");
-    assert!(!file.can_undo(), "import_dashboards keeps the file's own origin");
+    let options = json!({ "aiConfig": { "kind": "customize", "customPrompt": "Write a tagline" } });
+    let created = ok(file.create_field(table.id, &FieldSpec { options, ..field("tagline", "ai") }));
+    assert_eq!(created.ai_prompt, "");
+    assert_eq!(created.options["aiConfig"]["customPrompt"], json!("Write a tagline"));
 }
 
 /// No compatibility (D13): a file Kition wrote (`kition-kitable`) and any other SQLite database

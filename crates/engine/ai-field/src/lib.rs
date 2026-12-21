@@ -141,15 +141,11 @@ pub fn has_ai_config(field: &Field) -> bool {
     }
 }
 
-/// Parses and checks a field's `options.aiConfig` (a legacy `aiPrompt` is a `customize`
-/// action).
-pub fn parse_config(options: &Map<String, Value>, ai_prompt: &str) -> Result<Config, String> {
+/// Parses and checks a field's `options.aiConfig`.
+pub fn parse_config(options: &Map<String, Value>) -> Result<Config, String> {
     let raw = options.get("aiConfig").and_then(Value::as_object).cloned().unwrap_or_default();
     let aspect = text(&raw, &["aspectRatio"]);
-    let mut image_size = if aspect.is_empty() { String::new() } else { aspect_to_size(&aspect).to_owned() };
-    if image_size.is_empty() {
-        image_size = text(&raw, &["size", "imageSize"]);
-    }
+    let image_size = if aspect.is_empty() { text(&raw, &["imageSize"]) } else { aspect_to_size(&aspect).to_owned() };
     let mut config = Config {
         action: text(&raw, &["kind"]),
         source_field_id: int(&raw, &["sourceField"]),
@@ -158,7 +154,7 @@ pub fn parse_config(options: &Map<String, Value>, ai_prompt: &str) -> Result<Con
         extract_instruction: text(&raw, &["extractInstruction"]),
         improve_instruction: text(&raw, &["improveInstruction"]),
         summary_instruction: text(&raw, &["summaryInstruction"]),
-        custom_prompt: text(&raw, &["prompt", "customPrompt"]),
+        custom_prompt: text(&raw, &["prompt"]),
         requirements: text(&raw, &["requirements"]),
         image_size,
         image_count: int(&raw, &["n", "imageCount"]),
@@ -178,10 +174,6 @@ pub fn parse_config(options: &Map<String, Value>, ai_prompt: &str) -> Result<Con
         model: text(&raw, &["runtimeModel"]),
         raw: Value::Object(raw.clone()),
     };
-    if config.action.is_empty() && !ai_prompt.trim().is_empty() {
-        config.action = "customize".into();
-        config.custom_prompt = ai_prompt.trim().to_owned();
-    }
     if config.action.is_empty() {
         return Err(
             "AI field has no action: options.aiConfig.kind must be one of summarize, translate, extract, improve, customize, classify, textGeneration, imageGeneration, imageCustomization".into(),
@@ -248,7 +240,7 @@ pub fn apply_execution(stored: Config, action: &str, raw: &Map<String, Value>) -
     }
     let mut options = Map::new();
     options.insert("aiConfig".into(), Value::Object(raw.clone()));
-    let execution = parse_config(&options, "")?;
+    let execution = parse_config(&options)?;
     if !action.trim().is_empty() && action.trim() != stored.action {
         return Err("AI execution action does not match the field configuration".into());
     }
@@ -268,7 +260,7 @@ pub fn resolve_field(fields: &[Field], field_id: i64) -> Result<(Field, Option<F
     if !has_ai_config(&field) {
         return Err("Target field is not an AI field".into());
     }
-    let config = parse_config(&field.options, &field.ai_prompt)?;
+    let config = parse_config(&field.options)?;
     if !config.resolves_source() {
         return Ok((field, None, config));
     }

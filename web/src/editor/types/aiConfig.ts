@@ -4,17 +4,6 @@ export type { AttachmentAIConfig, DataFieldAIImageUseCase, TextAIConfig } from '
 
 export type AnyAIConfig = AttachmentAIConfig | TextAIConfig
 
-export function normalizeAIConfig<T extends AnyAIConfig | null | undefined>(config: T): T {
-  if (
-    !config
-    || (config.kind !== 'imageGeneration' && config.kind !== 'imageCustomization')
-    || !('size' in config)
-  ) return config
-  const normalized = { ...config } as T & { size?: unknown }
-  delete normalized.size
-  return normalized
-}
-
 export function isAttachmentAIConfig(config: AnyAIConfig | undefined): config is AttachmentAIConfig {
   return !!config && (config.kind === 'imageGeneration' || config.kind === 'imageCustomization')
 }

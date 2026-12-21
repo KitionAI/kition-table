@@ -1,7 +1,6 @@
 import type { TableCollaboration } from './collaboration'
 import { keepAttachment, keepsAttachments, readAttachment, UNAVAILABLE, type TableAssets } from './assets'
 import {
-  normalizeAIConfig,
   type AnyAIConfig,
   type DataAttachment,
   type DataDocument,
@@ -60,18 +59,16 @@ export function fromBase64(text: string) {
 
 
 /**
- * A field as the editor reads it: an AI field's configuration from its legacy place in `options`
- * moved to `aiConfig` and normalized, as Kition's HTTP client does with every field it reads.
+ * A field as the editor reads it: an AI field's configuration, which the engine keeps in
+ * `options.aiConfig`, moved to `aiConfig`.
  */
 function normalizeField(field: DataField): DataField {
   if (!field) return field
   const options = (field.options ?? {}) as Record<string, unknown>
-  const legacy = 'aiConfig' in options
-  const config = normalizeAIConfig((legacy ? options.aiConfig : field.aiConfig) as AnyAIConfig | null | undefined)
-  if (!legacy && config === field.aiConfig) return field
+  if (!('aiConfig' in options)) return field
   const rest = { ...options }
   delete rest.aiConfig
-  return { ...field, options: legacy ? rest : field.options, aiConfig: config ?? null }
+  return { ...field, options: rest, aiConfig: (options.aiConfig as AnyAIConfig | null | undefined) ?? null }
 }
 
 function normalizeTable<T extends Pick<DataTable, 'fields'>>(table: T): T {

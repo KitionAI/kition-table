@@ -5,7 +5,6 @@ import type { DataView } from '../../types/dataDocument'
 import {
   getViewIcon,
   getViewTypeLabelKey,
-  normalizeLegacyViewTitle,
   type DataInlineViewMode,
   viewIconComponent,
   viewTypeOptions,
@@ -42,7 +41,7 @@ export function TableEditorToolbarHeader({
   const { t } = useTranslation('table')
   // The view whose name is being edited in place of the drop-down (from its menu or F2).
   const [renaming, setRenaming] = useState<number | null>(null)
-  const titleOf = (view: DataView) => normalizeLegacyViewTitle(view, t) || t(getViewTypeLabelKey(view.kind))
+  const titleOf = (view: DataView) => (view.title || '').trim() || t(getViewTypeLabelKey(view.kind))
   const active = tableViews.find((view) => view.id === activeViewId) ?? tableViews[0] ?? null
   const label = active ? titleOf(active) : ''
   const canRename = (view: DataView | null): view is DataView => Boolean(view) && !readOnly && !busy && !view?.locked

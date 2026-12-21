@@ -1,13 +1,13 @@
 //! Millisecond timestamps.
 //!
 //! Every instant Kition stores or returns is a Unix timestamp in milliseconds
-//! (`i64`): HTTP JSON and the files Kition writes. Text
-//! timestamps written by older runtimes are read only by [`parse_legacy`].
+//! (`i64`): HTTP JSON and the files Kition writes. A file stores an instant as RFC 3339 text
+//! ([`to_rfc3339`]), read back by [`parse_rfc3339`].
 //!
 //! This crate has no runtime dependencies, so table documents
 //! (`kition-table-file`) build for `wasm32-unknown-unknown`.
 
-use chrono::{DateTime, NaiveDate, NaiveDateTime, TimeZone, Utc};
+use chrono::{DateTime, TimeZone, Utc};
 
 /// Milliseconds since the Unix epoch.
 pub type Millis = i64;
@@ -47,32 +47,9 @@ pub fn now_millis() -> Millis {
     js_sys::Date::now() as Millis
 }
 
-/// Parses a timestamp in any layout older runtimes stored or emitted
-/// (SQLite driver layouts and RFC 3339) and returns Unix milliseconds.
-/// Layouts without an offset are UTC.
-pub fn parse_legacy(raw: &str) -> Option<Millis> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return None;
-    }
-    if let Ok(parsed) = DateTime::parse_from_rfc3339(trimmed) {
-        return Some(parsed.timestamp_millis());
-    }
-    let value = trimmed.strip_suffix('Z').unwrap_or(trimmed);
-    for layout in ["%Y-%m-%d %H:%M:%S%.f%:z", "%Y-%m-%dT%H:%M:%S%.f%:z"] {
-        if let Ok(parsed) = DateTime::parse_from_str(value, layout) {
-            return Some(parsed.timestamp_millis());
-        }
-    }
-    for layout in ["%Y-%m-%d %H:%M:%S%.f", "%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M"] {
-        if let Ok(parsed) = NaiveDateTime::parse_from_str(value, layout) {
-            return Some(Utc.from_utc_datetime(&parsed).timestamp_millis());
-        }
-    }
-    NaiveDate::parse_from_str(value, "%Y-%m-%d")
-        .ok()
-        .and_then(|date| date.and_hms_opt(0, 0, 0))
-        .map(|naive| Utc.from_utc_datetime(&naive).timestamp_millis())
+/// Parses an RFC 3339 timestamp and returns Unix milliseconds; any other text is `None`.
+pub fn parse_rfc3339(raw: &str) -> Option<Millis> {
+    DateTime::parse_from_rfc3339(raw.trim()).ok().map(|parsed| parsed.timestamp_millis())
 }
 
 /// Formats milliseconds as RFC 3339 in UTC, for logs and external services
@@ -86,23 +63,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parses_every_legacy_layout() {
+    fn parses_rfc3339_and_nothing_else() {
         let utc = 1_791_518_226_000_i64; // 2026-10-09T03:57:06Z
-        let cases = [
-            ("2026-10-09 11:57:06.334767+08:00", utc + 334),
-            ("2026-10-09T11:57:06+08:00", utc),
-            ("2026-10-09T03:57:06Z", utc),
-            ("2026-10-09 03:57:06.25", utc + 250),
-            ("2026-10-09 03:57:06", utc),
-            ("2026-10-09 03:57", utc - 6_000),
-            ("2026-10-09", utc - (3 * 3600 + 57 * 60 + 6) * 1000),
-            ("0001-01-01 00:00:00+00:00", -62_135_596_800_000),
-        ];
-        for (raw, want) in cases {
-            assert_eq!(parse_legacy(raw), Some(want), "{raw}");
+        assert_eq!(parse_rfc3339("2026-10-09T03:57:06.334Z"), Some(utc + 334));
+        assert_eq!(parse_rfc3339("2026-10-09T11:57:06+08:00"), Some(utc));
+        // Layouts without an offset, minute precision and dates are no stored time.
+        for raw in ["2026-10-09 03:57:06.25", "2026-10-09 03:57:06", "2026-10-09T03:57:06", "2026-10-09 03:57", "2026-10-09", "not a time", ""] {
+            assert_eq!(parse_rfc3339(raw), None, "{raw}");
         }
-        assert_eq!(parse_legacy("not a time"), None);
-        assert_eq!(parse_legacy(""), None);
     }
 
     #[test]

@@ -20,7 +20,7 @@ fn parses_and_validates_configs() {
     let config = |raw: Value| {
         let mut options = Map::new();
         options.insert("aiConfig".into(), raw);
-        parse_config(&options, "")
+        parse_config(&options)
     };
     assert!(config(json!({ "kind": "summarize", "sourceField": 1 })).is_ok());
     assert!(config(json!({ "kind": "summarize" })).is_err());
@@ -29,10 +29,31 @@ fn parses_and_validates_configs() {
     let image = config(json!({ "kind": "imageGeneration", "sourceField": 1, "aspectRatio": "16:9" })).unwrap_or_default();
     assert_eq!((image.image_size.as_str(), image.image_count, image.image_quality.as_str()), ("1536x1024", 3, "low"));
     assert!(config(json!({ "kind": "summarize", "sourceField": 1, "enabled": false })).is_err());
-    let legacy = parse_config(&Map::new(), "Write a tagline").unwrap_or_default();
-    assert_eq!(legacy.action, "customize");
     let model = config(json!({ "kind": "summarize", "sourceField": 1, "runtimeModel": "writer" })).unwrap_or_default();
     assert_eq!(model.model, "writer");
+}
+
+#[test]
+fn an_ai_field_without_an_action_is_refused_whatever_its_prompt() {
+    let mut field = field(1, "tagline", json!({}));
+    field.field_type = "ai".into();
+    field.ai_prompt = "Write a tagline".into();
+    assert!(resolve_field(&[field], 1).is_err(), "an aiPrompt alone is no customize action");
+}
+
+#[test]
+fn an_image_size_is_read_only_from_aspect_ratio_or_image_size() {
+    let config = |raw: Value| {
+        let mut options = Map::new();
+        options.insert("aiConfig".into(), raw);
+        parse_config(&options).unwrap_or_default()
+    };
+    let sized = |member: &str| config(json!({ "kind": "imageGeneration", "sourceField": 1, member: "1536x1024" })).image_size;
+    assert_eq!(sized("imageSize"), "1536x1024");
+    assert_eq!(sized("size"), "1024x1024", "`size` is no member of the configuration");
+    let prompted = |member: &str| config(json!({ "kind": "customize", member: "Write a tagline" })).custom_prompt;
+    assert_eq!(prompted("prompt"), "Write a tagline");
+    assert_eq!(prompted("customPrompt"), "", "`customPrompt` is no member of the configuration");
 }
 
 #[test]
@@ -46,14 +67,13 @@ fn resolves_ai_and_source_fields() {
     assert_eq!((target.id, source.map(|s| s.id)), (2, Some(1)));
     assert!(resolve_field(&fields, 1).is_err());
     assert!(resolve_field(&fields, 3).is_err());
-    let prompt = build_prompt(&parse_config(&fields[1].options, "").unwrap_or_default(), "Summary", "Body", "Long text");
+    let prompt = build_prompt(&parse_config(&fields[1].options).unwrap_or_default(), "Summary", "Body", "Long text");
     assert!(prompt.contains("Task: Summarize the source content.") && prompt.ends_with("Long text"));
 }
 
 #[test]
 fn applying_the_execution_config_keeps_the_stored_action() {
-    let stored =
-        parse_config(&json!({ "aiConfig": { "kind": "customize", "prompt": "Stored" } }).as_object().cloned().unwrap_or_default(), "").unwrap();
+    let stored = parse_config(&json!({ "aiConfig": { "kind": "customize", "prompt": "Stored" } }).as_object().cloned().unwrap_or_default()).unwrap();
     let raw = json!({ "kind": "customize", "prompt": "For this record" }).as_object().cloned().unwrap_or_default();
     assert_eq!(apply_execution(stored.clone(), "customize", &raw).unwrap().custom_prompt, "For this record");
     assert!(apply_execution(stored.clone(), "summarize", &raw).is_err());

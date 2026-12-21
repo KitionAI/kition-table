@@ -42,13 +42,9 @@ pub fn text(millis: i64) -> String {
     kition_time::to_rfc3339(millis)
 }
 
-/// A stored time in Unix milliseconds: an ISO 8601 string, or a number of milliseconds.
+/// A stored time in Unix milliseconds: an RFC 3339 string; anything else is no time.
 pub fn millis(value: &Value) -> Option<i64> {
-    match value {
-        Value::Number(number) => number.as_i64(),
-        Value::String(text) => kition_time::parse_legacy(text),
-        _ => None,
-    }
+    value.as_str().and_then(kition_time::parse_rfc3339)
 }
 
 /// `createdAt` of a new object.

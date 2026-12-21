@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   isAttachmentAIConfig,
   isTextAIConfig,
-  normalizeAIConfig,
-  type AnyAIConfig,
 } from './aiConfig'
 import {
   attachmentAIConfigSchema,
@@ -81,43 +79,6 @@ describe('attachmentAIConfigSchema', () => {
       prompt: '',
     })
     expect(result.success).toBe(false)
-  })
-})
-
-describe('normalizeAIConfig', () => {
-  it('strips a legacy size from image customization configs', () => {
-    const config = {
-      kind: 'imageCustomization',
-      enabled: true,
-      autoUpdate: false,
-      prompt: 'Create a thumbnail',
-      size: '1792x1024',
-    } as unknown as AnyAIConfig
-    expect(normalizeAIConfig(config)).not.toHaveProperty('size')
-  })
-
-  it('strips a legacy size from image generation configs so aspect ratio wins', () => {
-    const config = {
-      kind: 'imageGeneration',
-      enabled: true,
-      autoUpdate: false,
-      sourceField: 1,
-      size: '1024x1024',
-      n: 1,
-      quality: 'medium',
-      aspectRatio: '1:1',
-      resolution: '1K',
-      imageUseCase: 'inlineIllustration',
-    } as const
-
-    expect(normalizeAIConfig(config)).not.toBe(config)
-    expect(normalizeAIConfig(config)).not.toHaveProperty('size')
-    expect(normalizeAIConfig(config)).toMatchObject({ aspectRatio: '1:1', resolution: '1K' })
-  })
-
-  it('accepts null and undefined configs', () => {
-    expect(normalizeAIConfig(null)).toBeNull()
-    expect(normalizeAIConfig(undefined)).toBeUndefined()
   })
 })
 

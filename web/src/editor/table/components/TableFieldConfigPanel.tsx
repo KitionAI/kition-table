@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { DataDateFormat, DataField, DataFieldType } from '../../types/dataDocument'
-import { normalizeAIConfig, type AnyAIConfig } from '../../types/aiConfig'
+import type { AnyAIConfig } from '../../types/aiConfig'
 import {
   getChoiceToneMap,
   getFieldTone,
@@ -52,7 +52,7 @@ function draftFromField(field: DataField): Draft {
     choices: normalizeChoiceList(field),
     choiceTones: getChoiceToneMap(field),
     formula: field.formula || '',
-    aiConfig: normalizeAIConfig(field.aiConfig) ?? undefined,
+    aiConfig: field.aiConfig ?? undefined,
     columnTone: getFieldTone(field),
     longTextShowAs,
     dateFormat: getTableDateFormat(field),

@@ -109,26 +109,4 @@ impl TableFile {
         self.commit(|tx| model::delete_dashboard(tx, &base, &object_id))?;
         Ok(())
     }
-
-    /// Moves dashboards (typically the workspace-DB's legacy `meta.dashboards`) into the file
-    /// as KDM objects, keeping each one's id, as one transaction.
-    pub fn import_dashboards(&mut self, dashboards: &[(String, String, Value, Map<String, Value>)]) -> Result<()> {
-        self.writable()?;
-        let base = self.require_base()?;
-        let converted = dashboards
-            .iter()
-            .map(|(id, name, config, widgets)| {
-                let config = self.dashboard_config_in(config)?;
-                let widgets = self.widgets_in(&config, widgets);
-                Ok((ObjectId::from_string(id.clone()), name.clone(), config, widgets))
-            })
-            .collect::<Result<Vec<_>>>()?;
-        self.commit(|tx| {
-            for (id, name, config, widgets) in &converted {
-                model::upsert_dashboard(tx, &base, Some(id), name, config.clone(), widgets)?;
-            }
-            Ok(())
-        })?;
-        Ok(())
-    }
 }

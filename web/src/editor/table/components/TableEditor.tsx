@@ -21,7 +21,7 @@ import {
 } from '../lib/tableActions'
 import { buttonConfig } from '../lib/buttonAction'
 import { buildTableLiveChangeHandlers } from '../lib/tableLiveChangeDispatch'
-import { getViewTypeLabelKey, normalizeLegacyViewTitle, type DataInlineViewMode } from '../lib/tableEditorShared'
+import { getViewTypeLabelKey, type DataInlineViewMode } from '../lib/tableEditorShared'
 import { usePublishTableEditorCommands, type TableEditorCommand, type TableEditorCommands } from '../ports/TableEditorCommands'
 
 import { TableColumnHeaderMenu } from './TableColumnHeaderMenu'
@@ -584,7 +584,7 @@ function TableEditorBody({
     else if (command.kind === 'deleteSelected') void removeSelectedRecords()
   }
   const commandViews = useMemo(
-    () => tableViews.map((view) => ({ id: view.id, title: normalizeLegacyViewTitle(view, t) || t(getViewTypeLabelKey(view.kind as DataInlineViewMode)), kind: view.kind as DataInlineViewMode })),
+    () => tableViews.map((view) => ({ id: view.id, title: (view.title || '').trim() || t(getViewTypeLabelKey(view.kind as DataInlineViewMode)), kind: view.kind as DataInlineViewMode })),
     [tableViews, t],
   )
   const shownTable = Boolean(document && activeTable)

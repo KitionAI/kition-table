@@ -137,3 +137,12 @@ fn stamping_adds_no_origin_log_entry_and_no_record_history() {
     assert!(after.iter().any(|entry| entry.field_id == Some(field) && entry.after == json!("Two")), "{after:?}");
     assert!(after.iter().all(|entry| entry.field_id.is_none() || entry.field_id == Some(field)), "{after:?}");
 }
+
+#[test]
+fn a_time_is_read_only_in_the_stored_form() {
+    assert_eq!(times::millis(&json!("2001-02-03T04:05:06.789Z")), Some(981_173_106_789));
+    // A number of milliseconds and a text without an offset are no stored time.
+    for earlier in [json!(981_173_106_789_i64), json!("2001-02-03 04:05:06"), json!("2001-02-03")] {
+        assert_eq!(times::millis(&earlier), None, "{earlier}");
+    }
+}

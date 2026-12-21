@@ -12,7 +12,7 @@
  * development page; the editor's is `editorData`, over its data source.
  */
 import type { KitEngine } from '@kition/sdk/editor'
-import { type AnyAIConfig, normalizeAIConfig } from '../../types/aiConfig'
+import type { AnyAIConfig } from '../../types/aiConfig'
 import type { DataAttachment, DataField, DataRecordValue } from '../../types/dataDocument'
 import type { TableOp } from '../ports/TableDataSource'
 
@@ -48,12 +48,12 @@ export type GridData = {
 
 type Answer<T> = { result?: T; error?: unknown }
 
-/** A field as the editor reads it: an AI field's configuration moved from `options` to `aiConfig` (as the editor's data source does). */
+/** A field as the editor reads it: an AI field's configuration moved from the engine's `options.aiConfig` to `aiConfig` (as the editor's data source does). */
 export function editorField(field: DataField): DataField {
   const options = (field.options ?? {}) as Record<string, unknown>
   if (!('aiConfig' in options)) return field
   const { aiConfig: config, ...rest } = options
-  return { ...field, options: rest as DataField['options'], aiConfig: normalizeAIConfig(config as AnyAIConfig | null | undefined) ?? null }
+  return { ...field, options: rest as DataField['options'], aiConfig: (config as AnyAIConfig | null | undefined) ?? null }
 }
 
 function toBase64(bytes: Uint8Array): string {

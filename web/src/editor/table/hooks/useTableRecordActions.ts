@@ -9,7 +9,6 @@ import type {
   DataRecordValue,
   DataTable,
 } from '../../types/dataDocument'
-import { normalizeAIConfig } from '../../types/aiConfig'
 import {
   coerceValue,
   displayValue,
@@ -291,7 +290,7 @@ export function useTableRecordActions({
 
   async function executeAIField(record: DataRecord, field: DataField) {
     if (!document || !activeTable || !ai) return
-    const config = normalizeAIConfig(field.aiConfig)
+    const config = field.aiConfig
     if (!config?.enabled) return
     const controller = new AbortController()
     const cellKey = buildCellKey(activeTable.id, record.id, field.id)
@@ -340,7 +339,7 @@ export function useTableRecordActions({
     scope: string,
   ) {
     if (!document || !activeTable || !ai) return
-    const config = normalizeAIConfig(field.aiConfig)
+    const config = field.aiConfig
     if (!config?.enabled) return
     const ids = Array.from(
       new Set(recordIds.filter((recordId) => Number.isFinite(recordId) && recordId > 0)),
