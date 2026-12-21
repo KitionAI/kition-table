@@ -287,7 +287,7 @@ fn record_crud_validation_and_history() {
     assert!(matches!(file.create_record(table.id, &values(json!({"status": "x"}))), Err(TableFileError::Invalid(_))));
     let record = ok(file.create_record(table.id, &values(json!({"title": "Write", "status": "todo", "ghost": 1}))));
     assert_eq!(record.values, values(json!({"title": "Write", "status": "todo"})));
-    assert_eq!(record.row_key.len(), 36);
+    assert_eq!(record.row_key.len(), 22, "a record id is a UUID v7 in the KDM's compact form");
     assert_eq!(record.order, 1);
 
     let updated = ok(file.update_record(table.id, record.id, &values(json!({"status": "done"})), Some(5)));

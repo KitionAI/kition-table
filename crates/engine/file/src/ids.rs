@@ -45,9 +45,10 @@ pub fn uuid() -> Uuid {
     counted().map_or_else(Uuid::new_v4, |bytes| uuid::Builder::from_random_bytes(bytes).into_uuid())
 }
 
-/// A new object id for the KDM state: a UUID v7, as the KDM makes them, so ids sort in the order
-/// they were made (links are read in that order). In a reproducible build its time is the seed's
-/// second and the counter follows it.
+/// A new object id for the KDM state: a UUID v7 in the KDM's compact form
+/// ([`ObjectId::from_u128`]), as [`ObjectId::new`] makes them, so ids sort in the order they were
+/// made (links are read in that order). In a reproducible build its time is the seed's second and
+/// the counter follows it.
 pub fn object() -> ObjectId {
     let id = match seed() {
         Some(seed) => {
@@ -60,7 +61,7 @@ pub fn object() -> ObjectId {
         }
         None => Uuid::now_v7(),
     };
-    ObjectId::from_string(id.to_string())
+    ObjectId::from_u128(id.as_u128())
 }
 
 /// A new record id: a UUID v7 like every other object's, so records, too, are numbered in the

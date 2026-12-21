@@ -1,7 +1,7 @@
 //! The integer ids a document's objects get when it is opened: creation order.
 //!
 //! Tables, fields, views and records are numbered, kind by kind, in the order of their object ids:
-//! a UUID v7 sorts by the time it was made, so an object made later gets a later id, whoever made
+//! a UUID v7 (in the KDM's compact form) sorts by the time it was made, so an object made later gets a later id, whoever made
 //! it, and a document saved and opened again gives every object the id it had (an object deleted
 //! before the save leaves a gap no longer: later ones move up). Ids that are no UUID v7 come
 //! after, in the order of their text. Within a session new objects take the next id and deleted
@@ -30,7 +30,7 @@ pub(crate) struct CreationIds {
 /// The sort key of an object id: UUIDs v7 first, by their text (which is their time), then the
 /// others by their text.
 fn creation_key(id: &ObjectId) -> (bool, &str) {
-    let v7 = uuid::Uuid::parse_str(id.as_str()).is_ok_and(|uuid| uuid.get_version_num() == 7);
+    let v7 = id.to_u128().is_some_and(|value| uuid::Uuid::from_u128(value).get_version_num() == 7);
     (!v7, id.as_str())
 }
 

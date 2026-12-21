@@ -584,12 +584,7 @@ pub(crate) fn prepare_live_texts(tx: &mut Tx<'_>, record: &ObjectId, values: &Ma
         if own_text(tx, record, &field, &current).is_some() {
             continue;
         }
-        use sha2::{Digest, Sha256};
-        let digest =
-            Sha256::new().chain_update(b"kit.table/cell-text/").chain_update(record.as_str()).chain_update(b"/").chain_update(key).finalize();
-        let mut bytes = [0; 16];
-        bytes.copy_from_slice(&digest[..16]);
-        let id = ObjectId::from_string(uuid::Builder::from_custom_bytes(bytes).into_uuid().to_string());
+        let id = live_text_id(record, key);
         let mut fields = Map::new();
         fields.insert("record".into(), json!(record.as_str()));
         fields.insert("field".into(), json!(key));
@@ -597,6 +592,13 @@ pub(crate) fn prepare_live_texts(tx: &mut Tx<'_>, record: &ObjectId, values: &Ma
         tx.map_set(record, "values", key, json!(id.as_str()))?;
     }
     Ok(())
+}
+
+/// The id of the `CellText` [`prepare_live_texts`] makes for `record`'s text of the field `key`:
+/// derived from the two ([`ObjectId::derived`]), so two sessions that make it at once make the
+/// same object.
+fn live_text_id(record: &ObjectId, key: &str) -> ObjectId {
+    ObjectId::derived(CELL_TEXT, &format!("{}/{key}", record.as_str()))
 }
 
 /// The `CellText` a stored cell names when it is this record's text of this field.
@@ -653,6 +655,17 @@ pub fn all_choices(kdm_state: &KdmState, field: &ObjectId) -> Vec<ObjectId> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_live_text_id_is_a_derived_id_in_the_compact_form() {
+        let record = ObjectId::new();
+        let id = live_text_id(&record, "fld");
+        assert_eq!(id.as_str().len(), 22, "{id:?}");
+        assert!(ObjectId::is_minted_form(id.as_str()), "{id:?}");
+        assert_eq!(id, live_text_id(&record, "fld"), "the same record and field give the same id");
+        assert_ne!(id, live_text_id(&record, "other"));
+        assert_ne!(id, live_text_id(&ObjectId::new(), "fld"));
+    }
 
     #[test]
     fn a_choice_colour_is_a_preset_and_a_bare_name_is_refused() {

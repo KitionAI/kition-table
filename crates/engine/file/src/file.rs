@@ -285,8 +285,12 @@ pub(crate) fn refused_content(error: kition_kdm::KdmError) -> TableFileError {
 /// reads as its creation time, the same at every open; a
 /// reproducible run (`SOURCE_DATE_EPOCH`) reads that time instead.
 fn base_time(kdm_state: &KdmState) -> Option<Millis> {
-    let base = kdm_state.objects_of_type(BASE).into_iter().next()?;
-    let (seconds, nanos) = uuid::Uuid::parse_str(base.as_str()).ok()?.get_timestamp()?.to_unix();
+    id_time(&kdm_state.objects_of_type(BASE).into_iter().next()?)
+}
+
+/// The time a UUID v7 object id (in the KDM's compact form) was made; `None` for any other id.
+fn id_time(id: &ObjectId) -> Option<Millis> {
+    let (seconds, nanos) = uuid::Uuid::from_u128(id.to_u128()?).get_timestamp()?.to_unix();
     i64::try_from(seconds.saturating_mul(1000).saturating_add(u64::from(nanos / 1_000_000))).ok()
 }
 
@@ -331,4 +335,18 @@ fn initialize_document(options: &CreateOptions) -> (String, DocId, BaseSpec) {
             updated_at: Some(updated),
         },
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_time_of_an_object_id_in_the_compact_form() {
+        let millis: Millis = 1_794_182_400_123;
+        let made = uuid::Builder::from_unix_timestamp_millis(u64::try_from(millis).unwrap_or_default(), &[0; 10]).into_uuid();
+        assert_eq!(id_time(&ObjectId::from_u128(made.as_u128())), Some(millis));
+        assert_eq!(id_time(&crate::ids::object()).map(|time| time > 0), Some(true));
+        assert_eq!(id_time(&ObjectId::from_string("page:1")), None);
+    }
 }

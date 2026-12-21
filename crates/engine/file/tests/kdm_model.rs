@@ -218,7 +218,7 @@ fn every_field_type_and_view_type_round_trips() {
     }
     let created = write(&mut kdm_state, |tx| model::create_records(tx, &ids.table, None, std::slice::from_ref(&row), 42, "user:ann"));
     let record = nth(&created, 0);
-    assert_eq!(record.as_str().len(), 36, "a record id is a UUID row key");
+    assert_eq!(record.as_str().len(), 22, "a record id is a UUID v7 in the KDM's compact form");
     let read = ModelView::new(&kdm_state);
     let expected: Map<String, Value> = row
         .iter()
