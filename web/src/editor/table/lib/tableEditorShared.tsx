@@ -124,6 +124,18 @@ export function getViewTypeLabelKey(type: DataInlineViewMode) {
   return viewTypeOptions.find((item) => item.kind === type)?.labelKey || 'viewTypes.fallback'
 }
 
+/**
+ * A view's title to show: its own, or for the legacy default titles of a grid ("All tasks", "All
+ * messages") the grid view's name, in the editor's language when `translate` is given.
+ */
+export function normalizeLegacyViewTitle(view: Pick<DataView, 'title' | 'kind'>, translate?: (key: string) => string) {
+  const title = (view.title || '').trim()
+  if (view.kind === 'grid' && ['all tasks', 'all messages'].includes(title.toLowerCase())) {
+    return translate ? translate('viewTypes.gridView') : 'Grid view'
+  }
+  return title
+}
+
 export function getFieldTypeLabelKey(type: DataFieldType) {
   return fieldTypes.find((item) => item.value === type)?.labelKey
 }

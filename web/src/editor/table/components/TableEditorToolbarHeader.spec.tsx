@@ -20,13 +20,13 @@ afterEach(() => {
 })
 
 describe('TableEditorToolbarHeader', () => {
-  it('names the drop-down by the open view and renames it from the view menu', () => {
+  it('normalizes the legacy inbox view and renames it from the view menu', () => {
     const onRenameView = vi.fn()
 
     act(() => {
       root = createRoot(container)
       root.render(createElement(TableEditorToolbarHeader, {
-        tableViews: [{ id: 31, title: 'Grid view', kind: 'grid' }],
+        tableViews: [{ id: 31, title: 'All messages', kind: 'grid' }],
         activeViewId: 31,
         onSelectView: vi.fn(),
         viewCreateOpen: false,
@@ -40,7 +40,7 @@ describe('TableEditorToolbarHeader', () => {
       } as never))
     })
 
-    // The view's drop-down is named by the open view's title; its menu lists the view,
+    // The view's drop-down is named by the open view's normalized title; its menu lists the view,
     // checked as the open one, then the view's actions.
     const switcher = container.querySelector<HTMLButtonElement>('[data-testid="ktable-view-switcher"]')
     expect(switcher?.textContent).toBe('Grid view')
@@ -68,27 +68,6 @@ describe('TableEditorToolbarHeader', () => {
     })
 
     expect(onRenameView).toHaveBeenCalledWith(31, 'Inbox grid')
-  })
-
-  it('shows a grid view by its own title, whatever it is', () => {
-    act(() => {
-      root = createRoot(container)
-      root.render(createElement(TableEditorToolbarHeader, {
-        tableViews: [{ id: 31, title: 'All messages', kind: 'grid' }],
-        activeViewId: 31,
-        onSelectView: vi.fn(),
-        viewCreateOpen: false,
-        onToggleViewCreate: vi.fn(),
-        onCloseViewCreate: vi.fn(),
-        onCreateView: vi.fn(),
-        onRenameView: vi.fn(),
-        onDuplicateView: vi.fn(),
-        onDeleteView: vi.fn(),
-        busy: false,
-      } as never))
-    })
-
-    expect(container.querySelector<HTMLButtonElement>('[data-testid="ktable-view-switcher"]')?.textContent).toBe('All messages')
   })
 
   it('duplicates and deletes a view from the view drop-down', () => {

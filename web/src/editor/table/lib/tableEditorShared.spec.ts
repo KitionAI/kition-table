@@ -5,10 +5,23 @@ import type { DataField } from '../../types/dataDocument'
 import {
   displayValue,
   getSortDirectionLabels,
+  normalizeLegacyViewTitle,
 } from './tableEditorShared'
 
 // Sorting, the search, group ids and group points are the engine's: those assertions moved to
 // kition-table-arrange (crates/engine/arrange) with the editor's arrangement.
+
+describe('normalizeLegacyViewTitle', () => {
+  it('maps the included task table legacy grid title to Grid view', () => {
+    expect(normalizeLegacyViewTitle({ title: 'All tasks', kind: 'grid' })).toBe('Grid view')
+    expect(normalizeLegacyViewTitle({ title: 'All messages', kind: 'grid' })).toBe('Grid view')
+  })
+
+  it('preserves user-defined view titles', () => {
+    expect(normalizeLegacyViewTitle({ title: 'My tasks', kind: 'grid' })).toBe('My tasks')
+    expect(normalizeLegacyViewTitle({ title: 'All tasks', kind: 'kanban' })).toBe('All tasks')
+  })
+})
 
 describe('displayValue — link and person refs', () => {
   it('extracts LinkRef.display so filter/sort/search/group see link cells as text', () => {

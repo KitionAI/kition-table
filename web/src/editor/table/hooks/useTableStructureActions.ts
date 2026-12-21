@@ -15,6 +15,7 @@ import type {
 import {
   getViewTypeLabelKey,
   nextViewTitle,
+  normalizeLegacyViewTitle,
   type DataInlineViewMode,
 } from '../lib/tableEditorShared'
 import type { TableAction } from '../lib/tableActions'
@@ -248,7 +249,7 @@ export function useTableStructureActions({
     if (!document || !activeTable) return
     const view = tableViews.find((item) => item.id === viewId)
     if (!view) return
-    const sourceTitle = (view.title || '').trim() || t(getViewTypeLabelKey(view.kind))
+    const sourceTitle = normalizeLegacyViewTitle(view, t) || t(getViewTypeLabelKey(view.kind))
     const baseTitle = t('viewMenu.copyTitle', { title: sourceTitle })
     const existingTitles = new Set(tableViews.map((item) => item.title.trim().toLowerCase()))
     let nextTitle = baseTitle
@@ -304,7 +305,7 @@ export function useTableStructureActions({
     const viewIndex = tableViews.findIndex((item) => item.id === viewId)
     const view = tableViews[viewIndex]
     if (!view || view.locked) return
-    const viewTitle = (view.title || '').trim() || t(getViewTypeLabelKey(view.kind))
+    const viewTitle = normalizeLegacyViewTitle(view, t) || t(getViewTypeLabelKey(view.kind))
     if (!(await confirm({
       message: t('viewMenu.deleteConfirm', { title: viewTitle }),
       variant: 'danger',
