@@ -13,6 +13,7 @@ await page.addInitScript(() => {
     if (message?.method === 'kdmState/liveStart' && window.checkpointSequence && message.params.seq === 0)
       message = {...message, params:{seq:window.checkpointSequence}}
     if (message?.method === 'kdmState/changed') window.kdmStateChanges++
+    if (message?.method === 'document/changed') window.lastChange = message.params
     return post.call(this, message, ...args)
   }
 })
@@ -113,6 +114,10 @@ try {
   // Each notice replaces the swatch. Resolve it and read its computed color in the
   // same turn so another refusal cannot detach the element between the two.
   const refusalColor = () => page.evaluate(() => getComputedStyle(document.querySelector('#status [style]')).color)
+  // The dev host has one status line: the save that follows a change writes over a notice told just
+  // before it. So the document is saved before a refusal is read there.
+  const saved = () => page.waitForFunction(() => document.querySelector('#kit').contentWindow.lastChange?.dirty === false)
+  await saved()
   const beforeRefusal = await version()
   await grid.dblclick({position:{x:145,y:48}})
   await page.waitForFunction(() => document.querySelector('#status').textContent.includes('Ada'))
@@ -182,6 +187,7 @@ try {
   assert.ok(held.scope.includes(records[0].rowKey))
   const adaEdits = { ...held, scope:held.scope.replace(records[0].rowKey, records[1].rowKey) }
   await page.evaluate(({peer, adaEdits}) => window.devHost.setPeers([peer],[adaEdits]), {peer, adaEdits})
+  await saved()
   const beforeAgent = await version()
   // The agent names the record and the field by the ids it reads.
   const agentField = JSON.parse(remote.inspect()).tables.flatMap(read => read.fields).find(field => field.name === primary.name).id
