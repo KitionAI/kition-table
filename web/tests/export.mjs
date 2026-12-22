@@ -115,6 +115,12 @@ const exported = async (format, scope) => (await exportedAll(format, scope))[0] 
 try {
   await page.goto(`${origin}/dev.html?locale=en-US`)
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 60000 })
+  // The sample's grid draws before the first file is opened over it, as a person sees the page
+  // before choosing one: its grid asks for Inter just after the host says the sample is open, and
+  // WebKit refuses a fetch started while the frame is already loading again, as a page error
+  // (".../fonts/inter/Inter-Variable.ttf due to access control checks").
+  await kit.getByTestId('table-grid').waitFor({ timeout: 30000 })
+  if (!(await until(() => kit.getByTestId('table-grid').evaluate((grid) => Boolean(grid.__ktableGrid?.view.currentAxes) && grid.__ktableGrid.view.complete()), 600))) throw new Error('the sample grid did not draw')
   await open('Team.ktable', TEAM.bytes)
 
   // File ▸ Export ▸ has a row for each format of kit.json `exports` (CSV and Markdown).
