@@ -1,0 +1,19 @@
+format: 1
+id: table.file.content-only/host-snapshot-refused
+feature: table.file.content-only
+intent: >-
+  A .ktable whose content.json is a host's snapshot (it holds a `version`, wherever that key
+  stands) or names an object it does not hold is refused as damaged, when it is opened and when a
+  host reads or forks the document it carries. Read as a snapshot, such a file kept another
+  session's line of changes and could name deleted objects.
+layer: gate
+source:
+  kind: synthetic
+  from: kition-sdk data model 7.4 (rules C10, C13, C15)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-table-file, test: ktable, filter: a_file_holding_a_hosts_snapshot_is_refused }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-22"

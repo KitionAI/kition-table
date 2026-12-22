@@ -102,6 +102,42 @@ fn open_rejects_a_newer_file() {
     refused_with(&newer, "too-new");
 }
 
+/// A host's snapshot (the content with its `version`) in a file's place is refused as damaged, whole
+/// or with a list naming a deleted object (kition-sdk data model 7.4, C10 and C13), also where a host
+/// reads the document a file carries or forks it. A file's own content that names one is refused too.
+#[test]
+fn a_file_holding_a_hosts_snapshot_is_refused() {
+    let file = create();
+    let bytes = ok(file.content_bytes());
+    let parts = container::read(&bytes).unwrap_or_else(|err| panic!("{err}"));
+    let with_content = |content: Vec<u8>| container::write(&Container { content, ..parts.clone() }).unwrap_or_else(|err| panic!("{err}"));
+    let snapshot = file.kdm_state().snapshot().unwrap_or_else(|err| panic!("{err}"));
+    let text = String::from_utf8(snapshot.clone()).unwrap_or_else(|err| panic!("{err}"));
+    assert!(text.contains("\"version\":{\"lineage\":"), "a snapshot holds its version: {text}");
+    // The version last, as a file written by hand may have it: the keys' order says nothing (C15).
+    let mut reordered: Map<String, Value> = serde_json::from_str(&text).unwrap_or_else(|err| panic!("{err}"));
+    let version = reordered.remove("version").unwrap_or_default();
+    reordered.insert("version".into(), version);
+    let reordered = serde_json::to_vec(&reordered).unwrap_or_else(|err| panic!("{err}"));
+    // The same state naming an object it does not hold: a snapshot may, a file never.
+    let dangling = |text: &str| {
+        let changed = text.replacen("\"title\":\"Test\"", "\"tables\":[\"0000000000000000000001\"],\"title\":\"Test\"", 1);
+        assert_ne!(changed, text);
+        changed.into_bytes()
+    };
+    let content = String::from_utf8(parts.content.clone()).unwrap_or_else(|err| panic!("{err}"));
+    for held in [snapshot.clone(), reordered, dangling(&text), dangling(&content)] {
+        let bytes = with_content(held);
+        refused_with(&bytes, "damaged");
+        assert!(kition_table_file::identity::embedded_kdm_state(&bytes).is_err(), "file.identity");
+        assert!(kition_table_file::identity::replace_kdm_state(&bytes, &snapshot).is_err(), "file.fork");
+    }
+    // The file's own content opens, and a fork takes a host's snapshot as what it writes.
+    assert_eq!(ok(TableFile::open_bytes(&with_content(parts.content.clone()))).kdm_state().doc_id(), file.kdm_state().doc_id());
+    let forked = ok(kition_table_file::identity::replace_kdm_state(&bytes, &snapshot));
+    assert_eq!(ok(TableFile::open_bytes(&forked)).kdm_state().doc_id(), file.kdm_state().doc_id());
+}
+
 /// `bytes` (a `.ktable` file) with its `meta.json` text (as the container writes it) changed by
 /// `change`, written again with every entry stored (no compressor needed).
 fn zip_with_meta(bytes: &[u8], change: impl Fn(&str) -> String) -> Vec<u8> {

@@ -4,6 +4,10 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- Conformance level `agent-ready`: the kit passes KHP's Agent-ready tier.
+- A `.ktable` whose content is a host's snapshot (it holds a `version`) is refused as damaged
+  instead of being read as a file.
+
 ## 0.2.5
 
 - Comments keep the people they mention (`Comment.mentions`, `kdm.CommentMentions`): `comment.add`,

@@ -36,7 +36,8 @@ A reader refuses a file, opening nothing, with one of three codes: `not-a-table`
 `mimetype` first entry naming the table's media type, or a `meta.json` that names another format),
 `too-new` (a newer `formatVersion`) and `damaged` (a missing entry, an unsafe or repeated entry
 name, encryption, ZIP64, a size or count over the limits, a `meta.json` that names another kit or
-no document).
+no document, a `content.json` that is no content: one with a `version` is a host's snapshot, which a
+file never holds).
 
 A new table file is a `.ktable` (`kit.json` `creates`) holding one starter table. CSV, TSV and
 workbook (XLSX, XLSM, XLS, ODS) files are imported into a new table (`file.import`); CSV and Markdown are exports

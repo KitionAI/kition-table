@@ -94,6 +94,14 @@ features:
     requirements: [AX13]
     cases: [table.agent.conversation/open-work-view]
     since: "2026-11-16"
+  - id: table.agent.ready
+    title: "The kit passes KHP's Agent-ready tier: schemas, act, verify, preview and files on the conformance fixtures"
+    dimension: [ai]
+    priority: P1
+    status: has
+    paths: [kit.json, agent/checks.json, conformance/**, apps/kition-table/tests/agent_ready.rs]
+    cases: [table.agent.ready/shared-check]
+    since: "2026-12-22"
   - id: table.agent.environment
     title: Offline editing tasks use the table model's words and value domains
     dimension: [ai]
@@ -142,7 +150,7 @@ features:
     priority: P0
     status: has
     paths: [crates/engine/file/src/content.rs, crates/engine/file/src/container.rs, bindings/wasm/src/lib.rs, bindings/wasm/tests/content_file.rs, apps/kition-table/tests/content_file.rs, crates/engine/file/tests/samples.rs]
-    cases: [table.file.content-only/no-history]
+    cases: [table.file.content-only/no-history, table.file.content-only/host-snapshot-refused]
     since: "2026-11-23"
   - id: table.collab.drafts
     title: "The engine merges and compares drafts, restores a checkpoint's state, answers receipts and the object model itself (engine contract 2, rule K3a)"
