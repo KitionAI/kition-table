@@ -264,27 +264,12 @@ impl TableFile {
 /// `not-a-table`, `damaged` or `too-new`.
 pub(crate) fn read_file(bytes: &[u8]) -> Result<(crate::container::Container, KdmState)> {
     let parts = crate::container::read(bytes).map_err(|error| TableFileError::invalid(error.to_string()))?;
-    let kdm_state = KdmState::load(schema(), &parts.content, crate::ids::actor()).map_err(refused_content)?;
-    if holds_version(&parts.content)? {
-        return Err(TableFileError::invalid("damaged: content.json holds a `version`: it is a host's snapshot, not a file's content"));
-    }
+    let kdm_state = KdmState::load_content(schema(), &parts.content, crate::ids::actor()).map_err(refused_content)?;
     let doc_id = kdm_state.doc_id().to_string();
     if parts.meta.doc_id != doc_id {
         return Err(TableFileError::invalid(format!("damaged: meta.json names document {}, the content {doc_id}", parts.meta.doc_id)));
     }
     Ok((parts, kdm_state))
-}
-
-/// Whether `content`, which loads, is a host's snapshot: its header has a `version`, wherever it
-/// stands among the keys (C15). [`KdmState::load`] takes both and does not say which it read. Reads
-/// past every other value without building it.
-fn holds_version(content: &[u8]) -> Result<bool> {
-    #[derive(serde::Deserialize)]
-    struct Header {
-        version: Option<serde::de::IgnoredAny>,
-    }
-    let header: Header = serde_json::from_slice(content)?;
-    Ok(header.version.is_some())
 }
 
 /// Why a file's content does not load, by the file's codes: `too-new` for a newer schema,
