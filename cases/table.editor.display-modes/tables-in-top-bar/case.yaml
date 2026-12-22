@@ -2,11 +2,12 @@ format: 1
 id: table.editor.display-modes/tables-in-top-bar
 feature: table.editor.display-modes
 intent: >-
-  The document's tables and dashboards come first in the frame's top bar, with no file name (the
-  host's tab names the document), and the bar's actions (the File menu, add table, import, table from files) at its end before the
-  frame's own (Export…, Save), in that order for the keyboard too; the editor's one row of views and tools starts right under the top bar, so
-  no row is spent on a bar of the kit's own. At 700 px with many tables the tabs scroll, nothing
-  overlaps, and the actions stay whole.
+  The menus (File, Edit, Insert, View) come first in the frame's top bar, with no file name (the
+  host's tab names the document) and none of the kit's own tables, New table, Undo or Redo in it.
+  The tables and dashboards sit in a sidebar left of the records, New table in it; the editor's one
+  row of views and tools starts right under the top bar, so no row is spent on a bar of the kit's
+  own. Many tables scroll in the sidebar and New table stays in view. At 700 px the sidebar starts
+  hidden, and its toggle shows it.
 layer: gate
 source:
   kind: probe
@@ -14,7 +15,7 @@ source:
   license: Apache-2.0
 input: []
 steps:
-  - flow: { spec: web/tests/flow.mjs, scenario: "the tables sit in the top bar", browsers: [chromium, webkit] }
+  - flow: { spec: web/tests/flow.mjs, scenario: "the menus fill the top bar and the tables sit in the sidebar", browsers: [chromium, webkit] }
 expected:
   - actual: out:exit
     compare: exit
