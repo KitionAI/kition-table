@@ -1221,7 +1221,9 @@ try {
     await open('Tasks.ktable', SMALL)
     const bar = kit.locator('.kui-status-bar')
     step('the frame draws its status bar, the footer in it', (await bar.count()) === 1 && (await kit.locator('.kui-status-bar .data-inline-footer').count()) === 1 && (await kit.locator('.data-inline-footer').count()) === 1)
-    await engine('record.add', { tableId: (await tables())[0].id, values: { title: 'Unsaved row' } })
+    // An agent's write, in the form an agent is offered.
+    const [read] = (await page.evaluate(() => window.devHost.connection().ai.inspect())).details.tables
+    await run([{ command: 'record.add', params: { table: read.id, records: [{ values: { [read.fields.find((field) => field.name === 'title').id]: 'Unsaved row' } }] } }])
     const shown = await until(async () => (await kit.locator('.kui-status-bar [data-testid="table-unsaved"], .kui-status-bar [data-testid="table-agent-edited"]').count()) > 0)
     step('the status bar shows the document state', shown)
     const box = await stage().boundingBox()

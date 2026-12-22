@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-agent-attachment-store
+feature: table.attachments
+intent: >-
+  In the open editor a person's file goes to the host's attachment store, and is refused where the
+  host keeps none; an agent's `attachment.add` reaches no host from the engine, so it is refused
+  with a sentence saying why instead of holding the bytes in the session. A headless run, which has
+  no such host, holds them until the file is written.
+layer: gate
+source:
+  kind: issue
+  from: khp-kca-kdm-1222, reading attachment.add against the attachment standard (K4)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-kit, test: agent_origin, filter: an_agent_s_attachment_is_refused_in_the_open_editor_and_held_in_a_headless_run }
+expected:
+  - {actual: out:exit, compare: exit, value: 0}
+since: "2026-12-21"

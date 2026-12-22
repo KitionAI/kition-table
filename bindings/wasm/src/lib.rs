@@ -1288,7 +1288,7 @@ impl TableDocument {
     /// Whether the call running now is an agent's: the host's gate says so (the headless kit), or
     /// the origin it runs as ([`TableDocument::execute_as`]: a step of the open editor's `ai/run`,
     /// a model batch's command), where no gate is set.
-    fn for_agent(&self) -> bool {
+    pub(crate) fn for_agent(&self) -> bool {
         kition_kit::dispatch::role() == Some(kition_kit::dispatch::Role::Agent) || self.file.origin().kind == OriginKind::Agent
     }
 

@@ -5,6 +5,9 @@
 //! (regressions/issue-agent-origin-form).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
+use std::sync::Arc;
+
+use kition_kit::dispatch::{Gate, Refusal, Role, with_gate};
 use kition_table_kit::{KitDocument, Origin, TableDocument};
 use serde_json::{Value, json};
 
@@ -89,4 +92,96 @@ fn the_person_s_calls_and_a_host_s_keep_the_editor_s_form() {
         let set = doc.execute_as("record.set", json!({ "tableId": 1, "recordId": id, "values": { "title": text } }), &origin).unwrap();
         assert_eq!(set["result"]["values"]["title"], json!(text), "{set}");
     }
+}
+
+/// A model batch of one command as the agent (the page's `model/batch`).
+fn batch(command: &str, params: &Value) -> Value {
+    json!({ "origin": { "kind": "agent", "principal": "ada" }, "ops": [{ "op": "command", "id": command, "params": params }] })
+}
+
+/// The headless host's gate around an agent's call, letting everything through.
+struct Headless;
+impl Gate for Headless {
+    fn role(&self) -> Role {
+        Role::Agent
+    }
+    fn check(&self, _command: &str, _params: &Value) -> Result<(), Refusal> {
+        Ok(())
+    }
+}
+
+/// The person's last step is theirs to take back or bring back: `scope: "person"` is refused an
+/// agent by every route, while the host's own `scope: "agent"` works and a person keeps both
+/// (regressions/issue-agent-person-undo).
+#[test]
+fn an_agent_never_undoes_or_redoes_the_person_s_step() {
+    let (mut doc, _, title, records) = document();
+    let refuse_all = |doc: &mut TableDocument, command: &str| {
+        let params = json!({ "scope": "person" });
+        let before = doc.version();
+        let step = as_agent(doc, command, params.clone()).unwrap_err();
+        let batched = doc.model_batch(&batch(command, &params)).unwrap_err();
+        let headless = with_gate(Arc::new(Headless), || doc.execute(command, params.clone())).unwrap_err();
+        for refused in [step, batched, headless] {
+            assert!(refused.contains("person's") && refused.contains("without `scope`"), "{command}: {refused}");
+        }
+        assert_eq!(doc.version(), before, "{command}: nothing changed");
+    };
+    refuse_all(&mut doc, "edit.undo");
+    assert_eq!(titles(&mut doc), ["One", "Two"]);
+    // With no step of its own there is nothing for the agent to undo, whatever the person did.
+    assert_eq!(as_agent(&mut doc, "edit.undo", json!({})).unwrap(), json!({ "done": false }));
+    doc.execute("edit.undo", json!({ "scope": "person" })).unwrap();
+    assert_eq!(titles(&mut doc), ["One"]);
+    refuse_all(&mut doc, "edit.redo");
+    doc.execute("edit.redo", json!({ "scope": "person" })).unwrap();
+    assert_eq!(titles(&mut doc), ["One", "Two"]);
+    // The scope the host gives an agent's undo, by a run and by a batch.
+    as_agent(&mut doc, "record.set", json!({ "records": [{ "id": records[0], "values": { title.as_str(): "By the agent" } }] })).unwrap();
+    assert_eq!(as_agent(&mut doc, "edit.undo", json!({ "scope": "agent" })).unwrap(), json!({ "done": true }));
+    assert_eq!(titles(&mut doc), ["One", "Two"]);
+    doc.model_batch(&batch("edit.redo", &json!({ "scope": "agent" }))).unwrap();
+    assert_eq!(titles(&mut doc), ["By the agent", "Two"]);
+}
+
+/// Every `<command>#<parameter>` of `agent.editorOnly` is refused by the engine too, where no host
+/// checks it. The undo scope is not among them: the host's tools put `scope: "agent"` in the undo
+/// they forward, and the editor refuses an agent's step each parameter named there, whatever its
+/// value (Kition closes the scope to agents in every kit; the engine refuses them `person`).
+#[test]
+fn each_parameter_kit_json_keeps_for_the_editor_is_refused_an_agent_by_the_engine() {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    let closed = manifest["agent"]["editorOnly"].as_object().unwrap();
+    let (mut doc, ..) = document();
+    let before = doc.version();
+    let mut checked = 0;
+    for (command, param) in closed.keys().filter_map(|key| key.split_once('#')) {
+        assert!(!matches!(command, "edit.undo" | "edit.redo"), "`{command}#{param}` would refuse the scope the host gives");
+        let params = json!({ param: 1 });
+        for refused in [as_agent(&mut doc, command, params.clone()).unwrap_err(), doc.model_batch(&batch(command, &params)).unwrap_err()] {
+            assert!(refused.contains(param), "{command}#{param}: {refused}");
+        }
+        checked += 1;
+    }
+    assert!(checked > 30, "{checked} parameters");
+    assert_eq!(doc.version(), before, "nothing changed");
+}
+
+/// In the open editor a person's file goes to the host's store and is refused where the host keeps
+/// none; the engine reaches no host, so it refuses an agent's instead of holding the bytes in the
+/// session. A headless run, which has no such host, holds them (regressions/issue-agent-attachment-store).
+#[test]
+fn an_agent_s_attachment_is_refused_in_the_open_editor_and_held_in_a_headless_run() {
+    let (mut doc, table, ..) = document();
+    let params = json!({ "table": table, "name": "note.txt", "mimeType": "text/plain", "data": "aGVsbG8=" });
+    let hash = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
+    let step = as_agent(&mut doc, "attachment.add", params.clone()).unwrap_err();
+    let batched = doc.model_batch(&batch("attachment.add", &params)).unwrap_err();
+    for refused in [step, batched] {
+        assert!(refused.contains("Files cannot be added here: "), "{refused}");
+    }
+    assert!(doc.execute("attachment.get", json!({ "hash": hash })).is_err(), "the session holds no bytes");
+    let held = with_gate(Arc::new(Headless), || doc.execute_as("attachment.add", params, &agent())).unwrap();
+    assert_eq!(held["sha256"], hash, "{held}");
+    assert_eq!(person(&mut doc, "attachment.get", json!({ "hash": hash }))["data"], "aGVsbG8=");
 }

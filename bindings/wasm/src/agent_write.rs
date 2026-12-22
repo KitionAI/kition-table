@@ -252,7 +252,9 @@ fn build_schema(command: &str) -> Value {
     match command {
         "edit.undo" | "edit.redo" => {
             // The host gives it: an agent's step undoes and redoes only the agent's own steps
-            // (`edit.undo#scope` is closed to an agent, which never writes it).
+            // (Kition closes `edit.undo#scope` to agents in every kit, and `run_agent` refuses an
+            // agent `person`). `kit.json` does not name it: the editor would then refuse the host's
+            // own `agent` too.
             params.insert(
                 "scope".into(),
                 json!({ "type": "string", "enum": ["agent", "person"], "description": "Whose steps: the host gives `agent` for an agent's call." }),
@@ -1401,6 +1403,20 @@ pub fn calls(file: &TableFile, command: &str, params: &Value) -> Result<Vec<(Str
     }
 }
 
+/// Refuses an agent the person's undo history: `edit.undo` and `edit.redo` with `scope: "person"`.
+/// The host's own `scope: "agent"` goes through.
+fn refuse_person_scope(command: &str, params: &Value) -> Result<(), String> {
+    if params["scope"] == "person" {
+        return Err(format!("`scope` \"person\" of `{command}` is the person's, not an agent's: give {command} without `scope`, for your own steps"));
+    }
+    Ok(())
+}
+
+/// Why an agent's `attachment.add` is refused in the open editor. A person's file goes to the
+/// host's store there (`web/src/assets.ts`), and the engine reaches no host: holding the bytes in
+/// the session instead is for a headless run alone (kition-sdk `docs/standards/kit-assets.md` K4).
+const NO_ATTACHMENT_STORE: &str = "Files cannot be added here: the table is open in its editor, where an agent's step does not reach the app's attachments. Ask the person to add the file to the cell";
+
 impl TableDocument {
     /// Runs an agent's command ([`COMMANDS`]) on the engine's requests and answers what it read or
     /// made, in the agent's form. A command that makes several requests is one undo step, and a
@@ -1413,8 +1429,13 @@ impl TableDocument {
             "file.read" => return crate::agent_read::read(&self.file, params),
             "record.history" => return self.agent_history(params),
             "attachment.get" => return self.dispatch("attachment.get", params),
+            // No host gate: the call runs in the open editor.
+            "attachment.add" if self.for_agent() && kition_kit::dispatch::role().is_none() => return Err(NO_ATTACHMENT_STORE.into()),
             // The edit history's own bookkeeping (what is saved) follows the step taken back.
             "edit.undo" | "edit.redo" => {
+                if self.for_agent() {
+                    refuse_person_scope(command, params)?;
+                }
                 let method = if command == "edit.undo" { "history.undo" } else { "history.redo" };
                 let answer = self.call(method, &scoped(params))?;
                 return Ok(json!({ "done": answer["result"]["done"] }));

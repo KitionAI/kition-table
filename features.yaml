@@ -84,6 +84,7 @@ features:
       - table.agent.one-way/guard-protects
       - table.agent.one-way/allow-list
       - regressions/issue-agent-origin-form
+      - regressions/issue-agent-person-undo
     since: "2026-12-11"
   - id: table.agent.conversation
     title: An agent builds and refines a view over a conversation
@@ -289,7 +290,7 @@ features:
     status: has
     commands: [attachment.add, attachment.get]
     paths: [web/src/editor/table/components/GalleryCover.tsx]
-    cases: [table.attachments/save-reopen, table.attachments/gallery-covers]
+    cases: [table.attachments/save-reopen, table.attachments/gallery-covers, regressions/issue-agent-attachment-store]
     since: "2026-11-16"
   - id: table.ai-fields
     title: "AI fields: prepare a request and apply its answer to cells"

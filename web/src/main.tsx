@@ -44,6 +44,8 @@ void connectHost({
   brand: manifest.ui.brand,
   exports: manifest.exports,
   exportData: manifest.agent.export.data,
+  // agent.editorOnly: the editor refuses an agent's step a parameter the kit keeps for a person.
+  agent: manifest.agent,
 }).then(async (host) => {
   window.clearTimeout(alone)
   const i18n = await createTableI18n(host.init.locale)

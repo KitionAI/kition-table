@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-agent-person-undo
+feature: table.agent.one-way
+intent: >-
+  An agent never takes back or brings back the person's step: the engine refuses `edit.undo` and
+  `edit.redo` with `scope: person` from an agent by a run, a model batch and the headless kit, and
+  every other parameter `agent.editorOnly` keeps for the editor. The scope the host gives
+  (`scope: agent`) works and a person keeps both. The editor gets the manifest's `agent`, so it
+  refuses those parameters before a run starts. In the embedded page, which runs no agent tools of
+  Kition's, an agent could undo the person's last step.
+layer: gate
+source:
+  kind: issue
+  from: khp-kca-kdm-1222, review of the open editor's agent routes
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-kit, test: agent_origin, filter: an_agent_never_undoes_or_redoes_the_person_s_step }
+  - cargo-test: { package: kition-table-kit, test: agent_origin, filter: each_parameter_kit_json_keeps_for_the_editor_is_refused_an_agent_by_the_engine }
+  - exec:
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/main.spec.ts]
+expected:
+  - {actual: out:exit, compare: exit, value: 0}
+since: "2026-12-21"
