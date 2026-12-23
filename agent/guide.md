@@ -161,8 +161,9 @@ the part after `record:`).
 
 - `file.import {path}` brings a CSV, TSV or workbook in as a new table; with `table`, its rows go
   into that table: `writeMode: append` (left out) adds them after its records and changes none of
-  its fields or records, `replace` deletes its records first. Text you have goes into a file of
-  the workspace first.
+  its fields or records, `replace` deletes its records first. A new table's column of codes a
+  number would change (`00123`, `+8613800138000`, a 19-digit card number) is text. Text you have
+  goes into a file of the workspace first.
 - `table_export {path, to}` writes the first table as CSV or Markdown.
 - `table_inspect {preview: true, target: {objectId}}` draws a table, view, dashboard, or a field or
   record outlined; a diagnostic's `target` works as it is.

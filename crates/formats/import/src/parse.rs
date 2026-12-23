@@ -421,7 +421,10 @@ fn infer_field(values: &[&str]) -> (String, Option<Map<String, Value>>) {
         return ("checkbox".into(), None);
     }
     if populated.iter().all(|v| parse_float(v).is_some()) {
-        return ("number".into(), None);
+        // Codes that only look like numbers (`00123`, `+8613800138000`, a 19-digit card number)
+        // are text: a number field would give them back as other values.
+        let kind = if populated.iter().all(|v| number_keeps(v)) { "number" } else { "text" };
+        return (kind.into(), None);
     }
     if populated.iter().all(|v| datetime_pattern().is_match(v)) {
         return ("datetime".into(), None);
@@ -459,6 +462,28 @@ fn infer_field(values: &[&str]) -> (String, Option<Map<String, Value>>) {
 /// Decimal or scientific notation, plus `inf`/`nan` spellings.
 pub fn parse_float(value: &str) -> Option<f64> {
     value.parse::<f64>().ok()
+}
+
+/// Whether a number field gives `text` (which [`parse_float`] reads) back as the value it says: it
+/// has no leading `+` or zeros, and no more digits than a number holds. Notation is not a part of
+/// the value: a decimal's trailing zeros and an exponent do not make a column text.
+fn number_keeps(text: &str) -> bool {
+    let Some(number) = parse_float(text).filter(|number| number.is_finite()) else { return false };
+    let digits = text.strip_prefix('-').unwrap_or(text);
+    let leading_zero = digits.strip_prefix('0').is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()));
+    if digits.starts_with('+') || leading_zero {
+        return false;
+    }
+    if digits.bytes().all(|b| b.is_ascii_digit()) {
+        return number.abs().to_string() == digits;
+    }
+    let significant = |text: &str| -> String {
+        let mantissa: String = text.split(['e', 'E']).next().unwrap_or_default().chars().filter(char::is_ascii_digit).collect();
+        mantissa.trim_matches('0').to_owned()
+    };
+    let written = significant(digits);
+    // 17 significant digits tell every number from every other.
+    written.len() <= 17 && significant(&format!("{:.*e}", written.len().saturating_sub(1), number.abs())) == written
 }
 
 fn is_web_url(value: &str) -> bool {
@@ -513,6 +538,44 @@ mod tests {
         let (kind, options) = infer_field(&statuses);
         assert_eq!(kind, "singleSelect");
         assert_eq!(options.map(Value::Object), Some(json!({"choices": ["Open", "Done"]})));
+    }
+
+    /// A column a number field would give back otherwise than it was written is text; notation (a
+    /// decimal's trailing zeros, an exponent) and empty cells keep it a number.
+    #[test]
+    fn numbers_that_would_not_come_back_as_written_are_text() {
+        let infer = |values: &[&str]| infer_field(values).0;
+        for values in [
+            &["01000", "00020"][..],
+            &["1000", "", "00020"],
+            &["00"],
+            &["-007", "12"],
+            &["00.5"],
+            &["+8613800138000", "13900139000"],
+            &["6222021234567890123", "6222021234567890131"],
+            // A number holds this one, but shows it as 6222021234567890000.
+            &["6222021234567890112"],
+            &["9007199254740993"],
+            &["3.14159265358979323846"],
+            &["1.5", "NaN"],
+            &["1e400"],
+            &["1e-400"],
+        ] {
+            assert_eq!(infer(values), "text", "{values:?}");
+        }
+        for values in [
+            &["0", "0.5", "-0.5", ""][..],
+            &["10", "20", "-30"],
+            &["0.0", "1.50", "12.50000000000000000000"],
+            &["1.5e-7", "1E5"],
+            &["1234567890123456"],
+            &["1000000000000000000"],
+            &["0.30000000000000004", "0.10000000000000001"],
+        ] {
+            assert_eq!(infer(values), "number", "{values:?}");
+        }
+        // Rows of a few codes are codes, not a list of choices.
+        assert_eq!(infer(&["01000"; 12]), "text");
     }
 
     #[test]

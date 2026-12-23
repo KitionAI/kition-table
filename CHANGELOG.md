@@ -7,6 +7,9 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 - Conformance level `agent-ready`: the kit passes KHP's Agent-ready tier.
 - A `.ktable` whose content is a host's snapshot (it holds a `version`) is refused as damaged
   instead of being read as a file.
+- Importing a CSV or a workbook keeps codes: a column with leading zeros (`00123`), a leading `+`
+  or more digits than a number holds becomes a text field; it became a number field, and the zeros
+  were lost.
 
 ## 0.2.5
 

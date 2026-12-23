@@ -213,6 +213,18 @@ fn field_overrides_retitle_and_retype_but_never_into_computed_types() {
     assert_eq!((out[1].title.as_str(), out[1].field_type.as_str()), ("Score", "number"));
 }
 
+#[test]
+fn codes_come_back_from_an_export_as_the_file_had_them() {
+    const CODES: &str = "Code,Phone,Card,Amount\n01000,+8613800138000,6222021234567890123,0.5\n00020,,6222021234567890131,-12\n";
+    let mut file = new_file();
+    let params = run_params(json!({ "kind": "newTable", "documentId": 1, "tableTitle": "Codes" }), "append", "auto", CODES);
+    let result = run_as_import(&mut file, 1, "Codes.ktable", &params).unwrap();
+    let table = file.get_table(result["tableId"].as_i64().unwrap()).unwrap();
+    let kinds: Vec<&str> = table.fields.iter().map(|field| field.field_type.as_str()).collect();
+    assert_eq!(kinds, ["text", "text", "text", "number"]);
+    assert_eq!(kition_table_api::records::export_csv(&file, table.id).unwrap().1, CODES);
+}
+
 /// One sheet of a name, an amount and a due date, saved in each workbook format the import reads.
 const WORKBOOKS: [(&str, &[u8]); 4] = [
     ("scores.xlsx", include_bytes!("../fixtures/scores.xlsx")),
