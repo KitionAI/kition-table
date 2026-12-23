@@ -75,7 +75,9 @@ fn the_agent_exports_the_table_its_tools_answered() {
     let bare = table.as_str().unwrap().trim_start_matches("table:");
     for other in [json!(bare), json!(second), json!("table:none"), json!("Second")] {
         let refused = kit.execute(&id, "file.export", params(json!({ "format": "csv", "tableId": other })), Origin::Agent).unwrap_err();
-        assert!(refused.message.contains("tableId"), "{other}: {}", refused.message);
+        // The reason is the refusal's data (`detail`, or `errors`, one per parameter); its message is the protocol's.
+        let reason = refused.data.as_ref().map(ToString::to_string).unwrap_or_default();
+        assert!(reason.contains("tableId"), "{other}: {refused:?}");
     }
     let _ = std::fs::remove_dir_all(root);
 }

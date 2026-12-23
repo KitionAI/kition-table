@@ -216,8 +216,9 @@ answers the file's facts as `{ "facts": [{ "label", "value" }], "metadata": {} }
 fields, records, views and dashboards it holds; a table file has no metadata a person may change,
 so `set` takes only an empty object. Both read only. `file.import` takes `path`, a typed file (KHP
 A28: a host lends it, by its handle or its path), and `title?`, `sheet?`: it brings a CSV, TSV or
-workbook (XLSX, XLSM, XLS, ODS) file into the document as a new table, the fields' types read from the file, as one undo step
-through `file.runImport`, and answers what it answers. A lent path names its format by its
+workbook (XLSX, XLSM, XLS, ODS) file into the document as a new table, the fields' types read from the file,
+through `file.runImport`, and answers what it answers. An import is not an undo step (undo leaves it): deleting
+the table takes it back. A lent path names its format by its
 extension; a handle's bytes do (an OLE compound file is XLS; a ZIP whose first entry is the OpenDocument
 spreadsheet `mimetype` is ODS, any other ZIP XLSX; a first line with tabs and no commas, TSV; else
 CSV).

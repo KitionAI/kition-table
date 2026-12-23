@@ -1109,7 +1109,7 @@ fn describe(method: &str) -> &'static str {
             "Reads the file's facts (how many tables, fields, records, views and dashboards it holds) as { facts, metadata }; a table file has no metadata to change. Changes nothing."
         }
         "file.import" => {
-            "Brings a CSV, TSV or workbook (XLSX, XLSM, XLS, ODS) file into the document as a new table, the fields' types read from the file, as one undo step."
+            "Brings a CSV, TSV or workbook (XLSX, XLSM, XLS, ODS) file into the document as a new table, the fields' types read from the file. An import is not an undo step: delete the table to take it back."
         }
         "file.outline" => {
             "Lists the file's tables and dashboards as its outline, each with its id, its title, what it is and the place the editor opens the file at; changes nothing."

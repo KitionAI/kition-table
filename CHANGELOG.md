@@ -19,6 +19,7 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
   a record's `createdBy`, as a comment's author is; it was the person's.
 - The editor's import takes every file the engine reads wherever it is opened from, and says, before
   "Replace current table" runs, that the import deletes the table's records and cannot be undone.
+- The descriptions of `file.import` say that an import is not an undo step; they said it was one.
 
 ## 0.2.5
 

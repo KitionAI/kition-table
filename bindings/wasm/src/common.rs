@@ -10,8 +10,8 @@
 //!   a new table, its fields' types read from the file (the import's `schemaMode` `auto`). `path` is a typed file
 //!   parameter (`files::FILES`): a host lends the file, and the engine never sees a path.
 //!
-//! The first two read only and answer at the top level; `file.import` writes as one undo step
-//! through `file.runImport` and answers as it does (`{ result, change }`).
+//! The first two read only and answer at the top level; `file.import` writes
+//! through `file.runImport`, which is not an undo step, and answers as it does (`{ result, change }`).
 
 use base64::Engine as _;
 use kition_table_file::TableFile;
