@@ -10,6 +10,13 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 - Importing a CSV or a workbook keeps codes: a column with leading zeros (`00123`), a leading `+`
   or more digits than a number holds becomes a text field; it became a number field, and the zeros
   were lost.
+- `file.export` takes `tableId` from an agent by the id the reads answer (`table:…`), and answers it
+  that way; it was refused as not found. The table's number is the editor's own form.
+- The `fix` of `table.duplicate-primary` sets the records apart when it runs as it is: it gives the
+  second and later records their value with a number (`Venue 2`). It named the record with no value.
+  Where the primary field is not text there is no fix.
+- A change an agent makes for a person is the agent's (`agent:<person>`) in `record.history` and in
+  a record's `createdBy`, as a comment's author is; it was the person's.
 
 ## 0.2.5
 

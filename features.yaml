@@ -84,6 +84,7 @@ features:
       - table.agent.one-way/guard-protects
       - table.agent.one-way/allow-list
       - regressions/issue-agent-origin-form
+      - regressions/issue-agent-ids-fixes-author
       - regressions/issue-agent-person-undo
     since: "2026-12-11"
   - id: table.agent.conversation

@@ -1,0 +1,35 @@
+format: 1
+id: regressions/issue-agent-ids-fixes-author
+feature: table.agent.one-way
+intent: >-
+  What an agent reads it can give back, and what it did is told as its own. The table export takes
+  `tableId` as `table:…`, the id table_inspect lists and the only form it takes from an agent, and
+  answers it the same way; it answered that the table was not found. The fix of
+  `table.duplicate-primary` sets the records apart when it is run as it is; it named the record with
+  no value, so running it changed nothing. A record's history names a change of an agent that acts
+  for a person `agent:<person>`, as a comment's author is; it named the person.
+layer: gate
+dimension: ai
+source:
+  kind: issue
+  from: "table_export, table_check and record.history through the agent tools (kit 0.2.5)"
+  license: owned
+input: []
+steps:
+  - cargo-test:
+      package: kition-table
+      test: export
+      filter: the_agent_exports_the_table_its_tools_answered
+  - cargo-test:
+      package: kition-table-kit
+      test: checks
+      filter: the_fix_of_a_duplicate_primary_sets_the_records_apart_as_given
+  - cargo-test:
+      package: kition-table-kit
+      test: record_history
+      filter: an_agents_change_is_the_agents_not_the_persons
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-23"

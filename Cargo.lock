@@ -1166,6 +1166,7 @@ version = "0.2.5"
 dependencies = [
  "kition-container",
  "kition-kdm",
+ "kition-kit",
  "kition-table-file",
  "kition-time",
  "schemars",

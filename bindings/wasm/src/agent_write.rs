@@ -597,7 +597,7 @@ pub fn output_schema(command: &str) -> Option<Value> {
                 "description": "The record's changes, newest first.",
                 "items": answer_shape("One change.", json!({
                     "action": { "type": "string", "enum": ["create", "update", "delete"], "description": "What happened." },
-                    "actor": answer_text("Who made the change."),
+                    "actor": answer_text("Who made the change: the person (`person:…`), or the agent acting for them (`agent:…`); empty for a change the kit made itself."),
                     "createdAt": answer_int("When, in Unix milliseconds."),
                     "field": answer_text("The field changed, by its id; left out for a create or a delete."),
                     "before": { "type": "json", "description": "The value before (the record's values by field id for a delete); left out for a create or an empty value." },

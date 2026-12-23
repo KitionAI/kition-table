@@ -1018,7 +1018,7 @@ fn result_spec(method: &str) -> Value {
                     "action": { "type": "string", "enum": ["create", "update", "delete"], "description": "What happened." },
                     "before": any("The value before (the whole record's values for a delete); left out for a create or a value that was empty."),
                     "after": any("The value after (the whole record's values for a create); left out for a delete or a cleared value."),
-                    "actor": text("Who made the change."),
+                    "actor": text("Who made the change: the person (`person:…`), or the agent acting for them (`agent:…`); empty for a change the kit made itself."),
                     "createdAt": int("When, in Unix milliseconds."),
                 }))),
                 "total": int("How many entries there are."),

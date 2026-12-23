@@ -13,6 +13,8 @@ workspace = true
 [dependencies]
 kition-container = { workspace = true }
 kition-kdm = { workspace = true }
+# Who a change is by, in the form every kit's records use (`comments::author_of`).
+kition-kit = { workspace = true, features = ["session"] }
 kition-time = { workspace = true }
 
 schemars = { workspace = true }

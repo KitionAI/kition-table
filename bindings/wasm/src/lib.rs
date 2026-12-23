@@ -1222,19 +1222,21 @@ impl TableDocument {
         self.internal_commands().into_iter().find(|command| command.id == id)
     }
 
+    /// A call that names an object no longer here (deleted, or moved to another table since the
+    /// agent read it), as its target or inside a value (a sort's field, a link's record), rests on
+    /// every object it names, whole: the host then refuses it naming what changed (`deleted`,
+    /// `relocated`) instead of the kit's "no such id", `error`.
+    fn everything_named(params: &Value, error: String) -> Result<Option<kition_kit::Under>, String> {
+        let premises: Vec<kition_kit::Premise> = agent_ids::named(params).into_iter().map(|id| kition_kit::Premise::on(json!(id))).collect();
+        if premises.is_empty() {
+            return Err(error);
+        }
+        Ok(Some(kition_kit::Under { premises, ..Default::default() }))
+    }
+
     /// What an agent's command rests on: its requests' [`place::under`], one after the other.
     fn agent_under(&self, command: &str, params: &Value) -> Result<Option<kition_kit::Under>, String> {
-        // A call that names an object no longer here (deleted, or moved to another table since
-        // the agent read it), as its target or inside a value (a sort's field, a link's record),
-        // rests on every object it names, whole: the host then refuses it naming what changed
-        // (`deleted`, `relocated`) instead of the kit's "no such id".
-        let everything_named = |error: String| {
-            let premises: Vec<kition_kit::Premise> = agent_ids::named(params).into_iter().map(|id| kition_kit::Premise::on(json!(id))).collect();
-            if premises.is_empty() {
-                return Err(error);
-            }
-            Ok(Some(kition_kit::Under { premises, ..Default::default() }))
-        };
+        let everything_named = |error: String| Self::everything_named(params, error);
         if command == common::IMPORT_COMMAND {
             if let Some(table) = params.get("table")
                 && let Err(error) = agent_ids::local(&self.file, agent_ids::Kind::Table, table, "table")
@@ -1321,6 +1323,10 @@ impl TableDocument {
         if let Some(schema) = self.parameter_schemas().get(command) {
             kition_kit::schema::refuse_unknown(command, schema, &params)?;
         }
+        if published && command == export::EXPORT_COMMAND {
+            let answer = export::export(&self.file, &export::from_published(&self.file, &params)?)?;
+            return Ok(export::to_published(&self.file, answer));
+        }
         let params = if let Some(declared) = self.internal_commands().iter().find(|c| c.id == command) {
             address::normalize(&self.file, declared, &params)?
         } else {
@@ -1393,8 +1399,14 @@ impl TableDocument {
         if agent_write::offered(command) {
             return self.agent_under(command, params);
         }
-        let Some(command) = self.internal_command(command) else { return Ok(None) };
-        place::under(&self.file, &command, params)
+        let Some(spec) = self.internal_command(command) else { return Ok(None) };
+        if command == export::EXPORT_COMMAND && params.get("tableId").is_some_and(|table| table.is_string()) {
+            return match export::from_published(&self.file, params) {
+                Ok(params) => place::under(&self.file, &spec, &params),
+                Err(error) => Self::everything_named(params, error),
+            };
+        }
+        place::under(&self.file, &spec, params)
     }
 
     /// [`KitDocument::covered`] by the object ids the engine keeps.
@@ -1427,8 +1439,13 @@ impl TableDocument {
             }
             return Ok(None);
         }
-        let Some(command) = self.internal_command(command) else { return Ok(None) };
-        place::covered(&self.file, &command, params, objects)
+        let Some(spec) = self.internal_command(command) else { return Ok(None) };
+        if command == export::EXPORT_COMMAND && params.get("tableId").is_some_and(|table| table.is_string()) {
+            // A table no longer here covers nothing more than the call names (`everything_named`).
+            let Ok(params) = export::from_published(&self.file, params) else { return Ok(None) };
+            return place::covered(&self.file, &spec, &params, objects);
+        }
+        place::covered(&self.file, &spec, params, objects)
     }
 }
 
@@ -1581,6 +1598,10 @@ impl KitDocument for TableDocument {
                 _ => &[],
             };
             command.name_params = &[];
+        }
+        if let Some(exports) = commands.iter_mut().find(|command| command.id == export::EXPORT_COMMAND) {
+            exports.schema = Some(export::published_input_schema());
+            exports.output_schema = Some(export::published_output_schema(agent::error_spec()));
         }
         // The shared comment commands, with the table's anchor (`comments`).
         commands.extend(kition_kit::comments::commands(&comments::TableAnchors));

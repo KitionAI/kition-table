@@ -76,10 +76,11 @@ impl TableFile {
         .map(|(value, change, _)| (value, change))
     }
 
-    /// The history label of this handle's writes: the principal, or nothing for `system` writes
-    /// (as the legacy writers left it).
+    /// The history label of this handle's writes, and who added the records they make: the
+    /// principal, an agent acting for a person (`person:<p>`) as `agent:<p>` (the SDK's rule for a
+    /// comment's author), or nothing for `system` writes (as the legacy writers left it).
     pub fn actor(&self) -> String {
-        if self.origin.kind == OriginKind::System { String::new() } else { self.origin.principal.clone() }
+        if self.origin.kind == OriginKind::System { String::new() } else { kition_kit::comments::author_of(&self.origin) }
     }
 
     /// Runs `step` as one write (see the module documentation); with `repair_after`, what it

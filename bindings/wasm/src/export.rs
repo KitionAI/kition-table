@@ -3,12 +3,15 @@
 //! agent's `table_export` (`kit.json` `agent.export`) run it; the engine writes no file and the
 //! document does not change. It answers the file at the top level (`data`), not as a data-document
 //! request's `{ result, change }`, because the host reads the file from the answer's `data`.
+//! The editor names the table by its integer; an agent, and anyone through the headless kit, by
+//! the id the reads answer (`table:…`, [`from_published`]).
 
 use base64::Engine as _;
 use kition_table_api::records;
 use kition_table_file::TableFile;
 use serde_json::{Value, json};
 
+use crate::agent_ids::{self, Kind};
 use crate::error;
 
 /// The command id.
@@ -28,6 +31,38 @@ pub fn input_schema() -> Value {
         },
         "tableId": { "type": "integer", "description": "The table to export; default the first table." },
     })
+}
+
+/// Its parameters as the catalogue publishes them: the table by its id, as every read answers it.
+pub fn published_input_schema() -> Value {
+    let mut schema = input_schema();
+    schema["tableId"] =
+        json!({ "type": "string", "description": "The table to export, by its id (`table:…`, as table_inspect lists it); default the first table." });
+    schema
+}
+
+/// [`output_schema`] as the catalogue publishes it: the table by its id.
+pub fn published_output_schema(error_spec: Value) -> Value {
+    let mut schema = output_schema(error_spec);
+    schema["properties"]["tableId"] = json!({ "type": "string", "description": "The table exported, by its id." });
+    schema
+}
+
+/// `params` as the catalogue publishes them ([`published_input_schema`]), as [`export`] takes them.
+pub fn from_published(file: &TableFile, params: &Value) -> Result<Value, String> {
+    let mut params = params.clone();
+    if let Some(table) = params.get("tableId").filter(|table| !table.is_null()) {
+        params["tableId"] = json!(agent_ids::local(file, Kind::Table, table, "tableId")?);
+    }
+    Ok(params)
+}
+
+/// [`export`]'s answer as the catalogue publishes it ([`published_output_schema`]).
+pub fn to_published(file: &TableFile, mut answer: Value) -> Value {
+    if let Some(table) = answer["tableId"].as_i64() {
+        answer["tableId"] = agent_ids::of_local(file, Kind::Table, table);
+    }
+    answer
 }
 
 /// Its answer (a `ValueSchemaSpec`, KHP A1), or `{ error }` (A18).

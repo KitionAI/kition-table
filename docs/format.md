@@ -88,8 +88,8 @@ references, and a document link cell a `kdm.Link`:
 Computed fields (`formula`, `lookup`, `rollup`, `autoNumber`, the created and modified times and
 people) store no values: the engine works their values out when the document opens. A record's
 `createdAt` and the `createdAt` and `updatedAt` of every object are ISO 8601 UTC times with
-milliseconds (`2026-12-06T10:00:00.000Z`); `createdBy` names who added the record (empty for a
-write of the kit itself).
+milliseconds (`2026-12-06T10:00:00.000Z`); `createdBy` names who added the record: the
+person (`person:…`), or the agent acting for them (`agent:…`); empty for a write of the kit itself.
 
 A **view's settings** are its `config` (`{ "rowHeight": "tall", "frozenColumnCount": 1 }`) and four
 containers, so that two people changing them at once both keep their change: its `Filter`s (groups

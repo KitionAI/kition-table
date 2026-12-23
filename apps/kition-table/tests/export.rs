@@ -49,3 +49,32 @@ fn the_agent_exports_every_declared_format_and_the_kit_writes_no_file() {
     assert_eq!(before.len(), 1, "only the document: {before:?}");
     let _ = std::fs::remove_dir_all(root);
 }
+
+/// `options.tableId` of the export takes the table as every tool answers it (`table:…`), and that
+/// form alone: the file's integers and a bare id name nothing to an agent.
+#[test]
+fn the_agent_exports_the_table_its_tools_answered() {
+    let mut doc = TableDocument::create("Two.ktable", 0, 0).unwrap();
+    let second = doc.execute("table.add", json!({ "title": "Second" })).unwrap()["result"]["id"].as_i64().unwrap();
+    let bytes = doc.saved_bytes().unwrap();
+    let root = std::env::temp_dir().join(format!("kition-table-agent-export-id-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let root = std::fs::canonicalize(root).unwrap();
+    std::fs::write(root.join("Two.ktable"), bytes).unwrap();
+    let mut kit = Headless::<TableDocument>::new(KitInfo::from_manifest(MANIFEST, &[], kition_table_kit::EDITOR_STATE).unwrap());
+    let folder = HostFolder::new(&root).unwrap();
+    kit.set_host(folder.host());
+    let id = kit.open(OpenRequest { file: &folder.file("Two.ktable").unwrap(), read_only: false, create: None }).unwrap().id;
+    let read = kit.execute(&id, "file.inspect", params(json!({})), Origin::Agent).unwrap().result.unwrap();
+    let table = read["tables"].as_array().unwrap().iter().find(|table| table["title"] == "Second").unwrap()["id"].clone();
+    assert!(table.as_str().is_some_and(|id| id.starts_with("table:")), "{table}");
+    let answer = kit.execute(&id, "file.export", params(json!({ "format": "csv", "tableId": table })), Origin::Agent).unwrap().result.unwrap();
+    assert_eq!((&answer["name"], &answer["tableId"]), (&json!("Second"), &table));
+    let bare = table.as_str().unwrap().trim_start_matches("table:");
+    for other in [json!(bare), json!(second), json!("table:none"), json!("Second")] {
+        let refused = kit.execute(&id, "file.export", params(json!({ "format": "csv", "tableId": other })), Origin::Agent).unwrap_err();
+        assert!(refused.message.contains("tableId"), "{other}: {}", refused.message);
+    }
+    let _ = std::fs::remove_dir_all(root);
+}

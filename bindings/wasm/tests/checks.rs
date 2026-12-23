@@ -190,3 +190,34 @@ fn every_reported_target_renders_as_given() {
     let error = as_agent(&mut doc, "file.render", json!({ "target": { "part": "table:none" } })).unwrap_err();
     assert!(error.contains("`target.part`"), "{error}");
 }
+
+/// Records that share their primary value: running each fix as it is given sets them all apart. A
+/// primary field whose values are not free text has no value the check could choose: the diagnostic
+/// says what to set and offers no command.
+#[test]
+fn the_fix_of_a_duplicate_primary_sets_the_records_apart_as_given() {
+    let mut doc = fixture("check-duplicate-primary.ktable");
+    let table = doc.execute("file.get", json!({})).unwrap()["result"]["tables"][0].clone();
+    for title in ["Write the plan", "Write the plan 2"] {
+        doc.execute("record.add", json!({ "tableId": table["id"], "values": { "title": title } })).unwrap();
+    }
+    let duplicates = |doc: &TableDocument| doc.check().into_iter().filter(|found| found.code == "table.duplicate-primary").collect::<Vec<_>>();
+    let found = duplicates(&doc);
+    assert_eq!(found.len(), 2, "{found:?}");
+    for diagnostic in found {
+        let fix = diagnostic.fix.unwrap();
+        as_agent(&mut doc, &fix.command, fix.params.unwrap()).unwrap();
+    }
+    assert!(duplicates(&doc).is_empty(), "{:?}", duplicates(&doc));
+    let read = doc.execute("record.list", json!({ "tableId": table["id"] })).unwrap()["result"]["items"].clone();
+    let titles: Vec<&str> = read.as_array().unwrap().iter().map(|record| record["values"]["title"].as_str().unwrap()).collect();
+    assert_eq!(titles, ["Write the plan", "Write the plan 3", "Write the plan 4", "Write the plan 2"]);
+
+    let numbered = json!({ "title": "Numbered", "fields": [{ "name": "number", "title": "Number", "kind": "number", "primary": true }] });
+    let numbered = doc.execute("table.add", numbered).unwrap()["result"]["id"].clone();
+    for _ in 0..2 {
+        doc.execute("record.add", json!({ "tableId": numbered, "values": { "number": 7 } })).unwrap();
+    }
+    let found = duplicates(&doc);
+    assert!(found.len() == 1 && found[0].fix.is_none() && found[0].message.contains("set values["), "{found:?}");
+}

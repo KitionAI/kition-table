@@ -64,7 +64,7 @@ table_run {"path": "Trip.ktable", "basis": "<revision>", "steps": [
 | `table_run` | Runs 1 to 50 steps `{command, params, as?}` as one call; a failed step undoes the whole call |
 | `table_check` | What is wrong with the file, as diagnostics |
 | `table_create` | A new `.ktable` holding a starter table `Table`: `title` (text, primary), `status` (singleSelect: To do, In progress, Done), `notes` (longText); `table.delete {id}` removes it |
-| `table_export` | Writes the file's first table as a new CSV or Markdown file |
+| `table_export` | Writes one table (the first, or the one `options` names) as a new CSV or Markdown file |
 | `table_draft_ready`, `table_draft_reopen` | Asks the person to review your draft, or takes it back |
 
 Every tool takes `path`. With `draft: true` your edits go to your draft; the person merges or
@@ -164,7 +164,8 @@ the part after `record:`).
   its fields or records, `replace` deletes its records first. A new table's column of codes a
   number would change (`00123`, `+8613800138000`, a 19-digit card number) is text. Text you have
   goes into a file of the workspace first.
-- `table_export {path, to}` writes the first table as CSV or Markdown.
+- `table_export {path, to}` writes the first table as CSV or Markdown; `options: {"tableId": "table:…"}`
+  writes the table with that id.
 - `table_inspect {preview: true, target: {objectId}}` draws a table, view, dashboard, or a field or
   record outlined; a diagnostic's `target` works as it is.
 
@@ -174,7 +175,9 @@ the part after `record:`).
 record's value `path: "values.field:…"`) and, for some, a `fix` (a step as `table_run` takes it; run
 it only when it is what the person asked for). It finds values that are not one of a select's
 choices, empty required fields, duplicate primary values, values that do not fit their field,
-broken links and lookups, formula errors, and dashboards on missing tables.
+broken links and lookups, formula errors, and dashboards on missing tables. The fix of a duplicate
+primary value puts a number after it (`Rent 2`). A formula and a required value are yours to write:
+their `fix` names the field or the record, and you put in the `formula` or the value.
 
 ## Examples
 

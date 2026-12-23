@@ -5198,7 +5198,7 @@
                 },
                 "actor": {
                   "type": "string",
-                  "description": "Who made the change."
+                  "description": "Who made the change: the person (`person:…`), or the agent acting for them (`agent:…`); empty for a change the kit made itself."
                 },
                 "createdAt": {
                   "type": "integer",
@@ -6242,15 +6242,8 @@
             "description": "csv, or md for a Markdown table."
           },
           "tableId": {
-            "description": "The table to export; default the first table.",
-            "oneOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "string"
-              }
-            ]
+            "type": "string",
+            "description": "The table to export, by its id (`table:…`, as table_inspect lists it); default the first table."
           }
         },
         "required": [
@@ -6275,7 +6268,8 @@
             "description": "The table's title."
           },
           "tableId": {
-            "type": "integer"
+            "type": "string",
+            "description": "The table exported, by its id."
           },
           "bytes": {
             "type": "integer",

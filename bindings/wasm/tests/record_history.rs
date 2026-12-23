@@ -302,3 +302,31 @@ fn a_checkpoint_of_another_document_is_refused() {
         "another document's snapshot is no checkpoint of this one"
     );
 }
+
+/// An agent acts for the person the host serves (origin `agent`, principal `person:local`): its
+/// change is told as the agent's (`agent:local`), as its comments are, not as the person's.
+#[test]
+fn an_agents_change_is_the_agents_not_the_persons() {
+    let (bytes, _, _) = saved_file();
+    let mut doc = TableDocument::open(FILE, &bytes).unwrap();
+    let read = doc.inspect().unwrap()["tables"][0].clone();
+    let title = read["fields"].as_array().unwrap().iter().find(|field| field["name"] == "title").unwrap()["id"].as_str().unwrap().to_owned();
+    let agent = Origin::agent("person:local");
+    let added = doc.execute_as("record.add", json!({ "table": read["id"], "records": [{ "values": { &title: "New" } }] }), &agent).unwrap();
+    let id = added["result"]["records"][0]["id"].as_str().map(str::to_owned).unwrap_or_else(|| panic!("{added}"));
+    doc.execute_as("record.set", json!({ "records": [{ "id": id, "values": { &title: "Newer" } }] }), &agent).unwrap();
+    let told = doc.execute_as("record.history", json!({ "id": id }), &agent).unwrap();
+    let who: Vec<(&str, &str)> = told["result"]["entries"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{told}"))
+        .iter()
+        .map(|entry| (entry["action"].as_str().unwrap(), entry["actor"].as_str().unwrap()))
+        .collect();
+    assert_eq!(who, [("update", "agent:local"), ("create", "agent:local")]);
+    // The person's own stays theirs.
+    let record = record_titled(&mut doc, "Newer");
+    doc.execute_as("record.set", json!({ "tableId": 1, "recordId": record, "values": { "title": "Mine" } }), &Origin::person("person:local"))
+        .unwrap();
+    let updates = title_updates(&history(&mut doc, record, None));
+    assert_eq!(updates.iter().map(|(_, _, actor, _)| actor.as_str()).collect::<Vec<_>>(), ["person:local", "agent:local"]);
+}

@@ -4,9 +4,10 @@
 //!
 //! Targets name the object by its typed id (`objectId`: `field:…`, `record:…`, `dashboard:…`),
 //! a record's value with the value's path in it too (`path: "values.field:…"`), as the reads and
-//! the commands name them. Fixes are an agent's commands as `<prefix>_run` takes them; where the
-//! right value is the author's to choose, the params name the object and the message says which
-//! value to set.
+//! the commands name them. Fixes are an agent's commands as `<prefix>_run` takes them. The fix of
+//! records with one primary value sets them apart as it is given; where the right value is the
+//! author's to choose (a formula, a required value), the params name the object and the message
+//! says which value to set.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -106,6 +107,39 @@ fn choices(field: &Field) -> Vec<String> {
         .and_then(Value::as_array)
         .map(|items| items.iter().filter_map(Value::as_str).map(str::to_owned).collect())
         .unwrap_or_default()
+}
+
+/// Names no record of a table has in its primary field, for the records that share one.
+#[derive(Default)]
+struct FreeNames {
+    /// The primary field holds text.
+    text: bool,
+    /// The values the records have and the ones [`Self::after`] gave.
+    taken: BTreeSet<String>,
+    /// The number to try next after a value.
+    next: BTreeMap<String, u64>,
+}
+
+impl FreeNames {
+    fn of(primary: Option<&Field>, records: &[Record]) -> Self {
+        let Some(primary) = primary.filter(|field| matches!(field.field_type.as_str(), "text" | "longText")) else { return Self::default() };
+        let taken = records.iter().filter_map(|record| record.values.get(&primary.name)?.as_str().map(str::to_owned)).collect();
+        Self { text: true, taken, next: BTreeMap::new() }
+    }
+
+    /// `name` with the first number from 2 after it that makes a name no record has, a different
+    /// one each time.
+    fn after(&mut self, name: Option<&str>) -> Option<String> {
+        let name = name.filter(|_| self.text)?;
+        let number = self.next.entry(name.to_owned()).or_insert(2);
+        loop {
+            let free = format!("{} {number}", name.trim_end());
+            *number += 1;
+            if self.taken.insert(free.clone()) {
+                return Some(free);
+            }
+        }
+    }
 }
 
 struct Checker<'f> {
@@ -231,6 +265,7 @@ impl Checker<'_> {
     fn records(&mut self, table: &Table, fields: &[Field], records: &[Record]) {
         let mut primaries: BTreeMap<String, String> = BTreeMap::new();
         let primary = fields.iter().find(|field| field.is_primary);
+        let mut names = FreeNames::of(primary, records);
         for record in records {
             for field in fields {
                 let value = record.values.get(&field.name);
@@ -331,21 +366,27 @@ impl Checker<'_> {
                 if !blank(value) {
                     let key = value.map(Value::to_string).unwrap_or_default();
                     if let Some(first) = primaries.get(&key) {
-                        self.found.push(
-                            Diagnostic::new(
-                                "table.duplicate-primary",
-                                Severity::Warning,
-                                format!(
-                                    "Records {first} and {} of \"{}\" have the same {} {key}, so links and lookups cannot tell them apart; set values[\"{}\"] of one.",
-                                    record_id(record),
-                                    table.title,
-                                    label(primary),
-                                    self.field_key(primary)
-                                ),
-                            )
-                            .on(cell_target(self.file, record, primary))
-                            .fix("record.set", Some(json!({ "records": [{ "id": record_id(record), "values": {} }] }))),
-                        );
+                        let mut found = Diagnostic::new(
+                            "table.duplicate-primary",
+                            Severity::Warning,
+                            format!(
+                                "Records {first} and {} of \"{}\" have the same {} {key}, so links and lookups cannot tell them apart; set values[\"{}\"] of one.",
+                                record_id(record),
+                                table.title,
+                                label(primary),
+                                self.field_key(primary)
+                            ),
+                        )
+                        .on(cell_target(self.file, record, primary));
+                        // A text is told apart by a number after it; what sets two numbers or
+                        // dates apart is the author's to say, so those get the message alone.
+                        if let Some(free) = names.after(value.and_then(Value::as_str)) {
+                            found = found.fix(
+                                "record.set",
+                                Some(json!({ "records": [{ "id": record_id(record), "values": { self.field_key(primary): free } }] })),
+                            );
+                        }
+                        self.found.push(found);
                     } else {
                         primaries.insert(key, record_id(record));
                     }
