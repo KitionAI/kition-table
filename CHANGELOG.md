@@ -17,6 +17,8 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
   Where the primary field is not text there is no fix.
 - A change an agent makes for a person is the agent's (`agent:<person>`) in `record.history` and in
   a record's `createdBy`, as a comment's author is; it was the person's.
+- The editor's import takes every file the engine reads wherever it is opened from, and says, before
+  "Replace current table" runs, that the import deletes the table's records and cannot be undone.
 
 ## 0.2.5
 

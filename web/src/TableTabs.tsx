@@ -30,9 +30,8 @@ import { addBlankTable } from './blankTable'
 import { TableFromFilesDialog, type FromFilesRun } from './TableFromFilesDialog'
 import type { Shown } from './shown'
 import { FROM_FILES, TABLE_MENUS, VIEW_MENUS, hiddenRow, tablePhrases } from './menus'
+import { IMPORT_ACCEPT } from './editor/table/lib/importFiles'
 import { viewIconComponent, type DataInlineViewMode, type GridRowHeightKey } from './editor/table/lib/tableEditorShared'
-
-const IMPORT_ACCEPT = '.csv,.tsv,.xlsx,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
 /** Where the sidebar's shown or hidden is kept (per kit, across documents). */
 const SIDEBAR_KEY = 'kition-table:sidebar'

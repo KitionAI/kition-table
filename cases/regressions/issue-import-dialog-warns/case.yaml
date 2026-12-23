@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-import-dialog-warns
+feature: table.import-export
+intent: >-
+  The import dialog says, once Replace current table is chosen and before it runs, that the table's
+  records are deleted and that this cannot be undone (an import is never an undo step). File ▸
+  Import… offers every kind of file the table imports, the same as a file dropped on it (.csv, .tsv,
+  .xlsx, .xlsm, .xls, .ods); it offered the first three alone.
+layer: gate
+source:
+  kind: issue
+  from: "importing a file with Replace current table (kit 0.2.5)"
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/importDialog.spec.tsx]
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-23"

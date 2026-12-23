@@ -490,6 +490,7 @@
     "writeMode": "Modo de gravação",
     "append": "Adicionar à tabela atual",
     "replace": "Substituir a tabela atual",
+    "replaceWarning": "Isso exclui todos os registros de “{{table}}” e depois adiciona as linhas do arquivo. Não é possível desfazer.",
     "fieldMapping": "Mapeamento de campos",
     "fieldName": "Nome do campo",
     "fieldType": "Tipo do campo",

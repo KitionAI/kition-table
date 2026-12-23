@@ -489,6 +489,7 @@
     "writeMode": "Write mode",
     "append": "Append to current table",
     "replace": "Replace current table",
+    "replaceWarning": "This deletes every record in “{{table}}”, then adds the rows of the file. It cannot be undone.",
     "fieldMapping": "Field mapping",
     "fieldName": "Field name",
     "fieldType": "Field type",

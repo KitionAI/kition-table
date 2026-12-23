@@ -204,11 +204,19 @@ export function TableFileImportDialog({
               {target.kind === 'existingTable' ? (
                 <label className="grid gap-1.5 text-sm sm:max-w-xs">
                   <span className="font-medium">{t('fileImport.writeMode')}</span>
-                  <Select size="lg" value={writeMode} onChange={(event) => setWriteMode(event.target.value as DataImportWriteMode)} disabled={running}>
+                  <Select size="lg" value={writeMode} onChange={(event) => setWriteMode(event.target.value as DataImportWriteMode)} disabled={running} data-testid="table-import-write-mode">
                     <option value="append">{t('fileImport.append')}</option>
                     <option value="replace">{t('fileImport.replace')}</option>
                   </Select>
                 </label>
+              ) : null}
+
+              {/* An import is never an undo step, so replacing says what is lost before it runs. */}
+              {target.kind === 'existingTable' && writeMode === 'replace' ? (
+                <div role="alert" className="flex items-start gap-2 rounded-lg border border-destructive-border bg-destructive-background p-3 text-sm text-destructive-strong" data-testid="table-import-replace-warning">
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                  <span>{t('fileImport.replaceWarning', { table: target.table.title })}</span>
+                </div>
               ) : null}
 
               <section className="grid gap-2">
