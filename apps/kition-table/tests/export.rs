@@ -8,6 +8,7 @@ use std::path::Path;
 
 use base64::Engine as _;
 use kition_headless::{Headless, HostFolder, KitInfo};
+use kition_kit::KitDocument;
 use kition_kit_server::protocol::Origin;
 use kition_kit_server::{KitBackend, OpenRequest};
 use kition_table_kit::TableDocument;

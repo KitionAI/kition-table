@@ -313,10 +313,10 @@ fn an_agents_change_is_the_agents_not_the_persons() {
     let title = read["fields"].as_array().unwrap().iter().find(|field| field["name"] == "title").unwrap()["id"].as_str().unwrap().to_owned();
     let agent = Origin::agent("person:local");
     let added = doc.execute_as("record.add", json!({ "table": read["id"], "records": [{ "values": { &title: "New" } }] }), &agent).unwrap();
-    let id = added["result"]["records"][0]["id"].as_str().map(str::to_owned).unwrap_or_else(|| panic!("{added}"));
+    let id = added["ids"][0].as_str().map(str::to_owned).unwrap_or_else(|| panic!("{added}"));
     doc.execute_as("record.set", json!({ "records": [{ "id": id, "values": { &title: "Newer" } }] }), &agent).unwrap();
     let told = doc.execute_as("record.history", json!({ "id": id }), &agent).unwrap();
-    let who: Vec<(&str, &str)> = told["result"]["entries"]
+    let who: Vec<(&str, &str)> = told["entries"]
         .as_array()
         .unwrap_or_else(|| panic!("{told}"))
         .iter()
