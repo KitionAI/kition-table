@@ -10,6 +10,8 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 - A refused `cursor`, and the descriptions of `cursor`, say where it is: `next.params.cursor`.
 - In the open editor, a host's step that comes from the agent tools takes the parameters
   `table_commands` lists, as it does on the closed file (with the Kition SDK's next editor).
+- A dashboard whose widgets have no size the grid can draw opens with them at the default size; it hung
+  the window, and with it the whole app.
 
 ## 0.2.6
 

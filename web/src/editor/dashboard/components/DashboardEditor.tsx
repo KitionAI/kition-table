@@ -13,11 +13,11 @@ import {
 
 import { RecordSurface } from '../../../RecordCollaboration'
 import { DashboardWidgetCard } from './DashboardWidgetCard'
+import { toGridItem, toGridLayout, toSingleColumnLayout } from '../lib/dashboardLayout'
 import { executeDashboardWidgetQuery } from '../lib/dashboardQuery'
 import { useTableDataSource } from '../../table/ports/TableDataSource'
 import { useTableLiveChanges } from '../../table/ports/useTableLiveChanges'
 import type {
-  DashboardLayoutItem,
   DataDashboard,
   DataDocument,
   DataRecord,
@@ -253,37 +253,4 @@ export function DashboardEditor({
       </div>
     </div></RecordSurface>
   )
-}
-
-function toGridLayout(layout: DashboardLayoutItem[]): Layout {
-  return layout.map(toGridItem)
-}
-
-function toGridItem(item: DashboardLayoutItem) {
-  return {
-    i: item.widgetId,
-    x: item.x,
-    y: item.y,
-    w: item.width,
-    h: item.height,
-    minW: item.minWidth,
-    minH: item.minHeight,
-  }
-}
-
-function toSingleColumnLayout(layout: DashboardLayoutItem[]): Layout {
-  let nextY = 0
-  return layout.map((item) => {
-    const next = {
-      i: item.widgetId,
-      x: 0,
-      y: nextY,
-      w: 1,
-      h: item.height,
-      minW: 1,
-      minH: item.minHeight,
-    }
-    nextY += item.height
-    return next
-  })
 }

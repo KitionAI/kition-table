@@ -271,8 +271,8 @@ features:
     priority: P1
     status: has
     commands: [dashboard.list, dashboard.set, dashboard.delete]
-    paths: [bindings/wasm/src/check.rs, bindings/wasm/examples/checks.rs]
-    cases: [table.dashboards/save-reopen]
+    paths: [bindings/wasm/src/check.rs, bindings/wasm/examples/checks.rs, web/src/editor/dashboard/lib/dashboardLayout.ts, web/src/editor/dashboard/lib/dashboardLayout.spec.ts]
+    cases: [table.dashboards/save-reopen, regressions/issue-dashboard-size-missing]
     since: "2026-11-16"
   - id: table.picture
     title: "The document's picture: what the editor shows (tables, views, typed cells, dashboards), for renders, thumbnails and previews"

@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-dashboard-size-missing
+feature: table.dashboards
+intent: A dashboard whose stored place gives a widget no size, or one that is no number, draws the widget at the default size; it hung the whole window.
+layer: gate
+dimension: ui
+source:
+  kind: synthetic
+  from: the first-run example "Sales pipeline", whose dashboard named its sizes `w` and `h`
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/editor/dashboard/lib/dashboardLayout.spec.ts]
+expected:
+  - {actual: out:exit, compare: exit, value: 0}
+since: "2026-12-24"
