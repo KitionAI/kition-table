@@ -275,3 +275,45 @@ fn relocating_edited_records_matches_arranging_again() {
         }
     }
 }
+
+/// The titles of a view of `rows` sorted by the number field `amount`.
+fn by_amount(rows: &[Value], descending: bool) -> Vec<String> {
+    let (file, id, fields) = table(&[("title", "text"), ("amount", "number")], rows);
+    let arrangement = Arrangement { sorts: vec![(field(&fields, "amount").clone(), descending)], ..Arrangement::default() };
+    let axis = axis(&file, id, &fields, &arrangement, "", &[]);
+    let records = file.list_records(id).unwrap();
+    axis.ids.iter().map(|id| records.iter().find(|r| r.id == *id).unwrap().values["title"].as_str().unwrap().to_owned()).collect()
+}
+
+#[test]
+fn numbers_sort_by_their_value() {
+    let amounts = [1.5, -1.0, 1.25, 10.0, -10.0, 1.3, 0.0, 2.0, -0.5, 1e21, 1e-7];
+    let mut rows: Vec<Value> = amounts.iter().map(|n| json!({ "title": n.to_string(), "amount": n })).collect();
+    rows.push(json!({ "title": "empty" }));
+    let mut expected = amounts.to_vec();
+    expected.sort_by(f64::total_cmp);
+    let mut ascending = vec!["empty".to_owned()];
+    ascending.extend(expected.iter().map(f64::to_string));
+    assert_eq!(by_amount(&rows, false), ascending);
+    ascending.reverse();
+    assert_eq!(by_amount(&rows, true), ascending);
+}
+
+#[test]
+fn numbers_kept_as_text_sort_with_the_others() {
+    // A text field changed to a number field keeps its texts; what is typed later is a number.
+    let rows = [json!(5), json!("3"), json!(10), json!("-1.5"), json!("-1.25"), json!("n/a")];
+    let rows: Vec<Value> = rows.iter().map(|n| json!({ "title": n.to_string().replace('"', ""), "amount": n })).collect();
+    assert_eq!(by_amount(&rows, false), ["-1.5", "-1.25", "3", "5", "10", "n/a"]);
+}
+
+#[test]
+fn digits_in_a_text_field_keep_their_natural_order() {
+    let rows: Vec<Value> = ["1.10", "1.9", "item 10", "item 9"].iter().map(|t| json!({ "title": t })).collect();
+    let (file, id, fields) = table(&[("title", "text")], &rows);
+    let arrangement = Arrangement { sorts: vec![(field(&fields, "title").clone(), false)], ..Arrangement::default() };
+    let records = file.list_records(id).unwrap();
+    let axis = axis(&file, id, &fields, &arrangement, "", &[]);
+    let titles: Vec<&str> = axis.ids.iter().map(|id| records.iter().find(|r| r.id == *id).unwrap().values["title"].as_str().unwrap()).collect();
+    assert_eq!(titles, ["1.9", "1.10", "item 9", "item 10"]);
+}

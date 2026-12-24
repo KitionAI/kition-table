@@ -8,8 +8,9 @@
 //! from it through the engine (`gridOpen`, `gridSync`, `gridHits`), the agent's `read` arranges
 //! with it, and so does the picture.
 //!
-//! Ordering compares each field's text naturally (runs of digits as numbers, case ignored,
-//! [`value::natural_cmp`]); empty cells come first. Records that tie keep the table's order.
+//! Ordering compares a number field by value and every other field's text naturally (runs of digits
+//! as numbers, case ignored, [`value::natural_cmp`]); empty cells come first. Records that tie keep
+//! the table's order.
 
 pub mod arranged;
 pub mod axis;
