@@ -1,15 +1,15 @@
-// The engine's lazy fonts on the development page (@kition/sdk/editor's `lazyFonts`, Kition
-// platform E9 and E9a): node tests/lazyFonts.mjs [chromium|webkit]
+// The fonts the engine reads from the package on the development page (Kition platform E9c):
+// node tests/lazyFonts.mjs [chromium|webkit]
 //
 // The engine gets Inter before the table opens and Droid Sans Fallback, Nanum Gothic and the emoji
 // face only once its text wants them. A table in Latin only never loads them. With them held back,
-// a table in Chinese, Korean and emoji shows its first content frame all the same (their runs are
-// tofu in the engine then, which the page does not draw); once they come, the bands are fetched
+// a table in Chinese, Korean and emoji shows its first content frame all the same (the engine leaves
+// room for their runs, and the page draws none of them); once they come, the bands are fetched
 // again and draw those runs in their faces, with no tofu left. Exit code 0 when every step passes.
 import { checkPackage, launch, nodeEngine, settled, startServer } from './gridPage.mjs'
 
 const which = process.argv[2] ?? 'chromium'
-const LAZY = /\/fonts\/(droid-sans-fallback|nanum-gothic|noto-color-emoji)\//
+const LAZY = /\/fonts\/(DroidSansFallbackFull|NanumGothic-Regular|Noto-COLRv1)\.ttf$/
 
 checkPackage()
 
@@ -92,8 +92,8 @@ try {
     await settled(page)
     // A few more requests' worth of time, in which a wrong engine would ask.
     await page.evaluate(() => new Promise((done) => setTimeout(done, 500)))
-    const pending = await page.evaluate(() => window.__ktableGrid.engine.fontsPending)
-    step('a table in Latin only never loads the lazy fonts', asked.length === 0 && pending === 3, `asked ${asked.join(', ') || 'none'}, ${pending} left`)
+    const wants = await page.evaluate(() => window.__ktableGrid.engine.invoke('packageFonts'))
+    step('a table in Latin only never loads the lazy fonts', asked.length === 0 && wants === '[]', `asked ${asked.join(', ') || 'none'}, the engine wants ${wants}`)
     step('Latin only: page errors', errors.length === 0, errors.slice(0, 3).join(' | ') || 'none')
     await context.close()
   }
@@ -101,18 +101,22 @@ try {
     const titles = ['季度计划 Q3 客户反馈', '서울 지사 회의록', 'Launch day \u{1F680} \u{2705}', 'Mixed 中文 English 한국어 text']
     const { context, page, errors, asked, held, release } = await open(browser, origin, await fixture(titles), true)
     await page.waitForFunction(() => window.__ktableGridStats.firstContent !== null, null, { timeout: 30_000, polling: 50 })
-    const before = await page.evaluate(() => ({ pending: window.__ktableGrid.engine.fontsPending, complete: window.__ktableGrid.view.complete() }))
     const first = await page.evaluate(shown)
     // The engine's request for the first lazy font reaches the route a moment after the band that wanted it.
     for (let waited = 0; held.length === 0 && waited < 5000; waited += 50) await new Promise((done) => setTimeout(done, 50))
     step(
       'the first content frame does not wait for the lazy fonts',
-      before.pending === 3 && held.length >= 1 && first.sans > 0,
-      `${held.length} held, ${before.pending} left, ${first.sans} Inter runs and ${first.tofu} tofu boxes not drawn yet`,
+      held.length >= 1 && first.sans > 0 && first.fallback + first.hangul + first.emoji + first.tofu === 0,
+      `${held.length} held, ${first.sans} Inter runs, ${first.fallback} CJK, ${first.hangul} Hangul, ${first.emoji} emoji and ${first.tofu} tofu before they came`,
     )
-    step('the engine asked for them once its text wanted them', asked.length >= 1 && /droid-sans-fallback/.test(asked[0]), asked[0] ?? 'none')
+    step('the engine asked for them once its text wanted them', asked.length >= 1 && /DroidSansFallbackFull/.test(asked[0]), asked[0] ?? 'none')
     await release()
-    await page.waitForFunction(() => window.__ktableGrid.engine.fontsPending === 0, null, { timeout: 60_000, polling: 50 })
+    // Each kind of run is there once the engine laid the bands out with its face.
+    for (let waited = 0; waited < 60_000; waited += 50) {
+      const now = await page.evaluate(shown)
+      if (now.fallback && now.hangul && now.emoji) break
+      await new Promise((done) => setTimeout(done, 50))
+    }
     await settled(page)
     const after = await page.evaluate(shown)
     step(

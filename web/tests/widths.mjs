@@ -64,7 +64,7 @@ doc.free()
 /** Whether this browser's Canvas lets a page pin Inter's optical size (reported, not checked); runs in the page. */
 async function pinnable() {
   const probe = 'Quarterly planning review'
-  const bytes = await (await fetch('/fonts/inter/Inter-Variable.ttf')).arrayBuffer()
+  const bytes = await (await fetch('/fonts/Inter-Variable.ttf')).arrayBuffer()
   const ctx = document.createElement('canvas').getContext('2d')
   const em = (family, size, target = ctx) => {
     target.font = `400 ${size}px ${family}`

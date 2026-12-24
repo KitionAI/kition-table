@@ -1,11 +1,14 @@
-//! Faces given late (the editor's lazy fonts, Kition platform E9 and E9a): with only Inter, a
-//! Chinese, Korean or emoji character asks for a face (`take_wanted`) and shapes as tofu; once its
-//! face is registered the generation moves and it shapes in that face. Its own process: the faces
-//! are the process's.
+//! Faces as files of the editor's package (Kition platform E9c): with only Inter here, a Chinese,
+//! Korean or emoji character asks for its face's file (`package_wants`) and takes room without being
+//! drawn; once the file came the generation moves and it shapes in that face. Its own process: the
+//! faces are the process's.
 
-#![allow(clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
+#![allow(clippy::expect_used, clippy::indexing_slicing, clippy::panic, clippy::unwrap_used)]
 
-use kition_table_fonts::{CHECKOUT_FILES, Family, OpticalSizing, REGULAR, add_font, generation, role, shape, take_wanted};
+use kition_fontbook::packaged::describe;
+use kition_table_fonts::{
+    CHECKOUT_FILES, Family, OpticalSizing, PACKAGE, REGULAR, Role, Run, add_package_font, fonts_from_package, generation, package_wants, role, shape,
+};
 
 fn checkout() -> Option<std::path::PathBuf> {
     let dir = std::env::var_os("KITION_FONTS_DIR")
@@ -14,12 +17,23 @@ fn checkout() -> Option<std::path::PathBuf> {
     dir.join(CHECKOUT_FILES[0]).exists().then_some(dir)
 }
 
-fn add(dir: &std::path::Path, file: &str) {
-    add_font(std::fs::read(dir.join(file)).expect("a font of the checkout")).expect("a font");
+fn read(dir: &std::path::Path, file: &str) -> Vec<u8> {
+    let path = CHECKOUT_FILES.iter().find(|path| path.ends_with(file)).expect("a face of the checkout");
+    std::fs::read(dir.join(path)).expect("a font of the checkout")
 }
 
-fn tofu(text: &str) -> bool {
-    shape(text, Family::Sans, REGULAR, 13.0, OpticalSizing::Auto).iter().any(|run| run.tofu)
+fn runs(text: &str) -> Vec<Run> {
+    shape(text, Family::Sans, REGULAR, 13.0, OpticalSizing::Auto)
+}
+
+/// Whether some of `text` waits for its face: room for every character, and no glyph to draw.
+fn waits(text: &str) -> bool {
+    let runs = runs(text);
+    assert!(runs.iter().all(|run| !run.tofu), "a face of the package has every character: {runs:?}");
+    for run in runs.iter().filter(|run| run.to_come) {
+        assert!(run.glyphs.iter().all(|glyph| glyph.id == 0 && glyph.advance > 0.0), "{run:?}");
+    }
+    runs.iter().any(|run| run.to_come)
 }
 
 #[test]
@@ -28,38 +42,47 @@ fn text_wants_the_faces_it_lacks_and_shapes_in_each_once_it_is_registered() {
         eprintln!("skipped: no kition-fonts checkout (set KITION_FONTS_DIR)");
         return;
     };
-    let [inter, droid, nanum, emoji] = CHECKOUT_FILES else { panic!("four faces") };
-    add(&dir, inter);
+    let [inter, droid, nanum, emoji] = PACKAGE else { panic!("four faces") };
+    for (font, path) in PACKAGE.iter().zip(CHECKOUT_FILES) {
+        assert!(path.ends_with(&format!("/{}", font.file)), "the package has the files the executable has");
+        assert!(describe(font.file, &read(&dir, font.file)).unwrap() == **font, "{} is described as it is", font.file);
+    }
+    let add = |file: &str| add_package_font(file, read(&dir, file));
+
+    fonts_from_package();
     let first = generation();
-    assert!(!take_wanted(), "nothing laid out yet");
-    assert!(!tofu("Hello again"));
-    assert!(!take_wanted(), "Latin needs only Inter");
-
-    assert!(tofu("Hello 世界"));
-    assert!(take_wanted(), "Chinese without its face");
-    assert!(!take_wanted(), "the call clears it");
-    add(&dir, droid);
+    assert_eq!(package_wants(), [inter.file], "nothing laid out yet: a table is set in Inter");
+    assert!(waits("Hello again"));
+    assert_eq!(add(inter.file), 1);
     assert!(generation() > first);
-    assert!(!tofu("Hello 世界"));
-    let face = shape("世界", Family::Sans, REGULAR, 13.0, OpticalSizing::Auto)[0].face;
-    assert_eq!(role(face), Some(kition_table_fonts::Role::Fallback));
+    assert!(!waits("Hello again"));
+    assert!(package_wants().is_empty(), "Latin needs only Inter");
 
-    assert!(tofu("안녕하세요"), "Droid Sans Fallback has no Hangul");
-    assert!(take_wanted(), "Korean without its face");
-    add(&dir, nanum);
-    assert_eq!(role(shape("안녕하세요", Family::Sans, REGULAR, 13.0, OpticalSizing::Auto)[0].face), Some(kition_table_fonts::Role::Hangul));
+    assert!(waits("Hello 世界"));
+    assert_eq!(package_wants(), [droid.file], "Chinese without its face");
+    assert_eq!(add(droid.file), 1);
+    assert!(package_wants().is_empty());
+    assert!(!waits("Hello 世界"));
+    assert_eq!(role(runs("世界")[0].face), Some(Role::Fallback));
 
-    let _ = shape("Launch \u{1F680}", Family::Sans, REGULAR, 13.0, OpticalSizing::Auto);
-    assert!(take_wanted(), "an emoji without the emoji face");
+    assert!(waits("안녕하세요"), "Droid Sans Fallback has no Hangul");
+    assert_eq!(package_wants(), [nanum.file], "Korean without its face");
+    assert_eq!(add(nanum.file), 1);
+    assert_eq!(role(runs("안녕하세요")[0].face), Some(Role::Hangul));
+
+    assert!(waits("Launch \u{1F680}"));
+    assert_eq!(package_wants(), [emoji.file], "an emoji without the emoji face");
     let before = generation();
-    add(&dir, emoji);
+    assert_eq!(add(emoji.file), 1);
     assert!(generation() > before);
-    let runs = shape("Launch \u{1F680}", Family::Sans, REGULAR, 13.0, OpticalSizing::Auto);
-    assert_eq!(runs.last().and_then(|run| role(run.face)), Some(kition_table_fonts::Role::Emoji));
-    assert!(!take_wanted(), "every character has its face now");
+    assert_eq!(runs("Launch \u{1F680}").last().and_then(|run| role(run.face)), Some(Role::Emoji));
+    assert!(!waits("Launch \u{1F680}"));
+    assert!(package_wants().is_empty(), "every character has its face now");
+    // What no face has is still a box.
+    assert!(runs("\u{0D9A}").iter().all(|run| run.tofu));
 
-    // The same face again changes nothing.
+    // The same file again changes nothing.
     let now = generation();
-    add(&dir, droid);
+    assert_eq!(add(droid.file), 0);
     assert_eq!(generation(), now);
 }

@@ -27,6 +27,8 @@ kition-table-picture = { path = "crates/view/picture" }
 kition-kit = { git = "https://github.com/KitionAI/kition-sdk", rev = "5fac59a2b683e29d1346e30ec3348bf705ec2977" }
 kition-headless = { git = "https://github.com/KitionAI/kition-sdk", rev = "5fac59a2b683e29d1346e30ec3348bf705ec2977" }
 kition-kdm = { git = "https://github.com/KitionAI/kition-sdk", rev = "5fac59a2b683e29d1346e30ec3348bf705ec2977" }
+# What the fonts of the package hold, before their files are read (Kition platform E9c).
+kition-fontbook = { git = "https://github.com/KitionAI/kition-sdk", rev = "5fac59a2b683e29d1346e30ec3348bf705ec2977" }
 # The Kition document file (KitModel M25 to M27): the `.ktable` container.
 kition-container = { git = "https://github.com/KitionAI/kition-sdk", rev = "5fac59a2b683e29d1346e30ec3348bf705ec2977" }
 # The Kit Protocol server types: the headless executable's `file.identity` error, and what the

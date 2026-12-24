@@ -1118,7 +1118,8 @@ impl Bands {
     }
 
     /// `gridMeasure`: how the grid's shaping splits `[{text, weight, size}]` into runs of one face
-    /// and how wide each is: `[[{face, text, width}]]` (emoji and tofu runs left out).
+    /// and how wide each is: `[[{face, text, width}]]` (emoji and tofu runs, and runs of a face whose
+    /// file is still to come, left out).
     pub(crate) fn measure(&mut self, asks: &Value) -> Result<Value, String> {
         let asks = asks.as_array().ok_or("invalid params: a list of {text, weight, size}")?;
         let mut answer = Vec::with_capacity(asks.len());

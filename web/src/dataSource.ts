@@ -25,7 +25,7 @@ export type TableEngineAccess = {
   invoke<T>(name: string, ...args: unknown[]): Promise<T>
   /** The engine's revision now. */
   revision(): number
-  /** The open engine's lazy fonts, which the grid follows. */
+  /** The faces the open engine gets, which the grid follows. */
   fonts?: GridEngineFonts
 }
 

@@ -83,7 +83,7 @@ export type GridSource = {
   bands(epoch: number, keys: BandKey[], dpr: number, session: number, draft: boolean): Promise<Uint8Array>
   /** A picture the bands show (its url, and its size as shown or 0), decoded; null when it cannot be. */
   image?(url: string, width: number, height: number): Promise<ImageBitmap | null>
-  /** The engine's lazy fonts: each face it gets makes every band stale. */
+  /** The faces the engine gets: each makes every band stale. */
   fonts?: GridEngineFonts
   /**
    * `gridOpticalSizing`: the engine measures the grid's text with the optical sizing the page's
@@ -306,8 +306,10 @@ export class GridView {
   }
 
   /** Every face loaded, on the page and in the engine (the tests compare pixels only then). */
-  allFonts(): Promise<void> {
-    return this.fonts.all()
+  async allFonts(): Promise<void> {
+    await this.fonts.all()
+    this.cache.markStale(() => true)
+    this.invalidate()
   }
 
   /** What the overlay canvas shows; it is redrawn without touching the content. */

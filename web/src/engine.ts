@@ -1,11 +1,10 @@
 import type { KitEngineInfo, KitModuleManifest } from '@kition/sdk/editor'
-import { engineFonts } from './editor/table/canvas/gridFonts'
 import manifest from '../../kit.json'
 
 /**
- * The engine, from this package's own folder, with the faces the grid's bands are shaped with
- * (the package's `fonts/`, the files the page draws them with: platform rule E9, `addFont`):
- * Inter first, the others once the engine's text wants them (`lazyFonts`).
+ * The engine, from this package's own folder, with the folder of the faces the grid's bands are
+ * shaped with (the files the page draws them with): it asks for Inter first, and for each of the
+ * others once text needs it (platform rule E9c).
  */
 export function engineManifest(): KitModuleManifest {
   return {
@@ -17,7 +16,7 @@ export function engineManifest(): KitModuleManifest {
     // comment runs these in a read-only session.
     commentCommands: manifest.collaboration.comments.commands,
     sharedComments: true,
-    ...engineFonts(new URL('./fonts/', document.baseURI).href),
+    packageFonts: new URL('./fonts/', document.baseURI).href,
   }
 }
 

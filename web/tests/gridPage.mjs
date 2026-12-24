@@ -8,7 +8,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
-import { LOCK, PACKAGE_FONTS, verify } from '../scripts/fonts.mjs'
+import { LOCK, PACKAGE_FONTS, placed, verify } from '../scripts/fonts.mjs'
 
 const web = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 export const REPO = path.dirname(web)
@@ -30,7 +30,7 @@ export function checkPackage() {
 export async function nodeEngine() {
   const sdk = await import(new URL('kition_table_kit.js', `file://${ENGINE}/`).href)
   await sdk.default({ module_or_path: fs.readFileSync(path.join(ENGINE, 'kition_table_kit_bg.wasm')) })
-  for (const file of Object.keys(LOCK.files).filter((name) => name.endsWith('.ttf'))) sdk.addFont(fs.readFileSync(path.join(PACKAGE_FONTS, file)))
+  for (const file of Object.keys(LOCK.files).filter((name) => name.endsWith('.ttf')).map(placed)) sdk.TableDocument.addPackageFont(file, fs.readFileSync(path.join(PACKAGE_FONTS, file)))
   return sdk
 }
 

@@ -15,6 +15,8 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 - The grid view opens in every time zone on Windows and in Chrome again. A browser that counts the
   seconds of an old local time (Istanbul, Shanghai, Paris and many others) showed "The grid could not
   be shown" instead.
+- The editor reads the fonts a table's text needs and no others: a table with Chinese 4.9 MB instead of
+  12 MB.
 
 ## 0.2.6
 

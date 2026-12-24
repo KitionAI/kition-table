@@ -1,0 +1,22 @@
+format: 1
+id: table.editor.grid/package-fonts
+feature: table.editor.grid
+intent: >-
+  The editor's engine reads the files of its package a table's text needs, one by one (engine
+  contract E9c; one Chinese character brought all four, 12 MB). The bands drawn before a file came
+  leave room for its text; drawn again they are those of an engine that had every file from the
+  start. A file that cannot be read leaves its text to the other faces.
+layer: unit
+source:
+  kind: synthetic
+  from: kition-sdk issue 16
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-kit, test: package_fonts }
+  - cargo-test: { package: kition-table-fonts, filter: a_file_that_cannot_be_read_is_done_without }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-24"

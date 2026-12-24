@@ -11,7 +11,7 @@ describe('GridFonts', () => {
     vi.stubGlobal('fetch', fetch)
     const fonts = new GridFonts('https://kit.example/fonts/', () => undefined)
 
-    await expect(fonts.start()).rejects.toThrow("The grid's font https://kit.example/fonts/inter/Inter-Variable.ttf could not be loaded: HTTP 404")
+    await expect(fonts.start()).rejects.toThrow("The grid's font https://kit.example/fonts/Inter-Variable.ttf could not be loaded: HTTP 404")
     await expect(fonts.start()).rejects.toThrow('HTTP 404')
     expect(fetch).toHaveBeenCalledTimes(2)
   })
@@ -20,6 +20,6 @@ describe('GridFonts', () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Load failed') }))
     const fonts = new GridFonts('https://kit.example/fonts/', () => undefined)
 
-    await expect(fonts.start()).rejects.toThrow("The grid's font https://kit.example/fonts/inter/Inter-Variable.ttf could not be loaded: Load failed")
+    await expect(fonts.start()).rejects.toThrow("The grid's font https://kit.example/fonts/Inter-Variable.ttf could not be loaded: Load failed")
   })
 })

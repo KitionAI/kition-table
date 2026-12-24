@@ -1,9 +1,10 @@
 //! `kition-table-fonts`: the faces the Table kit's picture draws with, registered at run time.
 //!
 //! Ported from kition-note's `kition-note-fonts`. A web build embeds no font (the kits' size and
-//! asset rules): the editor hands the engine its faces through `addFont` before a table opens
-//! (Kition platform E9), from the `kition-fonts` checkout its build copies; the showcase builder
-//! and tests register the same files ([`register_dir`]). The headless executable embeds them at
+//! asset rules): the engine knows what the files of the package's `fonts/` folder hold ([`PACKAGE`],
+//! [`fonts_from_package`]) and asks the editor for one once text is laid out that needs it
+//! ([`package_wants`]; Kition platform E9c). The showcase builder and tests register the same files
+//! from a `kition-fonts` checkout ([`register_dir`]). The headless executable embeds them at
 //! build time (feature `embed`, [`register_embedded`]), so its previews have text wherever it runs.
 //! Without a face the picture draws no text. Inter sets the table, Droid Sans Fallback the characters Inter lacks (Chinese and
 //! Japanese first), Nanum Gothic Korean, chosen per character, so a mixed line shapes as runs of one face each. A character no
@@ -24,20 +25,20 @@
 //! Weight comes from a variable face's `wght` axis, optical size from its `opsz` axis. Outlines are
 //! cached per face, weight, optical size and glyph.
 //!
-//! The editor gives the engine Inter before a table opens and the other faces only once text needs
-//! them (Kition platform E9, E9a: kit-editor's `lazyFonts`): [`take_wanted`] answers whether text
-//! laid out since it last answered had a character no registered face covers (or an emoji without
-//! the emoji face), and [`generation`] moves with every face registered, so a layout cached with
-//! fewer faces is made again.
+//! A face is chosen as if every file of the package were here. Until a face's file is, its text is a
+//! run to come ([`Run::to_come`]): it takes a guessed width and nothing draws it. [`generation`]
+//! moves with every face that comes, so a layout cached without it is made again.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
 mod color;
 pub use color::{Brush, CompositeMode, Extend, Paint, Step};
 
 use harfrust::{Direction, ShapeOptions, Tag, UnicodeBuffer};
+use kition_fontbook::kition_fonts::{DROID_SANS_FALLBACK_FULL, INTER_VARIABLE, NANUM_GOTHIC_REGULAR, NOTO_COL_RV1};
+use kition_fontbook::{Package, PackagedFont};
 use kurbo::BezPath;
 use skrifa::instance::{Location, LocationRef, Size};
 use skrifa::outline::{DrawSettings, OutlinePen};
@@ -71,6 +72,8 @@ pub enum Role {
     Hangul,
     /// Noto Color Emoji.
     Emoji,
+    /// A file of the package that could not be read: its text is set in the other faces.
+    Unread,
 }
 
 /// A tofu box's advance, in em.
@@ -117,7 +120,10 @@ type InstanceKey = (u16, u32);
 
 /// One registered font file.
 struct Face {
+    /// The file: empty while it is still to come (`to_come`).
     data: Arc<Vec<u8>>,
+    /// The file of the package the face is in, by its place in [`PACKAGE`], when that is not here.
+    to_come: Option<(usize, &'static PackagedFont)>,
     role: Role,
     upem: f32,
     ascent: f32,
@@ -126,7 +132,7 @@ struct Face {
     variable: bool,
     /// Its `opsz` axis (smallest, default, largest), if it has one.
     opsz: Option<(f32, f32, f32)>,
-    shaper: harfrust::ShaperData,
+    shaper: Option<harfrust::ShaperData>,
     /// Shaper instances and design-space locations per weight and optical size, made on first use.
     instances: Mutex<HashMap<InstanceKey, Instance>>,
     /// Shape plans by weight, script, and language, made on first use: making one per run took
@@ -150,6 +156,9 @@ impl Face {
     }
 
     fn covers(&self, c: char) -> bool {
+        if let Some((_, font)) = self.to_come {
+            return font.covers(c);
+        }
         let code = u32::from(c) as usize;
         if code < 0x1_0000 {
             return self.bmp[code / 64] & (1 << (code % 64)) != 0;
@@ -202,34 +211,104 @@ impl Face {
 #[derive(Default)]
 struct Store {
     faces: RwLock<Vec<Arc<Face>>>,
+    /// The files of the package texts need ([`fonts_from_package`]).
+    package: Mutex<Package>,
     outlines: Mutex<HashMap<(usize, InstanceKey, u32), Arc<BezPath>>>,
 }
 
 /// The cache drops everything past this many outlines (a long CJK table reaches thousands).
 const OUTLINE_CACHE_MAX: usize = 20_000;
 
-/// Moves with every face registered (see [`generation`]).
+/// Moves with every face that comes (see [`generation`]).
 static GENERATION: AtomicU32 = AtomicU32::new(0);
-/// Whether text needed a face that is not registered since [`take_wanted`] last answered.
-static WANTED: AtomicBool = AtomicBool::new(false);
 
-/// How many faces were registered so far: what text lays out as may change when it moves (a
-/// character drawn as tofu gets its face), so a cache of layouts keeps the generation it was made
-/// in and starts again when it moves.
+/// How many faces came so far: what text lays out as may change when it moves (a run to come gets
+/// its face), so a cache of layouts keeps the generation it was made in and starts again when it
+/// moves.
 pub fn generation() -> u32 {
     GENERATION.load(Ordering::Acquire)
 }
 
-/// Whether text laid out since the last call had a character no registered face covers (a tofu
-/// run), or an emoji while no emoji face is registered; the call clears it. The editor gives the
-/// engine its other faces once this answers `true` (Kition platform E9a, `wantsFonts`).
-pub fn take_wanted() -> bool {
-    WANTED.swap(false, Ordering::AcqRel)
-}
-
 fn store() -> &'static Store {
     static STORE: std::sync::OnceLock<Store> = std::sync::OnceLock::new();
-    STORE.get_or_init(Store::default)
+    STORE.get_or_init(|| if cfg!(target_arch = "wasm32") { Store::from_package() } else { Store::default() })
+}
+
+/// The files of the package's `fonts/` folder (`web/scripts/fonts.mjs` copies them there): one face
+/// for each role.
+pub static PACKAGE: &[&PackagedFont] = &[&INTER_VARIABLE, &DROID_SANS_FALLBACK_FULL, &NANUM_GOTHIC_REGULAR, &NOTO_COL_RV1];
+
+impl Store {
+    /// The faces of [`PACKAGE`], their files still to come.
+    fn from_package() -> Self {
+        let faces = PACKAGE.iter().enumerate().map(|(at, font)| Arc::new(Face::without_file(role_of(font.family), Some((at, *font)))));
+        Self { faces: RwLock::new(faces.collect()), package: Mutex::new(Package::new(PACKAGE)), ..Self::default() }
+    }
+
+    fn package(&self) -> std::sync::MutexGuard<'_, Package> {
+        self.package.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Text is set in `face`: its file is asked for if it is not here.
+    fn need(&self, face: &Face) {
+        if let Some((at, _)) = face.to_come {
+            self.package().want(at);
+        }
+    }
+}
+
+impl Face {
+    fn without_file(role: Role, to_come: Option<(usize, &'static PackagedFont)>) -> Self {
+        Self {
+            data: Arc::default(),
+            to_come,
+            role,
+            upem: GUESS.upem,
+            ascent: GUESS.ascent,
+            descent: GUESS.descent,
+            variable: false,
+            opsz: None,
+            shaper: None,
+            instances: Mutex::default(),
+            plans: Mutex::default(),
+            bmp: Box::new([0; 1024]),
+        }
+    }
+}
+
+/// Has the fonts as files of the package, given one by one ([`add_package_font`]), as the page has
+/// them: call it before anything else. A web build always does.
+pub fn fonts_from_package() {
+    let package = Store::from_package();
+    let faces = package.faces.into_inner().unwrap_or_else(std::sync::PoisonError::into_inner);
+    *store().faces.write().unwrap_or_else(std::sync::PoisonError::into_inner) = faces;
+    *store().package() = Package::new(PACKAGE);
+}
+
+/// The files of the package a table needs and has not got: Inter, which every table is set in, and
+/// those of the text laid out so far (Kition platform E9c). The first bands so wait for Inter alone.
+pub fn package_wants() -> Vec<&'static str> {
+    if let Some(face) = faces().iter().find(|face| face.role == Role::Sans) {
+        store().need(face);
+    }
+    store().package().wanted()
+}
+
+/// A file of the package came, empty when it could not be read: text is then set in the other faces.
+/// Answers how many faces it added.
+pub fn add_package_font(file: &str, bytes: Vec<u8>) -> usize {
+    let store = store();
+    let Some(at) = store.package().settle(file) else { return 0 };
+    let face = read_face(bytes);
+    let added = usize::from(face.is_ok());
+    let mut faces = store.faces.write().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(slot) = faces.iter_mut().find(|face| face.to_come.is_some_and(|(place, _)| place == at)) {
+        // In the same place: a face keeps its number.
+        *slot = Arc::new(face.map_or_else(|_| Face::without_file(Role::Unread, None), |(face, _)| face));
+    }
+    drop(faces);
+    GENERATION.fetch_add(1, Ordering::AcqRel);
+    added
 }
 
 fn faces() -> std::sync::RwLockReadGuard<'static, Vec<Arc<Face>>> {
@@ -259,9 +338,8 @@ fn role_of(family: &str) -> Role {
     }
 }
 
-/// Registers a font file (TrueType or OpenType). Answers the family name, or an error for bytes
-/// that are not a font. Registering the same family again keeps the first.
-pub fn add_font(bytes: Vec<u8>) -> Result<String, String> {
+/// The face in a font file (TrueType or OpenType) and its family name.
+fn read_face(bytes: Vec<u8>) -> Result<(Face, String), String> {
     let (family, upem, ascent, descent, variable, opsz, bmp) = {
         let font = skrifa::FontRef::new(&bytes).map_err(|error| format!("not a font: {error}"))?;
         let metrics = font.metrics(Size::unscaled(), LocationRef::default());
@@ -285,23 +363,31 @@ pub fn add_font(bytes: Vec<u8>) -> Result<String, String> {
         let hb = harfrust::FontRef::new(&bytes).map_err(|error| format!("not a font: {error:?}"))?;
         harfrust::ShaperData::new(&hb)
     };
+    let face = Face {
+        data: Arc::new(bytes),
+        to_come: None,
+        role: role_of(&family),
+        upem: upem.max(1.0),
+        ascent,
+        descent,
+        variable,
+        opsz,
+        shaper: Some(shaper),
+        instances: Mutex::default(),
+        plans: Mutex::default(),
+        bmp,
+    };
+    Ok((face, family))
+}
+
+/// Registers a font file (TrueType or OpenType). Answers the family name, or an error for bytes
+/// that are not a font. Registering the same family again keeps the first.
+pub fn add_font(bytes: Vec<u8>) -> Result<String, String> {
+    let (face, family) = read_face(bytes)?;
     let mut faces = store().faces.write().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let role = role_of(&family);
     // One face per role: the first registered wins, so a host adding fonts twice changes nothing.
-    if !faces.iter().any(|face| face.role == role) {
-        faces.push(Arc::new(Face {
-            data: Arc::new(bytes),
-            role,
-            upem: upem.max(1.0),
-            ascent,
-            descent,
-            variable,
-            opsz,
-            shaper,
-            instances: Mutex::new(HashMap::new()),
-            plans: Mutex::new(HashMap::new()),
-            bmp,
-        }));
+    if !faces.iter().any(|known| known.role == face.role) {
+        faces.push(Arc::new(face));
         GENERATION.fetch_add(1, Ordering::AcqRel);
     }
     Ok(family)
@@ -357,6 +443,9 @@ pub struct Glyph {
 pub struct Run {
     pub face: FaceId,
     pub tofu: bool,
+    /// The face's file is still to come: the glyphs are the characters, at guessed widths, and are
+    /// not drawn.
+    pub to_come: bool,
     /// Font units per em of `face`: a glyph's advance times `size / upem` is its width.
     pub upem: f32,
     pub glyphs: Vec<Glyph>,
@@ -374,6 +463,9 @@ pub struct Metrics {
     pub ascent: f32,
     pub descent: f32,
 }
+
+/// The metrics of a face whose file is still to come.
+const GUESS: Metrics = Metrics { upem: 1000.0, ascent: 900.0, descent: 250.0 };
 
 /// The order faces are tried in for `family`.
 fn preference(family: Family) -> [Role; 4] {
@@ -508,10 +600,9 @@ pub fn color_steps(face: FaceId, id: u32) -> Option<Arc<Vec<Step>>> {
 /// The metrics of the face prose or code is mainly set in (line height and baseline).
 pub fn metrics(family: Family) -> Metrics {
     let faces = faces();
-    preference(family).iter().find_map(|role| faces.iter().find(|face| face.role == *role)).map_or(
-        Metrics { upem: 1000.0, ascent: 900.0, descent: 250.0 },
-        |face| Metrics { upem: face.upem, ascent: face.ascent, descent: face.descent },
-    )
+    let Some(face) = preference(family).iter().find_map(|role| faces.iter().find(|face| face.role == *role)) else { return GUESS };
+    store().need(face);
+    Metrics { upem: face.upem, ascent: face.ascent, descent: face.descent }
 }
 
 /// What a character is set in while a line is split into runs.
@@ -552,15 +643,18 @@ fn runs(text: &str, family: Family, setting: Setting, make: RunMaker) -> Vec<Run
     let emoji = emoji_face(&faces);
     let mut chars = text.char_indices().peekable();
     let flush = |runs: &mut Vec<Run>, slot: Option<Slot>, range: std::ops::Range<usize>| match slot {
-        Some(Slot::Face(index)) if !range.is_empty() => runs.push(make(&faces, index, text, range, setting)),
+        Some(Slot::Face(index)) if !range.is_empty() => runs.push(match faces.get(index) {
+            Some(face) if face.to_come.is_some() => {
+                store().need(face);
+                run_to_come(index, text, range)
+            }
+            _ => make(&faces, index, text, range, setting),
+        }),
         Some(Slot::Tofu) if !range.is_empty() => runs.push(tofu_run(first, text, range)),
         _ => {}
     };
     while let Some((at, c)) = chars.next() {
         let next = chars.peek().map(|(_, next)| *next);
-        if emoji.is_none() && is_emoji(c, next) {
-            WANTED.store(true, Ordering::Release);
-        }
         let in_emoji = emoji.is_some() && current == emoji.map(Slot::Face);
         // Spaces and marks stay in the run they are in, so a run breaks only at a real change; an
         // emoji sequence's joiners and modifiers stay with its emoji, but a space after an emoji is
@@ -574,9 +668,6 @@ fn runs(text: &str, family: Family, setting: Setting, make: RunMaker) -> Vec<Run
         } else {
             Some(face_for(&faces, family, c).map_or(Slot::Tofu, Slot::Face))
         };
-        if slot == Some(Slot::Tofu) {
-            WANTED.store(true, Ordering::Release);
-        }
         if slot != current {
             flush(&mut runs, current, start..at);
             start = at;
@@ -605,11 +696,20 @@ fn tofu_run(face: usize, text: &str, range: std::ops::Range<usize>) -> Run {
         .char_indices()
         .map(|(at, _)| Glyph { id: 0, cluster: range.start + at, advance: TOFU_ADVANCE * 1000.0, x_offset: 0.0, y_offset: 0.0 })
         .collect();
-    Run { face: FaceId(face), tofu: true, upem: 1000.0, glyphs }
+    Run { face: FaceId(face), tofu: true, to_come: false, upem: 1000.0, glyphs }
+}
+
+/// Room for text whose face's file is still to come: an em for a character from the Hangul Jamo on
+/// (the East Asian scripts and emoji), half an em for one before.
+fn run_to_come(face: usize, text: &str, range: std::ops::Range<usize>) -> Run {
+    let part = text.get(range.clone()).unwrap_or_default();
+    let advance = |c: char| if u32::from(c) < 0x1100 { GUESS.upem / 2.0 } else { GUESS.upem };
+    let glyph = |(at, c)| Glyph { id: 0, cluster: range.start + at, advance: advance(c), x_offset: 0.0, y_offset: 0.0 };
+    Run { face: FaceId(face), tofu: false, to_come: true, upem: GUESS.upem, glyphs: part.char_indices().map(glyph).collect() }
 }
 
 fn advance_run(faces: &[Arc<Face>], index: usize, text: &str, range: std::ops::Range<usize>, (weight, size, sizing): Setting) -> Run {
-    let Some(face) = faces.get(index) else { return Run { face: FaceId(index), tofu: false, upem: 1000.0, glyphs: Vec::new() } };
+    let Some(face) = faces.get(index) else { return Run { face: FaceId(index), tofu: false, to_come: false, upem: 1000.0, glyphs: Vec::new() } };
     let mut glyphs = Vec::new();
     if let (Some(font), Some(part)) = (face.skrifa(), text.get(range.clone())) {
         let (_, location) = face.at(face.key(weight, size, sizing));
@@ -627,16 +727,16 @@ fn advance_run(faces: &[Arc<Face>], index: usize, text: &str, range: std::ops::R
             });
         }
     }
-    Run { face: FaceId(index), tofu: false, upem: face.upem, glyphs }
+    Run { face: FaceId(index), tofu: false, to_come: false, upem: face.upem, glyphs }
 }
 
 fn shape_run(faces: &[Arc<Face>], index: usize, text: &str, range: std::ops::Range<usize>, (weight, size, sizing): Setting) -> Run {
-    let Some(face) = faces.get(index) else { return Run { face: FaceId(index), tofu: false, upem: 1000.0, glyphs: Vec::new() } };
+    let Some(face) = faces.get(index) else { return Run { face: FaceId(index), tofu: false, to_come: false, upem: 1000.0, glyphs: Vec::new() } };
     let mut glyphs = Vec::new();
-    if let (Some(hb), Some(part)) = (face.hb(), text.get(range.clone())) {
+    if let (Some(hb), Some(data), Some(part)) = (face.hb(), &face.shaper, text.get(range.clone())) {
         let instance_key = face.key(weight, size, sizing);
         let (instance, _) = face.at(instance_key);
-        let shaper = face.shaper.shaper(&hb).instance(instance.as_deref()).build();
+        let shaper = data.shaper(&hb).instance(instance.as_deref()).build();
         let mut buffer = UnicodeBuffer::new();
         for (at, c) in part.char_indices() {
             buffer.add(c, u32::try_from(at).unwrap_or(u32::MAX));
@@ -667,7 +767,7 @@ fn shape_run(faces: &[Arc<Face>], index: usize, text: &str, range: std::ops::Ran
             });
         }
     }
-    Run { face: FaceId(index), tofu: false, upem: face.upem, glyphs }
+    Run { face: FaceId(index), tofu: false, to_come: false, upem: face.upem, glyphs }
 }
 
 /// The outline of glyph `id` in `face` at `weight` and `size` px with `sizing`'s optical size, in

@@ -25,6 +25,8 @@ pub enum Kind {
     Emoji(FaceId),
     /// Characters no face covers.
     Tofu,
+    /// Characters of a face whose file is still to come: room for them, and nothing drawn.
+    ToCome,
 }
 
 /// A run of a shaped line: its bytes of the line's text, where it starts and how wide it is, and
@@ -53,10 +55,14 @@ impl Line {
     }
 }
 
-fn kind(role: Option<Role>, face: FaceId, tofu: bool) -> Kind {
-    if tofu {
+fn kind(role: Option<Role>, run: &kition_table_fonts::Run) -> Kind {
+    if run.tofu {
         return Kind::Tofu;
     }
+    if run.to_come {
+        return Kind::ToCome;
+    }
+    let face = run.face;
     match role {
         Some(Role::Emoji) => Kind::Emoji(face),
         Some(Role::Fallback) => Kind::Text(Face::Fallback),
@@ -131,8 +137,8 @@ impl<K: std::hash::Hash + Eq, V: Clone> Recent<K, V> {
 /// faster: for the grid's low-detail bands while its view jumps, which exact bands replace. It
 /// remembers nothing (a jumping view rarely shows a text twice).
 ///
-/// What it remembers was shaped with the faces registered then: a face registered later (the
-/// editor's lazy fonts) drops it all, so text drawn as tofu gets its face.
+/// What it remembers was shaped with the faces that were here: a face that comes later (the editor
+/// reads a file of its package once text needs it) drops it all, so its text is measured and drawn.
 ///
 /// It measures with one optical sizing ([`OpticalSizing`]; `Auto` unless set): the editor's grid
 /// sets the one its page's Canvas draws with ([`Shaper::set_sizing`]), and every width the grid
@@ -182,7 +188,7 @@ impl Shaper {
         line
     }
 
-    /// Forgets what was shaped with fewer faces than are registered now.
+    /// Forgets what was shaped with fewer faces than are here now.
     fn follow_faces(&mut self) {
         let now = kition_table_fonts::generation();
         if now != self.generation {
@@ -402,13 +408,7 @@ fn shaped(text: &str, weight: u16, size: f32, draft: bool, sizing: OpticalSizing
             }
             pen += glyph.advance * scale;
         }
-        pieces.push(Piece {
-            kind: kind(kition_table_fonts::role(run.face), run.face, run.tofu),
-            range: start..end.max(start),
-            x,
-            width: pen,
-            glyphs,
-        });
+        pieces.push(Piece { kind: kind(kition_table_fonts::role(run.face), run), range: start..end.max(start), x, width: pen, glyphs });
         x += pen;
     }
     Line { text: flat, pieces, width: x }
@@ -464,6 +464,7 @@ pub fn emit(list: &mut DisplayList, resources: &mut Resources, line: &Line, plac
                     list.push(Op::Tofu { x: at + gx + (advance - w) / 2.0, y: baseline - h, w, h, paint });
                 }
             }
+            Kind::ToCome => {}
         }
     }
 }

@@ -2,13 +2,13 @@ format: 1
 id: table.editor.grid/lazy-fonts-engine
 feature: table.editor.grid
 intent: >-
-  The engine takes its faces late (Kition platform E9 and E9a, kit-editor's lazyFonts): with only
-  Inter registered, Latin text wants no face, while a Chinese or Korean character shapes as tofu and
-  an emoji has no emoji face, and each makes wantsFonts answer true once (the call clears it). Every
-  face registered moves the faces' generation (the same face again does not), each script then
+  The engine takes its faces late (Kition platform E9c, the files of its package): with only
+  Inter here, Latin text wants no face, while a Chinese, Korean or emoji character takes room without
+  being drawn, and each makes packageFonts name its own face's file and no other. Every
+  file that comes moves the faces' generation (the same file again does not), each script then
   shapes in its own face (Droid Sans Fallback, Nanum Gothic, the emoji face), and the grid's shaper
-  forgets the lines and cut lines it shaped with fewer faces, so a band laid out again draws them in
-  their faces instead of tofu.
+  forgets the lines and cut lines it shaped without it, so a band laid out again draws them in
+  their faces.
 layer: gate
 source:
   kind: synthetic

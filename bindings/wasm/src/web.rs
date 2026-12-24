@@ -1,4 +1,4 @@
-//! `addFont` (the picture's faces), `createBlankDocument` (a person's New table), and the extras
+//! `createBlankDocument` (a person's New table), and the extras
 //! on the exported `TableDocument` class, reached with `KitEngine.invoke(name, …)`: `call` (one data-document request), `takeImported`, `gridOpen`, `gridSync` and `gridStats`
 //! (the editor's arrangement, `grid.rs`), and engine contract 2's KDM state members
 //! (`openWithKdmState`, `snapshot`, `undo`, `redo`, the object model's `modelDescribe` and
@@ -18,22 +18,6 @@ fn error(message: String) -> JsError {
 /// An origin in the KDM's commit form, the JSON array `[kind, principal, label]`.
 fn origin_of(origin: &str) -> Result<kition_kdm::Origin, JsError> {
     kition_kdm::Origin::decode(origin).ok_or_else(|| error(format!("origin is not [kind, principal, label]: {origin}")))
-}
-
-/// Registers a font file for the document's picture and grid (Kition platform E9; kit-editor
-/// calls it for Inter, its `fonts`, before a table opens, and for the others, its `lazyFonts`,
-/// once `wantsFonts` answers `true`); answers its family name. Without fonts the picture has no
-/// text. Text laid out after it is set in the new face.
-#[wasm_bindgen(js_name = addFont, wasm_bindgen = kition_kit::wasm_bindgen)]
-pub fn add_font(bytes: Vec<u8>) -> Result<String, JsError> {
-    kition_table_fonts::add_font(bytes).map_err(error)
-}
-
-/// Whether text laid out since the last call had a character none of the registered faces covers
-/// (it drew as tofu), or an emoji without the emoji face (Kition platform E9a); the call clears it.
-#[wasm_bindgen(js_name = wantsFonts, wasm_bindgen = kition_kit::wasm_bindgen)]
-pub fn wants_fonts() -> bool {
-    kition_table_fonts::take_wanted()
 }
 
 /// The blank document a person starts (a host's New table), as a `TableDocument`: the starter

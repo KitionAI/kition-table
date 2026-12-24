@@ -1,6 +1,7 @@
 /**
  * The grid's faces on the page: the same files the engine shapes with (`fonts.lock.json`, copied
- * into the package's `fonts/` by `scripts/fonts.mjs`), loaded as `FontFace`s under names of their
+ * into the package's `fonts/` by `scripts/fonts.mjs`; the engine reads them itself, one by one, as
+ * text needs them: `kition-table-fonts`, platform rule E9c), loaded as `FontFace`s under names of their
  * own, so a text op's `ctx.font` names exactly one face and the browser never picks another.
  *
  * Every face declares the whole weight range `100 900`, also the ones without a weight axis
@@ -10,16 +11,7 @@
  * this is a lazy load, not a download from elsewhere). Emoji are tiles the engine draws, so the
  * page never loads the emoji face.
  */
-import type { KitModuleManifest } from '@kition/sdk/editor'
 import { Face } from './displayList'
-
-/** The files under the package's `fonts/` folder: the page's faces and, for the engine, all four. */
-export const FONT_FILES = {
-  sans: 'inter/Inter-Variable.ttf',
-  fallback: 'droid-sans-fallback/DroidSansFallbackFull.ttf',
-  hangul: 'nanum-gothic/NanumGothic-Regular.ttf',
-  emoji: 'noto-color-emoji/Noto-COLRv1.ttf',
-} as const
 
 /** The CSS family of each face. `Mono` has no file in the package: its runs are not drawn. */
 export const FAMILIES: Record<Face, string> = {
@@ -30,32 +22,19 @@ export const FAMILIES: Record<Face, string> = {
 }
 
 const FILE_OF: Partial<Record<Face, string>> = {
-  [Face.Sans]: FONT_FILES.sans,
-  [Face.Fallback]: FONT_FILES.fallback,
-  [Face.Hangul]: FONT_FILES.hangul,
+  [Face.Sans]: 'Inter-Variable.ttf',
+  [Face.Fallback]: 'DroidSansFallbackFull.ttf',
+  [Face.Hangul]: 'NanumGothic-Regular.ttf',
 }
 
 /**
- * The font files the engine registers with `addFont`, as URLs: Inter before the table opens
- * (`KitModuleManifest.fonts`), the CJK, Hangul and emoji faces only once the engine's text wants
- * them (`lazyFonts`, about 11 MB), so the first frame never waits for them.
- */
-export function engineFonts(fontsBase: string): Pick<KitModuleManifest, 'fonts' | 'lazyFonts'> {
-  const url = (file: string) => new URL(file, fontsBase).href
-  return { fonts: [url(FONT_FILES.sans)], lazyFonts: [FONT_FILES.fallback, FONT_FILES.hangul, FONT_FILES.emoji].map(url) }
-}
-
-/**
- * The engine's lazy fonts as the grid follows them (`KitEngine.fontsPending`, `onFonts`,
- * `loadFonts`): until the engine has every face it lays out the characters of the faces it lacks
- * as tofu, which the page does not draw; each face it gets makes the bands stale.
+ * The faces the engine gets while the grid is shown (`KitEngine.onFonts`): it leaves out the text of
+ * a face it has not got yet, and each face it gets makes the bands stale.
  */
 export type GridEngineFonts = {
-  /** Whether the engine has not got every face yet. */
-  pending(): boolean
   /** Calls `listener` each time the engine got a face; answers how to stop. */
   subscribe(listener: () => void): () => void
-  /** Gives the engine every face now. */
+  /** Has the engine read every face now. */
   loadAll(): Promise<void>
 }
 
@@ -122,7 +101,7 @@ export function canvasOpticalSizing(): Promise<OpticalSizingProbe> {
 }
 
 export class GridFonts {
-  /** The engine's lazy fonts, when the grid's source follows them: tofu waits until they are all in. */
+  /** The faces the engine gets, when the grid's source follows them. */
   engine: GridEngineFonts | null = null
   private readonly loaded = new Set<Face>()
   private readonly loading = new Map<Face, Promise<void>>()
@@ -144,11 +123,6 @@ export class GridFonts {
     if (this.loaded.has(face)) return true
     if (!this.loading.has(face) && !this.failed.has(face)) void this.load(face).then(() => this.onLoad(face), () => undefined)
     return false
-  }
-
-  /** Whether tofu boxes can be drawn now: the engine has every face (a box may be a character a lazy face has). */
-  tofuReady(): boolean {
-    return !this.engine?.pending()
   }
 
   /** Every face the package holds, loaded on the page and in the engine (the tests compare pixels only once all are in). */

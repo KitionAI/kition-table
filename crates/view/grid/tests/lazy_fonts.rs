@@ -1,11 +1,11 @@
-//! A face registered after the grid shaped text (the editor's lazy fonts, Kition platform E9): the
-//! shaper's remembered lines were made with fewer faces, so it shapes again, and a line it drew as
-//! tofu draws in its face. Its own process: the faces are the process's.
+//! A face whose file came after the grid shaped text (the editor's package fonts, Kition platform
+//! E9c): the shaper's remembered lines were made without it, so it shapes again, and characters it
+//! left room for draw in their face. Its own process: the faces are the process's.
 
 #![allow(clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use kition_table_display::Face;
-use kition_table_fonts::{CHECKOUT_FILES, add_font};
+use kition_table_fonts::{CHECKOUT_FILES, PACKAGE, add_package_font, fonts_from_package};
 use kition_table_grid::text::{Kind, Shaper};
 
 fn checkout() -> Option<std::path::PathBuf> {
@@ -25,16 +25,20 @@ fn the_shaper_forgets_lines_shaped_before_a_face_came() {
         eprintln!("skipped: no kition-fonts checkout (set KITION_FONTS_DIR)");
         return;
     };
-    let add = |file: &str| add_font(std::fs::read(dir.join(file)).expect("a font of the checkout")).expect("a font");
-    add(CHECKOUT_FILES[0]);
+    let add = |at: usize| {
+        let bytes = std::fs::read(dir.join(CHECKOUT_FILES[at])).expect("a font of the checkout");
+        assert_eq!(add_package_font(PACKAGE[at].file, bytes), 1);
+    };
+    fonts_from_package();
+    add(0);
     let mut shaper = Shaper::default();
     let text = "Plan 世界";
     // Shaped twice: the second answer is the remembered line, and so is a cut one.
     for _ in 0..2 {
-        assert_eq!(kinds(&mut shaper, text, f32::INFINITY), [Kind::Text(Face::Sans), Kind::Tofu]);
-        assert!(kinds(&mut shaper, "Plan 世界世界世界世界", 60.0).contains(&Kind::Tofu));
+        assert_eq!(kinds(&mut shaper, text, f32::INFINITY), [Kind::Text(Face::Sans), Kind::ToCome]);
+        assert!(kinds(&mut shaper, "Plan 世界世界世界世界", 60.0).contains(&Kind::ToCome));
     }
-    add(CHECKOUT_FILES[1]);
+    add(1);
     assert_eq!(kinds(&mut shaper, text, f32::INFINITY), [Kind::Text(Face::Sans), Kind::Text(Face::Fallback)]);
-    assert!(!kinds(&mut shaper, "Plan 世界世界世界世界", 60.0).contains(&Kind::Tofu));
+    assert!(!kinds(&mut shaper, "Plan 世界世界世界世界", 60.0).iter().any(|kind| matches!(kind, Kind::ToCome | Kind::Tofu)));
 }

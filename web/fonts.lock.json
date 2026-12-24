@@ -1,5 +1,5 @@
 {
-  "about": "The faces the grid draws with, in the editor package (public/fonts/) and in the engine (addFont): the same bytes on both sides, so the page and the engine measure text alike. scripts/fonts.mjs copies them from a kition-fonts checkout and refuses any file whose hash differs.",
+  "about": "The faces the grid draws with, in the editor package (public/fonts/), which the engine reads them from too: the same bytes on both sides, so the page and the engine measure text alike. scripts/fonts.mjs copies them from a kition-fonts checkout and refuses any file whose hash differs.",
   "source": "https://github.com/KitionAI/kition-fonts",
   "commit": "66949b770d1132d26284417368e154e8e5ae1acf",
   "files": {

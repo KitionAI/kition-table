@@ -29,6 +29,8 @@ pub struct Glyph {
     pub scale: f64,
     /// A character no face covers: a box.
     pub tofu: bool,
+    /// The face's file is still to come: nothing is drawn.
+    pub to_come: bool,
 }
 
 /// A shaped line of text.
@@ -87,6 +89,7 @@ fn shape_all(text: &str, size: f64, weight: u16) -> Line {
                 advance,
                 scale,
                 tofu: run.tofu,
+                to_come: run.to_come,
             });
             x += advance;
         }
@@ -321,7 +324,7 @@ fn draw(ctx: &mut RenderContext, item: &Item, to_screen: Affine) {
         }
         Item::Text { line, origin, color } => {
             ctx.set_paint(paint(*color));
-            for glyph in &line.glyphs {
+            for glyph in line.glyphs.iter().filter(|glyph| !glyph.to_come) {
                 let at = to_screen * Affine::translate((origin.x + glyph.x, origin.y + glyph.y));
                 if glyph.tofu {
                     // The box a grid draws for a character no face covers, in outline.

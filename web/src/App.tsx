@@ -8,6 +8,7 @@ import { TableDataSourceProvider, TableEditorCommandsProvider, TableHostProvider
 import { TableEditor } from './editor/TableEditor'
 import { DashboardEditor } from './editor/DashboardEditor'
 import { createWorkerTableDataSource, toBase64 } from './dataSource'
+import { engineFontsOf } from './editor/table/canvas/engineSource'
 import { describe, engineManifest, outlineInfo, type TableInfo } from './engine'
 import { hostServices } from './hostRequests'
 import { engineAIRun } from './aiFields'
@@ -63,7 +64,7 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
   // The data source reads the session through a ref, so the editor keeps one source.
   const latest = useRef(session)
   latest.current = session
-  // The engine's lazy fonts, followed across the engines the session opens.
+  // The faces the engine gets, followed across the engines the session opens.
   const fontListeners = useMemo(() => new Set<() => void>(), [])
   useEffect(() => session.doc?.onFonts(() => fontListeners.forEach((listener) => listener())), [session.doc, fontListeners])
   const source = useMemo(
@@ -83,12 +84,14 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
           },
           revision: () => latest.current.doc?.info.revision ?? 0,
           fonts: {
-            pending: () => (latest.current.doc?.fontsPending ?? 0) > 0,
             subscribe: (listener) => {
               fontListeners.add(listener)
               return () => fontListeners.delete(listener)
             },
-            loadAll: async () => latest.current.doc?.loadFonts(),
+            loadAll: async () => {
+              const open = latest.current.doc
+              if (open) await engineFontsOf(open).loadAll()
+            },
           },
         },
         path,

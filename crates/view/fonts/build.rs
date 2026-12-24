@@ -3,7 +3,7 @@
 //! `KITION_FONTS_DIR`, else the `kition-fonts` checkout beside this repository. Without one the
 //! build warns and embeds nothing (the picture then has no text); `KITION_FONTS_REQUIRED` makes it
 //! an error. It only reads the local checkout: no network. The web build (no `embed`) embeds no
-//! font: the editor hands the engine its faces.
+//! font: it reads them from the package (`PACKAGE`).
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
