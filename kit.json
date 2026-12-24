@@ -326,7 +326,7 @@
       "record.delete#id": "record.delete {ids}",
       "record.history#tableId": "record.history {id}",
       "record.history#recordId": "record.history {id}",
-      "record.history#offset": "record.history {id, cursor}: the `cursor` of the previous answer's `next`",
+      "record.history#offset": "record.history {id, cursor}: the `next.params.cursor` of the previous answer",
       "record.history#checkpoints": "record.history {id} without it: the checkpoints are the host's",
       "file.read#tableId": "file.read {table}",
       "file.read#viewId": "file.read {view}",

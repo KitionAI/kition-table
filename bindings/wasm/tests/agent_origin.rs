@@ -185,3 +185,19 @@ fn an_agent_s_attachment_is_refused_in_the_open_editor_and_held_in_a_headless_ru
     assert_eq!(held["sha256"], hash, "{held}");
     assert_eq!(person(&mut doc, "attachment.get", json!({ "hash": hash }))["data"], "aGVsbG8=");
 }
+
+/// kition-sdk regressions/issue-host-run-in-open-editor: a host's step that comes from the tools
+/// (`ai/run` `form: "published"`) is read in the open editor as in the headless kit, by the form
+/// the catalogue publishes, and stays the host's.
+#[test]
+fn a_host_s_step_from_the_tools_takes_the_published_form_in_the_open_editor() {
+    let (mut doc, table, title, _) = document();
+    let host = Origin::system("emailsync");
+    let step = json!({ "table": table, "records": [{ "values": { title.as_str(): "Synced" } }] });
+    assert!(doc.execute_as("record.add", step.clone(), &host).is_err(), "the editor's own form names no `table`");
+    let added = kition_kit::dispatch::in_published_form(Role::System, || doc.execute_as("record.add", step, &host)).unwrap();
+    assert_eq!(added["ids"].as_array().map(Vec::len), Some(1), "{added}");
+    assert_eq!(titles(&mut doc), ["One", "Two", "Synced"]);
+    let changes = person(&mut doc, "change.list", json!({ "version": "" }));
+    assert!(changes["created"].as_array().unwrap().iter().any(|change| change["origin"] == "system:emailsync"), "{changes}");
+}

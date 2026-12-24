@@ -366,8 +366,8 @@ fn build_schema(command: &str) -> Value {
         }
         "record.history" => {
             params.insert("id".into(), id_param(Kind::Record, "The record", true));
-            params.insert("limit".into(), json!({ "type": "integer", "description": "How many entries, 1 to 200; left out, 50." }));
-            params.insert("cursor".into(), text("Where to go on: the `cursor` of a previous answer's `next`.", false));
+            params.insert("limit".into(), json!({ "type": "integer", "description": "At most how many entries, 1 to 200; left out, 50. A page holds no more than fit in one answer." }));
+            params.insert("cursor".into(), text("Where to go on: the `next.params.cursor` of a previous answer.", false));
         }
         "file.read" => {
             params.insert("table".into(), id_param(Kind::Table, "The table whose records to read, in order", false));
@@ -375,8 +375,8 @@ fn build_schema(command: &str) -> Value {
                 "view".into(),
                 id_param(Kind::View, "Instead of `table`: the view whose records to read, those its filter keeps, in its order", false),
             );
-            params.insert("limit".into(), json!({ "type": "integer", "description": "How many records, 1 to 200; left out, 50." }));
-            params.insert("cursor".into(), text("Where to go on: the `cursor` of a previous answer's `next`.", false));
+            params.insert("limit".into(), json!({ "type": "integer", "description": "At most how many records, 1 to 200; left out, 50. A page holds no more than fit in one answer." }));
+            params.insert("cursor".into(), text("Where to go on: the `next.params.cursor` of a previous answer.", false));
         }
         "file.import" => return crate::common::import_input_schema(),
         "attachment.add" => {
@@ -1572,7 +1572,7 @@ impl TableDocument {
         view_json(&self.file, &table, view)
     }
 
-    /// `record.history {id, limit?, cursor?}`: the record's changes, newest first, with the
+    /// `record.history {id, limit?, cursor?}`: the record's changes, newest first, a page at a time, with the
     /// fields and values by the agent's ids.
     fn agent_history(&mut self, params: &Value) -> Result<Value, String> {
         let record = local(&self.file, Kind::Record, required(params, "id")?, "id")?;
@@ -1588,7 +1588,7 @@ impl TableDocument {
             Some(value) => value
                 .as_str()
                 .and_then(|cursor| cursor.parse::<i64>().ok())
-                .ok_or_else(|| format!("`cursor` is {value}: the `cursor` of a previous answer's `next`"))?,
+                .ok_or_else(|| format!("`cursor` is {value}: the `next.params.cursor` of a previous answer, such as \"50\""))?,
         };
         let answer = self.dispatch("record.history", &json!({ "tableId": table, "recordId": record, "limit": limit, "offset": offset }))?;
         let fields = self.file.list_fields(table).map_err(|error| error.to_string())?;
@@ -1605,7 +1605,7 @@ impl TableDocument {
                 None => values.clone(),
             }
         };
-        let entries: Vec<Value> = answer["items"]
+        let mut entries: Vec<Value> = answer["items"]
             .as_array()
             .into_iter()
             .flatten()
@@ -1624,10 +1624,14 @@ impl TableDocument {
             })
             .collect();
         let total = answer["total"].as_i64().unwrap_or_default();
+        let next = |after: i64| json!({ "command": "record.history", "params": { "id": params["id"], "cursor": after.to_string() } });
+        // No more than fit in what an agent is given of one step, so that `next` skips none.
+        let rest = json!({ "entries": [], "total": total, "next": next(total) });
+        entries.truncate(kition_kit::paging::fitting(&rest, &entries));
+        let after = offset + i64::try_from(entries.len()).unwrap_or_default();
         let mut out = json!({ "entries": entries, "total": total });
-        let after = offset + i64::try_from(out["entries"].as_array().map_or(0, Vec::len)).unwrap_or_default();
         if after < total {
-            out["next"] = json!({ "command": "record.history", "params": { "id": params["id"], "cursor": after.to_string() } });
+            out["next"] = next(after);
         }
         Ok(out)
     }

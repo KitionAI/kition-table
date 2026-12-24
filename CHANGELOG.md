@@ -4,6 +4,13 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- A page of `file.read` and of `record.history` holds no more records than an agent is given of one
+  answer, so following `next` reads each one. Of 50 long records an agent got 4, and `next` went on
+  from the 50th.
+- A refused `cursor`, and the descriptions of `cursor`, say where it is: `next.params.cursor`.
+- In the open editor, a host's step that comes from the agent tools takes the parameters
+  `table_commands` lists, as it does on the closed file (with the Kition SDK's next editor).
+
 ## 0.2.6
 
 - Conformance level `agent-ready`: the kit passes KHP's Agent-ready tier.

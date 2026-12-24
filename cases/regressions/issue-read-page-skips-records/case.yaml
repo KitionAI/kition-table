@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-read-page-skips-records
+feature: table.agent.observe
+intent: >-
+  A page of `file.read` and of `record.history` holds no more than an agent is given of one answer,
+  so `to` and `next` speak of the records it got, and following `next` reads each once. A page of 50
+  long records was cut to 4 on the way to the agent while its `next` went on from the 50th, so 46
+  were skipped without a word. A refused `cursor` names where it is, `next.params.cursor`.
+layer: gate
+dimension: ai
+source:
+  kind: issue
+  from: an app that reads tables of long records with the agent tools
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: {package: kition-table-kit, test: read_pages}
+expected:
+  - {actual: out:exit, compare: exit, value: 0}
+since: "2026-12-23"

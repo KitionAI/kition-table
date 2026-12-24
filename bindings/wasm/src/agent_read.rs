@@ -244,6 +244,12 @@ fn cut_texts(value: &Value) -> Value {
     }
 }
 
+/// The `file.read` parameters that go on after `after` records of `part`.
+fn with_cursor(mut part: Value, after: usize) -> Value {
+    part["cursor"] = json!(after.to_string());
+    part
+}
+
 /// Records: `{records, from, to, total, next?}`; `from` and `to` count the listed records from
 /// 1 among `total`, and `next` is the `file.read` step for the records after them (`part` names
 /// the table or view: `{table}` or `{view}`).
@@ -256,16 +262,15 @@ fn page_json(file: &TableFile, fields: &[Field], records: &[Record], offset: usi
     }
     let after = offset + records.len();
     if after < total {
-        let mut params = part;
-        params["cursor"] = json!(after.to_string());
-        page["next"] = json!({ "command": READ_COMMAND, "params": params });
+        page["next"] = json!({ "command": READ_COMMAND, "params": with_cursor(part, after) });
     }
     page
 }
 
 /// `file.read {table | view, limit?, cursor?}`: the records of a table (in order) or of a view
 /// (those its filter keeps, in its order), whole, as `{table, view?, records, from, to, total,
-/// next?}`.
+/// next?}`. A page holds at most `limit` records and no more than fit in what an agent is given of
+/// one step ([`kition_kit::paging`]), so that `to` and `next` speak of the records it got.
 pub fn read(file: &TableFile, params: &Value) -> Result<Value, String> {
     let table_id = params.get("table").map(|value| crate::agent_ids::local(file, Kind::Table, value, "table")).transpose()?;
     let view_id = params.get("view").map(|value| crate::agent_ids::local(file, Kind::View, value, "view")).transpose()?;
@@ -292,7 +297,7 @@ pub fn read(file: &TableFile, params: &Value) -> Result<Value, String> {
         Some(value) => value
             .as_str()
             .and_then(|cursor| cursor.parse::<usize>().ok())
-            .ok_or_else(|| format!("`cursor` is {value}: the `cursor` of a previous answer's `next`, such as \"50\""))?,
+            .ok_or_else(|| format!("`cursor` is {value}: the `next.params.cursor` of a previous answer, such as \"50\""))?,
     };
     let table = file.get_table(table_id).map_err(error)?;
     let records = kition_table_arrange::view_records(file, table.id, view_id)?;
@@ -302,12 +307,20 @@ pub fn read(file: &TableFile, params: &Value) -> Result<Value, String> {
         Some(view) => json!({ "view": of_local(file, Kind::View, view) }),
         None => json!({ "table": of_local(file, Kind::Table, table.id) }),
     };
-    let mut answer = page_json(file, &table.fields, &page, offset, total, part, false);
-    answer["table"] = of_local(file, Kind::Table, table.id);
-    if let Some(view) = view_id {
-        answer["view"] = of_local(file, Kind::View, view);
-    }
-    Ok(answer)
+    let answer = |records: &[Record]| {
+        let mut answer = page_json(file, &table.fields, records, offset, total, part.clone(), false);
+        answer["table"] = of_local(file, Kind::Table, table.id);
+        if let Some(view) = view_id {
+            answer["view"] = of_local(file, Kind::View, view);
+        }
+        answer
+    };
+    let mut whole = answer(&page);
+    let listed = whole["records"].take();
+    // The answer without its records, as a page that is not the last says it.
+    whole["next"] = json!({ "command": READ_COMMAND, "params": with_cursor(part.clone(), total) });
+    let fitting = kition_kit::paging::fitting(&whole, listed.as_array().map(Vec::as_slice).unwrap_or_default());
+    Ok(answer(&page[..fitting.min(page.len())]))
 }
 
 /// A dashboard as `dashboard.set` takes it: its widgets' and layout's ids typed, their queries'

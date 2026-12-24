@@ -8821,11 +8821,11 @@
       },
       "limit": {
         "type": "integer",
-        "description": "How many entries, 1 to 200; left out, 50."
+        "description": "At most how many entries, 1 to 200; left out, 50. A page holds no more than fit in one answer."
       },
       "cursor": {
         "type": "string",
-        "description": "Where to go on: the `cursor` of a previous answer's `next`."
+        "description": "Where to go on: the `next.params.cursor` of a previous answer."
       }
     },
     "output": {
@@ -13671,11 +13671,11 @@
       },
       "limit": {
         "type": "integer",
-        "description": "How many records, 1 to 200; left out, 50."
+        "description": "At most how many records, 1 to 200; left out, 50. A page holds no more than fit in one answer."
       },
       "cursor": {
         "type": "string",
-        "description": "Where to go on: the `cursor` of a previous answer's `next`."
+        "description": "Where to go on: the `next.params.cursor` of a previous answer."
       }
     },
     "output": {

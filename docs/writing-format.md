@@ -117,8 +117,8 @@ No schema states a default; the parameter descriptions name the defaults that ex
   - `ids` string[], required, The records, with their links, by their ids (`record:…`).
 - `record.history` (reads): Reads a record's changes, newest first: its creation and each value changed, with the values before and after, who and when.
   - `id` string, required, The record, by its id (`record:…`).
-  - `limit` integer, How many entries, 1 to 200; left out, 50.
-  - `cursor` string, Where to go on: the `cursor` of a previous answer's `next`.
+  - `limit` integer, At most how many entries, 1 to 200; left out, 50. A page holds no more than fit in one answer.
+  - `cursor` string, Where to go on: the `next.params.cursor` of a previous answer.
 - `dashboard.set` (writes): Changes a dashboard's title, source table, widgets or layout; members not given stay.
   - `id` string, required, The dashboard; members not given stay, by its id (`dashboard:…`).
   - `title` string, The dashboard's title.
@@ -137,8 +137,8 @@ No schema states a default; the parameter descriptions name the defaults that ex
 - `file.read` (reads): Reads the records of a table (in order) or of a view (those its filter keeps, in its order), whole, a page at a time.
   - `table` string, The table whose records to read, in order, by its id (`table:…`).
   - `view` string, Instead of `table`: the view whose records to read, those its filter keeps, in its order, by its id (`view:…`).
-  - `limit` integer, How many records, 1 to 200; left out, 50.
-  - `cursor` string, Where to go on: the `cursor` of a previous answer's `next`.
+  - `limit` integer, At most how many records, 1 to 200; left out, 50. A page holds no more than fit in one answer.
+  - `cursor` string, Where to go on: the `next.params.cursor` of a previous answer.
 - `file.import` (writes): Brings a CSV, TSV or workbook file into the document: without `table`, as a new table made from its columns (a column of codes a number would change, such as `00123`, `+8613800138000` or a 19-digit card number, is text); with `table` and `writeMode: append` (the default), its rows are added after the table's records, and the table's fields and records stay (a column no field has the title of becomes a new field); with `writeMode: replace`, the table's records are deleted first, and only a table still in the starter shape (Title, Status, Notes) takes the file's columns as its fields.
   - `path` file, required, The CSV, TSV or workbook (XLSX, XLSM, XLS, ODS) file to bring in.
   - `table` string, The table whose records it adds to or replaces, by its id (`table:…`); each column goes into the field of the same title (any case), and a column no field has becomes a new field at the end. Left out: a new table, titled with the file's name (change it with table.set), its fields made from the columns.
