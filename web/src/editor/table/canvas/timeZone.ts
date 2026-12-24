@@ -8,11 +8,20 @@ const WEEK = 7 * 86_400_000
 /** Before every instant a date can name (`new Date` refuses earlier ones). */
 const FIRST = -8.64e15
 
+/**
+ * The page's UTC offset at `date`, in whole minutes east. A browser may count the seconds of an old
+ * local time (Istanbul before 1910 is 116.93 minutes in Chromium 156); the engine takes whole
+ * minutes, so the seconds are dropped.
+ */
+export function minutesEast(date: Date): number {
+  return Math.trunc(-date.getTimezoneOffset())
+}
+
 let cached: Array<[number, number]> | null = null
 
 export function timeZoneChanges(from = 1900, to = 2100): Array<[number, number]> {
   if (cached && from === 1900 && to === 2100) return cached
-  const offset = (at: number) => -new Date(at).getTimezoneOffset()
+  const offset = (at: number) => minutesEast(new Date(at))
   const end = Date.UTC(to, 0, 1)
   let at = Date.UTC(from, 0, 1)
   let current = offset(at)

@@ -1,10 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   formatTableFieldValue,
   fromDateInputValue,
   toDateInputValue,
 } from './dateFormatting'
+
+afterEach(() => vi.restoreAllMocks())
 
 describe('formatTableFieldValue', () => {
   it('formats date-only values without changing the calendar day', () => {
@@ -30,6 +32,15 @@ describe('formatTableFieldValue', () => {
       kind: 'datetime',
       options: { dateFormat: 'dayMonthYearSlash' },
     }, value)).toMatch(/^\d{2}\/\d{2}\/2026$/)
+  })
+
+  // Case regressions/issue-grid-zone-seconds.
+  it('labels a zone in whole minutes where the browser counts the seconds of an old local time', () => {
+    vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(-116.93333333333334)
+    expect(formatTableFieldValue({
+      kind: 'datetime',
+      options: { dateFormat: 'yearMonthDayTimeZoneDash' },
+    }, '1905-01-15T12:00:00Z')).toMatch(/ \(GMT\+1:56\)$/)
   })
 
   it('keeps invalid date values visible instead of normalizing them', () => {

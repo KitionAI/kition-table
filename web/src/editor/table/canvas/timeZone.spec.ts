@@ -1,6 +1,8 @@
 // The page's time zone as the engine reads dates in it (case table.editor.grid/editor).
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { timeZoneChanges } from './timeZone'
+
+afterEach(() => vi.restoreAllMocks())
 
 describe('the time zone the grid reads dates in', () => {
   it('lists each change of the offset, oldest first, each as the browser reads it there', () => {
@@ -18,5 +20,24 @@ describe('the time zone the grid reads dates in', () => {
       const last = changes.filter(([from]) => from <= at).at(-1)
       expect(last?.[1]).toBe(-new Date(at).getTimezoneOffset())
     }
+  })
+
+  // Case regressions/issue-grid-zone-seconds: the engine takes whole minutes only.
+  it('lists whole minutes where the browser counts the seconds of an old local time', () => {
+    // Istanbul as Chromium 156 answers it: 1:56:56 east until October 1910, then two hours.
+    const change = -1_869_875_816_000
+    vi.spyOn(Date.prototype, 'getTimezoneOffset').mockImplementation(function (this: Date) {
+      return this.getTime() < change ? -116.93333333333334 : -120
+    })
+    expect(timeZoneChanges(1900, 1920)).toEqual([[-8.64e15, 116], [change, 120]])
+  })
+
+  it('drops the seconds west of UTC too', () => {
+    // Sao Paulo: 3:06:28 west until 1914.
+    const change = -1_767_214_412_000
+    vi.spyOn(Date.prototype, 'getTimezoneOffset').mockImplementation(function (this: Date) {
+      return this.getTime() < change ? 186.46666666666667 : 180
+    })
+    expect(timeZoneChanges(1900, 1920)).toEqual([[-8.64e15, -186], [change, -180]])
   })
 })

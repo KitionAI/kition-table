@@ -12,6 +12,9 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
   `table_commands` lists, as it does on the closed file (with the Kition SDK's next editor).
 - A dashboard whose widgets have no size the grid can draw opens with them at the default size; it hung
   the window, and with it the whole app.
+- The grid view opens in every time zone on Windows and in Chrome again. A browser that counts the
+  seconds of an old local time (Istanbul, Shanghai, Paris and many others) showed "The grid could not
+  be shown" instead.
 
 ## 0.2.6
 

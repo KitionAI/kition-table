@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-grid-zone-seconds
+feature: table.editor.grid
+intent: A browser that counts the seconds of an old local time in its UTC offset (Istanbul before 1910, 116.93 minutes) gives the grid whole minutes; the engine refused the zone and no grid view was drawn.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: a user's video of Kition Desktop on Windows, "The grid could not be shown"; the offsets are those Chromium 156 answers in Europe/Istanbul
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/editor/table/canvas/timeZone.spec.ts, src/editor/table/lib/dateFormatting.spec.ts]
+expected:
+  - {actual: out:exit, compare: exit, value: 0}
+since: "2026-12-24"

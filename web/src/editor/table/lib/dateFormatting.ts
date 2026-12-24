@@ -1,5 +1,6 @@
 import type { DataDateFormat, DataField, DataFieldType } from '../../types/dataDocument'
 
+import { minutesEast } from '../canvas/timeZone'
 import { displayValue } from './tableEditorShared'
 
 const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
@@ -63,7 +64,7 @@ function parseFieldDate(field: Pick<DataField, 'kind'>, value: string): Date | n
 }
 
 function timezoneLabel(date: Date): string {
-  const offsetMinutes = -date.getTimezoneOffset()
+  const offsetMinutes = minutesEast(date)
   const sign = offsetMinutes >= 0 ? '+' : '-'
   const absoluteMinutes = Math.abs(offsetMinutes)
   const hours = Math.floor(absoluteMinutes / 60)
