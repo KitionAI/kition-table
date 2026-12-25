@@ -4,6 +4,8 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+## 0.2.2026122601
+
 - A page of `file.read` and of `record.history` holds no more records than an agent is given of one
   answer, so following `next` reads each one. Of 50 long records an agent got 4, and `next` went on
   from the 50th.
