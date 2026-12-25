@@ -24,23 +24,23 @@ kition-table-picture = { path = "crates/view/picture" }
 
 # kition-sdk, pinned by commit (one revision for every crate of it): the kit contract, the headless
 # host, and the Kit Data Model.
-kition-kit = { git = "https://github.com/KitionAI/kition-sdk", rev = "5fac59a2b683e29d1346e30ec3348bf705ec2977" }
-kition-headless = { git = "https://github.com/KitionAI/kition-sdk", rev = "5fac59a2b683e29d1346e30ec3348bf705ec2977" }
-kition-kdm = { git = "https://github.com/KitionAI/kition-sdk", rev = "5fac59a2b683e29d1346e30ec3348bf705ec2977" }
+kition-kit = { git = "https://github.com/KitionAI/kition-sdk", rev = "e5b08682cf61e09ef7b3d8e5e6088821fea2241e" }
+kition-headless = { git = "https://github.com/KitionAI/kition-sdk", rev = "e5b08682cf61e09ef7b3d8e5e6088821fea2241e" }
+kition-kdm = { git = "https://github.com/KitionAI/kition-sdk", rev = "e5b08682cf61e09ef7b3d8e5e6088821fea2241e" }
 # What the fonts of the package hold, before their files are read (Kition platform E9c).
-kition-fontbook = { git = "https://github.com/KitionAI/kition-sdk", rev = "5fac59a2b683e29d1346e30ec3348bf705ec2977" }
+kition-fontbook = { git = "https://github.com/KitionAI/kition-sdk", rev = "e5b08682cf61e09ef7b3d8e5e6088821fea2241e" }
 # The files the kit brings: placed beside the headless executable where it is built.
-kition-resources = { git = "https://github.com/KitionAI/kition-sdk", rev = "5fac59a2b683e29d1346e30ec3348bf705ec2977" }
+kition-resources = { git = "https://github.com/KitionAI/kition-sdk", rev = "e5b08682cf61e09ef7b3d8e5e6088821fea2241e" }
 # The Kition document file (KitModel M25 to M27): the `.ktable` container.
-kition-container = { git = "https://github.com/KitionAI/kition-sdk", rev = "5fac59a2b683e29d1346e30ec3348bf705ec2977" }
+kition-container = { git = "https://github.com/KitionAI/kition-sdk", rev = "e5b08682cf61e09ef7b3d8e5e6088821fea2241e" }
 # The Kit Protocol server types: the headless executable's `file.identity` error, and what the
 # headless tests drive.
-kition-kit-server = { git = "https://github.com/KitionAI/kition-sdk", rev = "5fac59a2b683e29d1346e30ec3348bf705ec2977" }
+kition-kit-server = { git = "https://github.com/KitionAI/kition-sdk", rev = "e5b08682cf61e09ef7b3d8e5e6088821fea2241e" }
 # A host of kit processes (`HeadlessKit`), for the `file.identity` tests (tests only).
-kition-kit-host = { git = "https://github.com/KitionAI/kition-sdk", rev = "5fac59a2b683e29d1346e30ec3348bf705ec2977" }
+kition-kit-host = { git = "https://github.com/KitionAI/kition-sdk", rev = "e5b08682cf61e09ef7b3d8e5e6088821fea2241e" }
 # The kits' MCP tools (`kition-kits-mcp`'s library), for the end-to-end agent tests (tests only).
-kition-kits = { git = "https://github.com/KitionAI/kition-sdk", rev = "5fac59a2b683e29d1346e30ec3348bf705ec2977" }
-kition-env = { git = "https://github.com/KitionAI/kition-sdk", rev = "5fac59a2b683e29d1346e30ec3348bf705ec2977" }
+kition-kits = { git = "https://github.com/KitionAI/kition-sdk", rev = "e5b08682cf61e09ef7b3d8e5e6088821fea2241e" }
+kition-env = { git = "https://github.com/KitionAI/kition-sdk", rev = "e5b08682cf61e09ef7b3d8e5e6088821fea2241e" }
 
 # Tessera's icons (the editor's own), as SVG path data the picture strokes; pinned by commit.
 kition-tessera-icons = { git = "https://github.com/KitionAI/kition-tessera", rev = "94c2adb3e9387393848dc03770fd3daca9702ecf" }
