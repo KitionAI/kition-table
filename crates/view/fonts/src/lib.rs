@@ -26,7 +26,7 @@
 //! cached per face, weight, optical size and glyph.
 //!
 //! A face is chosen as if every file of the package were here. Until a face's file is, its text is a
-//! run to come ([`Run::to_come`]): it takes a guessed width and nothing draws it. [`generation`]
+//! run to come ([`Run::to_come`]): it takes the room the file will give it and nothing draws it. [`generation`]
 //! moves with every face that comes, so a layout cached without it is made again.
 
 use std::collections::HashMap;
@@ -442,7 +442,7 @@ pub struct Glyph {
 pub struct Run {
     pub face: FaceId,
     pub tofu: bool,
-    /// The face's file is still to come: the glyphs are the characters, at guessed widths, and are
+    /// The face's file is still to come: the glyphs are the characters, at the usual width, and are
     /// not drawn.
     pub to_come: bool,
     /// Font units per em of `face`: a glyph's advance times `size / upem` is its width.
@@ -642,12 +642,12 @@ fn runs(text: &str, family: Family, setting: Setting, make: RunMaker) -> Vec<Run
     let emoji = emoji_face(&faces);
     let mut chars = text.char_indices().peekable();
     let flush = |runs: &mut Vec<Run>, slot: Option<Slot>, range: std::ops::Range<usize>| match slot {
-        Some(Slot::Face(index)) if !range.is_empty() => runs.push(match faces.get(index) {
-            Some(face) if face.to_come.is_some() => {
+        Some(Slot::Face(index)) if !range.is_empty() => runs.push(match faces.get(index).and_then(|face| Some((face, face.to_come?.1))) {
+            Some((face, font)) => {
                 store().need(face);
-                run_to_come(index, text, range)
+                run_to_come(index, font, text, range)
             }
-            _ => make(&faces, index, text, range, setting),
+            None => make(&faces, index, text, range, setting),
         }),
         Some(Slot::Tofu) if !range.is_empty() => runs.push(tofu_run(first, text, range)),
         _ => {}
@@ -698,11 +698,10 @@ fn tofu_run(face: usize, text: &str, range: std::ops::Range<usize>) -> Run {
     Run { face: FaceId(face), tofu: true, to_come: false, upem: 1000.0, glyphs }
 }
 
-/// Room for text whose face's file is still to come: an em for a character from the Hangul Jamo on
-/// (the East Asian scripts and emoji), half an em for one before.
-fn run_to_come(face: usize, text: &str, range: std::ops::Range<usize>) -> Run {
+/// Room for text whose face's file is still to come: what the file gives nearly all of its characters.
+fn run_to_come(face: usize, font: &PackagedFont, text: &str, range: std::ops::Range<usize>) -> Run {
     let part = text.get(range.clone()).unwrap_or_default();
-    let advance = |c: char| if u32::from(c) < 0x1100 { GUESS.upem / 2.0 } else { GUESS.upem };
+    let advance = |c: char| GUESS.upem * f32::from(font.room_for(u32::from(c))) / 1000.0;
     let glyph = |(at, c)| Glyph { id: 0, cluster: range.start + at, advance: advance(c), x_offset: 0.0, y_offset: 0.0 };
     Run { face: FaceId(face), tofu: false, to_come: true, upem: GUESS.upem, glyphs: part.char_indices().map(glyph).collect() }
 }

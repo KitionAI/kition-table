@@ -36,6 +36,11 @@ fn waits(text: &str) -> bool {
     runs.iter().any(|run| run.to_come)
 }
 
+/// The width `text` takes, in ems.
+fn width(text: &str) -> f32 {
+    runs(text).iter().map(|run| run.glyphs.iter().map(|glyph| glyph.advance).sum::<f32>() / run.upem).sum()
+}
+
 #[test]
 fn text_wants_the_faces_it_lacks_and_shapes_in_each_once_it_is_registered() {
     let Some(dir) = checkout() else {
@@ -67,7 +72,9 @@ fn text_wants_the_faces_it_lacks_and_shapes_in_each_once_it_is_registered() {
 
     assert!(waits("안녕하세요"), "Droid Sans Fallback has no Hangul");
     assert_eq!(package_wants(), [nanum.file], "Korean without its face");
+    let before = width("안녕하세요");
     assert_eq!(add(nanum.file), 1);
+    assert!((width("안녕하세요") - before).abs() < 0.001, "text keeps its width when its face comes");
     assert_eq!(role(runs("안녕하세요")[0].face), Some(Role::Hangul));
 
     assert!(waits("Launch \u{1F680}"));
