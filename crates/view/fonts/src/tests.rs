@@ -141,11 +141,11 @@ fn emoji_shape_in_the_color_face_and_sequences_are_one_glyph() {
 }
 
 #[test]
-fn the_build_embeds_the_checkout_files() {
-    // build.rs keeps its own list (a build script cannot read the crate): the same files.
-    let build = include_str!("../build.rs");
+fn the_kits_lock_lists_the_checkout_files() {
+    // The kit is published with the files its lock lists, not with a list of this crate: the same files.
+    let lock = include_str!("../../../../resources.lock.json");
     for file in CHECKOUT_FILES {
-        assert!(build.contains(&format!("{file:?}")), "build.rs embeds {file}");
+        assert!(lock.contains(&format!("\"path\": {file:?}")), "resources.lock.json lists {file}");
     }
 }
 

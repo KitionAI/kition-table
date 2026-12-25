@@ -17,7 +17,7 @@ const PROGRAM: &str = env!("CARGO_BIN_EXE_kition-table");
 async fn drawn(kits: &KitManager, title: &str) -> Vec<u8> {
     let path = format!("{title}.ktable");
     let call = async |tool: &str, input: Value| {
-        let answer = tools::call_as(kits, tool, &input, CallOptions::default(), "agent-fonts").await.unwrap_or_else(|| panic!("{tool} is no tool"));
+        let Some(answer) = tools::call_as(kits, tool, &input, CallOptions::default(), "agent-fonts").await else { panic!("{tool} is no tool") };
         answer.unwrap_or_else(|error| panic!("{tool} {input}: {}", error.structured()))
     };
     call("table_create", json!({ "path": path })).await;
