@@ -107,7 +107,7 @@ impl Arrangement {
 
     /// The order of the records: the groups' fields, then the sorts'.
     pub fn order(&self) -> Order {
-        Order::new(self.groups.iter().chain(&self.sorts).map(|(field, descending)| (field.name.clone(), *descending)).collect())
+        Order::new(self.groups.iter().chain(&self.sorts).map(|(field, descending)| (field, *descending)).collect())
     }
 
     /// `records` as the view shows them: the ones its filter keeps, in its order. Records that

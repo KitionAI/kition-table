@@ -15,6 +15,8 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 - The grid view opens in every time zone on Windows and in Chrome again. A browser that counts the
   seconds of an old local time (Istanbul, Shanghai, Paris and many others) showed "The grid could not
   be shown" instead.
+- A view sorted or grouped by a number field orders numbers by their value. Decimals and negative
+  numbers came in the order of their digits: 1.3, 1.5, 1.25 and -1, -5, -10.
 
 ## 0.2.6
 

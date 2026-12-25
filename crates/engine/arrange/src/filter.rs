@@ -197,7 +197,8 @@ enum Cell {
 }
 
 const DATE_TYPES: [&str; 4] = ["date", "datetime", "createdTime", "lastModifiedTime"];
-const NUMBER_TYPES: [&str; 3] = ["number", "rating", "autoNumber"];
+/// The field types whose cells are numbers.
+pub(crate) const NUMBER_TYPES: [&str; 3] = ["number", "rating", "autoNumber"];
 
 fn day_of(value: &Value) -> Option<i64> {
     let millis = match value {
