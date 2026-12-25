@@ -235,11 +235,11 @@ a grid in the editor's geometry (each field's type icon and title, the values dr
 chips in their tones, checkboxes, rating stars, links, people, dates in the field's format, group
 header rows, add rows), laid out by `crates/view/grid` as a display list and rasterized by
 `crates/view/display`; a kanban board, a gallery or a calendar list; or a dashboard's widgets
-(numbers, bar, line and pie charts, tables). Text is drawn in the faces of the package's
-`resources/fonts/` folder, each read once text needs it (Inter, Droid Sans Fallback, Nanum Gothic and Noto Color Emoji; see
-[development.md](../development.md#fonts)); a character none of them covers is a box. The headless executable embeds
-them at build time (`kition-table-fonts` feature `embed`, from `KITION_FONTS_DIR`). Without them
-the picture has no text.
+(numbers, bar, line and pie charts, tables). Text is drawn in the faces the kit's
+`resources.lock.json` lists, each asked of the host once text needs it (Inter, Droid Sans Fallback,
+Nanum Gothic and Noto Color Emoji; see [development.md](../development.md#fonts)); a character none of
+them covers is a box. The headless executable waits for a face the picture needs; when the machine
+has not got it and cannot fetch it, the command is refused, and the answer names the file.
 
 Params: `{ "target"?, "scale"?: 1, "maxSize"?: 4096 }`. `target` is a diagnostic's target
 as `table_check` answered it, or a part: `path` `tables/<id>` (the table as the editor opens it),

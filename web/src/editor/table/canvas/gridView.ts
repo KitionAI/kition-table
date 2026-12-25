@@ -26,7 +26,7 @@ import { type Area, Axes, type AxesInput, bandKeys, keyId } from './axes'
 import { decodeBatch, type ImageEntry } from './bandBatch'
 import { BandCache } from './bandCache'
 import { type BandKey, DRAFT, Layer } from './displayList'
-import { canvasOpticalSizing, GridFonts, type GridEngineFonts, type OpticalSizing, type OpticalSizingProbe } from './gridFonts'
+import { canvasOpticalSizing, GridFonts, type FontAddress, type GridEngineFonts, type OpticalSizing, type OpticalSizingProbe } from './gridFonts'
 import type { OverlayStyle } from './overlay'
 import { play } from './player'
 import { GridResources } from './resources'
@@ -118,8 +118,8 @@ export type GridStats = {
 type Region = { layer: 'body' | 'frozen' | 'rowHead' | 'header' | 'headerFrozen'; clip: Area; ox: number; oy: number }
 
 export type GridViewOptions = {
-  /** The package's `resources/fonts/` folder, as a URL. */
-  fontsBase: string
+  /** The address of a file the kit brings, by its path (`resourceAddress`). */
+  fontAddress: FontAddress
   /** Keeps `GridStats` (the development page's performance hook). */
   stats?: boolean
 }
@@ -180,7 +180,7 @@ export class GridView {
     options: GridViewOptions,
   ) {
     this.stats = options.stats ? { frames: [], requests: [], firstContent: null, bands: new Map(), planned: new Set(), requested: new Set() } : null
-    this.fonts = new GridFonts(options.fontsBase, () => this.invalidate())
+    this.fonts = new GridFonts(options.fontAddress, () => this.invalidate())
     const engineFonts = source.fonts
     if (engineFonts) {
       this.fonts.engine = engineFonts

@@ -10,7 +10,7 @@ fn a_file_that_cannot_be_read_is_done_without() {
     let wide = |text: &str| shape(text, Family::Sans, REGULAR, 13.0, OpticalSizing::Auto);
     assert!(wide("世界").iter().all(|run| run.to_come));
     let wanted = package_wants();
-    assert_eq!(wanted, ["Inter-Variable.ttf", "DroidSansFallbackFull.ttf"]);
+    assert_eq!(wanted, ["inter/Inter-Variable.ttf", "droid-sans-fallback/DroidSansFallbackFull.ttf"]);
     for file in wanted {
         assert_eq!(add_package_font(file, Vec::new()), 0);
     }

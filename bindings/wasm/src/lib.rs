@@ -1494,7 +1494,7 @@ impl KitDocument for TableDocument {
         self.history.unsaved()
     }
 
-    /// The files of the package's `resources/fonts/` folder the table needs and the engine has not got (Kition
+    /// The files of the kit's `resources.lock.json` the table needs and the engine has not got (Kition
     /// platform E9c): Inter, and those of the text laid out so far. The page's first bands do not
     /// wait for the others: their text is left out until its face came.
     fn package_resources(&self) -> Vec<String> {

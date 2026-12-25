@@ -1,4 +1,4 @@
-//! With the `embed` feature (the headless executable's), embeds the table's faces (`FILES`, the
+//! With the `embed` feature (the tests'), embeds the table's faces (`FILES`, the
 //! `CHECKOUT_FILES` of `src/lib.rs`) from a kition-fonts checkout into the build:
 //! `KITION_FONTS_DIR`, else the `kition-fonts` checkout beside this repository. Without one the
 //! build warns and embeds nothing (the picture then has no text); `KITION_FONTS_REQUIRED` makes it

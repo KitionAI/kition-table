@@ -13,7 +13,7 @@ workspace = true
 [dependencies]
 kition-table-kit = { path = "../../bindings/wasm", features = ["headless"] }
 kition-headless = { workspace = true }
-kition-table-fonts = { workspace = true, features = ["embed"] }
+kition-table-fonts = { workspace = true }
 # The `.ktable` file's content (`TableFiles`, file.identity): where it is, its schema, and the
 # error type the host reads.
 kition-table-file = { workspace = true }
@@ -22,6 +22,8 @@ kition-kit-server = { workspace = true }
 
 [dev-dependencies]
 kition-kit = { workspace = true }
+# The tests that run no executable draw with the faces built into them.
+kition-table-fonts = { workspace = true, features = ["embed"] }
 base64 = { workspace = true }
 png = { workspace = true }
 serde_json = { workspace = true }

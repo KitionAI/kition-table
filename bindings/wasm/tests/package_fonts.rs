@@ -88,8 +88,8 @@ fn bands_ask_for_the_files_their_text_needs_and_are_drawn_as_with_every_file() {
     let give = |file: &str| assert!(give_font(file, read(file).unwrap()), "{file}");
 
     let mut latin = document(&["Quarterly planning", "Office move"]);
-    assert_eq!(latin.fonts_wanted(), ["Inter-Variable.ttf"], "before anything is laid out");
-    give("Inter-Variable.ttf");
+    assert_eq!(latin.fonts_wanted(), ["inter/Inter-Variable.ttf"], "before anything is laid out");
+    give("inter/Inter-Variable.ttf");
     let drawn = bands(&mut latin);
     assert!(count(&drawn, Face::Sans) > 0);
     assert!(latin.fonts_wanted().is_empty(), "a table in Latin needs no other");
@@ -99,15 +99,15 @@ fn bands_ask_for_the_files_their_text_needs_and_are_drawn_as_with_every_file() {
     let before = bands(&mut chinese);
     assert!(count(&before, Face::Sans) > 0 && count(&before, Face::Fallback) == 0, "the first bands have what is here");
     assert!(!before.iter().any(|op| matches!(op, Op::Tofu { .. })), "and no box for what is on its way");
-    assert_eq!(chinese.fonts_wanted(), ["DroidSansFallbackFull.ttf"]);
-    give("DroidSansFallbackFull.ttf");
+    assert_eq!(chinese.fonts_wanted(), ["droid-sans-fallback/DroidSansFallbackFull.ttf"]);
+    give("droid-sans-fallback/DroidSansFallbackFull.ttf");
     let after = bands(&mut chinese);
     assert!(count(&after, Face::Fallback) > 0);
     assert!(chinese.fonts_wanted().is_empty());
 
     let mut mixed = document(&["서울 지사", "Launch \u{1F680}"]);
     bands(&mut mixed);
-    assert_eq!(mixed.fonts_wanted(), ["NanumGothic-Regular.ttf", "Noto-COLRv1.ttf"]);
+    assert_eq!(mixed.fonts_wanted(), ["nanum-gothic/NanumGothic-Regular.ttf", "noto-color-emoji/Noto-COLRv1.ttf"]);
     for file in mixed.fonts_wanted() {
         give(&file);
     }

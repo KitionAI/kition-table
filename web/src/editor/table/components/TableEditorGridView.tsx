@@ -2,7 +2,7 @@ import { GridCollaboration } from '../../../GridCollaboration'
 import { LeaseRefused } from '../../../collaboration'
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, isMac } from '@kition/sdk/editor'
+import { Button, isMac, resourceAddress } from '@kition/sdk/editor'
 import type { DataAttachment, DataField } from '../../types/dataDocument'
 import { type GridSkin, useGridSkin } from '../../lib/gridSkin'
 import type { GridCellSelection } from '../lib/tableEditorShared'
@@ -21,6 +21,7 @@ import { SearchHighlight } from '../canvas/searchHits'
 import { timeZoneChanges } from '../canvas/timeZone'
 import { NO_SELECTION, selectedRecordIds } from '../canvas/selection'
 import { useCommentBridge } from '../lib/commentBridge'
+import { engineManifest } from '../../../engine'
 import { GridComments } from './GridComments'
 
 /** What the editor's grid shows and hands back to the editor. */
@@ -115,7 +116,7 @@ export function GridView(props: GridViewProps) {
     const at = () => latest.current
     let ownWrites = 0
     const source = arrangedSource(dataSource, documentId, { axis: null, tableId, viewId, readOnly, config: {}, zone: timeZoneChanges(), theme: 'light', brand: null, palette: null })
-    const view = new GridCanvas(host, source, { fontsBase: new URL('resources/fonts/', document.baseURI).href })
+    const view = new GridCanvas(host, source, { fontAddress: (path) => resourceAddress(engineManifest(), path) })
     const data = editorData({
       dataSource,
       documentId,

@@ -41,11 +41,12 @@ impl EmbeddedKdmState for TableFiles {
 }
 
 fn main() -> std::process::ExitCode {
-    // The picture's faces (renders and `file.render`), embedded at build time from a
-    // kition-fonts checkout (feature `embed`), so previews have text wherever the executable runs.
-    // Never the machine's own fonts.
-    kition_table_fonts::register_embedded();
-    let kit = match KitInfo::from_manifest(include_str!("../../../kit.json"), SANDBOXED, kition_table_kit::EDITOR_STATE) {
+    // The picture's faces (renders and `file.render`) are files the kit brings: read once text needs
+    // one, never compiled in. Never the machine's own fonts.
+    kition_table_fonts::fonts_from_package();
+    let kit = KitInfo::from_manifest(include_str!("../../../kit.json"), SANDBOXED, kition_table_kit::EDITOR_STATE)
+        .and_then(|kit| kit.with_resources(include_str!("../../../resources.lock.json")));
+    let kit = match kit {
         Ok(kit) => kit,
         Err(error) => {
             eprintln!("kit: {error}");

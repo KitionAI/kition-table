@@ -1,0 +1,84 @@
+{
+  "format": 1,
+  "files": [
+    {
+      "path": "fonts/inter/Inter-Variable.ttf",
+      "sha256": "29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031",
+      "size": 876576,
+      "install": "kit",
+      "from": "@kition/resource-fonts-inter@1.0.0",
+      "license": {
+        "id": "OFL-1.1",
+        "text": "fonts/inter/OFL.txt"
+      }
+    },
+    {
+      "path": "fonts/inter/OFL.txt",
+      "sha256": "5b9321a4298cfeb6b34354164a1c3afc3db114569984c502b9b35d988fd58c57",
+      "size": 4377,
+      "install": "kit",
+      "from": "@kition/resource-fonts-inter@1.0.0"
+    },
+    {
+      "path": "fonts/droid-sans-fallback/DroidSansFallbackFull.ttf",
+      "sha256": "acb6440a713d880a13a21b468ba7cd43f5a2b2934972e51be791c880730777b8",
+      "size": 4033420,
+      "install": "kit",
+      "from": "@kition/resource-fonts-droid-sans-fallback@1.0.0",
+      "license": {
+        "id": "Apache-2.0",
+        "text": "fonts/droid-sans-fallback/NOTICE.txt"
+      }
+    },
+    {
+      "path": "fonts/droid-sans-fallback/LICENSE.txt",
+      "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+      "size": 10174,
+      "install": "kit",
+      "from": "@kition/resource-fonts-droid-sans-fallback@1.0.0"
+    },
+    {
+      "path": "fonts/droid-sans-fallback/NOTICE.txt",
+      "sha256": "38751245389e1e23f73e6f5384b5cbe7fa972cc4410c5adc9c04b082a0b9561a",
+      "size": 10695,
+      "install": "kit",
+      "from": "@kition/resource-fonts-droid-sans-fallback@1.0.0"
+    },
+    {
+      "path": "fonts/nanum-gothic/NanumGothic-Regular.ttf",
+      "sha256": "76f45ef4a6bcff344c837c95a7dcc26e017e38b5846d5ae0cdcb5b86be2e2d31",
+      "size": 2054744,
+      "install": "kit",
+      "from": "@kition/resource-fonts-nanum-gothic@1.0.0",
+      "license": {
+        "id": "OFL-1.1",
+        "text": "fonts/nanum-gothic/OFL.txt"
+      }
+    },
+    {
+      "path": "fonts/nanum-gothic/OFL.txt",
+      "sha256": "eeacf16032901d0ed0456876ec77b8f0fda6b3fecec7d972f8543eb602e6c30f",
+      "size": 4534,
+      "install": "kit",
+      "from": "@kition/resource-fonts-nanum-gothic@1.0.0"
+    },
+    {
+      "path": "fonts/noto-color-emoji/Noto-COLRv1.ttf",
+      "sha256": "b8e25ea68db82f9e4d0aee921f4420be2be39887bd5c893a2ad98710531f9d0c",
+      "size": 5038236,
+      "install": "use",
+      "from": "@kition/resource-fonts-noto-color-emoji@1.0.0",
+      "license": {
+        "id": "OFL-1.1",
+        "text": "fonts/noto-color-emoji/OFL.txt"
+      }
+    },
+    {
+      "path": "fonts/noto-color-emoji/OFL.txt",
+      "sha256": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2",
+      "size": 4301,
+      "install": "use",
+      "from": "@kition/resource-fonts-noto-color-emoji@1.0.0"
+    }
+  ]
+}

@@ -6,10 +6,14 @@
 // a table in Chinese, Korean and emoji shows its first content frame all the same (the engine leaves
 // room for their runs, and the page draws none of them); once they come, the bands are fetched
 // again and draw those runs in their faces, with no tofu left. Exit code 0 when every step passes.
+import path from 'node:path'
+import { FACES, fileAt } from './resources.mjs'
 import { checkPackage, launch, nodeEngine, settled, startServer } from './gridPage.mjs'
 
 const which = process.argv[2] ?? 'chromium'
-const LAZY = /\/fonts\/(DroidSansFallbackFull|NanumGothic-Regular|Noto-COLRv1)\.ttf$/
+/** The lazy faces' paths, by the names their files have in the package. */
+const NAMES = new Map(FACES.filter((face) => !face.endsWith('/Inter-Variable.ttf')).map((face) => [path.basename(fileAt(face)), face]))
+const LAZY = (url) => NAMES.has(path.basename(url.pathname))
 
 checkPackage()
 
@@ -43,7 +47,7 @@ async function open(browser, origin, bytes, hold) {
   await context.route((url) => url.pathname.startsWith('/__grid/'), (route) => route.fulfill({ status: 200, body: Buffer.from(bytes), headers: { 'content-type': 'application/octet-stream' } }))
   const asked = []
   await context.route(LAZY, async (route) => {
-    asked.push(new URL(route.request().url()).pathname)
+    asked.push(NAMES.get(path.basename(new URL(route.request().url()).pathname)))
     if (!hold || released) return route.continue()
     held.push(route)
   })

@@ -60,7 +60,7 @@ kition mcp --workspace <folder of tables> --kit target/release/kition-table
 # The editor, in a development host
 cd web
 pnpm install
-pnpm run engine                                    # the engine (WebAssembly) into public/engine, the fonts into public/resources/fonts
+pnpm run engine                                    # the engine (WebAssembly) into public/engine, the fonts into public/resources
 node scripts/sample.mjs                            # a sample table for dev.html
 pnpm dev                                           # http://localhost:5189/dev.html
 ```
@@ -86,10 +86,14 @@ below. `tools/scripts/fetch-fonts.sh <folder>` downloads each file, with its lic
 source into `<folder>`, laid out as shown, and checks its SHA-256; then set `KITION_FONTS_DIR` to
 that folder (the default is a `kition-fonts` folder beside this repository: a checkout of
 [kition-fonts](https://github.com/KitionAI/kition-fonts), which has the same layout and these files
-among others). The headless executable embeds them at build time (`kition-table-fonts`, feature
-`embed`); without them it builds with a warning and its previews have no text
-(`KITION_FONTS_REQUIRED=1` makes that an error). The picture and preview tests read them and fail
-without them.
+among others). The picture and preview tests read them and fail without them.
+
+Neither the engine nor the headless executable holds a font. `kit.json` names the groups the kit
+draws with (`resources`: `kit` come with the kit, `use` once a table needs them), and
+`resources.lock.json` lists their files with their SHA-256, license and npm package; kition-sdk's
+`tools/resources.mjs lock --kit .` writes it from `KITION_FONTS_DIR`. A host keeps each file once for
+all kits and lends it when a table's text asks for it. Both files are in the packages, the fonts
+are not.
 
 | Path under `$KITION_FONTS_DIR` | Font | License | Download |
 |---|---|---|---|
@@ -155,7 +159,7 @@ case under `cases/regressions/`, and every feature has an entry in `features.yam
 ```sh
 cd web
 pnpm install
-pnpm run engine      # builds bindings/wasm into web/public/engine and copies the locked fonts into web/public/resources/fonts
+pnpm run engine      # builds bindings/wasm into web/public/engine and copies the locked fonts into web/public/resources
 node scripts/sample.mjs   # web/public/sample/Sample.ktable, which dev.html opens (pnpm test, test:flow and test:modes write it first)
 pnpm build           # type check and the package in web/dist
 pnpm test            # the built engine from Node
@@ -177,9 +181,9 @@ engine's commands, each logged to `window.__ktableGridWrites`, after which the v
 `gridSync` and fetches again only the written records' bands) work there; it stands in for the editor's
 other handlers and logs each call to `window.__ktableGridEvents`. The browser flows
 (`tests/flow.mjs`) drive the same grid inside the editor. It draws with the same font
-files the engine shapes with: `pnpm fonts` copies them from `KITION_FONTS_DIR` into
-`web/public/resources/fonts/` and refuses any whose SHA-256 is not in `web/fonts.lock.json`; `pnpm build`
-packages them from there. Its tests, with no HTTP proxy set:
+files the engine shapes with: `pnpm fonts` copies those `resources.lock.json` lists from
+`KITION_FONTS_DIR` into `web/public/resources/`, each named by its SHA-256, and refuses any whose bytes
+are not the ones listed. Its tests, with no HTTP proxy set:
 
 ```sh
 pnpm run test:grid    # text widths and screen == picture, in Chromium and WebKit

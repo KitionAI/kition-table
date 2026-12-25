@@ -1,14 +1,13 @@
 /**
- * The grid's faces on the page: the same files the engine shapes with (`fonts.lock.json`, copied
- * into the package's `resources/fonts/` by `scripts/fonts.mjs`; the engine reads them itself, one by one, as
+ * The grid's faces on the page: the same files the engine shapes with (`resources.lock.json`; the engine
+ * reads them itself, one by one, as
  * text needs them: `kition-table-fonts`, platform rule E9c), loaded as `FontFace`s under names of their
  * own, so a text op's `ctx.font` names exactly one face and the browser never picks another.
  *
  * Every face declares the whole weight range `100 900`, also the ones without a weight axis
  * (Droid Sans Fallback, Nanum Gothic): without it WebKit widens synthetic bold and Chromium
  * thickens it, and the page's widths stop matching the engine's. The first frame waits only for
- * Inter; the CJK and Hangul faces load when a band first uses them (the package holds them, so
- * this is a lazy load, not a download from elsewhere). Emoji are tiles the engine draws, so the
+ * Inter; the CJK and Hangul faces load when a band first uses them. Emoji are tiles the engine draws, so the
  * page never loads the emoji face.
  */
 import { Face } from './displayList'
@@ -21,11 +20,18 @@ export const FAMILIES: Record<Face, string> = {
   [Face.Mono]: 'KitionTableMono',
 }
 
+/** The path of each face's file among those the kit brings. */
 const FILE_OF: Partial<Record<Face, string>> = {
-  [Face.Sans]: 'Inter-Variable.ttf',
-  [Face.Fallback]: 'DroidSansFallbackFull.ttf',
-  [Face.Hangul]: 'NanumGothic-Regular.ttf',
+  [Face.Sans]: 'fonts/inter/Inter-Variable.ttf',
+  [Face.Fallback]: 'fonts/droid-sans-fallback/DroidSansFallbackFull.ttf',
+  [Face.Hangul]: 'fonts/nanum-gothic/NanumGothic-Regular.ttf',
 }
+
+/**
+ * Where the page reads a face's file: a function that answers the address of the file at a path among
+ * those the kit brings, or the URL of a folder that has the files by their names.
+ */
+export type FontAddress = string | ((path: string) => Promise<string>)
 
 /**
  * The faces the engine gets while the grid is shown (`KitEngine.onResources`): it leaves out the text of
@@ -107,9 +113,9 @@ export class GridFonts {
   private readonly loading = new Map<Face, Promise<void>>()
   private readonly failed = new Set<Face>()
 
-  /** `fontsBase` is the package's `resources/fonts/` folder as a URL; `onLoad` runs when a lazy face arrives. */
+  /** `address` is where the faces' files are; `onLoad` runs when a lazy face arrives. */
   constructor(
-    private readonly fontsBase: string,
+    private readonly address: FontAddress,
     private readonly onLoad: (face: Face) => void,
   ) {}
 
@@ -139,7 +145,7 @@ export class GridFonts {
     let pending = this.loading.get(face)
     if (!pending) {
       pending = (async () => {
-        const url = new URL(file, this.fontsBase)
+        const url = new URL(typeof this.address === 'string' ? `${this.address}${file.slice(file.lastIndexOf('/') + 1)}` : await this.address(file))
         // Without its font the grid has no text: the error names the file, which the page shows in the grid's place.
         const response = await fetch(url).catch((error: unknown) => {
           throw new Error(`The grid's font ${url.href} could not be loaded: ${error instanceof Error ? error.message : String(error)}`)

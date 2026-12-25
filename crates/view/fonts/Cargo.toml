@@ -14,8 +14,7 @@ harfrust = { workspace = true }
 kurbo = { workspace = true }
 
 [features]
-# The faces embedded into the build (`register_embedded`), for the headless executable; the web
-# build gets its faces from the editor.
+# The faces embedded into the build (`register_embedded`), for the tests that draw without a host.
 embed = []
 
 [lints]

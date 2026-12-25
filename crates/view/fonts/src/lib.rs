@@ -1,11 +1,11 @@
 //! `kition-table-fonts`: the faces the Table kit's picture draws with, registered at run time.
 //!
 //! Ported from kition-note's `kition-note-fonts`. A web build embeds no font (the kits' size and
-//! asset rules): the engine knows what the files of the package's `resources/fonts/` folder hold ([`PACKAGE`],
-//! [`fonts_from_package`]) and asks the editor for one once text is laid out that needs it
+//! asset rules), nor does the headless executable: the engine knows what the fonts the kit brings
+//! hold ([`PACKAGE`], [`fonts_from_package`]) and asks for one once text is laid out that needs it
 //! ([`package_wants`]; Kition platform E9c). The showcase builder and tests register the same files
-//! from a `kition-fonts` checkout ([`register_dir`]). The headless executable embeds them at
-//! build time (feature `embed`, [`register_embedded`]), so its previews have text wherever it runs.
+//! from a `kition-fonts` checkout ([`register_dir`]), or have them built in (feature `embed`,
+//! [`register_embedded`]).
 //! Without a face the picture draws no text. Inter sets the table, Droid Sans Fallback the characters Inter lacks (Chinese and
 //! Japanese first), Nanum Gothic Korean, chosen per character, so a mixed line shapes as runs of one face each. A character no
 //! face covers is a tofu run ([`Run::tofu`]): a box of [`TOFU_ADVANCE`] em that every player draws the same, never a system
@@ -234,8 +234,7 @@ fn store() -> &'static Store {
     STORE.get_or_init(|| if cfg!(target_arch = "wasm32") { Store::from_package() } else { Store::default() })
 }
 
-/// The files of the package's `resources/fonts/` folder (`web/scripts/fonts.mjs` copies them there): one face
-/// for each role.
+/// The fonts the kit brings (`kit.json` `resources`): one face for each role.
 pub static PACKAGE: &[&PackagedFont] = &[&INTER_VARIABLE, &DROID_SANS_FALLBACK_FULL, &NANUM_GOTHIC_REGULAR, &NOTO_COL_RV1];
 
 impl Store {
@@ -411,7 +410,7 @@ mod embedded {
     include!(concat!(env!("OUT_DIR"), "/embedded_fonts.rs"));
 }
 
-/// Registers the faces embedded into the build (feature `embed`, the headless executable's): the
+/// Registers the faces embedded into the build (feature `embed`, the tests'): the
 /// [`CHECKOUT_FILES`] of the kition-fonts checkout the build read; answers how many.
 #[cfg(feature = "embed")]
 pub fn register_embedded() -> usize {

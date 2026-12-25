@@ -7,8 +7,8 @@
   "type": "module",
   "packageManager": "pnpm@10.34.9",
   "scripts": {
-    "engine": "sh scripts/build-engine.sh && node scripts/fonts.mjs",
-    "fonts": "node scripts/fonts.mjs",
+    "engine": "sh scripts/build-engine.sh",
+    "fonts": "node ../../kition-sdk/tools/resources.mjs folder --kit .. --out public",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",

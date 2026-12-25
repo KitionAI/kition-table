@@ -24,7 +24,7 @@
  */
 import '../../../styles/index.css'
 import '@kition/sdk/editor/styles.css'
-import { isMac, KitEngine } from '@kition/sdk/editor'
+import { isMac, KitEngine, resourceAddress } from '@kition/sdk/editor'
 import { mountPopups } from './devGridEditors'
 import { type EngineSource, engineSource } from './engineSource'
 import { engineData, type GridData } from './gridData'
@@ -49,11 +49,11 @@ const root = new URL('../', document.baseURI)
 const params = new URL(location.href).searchParams
 
 async function start(): Promise<{ view: GridView; engine: KitEngine; source: EngineSource }> {
-  const fontsBase = new URL('resources/fonts/', root).href
+  const manifest = { kitId: 'kit.table', base: new URL('engine/', root).href, module: 'kition_table_kit', documentClass: 'TableDocument', locked: true }
   const file = new URL(params.get('file') ?? 'sample/Sample.ktable', root)
   const bytes = await (await fetch(file)).arrayBuffer()
   const engine = await KitEngine.open(
-    { kitId: 'kit.table', base: new URL('engine/', root).href, module: 'kition_table_kit', documentClass: 'TableDocument' },
+    manifest,
     decodeURIComponent(file.pathname.split('/').pop() ?? 'Table.ktable'),
     bytes,
   )
@@ -67,7 +67,7 @@ async function start(): Promise<{ view: GridView; engine: KitEngine; source: Eng
   document.documentElement.classList.toggle('dark', theme === 'dark')
   const host = document.getElementById('grid') as HTMLElement
   const source = engineSource(engine, { tableId, viewId, theme, brand: params.get('brand') })
-  const view = new GridView(host, source, { fontsBase, stats: true })
+  const view = new GridView(host, source, { fontAddress: (path) => resourceAddress(manifest, path), stats: true })
   window.__ktableGridStats = view.stats
   return { view, engine, source }
 }

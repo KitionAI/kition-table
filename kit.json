@@ -19,6 +19,10 @@
     "crate": "kition-table-kit",
     "editorState": []
   },
+  "resources": {
+    "kit": ["fonts/inter", "fonts/droid-sans-fallback", "fonts/nanum-gothic"],
+    "use": ["fonts/noto-color-emoji"]
+  },
   "formats": [
     {
       "id": "ktable",
