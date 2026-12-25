@@ -169,6 +169,23 @@ fn run_upserts_by_key_and_adds_missing_fields() {
     assert_eq!(records[1].values[&team], "Blue");
 }
 
+/// A checkbox's cell that says neither yes nor no leaves the record's box as it is.
+#[test]
+fn an_upsert_reads_checkboxes_and_keeps_what_a_cell_does_not_say() {
+    let mut file = new_file();
+    let target = json!({ "kind": "newTable", "tableTitle": "Stock" });
+    let created = run_as_import(&mut file, 1, "", &run_params(target, "append", "auto", "Name,Listed\nPen,yes\nInk,no\nPad,yes\n")).unwrap();
+    let table_id = created["tableId"].as_i64().unwrap();
+    let listed = file.get_table(table_id).unwrap().fields.iter().find(|f| f.title == "Listed").unwrap().clone();
+    assert_eq!(listed.field_type, "checkbox");
+    let mut params =
+        run_params(json!({ "kind": "existingTable", "tableId": table_id }), "upsert", "preserve", "Name,Listed\nPen,1\nInk,是\nPad,unknown\n");
+    params["uniqueBy"] = json!(["name"]);
+    run_as_import(&mut file, 1, "", &params).unwrap();
+    let boxes: Vec<Value> = file.list_records(table_id).unwrap().iter().map(|record| record.values[&listed.name].clone()).collect();
+    assert_eq!(boxes, [json!(true), json!(true), json!(true)]);
+}
+
 #[test]
 fn run_replace_writes_large_sources_in_batches() {
     let mut file = new_file();

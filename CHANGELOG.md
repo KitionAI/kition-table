@@ -15,6 +15,9 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 - The grid view opens in every time zone on Windows and in Chrome again. A browser that counts the
   seconds of an old local time (Istanbul, Shanghai, Paris and many others) showed "The grid could not
   be shown" instead.
+- Importing into a checkbox field reads `1`, `0`, `y`, `n`, `on`, `off`, `是`, `否`, `☑` and `☐` too. A cell
+  that says neither yes nor no is left out, so an update keeps the record's box. Anything but `true`
+  and `yes` unchecked it.
 
 ## 0.2.6
 
