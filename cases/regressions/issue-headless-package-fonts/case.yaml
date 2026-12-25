@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-headless-package-fonts
+feature: table.picture
+intent: >-
+  `kition-table` draws text with the fonts the kit brings (KHP A39), as the editor does: files the kit's
+  lock lists, which it reads beside itself or in the machine's folder for all kits, with no environment
+  variable. It holds none of them; before, the four were compiled into it.
+layer: gate
+source:
+  kind: synthetic
+  from: the move of the fonts out of the executable
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table, test: fonts }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-24"

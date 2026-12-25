@@ -1,8 +1,7 @@
 //! The agent's preview as the headless kit draws it (KHP A39, A24; Kition platform K21): the
 //! manifest's `agent.render` command takes `scale`, `maxSize`, `target` (a diagnostic's, or a
 //! table, a view, and a range of its rows) and `slide`, and answers a top-level base64 `png`,
-//! drawn with the faces the executable embeds: the text a person sees, equal to
-//! `conformance/expected/`, without `KITION_FONTS_DIR` set.
+//! drawn with the fonts the kit brings: the text a person sees, equal to `conformance/expected/`.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use std::path::{Path, PathBuf};
@@ -26,15 +25,12 @@ fn params(value: Value) -> Map<String, Value> {
     value.as_object().cloned().unwrap_or_default()
 }
 
-/// The faces the executable embeds, registered as its `main` does.
+/// The files the kit's lock lists, as a host brings them.
 fn fonts() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
-        assert_eq!(
-            kition_table_fonts::register_embedded(),
-            kition_table_fonts::CHECKOUT_FILES.len(),
-            "the executable embeds the table's faces (build with a kition-fonts checkout)"
-        );
+        kition_table_fonts::fonts_from_package();
+        assert_eq!(kition_headless::give_resources::<TableDocument>(repo()), Ok(kition_table_fonts::CHECKOUT_FILES.len()));
     });
 }
 

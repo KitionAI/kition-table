@@ -256,7 +256,7 @@ Answer: `{ "png": "<base64>", "mimeType": "image/png", "pixelWidth", "pixelHeigh
 "viewId" }`. An unknown table, view, field, record, or dashboard, or rows outside the records
 shown, is a `not found` error. `conformance/expected/` holds the expected previews of
 `conformance/basic.ktable` (`bindings/wasm/tests/preview.rs`, and through the headless kit with
-its embedded faces, `apps/kition-table/tests/render.rs`).
+the fonts the kit brings, `apps/kition-table/tests/render.rs`).
 
 ## `preview.show`
 

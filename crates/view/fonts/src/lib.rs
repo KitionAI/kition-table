@@ -4,8 +4,7 @@
 //! asset rules), nor does the headless executable: the engine knows what the fonts the kit brings
 //! hold ([`PACKAGE`], [`fonts_from_package`]) and asks for one once text is laid out that needs it
 //! ([`package_wants`]; Kition platform E9c). The showcase builder and tests register the same files
-//! from a `kition-fonts` checkout ([`register_dir`]), or have them built in (feature `embed`,
-//! [`register_embedded`]).
+//! from a `kition-fonts` checkout ([`register_dir`]).
 //! Without a face the picture draws no text. Inter sets the table, Droid Sans Fallback the characters Inter lacks (Chinese and
 //! Japanese first), Nanum Gothic Korean, chosen per character, so a mixed line shapes as runs of one face each. A character no
 //! face covers is a tofu run ([`Run::tofu`]): a box of [`TOFU_ADVANCE`] em that every player draws the same, never a system
@@ -403,18 +402,6 @@ pub const CHECKOUT_FILES: &[&str] = &[
 /// Registers the table's faces from a `kition-fonts` checkout; answers how many it found.
 pub fn register_dir(root: &std::path::Path) -> usize {
     CHECKOUT_FILES.iter().filter_map(|file| std::fs::read(root.join(file)).ok()).filter(|bytes| add_font(bytes.clone()).is_ok()).count()
-}
-
-#[cfg(feature = "embed")]
-mod embedded {
-    include!(concat!(env!("OUT_DIR"), "/embedded_fonts.rs"));
-}
-
-/// Registers the faces embedded into the build (feature `embed`, the tests'): the
-/// [`CHECKOUT_FILES`] of the kition-fonts checkout the build read; answers how many.
-#[cfg(feature = "embed")]
-pub fn register_embedded() -> usize {
-    embedded::EMBEDDED.iter().filter(|bytes| add_font(bytes.to_vec()).is_ok()).count()
 }
 
 /// Whether any face is registered (without one the view draws no text).

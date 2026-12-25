@@ -42,15 +42,13 @@ that was not there before.
 | `cases/` | The test cases of the feature catalogue (`features.yaml`, beside `kit.json`, the kit manifest) |
 | `docs/` | This file, the architecture, the writing format, gaps, roadmap, the quality reference, attribution; `features/` (the engine commands), `parity/` |
 | `assets/` | `readme/`: the pictures in the README |
-| `tools/` | `scripts/fetch-fonts.sh`: downloads and checks the fonts (see [Fonts](#fonts)) |
 
 ## Quick start
 
 Requirements and fonts are below. On a clean clone:
 
 ```sh
-tools/scripts/fetch-fonts.sh ~/kition-table-fonts        # see "Fonts"
-export KITION_FONTS_DIR=~/kition-table-fonts
+git clone https://github.com/KitionAI/kition-fonts ../kition-fonts   # see "Fonts"
 
 # The headless kit, and the table tools for any MCP client
 cargo build --release -p kition-table              # target/release/kition-table
@@ -70,8 +68,9 @@ pnpm dev                                           # http://localhost:5189/dev.h
 - Rust 1.95 or newer, with the `wasm32-unknown-unknown` target for the page's engine.
 - [wasm-pack](https://rustwasm.github.io/wasm-pack/) to build the engine for the editor.
 - A current Node.js (22 or newer) and pnpm 10 for the editor.
-- The four fonts the engine draws text with, in a folder named by `KITION_FONTS_DIR` (see
-  [Fonts](#fonts)). They are not in this repository.
+- The fonts the engine draws text with, in a kition-fonts checkout (see [Fonts](#fonts)). They are not
+  in this repository; without them the headless build warns, and the editor's engine build stops with
+  an error naming the missing group.
 
 The Rust crates of the [Kition SDK](https://github.com/KitionAI/kition-sdk) and Kition Tessera are
 git dependencies pinned by commit in `Cargo.toml`; Cargo fetches them.
@@ -81,37 +80,26 @@ kept in memory only; a `.ktable` file holds no database.
 
 ## Fonts
 
-The picture (thumbnails, the agent's preview, `file.render`) draws text with the faces
-below. `tools/scripts/fetch-fonts.sh <folder>` downloads each file, with its license, from its upstream
-source into `<folder>`, laid out as shown, and checks its SHA-256; then set `KITION_FONTS_DIR` to
-that folder (the default is a `kition-fonts` folder beside this repository: a checkout of
-[kition-fonts](https://github.com/KitionAI/kition-fonts), which has the same layout and these files
-among others). The picture and preview tests read them and fail without them.
+The picture (thumbnails, the agent's preview, `file.render`) and the grid draw text with four fonts of
+[Kition Fonts](https://github.com/KitionAI/kition-fonts), the open fonts the editors use: a checkout
+beside this repository, or the folder `KITION_FONTS_DIR` names. Its ATTRIBUTION.md has the author,
+source, license and SHA-256 of each file. The picture and preview tests read them there and fail
+without them.
 
 Neither the engine nor the headless executable holds a font. `kit.json` names the groups the kit
 draws with (`resources`: `kit` come with the kit, `use` once a table needs them), and
 `resources.lock.json` lists their files with their SHA-256, license and npm package; kition-sdk's
-`tools/resources.mjs lock --kit .` writes it from `KITION_FONTS_DIR`. A host keeps each file once for
-all kits and lends it when a table's text asks for it. Both files are in the packages, the fonts
-are not.
+`tools/resources.mjs lock --kit .` writes it. The engine build (`web/scripts/build-engine.sh`) copies
+them into `web/public/resources/`, and `apps/kition-table/build.rs` beside the executable it builds,
+each named by its SHA-256. A host keeps each file once for all kits and lends it when a table's text
+asks for it. Both lists are in the packages, the fonts are not.
 
-| Path under `$KITION_FONTS_DIR` | Font | License | Download |
+| Group | Font | For | License |
 |---|---|---|---|
-| `fonts/inter/Inter-Variable.ttf` | Inter | OFL-1.1, `fonts/inter/OFL.txt` | <https://github.com/google/fonts/raw/45e3d5269e4a17d823f6d84470bc084dc5ae46f6/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf>, license `ofl/inter/OFL.txt` at the same commit |
-| `fonts/droid-sans-fallback/DroidSansFallbackFull.ttf` | Droid Sans Fallback (Chinese and Japanese) | Apache-2.0, `fonts/droid-sans-fallback/LICENSE` and `NOTICE` | <https://android.googlesource.com/platform/frameworks/base/+/cac6285b48e88e118f69992d5c97d56163b6274c/data/fonts/DroidSansFallbackFull.ttf>, notice: the `NOTICE` file in the same folder; license: upstream has none there, so `LICENSE` (the Apache License 2.0 text) comes from <https://github.com/KitionAI/kition-fonts/raw/66949b770d1132d26284417368e154e8e5ae1acf/fonts/droid-sans-fallback/LICENSE> |
-| `fonts/nanum-gothic/NanumGothic-Regular.ttf` | Nanum Gothic (Korean) | OFL-1.1, `fonts/nanum-gothic/OFL.txt` | <https://github.com/google/fonts/raw/45e3d5269e4a17d823f6d84470bc084dc5ae46f6/ofl/nanumgothic/NanumGothic-Regular.ttf>, license `ofl/nanumgothic/OFL.txt` at the same commit |
-| `fonts/noto-color-emoji/Noto-COLRv1.ttf` | Noto Color Emoji (emoji, COLRv1) | OFL-1.1, `fonts/noto-color-emoji/OFL.txt` | <https://github.com/googlefonts/noto-emoji/raw/1ffdd21391dd1f25c081fa93a9dea0c7c029442b/2D/fonts/Noto-COLRv1.ttf>, license `2D/fonts/LICENSE` at the same commit |
-
-The files are renamed to the paths in the first column (googlesource serves a file's raw bytes
-base64-encoded with `?format=TEXT`: `curl -sL '<url>?format=TEXT' | base64 -d`). Their SHA-256
-sums:
-
-```text
-29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031  fonts/inter/Inter-Variable.ttf
-acb6440a713d880a13a21b468ba7cd43f5a2b2934972e51be791c880730777b8  fonts/droid-sans-fallback/DroidSansFallbackFull.ttf
-76f45ef4a6bcff344c837c95a7dcc26e017e38b5846d5ae0cdcb5b86be2e2d31  fonts/nanum-gothic/NanumGothic-Regular.ttf
-b8e25ea68db82f9e4d0aee921f4420be2be39887bd5c893a2ad98710531f9d0c  fonts/noto-color-emoji/Noto-COLRv1.ttf
-```
+| `fonts/inter` | Inter | the table's text | OFL-1.1 |
+| `fonts/droid-sans-fallback` | Droid Sans Fallback | Chinese and Japanese | Apache-2.0 |
+| `fonts/nanum-gothic` | Nanum Gothic | Korean | OFL-1.1 |
+| `fonts/noto-color-emoji` | Noto Color Emoji | emoji, in color | OFL-1.1 |
 
 ## Build and test
 
