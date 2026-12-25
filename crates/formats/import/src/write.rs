@@ -321,7 +321,9 @@ pub fn values_key(fields: &[Field], values: &Map<String, Value>, unique_by: &[St
 /// Rows written per transaction by an import.
 pub const IMPORT_BATCH: usize = 500;
 
-/// Maps one source row through the same title and type resolution the import writes.
+/// Maps one source row through the same title and type resolution the import writes. A cell with
+/// nothing to write (empty, or no value of its field) is left out, so an update keeps what the
+/// record has.
 pub fn row_values(fields: &[Field], source_fields: &[ImportField], row: &[String]) -> Map<String, Value> {
     let by_title: HashMap<String, &Field> = fields.iter().map(|f| (f.title.trim().to_lowercase(), f)).collect();
     source_fields
@@ -330,7 +332,8 @@ pub fn row_values(fields: &[Field], source_fields: &[ImportField], row: &[String
         .filter_map(|(column, source)| {
             let field = by_title.get(&source.title.trim().to_lowercase())?;
             let cell = row.get(column).filter(|cell| !cell.is_empty())?;
-            Some((field.name.clone(), parse::coerce_value(cell, &field.field_type)))
+            let value = parse::coerce_value(cell, &field.field_type);
+            (!value.is_null()).then(|| (field.name.clone(), value))
         })
         .collect()
 }

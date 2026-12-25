@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-import-checkbox-words
+feature: table.import-export
+intent: >-
+  Importing 1 or 是 into a checkbox field unchecked the box, also of records an import updated. The
+  words files write a checkbox with are read, and a cell that says neither yes nor no is left out.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/formats/import/src/parse.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-import, filter: a_checkbox_reads_the_words_files_write_it_with }
+  - cargo-test: { package: kition-table-import, filter: an_upsert_reads_checkboxes_and_keeps_what_a_cell_does_not_say }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-25"

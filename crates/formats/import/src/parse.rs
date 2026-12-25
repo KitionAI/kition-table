@@ -490,7 +490,17 @@ fn is_web_url(value: &str) -> bool {
     url::Url::parse(value).ok().is_some_and(|url| matches!(url.scheme(), "http" | "https") && url.host_str().is_some_and(|h| !h.is_empty()))
 }
 
-/// The JSON value for one imported cell of the given field type.
+/// What a cell says of a checkbox, in the words files write it with; `None` when it says neither.
+fn checkbox_value(value: &str) -> Option<bool> {
+    match value.trim().to_lowercase().as_str() {
+        "true" | "yes" | "y" | "1" | "on" | "checked" | "是" | "✓" | "✔" | "☑" => Some(true),
+        "false" | "no" | "n" | "0" | "off" | "unchecked" | "否" | "✗" | "✘" | "☐" => Some(false),
+        _ => None,
+    }
+}
+
+/// The JSON value for one imported cell of the given field type; `null` for a checkbox's cell that
+/// says neither yes nor no.
 pub fn coerce_value(value: &str, field_type: &str) -> Value {
     if value.is_empty() {
         return Value::Null;
@@ -500,7 +510,7 @@ pub fn coerce_value(value: &str, field_type: &str) -> Value {
             Some(number) => crate::float_value(number),
             None => Value::String(value.to_owned()),
         },
-        "checkbox" => Value::Bool(value.eq_ignore_ascii_case("true") || value.eq_ignore_ascii_case("yes")),
+        "checkbox" => checkbox_value(value).map_or(Value::Null, Value::Bool),
         "multiSelect" => {
             Value::Array(value.split(',').map(str::trim).filter(|item| !item.is_empty()).map(|item| Value::String(item.to_owned())).collect())
         }
@@ -592,6 +602,19 @@ mod tests {
         assert_eq!(preview.fields[1].field_type, "number");
         assert!(preview.fields[1].nullable);
         assert_eq!(preview.sample_rows[0], vec![json!("a"), json!(1)]);
+    }
+
+    #[test]
+    fn a_checkbox_reads_the_words_files_write_it_with() {
+        for (texts, value) in [
+            (["TRUE", "yes", "1", " on ", "是", "☑"], json!(true)),
+            (["false", "No", "0", "off", "否", "☐"], json!(false)),
+            (["maybe", "2", "n/a", "x", "-", "done?"], Value::Null),
+        ] {
+            for text in texts {
+                assert_eq!(coerce_value(text, "checkbox"), value, "{text}");
+            }
+        }
     }
 
     #[test]
