@@ -1,10 +1,10 @@
 use super::*;
 
-/// The `kition-fonts` checkout: `KITION_FONTS_DIR`, else the sibling of this repository.
+/// The `kition-resources` checkout: `KITION_RESOURCES_DIR`, else the sibling of this repository.
 pub fn checkout() -> Option<std::path::PathBuf> {
-    let dir = std::env::var_os("KITION_FONTS_DIR")
+    let dir = std::env::var_os("KITION_RESOURCES_DIR")
         .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../kition-fonts"));
+        .unwrap_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../kition-resources"));
     dir.join(CHECKOUT_FILES[0]).exists().then_some(dir)
 }
 
@@ -12,7 +12,7 @@ fn registered() -> bool {
     match checkout() {
         Some(dir) => register_dir(&dir) == CHECKOUT_FILES.len(),
         None => {
-            eprintln!("skipped: no kition-fonts checkout (set KITION_FONTS_DIR)");
+            eprintln!("skipped: no kition-resources checkout (set KITION_RESOURCES_DIR)");
             false
         }
     }

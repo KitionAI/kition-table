@@ -8,7 +8,7 @@ intent: >-
   top-level base64 png, drawn with the fonts the kit brings, equal to conformance/expected.
   Before, table.preview.render answered {change, result: {png}}, took focus, and was not declared,
   so the kits server previewed with the screenshot (no scale, no target), and the executable drew
-  no text unless its host set KITION_FONTS_DIR, which the kits server does not.
+  no text unless its host set KITION_RESOURCES_DIR, which the kits server does not.
 layer: gate
 source:
   kind: probe

@@ -8,11 +8,11 @@ use super::*;
 use crate::theme::Theme;
 
 pub(crate) fn fonts() {
-    let dir = std::env::var_os("KITION_FONTS_DIR")
+    let dir = std::env::var_os("KITION_RESOURCES_DIR")
         .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../kition-fonts"));
+        .unwrap_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../kition-resources"));
     let found = kition_table_fonts::register_dir(&dir);
-    assert_eq!(found, kition_table_fonts::CHECKOUT_FILES.len(), "the kition-fonts checkout at {} (set KITION_FONTS_DIR)", dir.display());
+    assert_eq!(found, kition_table_fonts::CHECKOUT_FILES.len(), "the kition-resources checkout at {} (set KITION_RESOURCES_DIR)", dir.display());
 }
 
 /// A picture held in the file, as `attachment.add` names it.

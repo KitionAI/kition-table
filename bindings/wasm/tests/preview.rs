@@ -1,7 +1,7 @@
 //! The agent's preview (`file.render`, KHP A39) of `conformance/basic.ktable`: not uniform,
 //! framed to the table's fields and records, of a diagnostic's target (`target`), at a scale up to 2 and a
 //! size budget, and equal to `conformance/expected/` within `expected/tolerance.json`. The picture's
-//! faces come from the kition-fonts checkout beside this repository (or `KITION_FONTS_DIR`).
+//! faces come from the kition-resources checkout beside this repository (or `KITION_RESOURCES_DIR`).
 //! `KITION_TABLE_WRITE_EXPECTED=1 cargo test -p kition-table-kit --test preview` rewrites the expected previews.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
@@ -18,11 +18,11 @@ fn repo() -> &'static Path {
 }
 
 fn basic() -> TableDocument {
-    let fonts = std::env::var_os("KITION_FONTS_DIR").map(PathBuf::from).unwrap_or_else(|| repo().join("../kition-fonts"));
+    let fonts = std::env::var_os("KITION_RESOURCES_DIR").map(PathBuf::from).unwrap_or_else(|| repo().join("../kition-resources"));
     assert_eq!(
         kition_table_fonts::register_dir(&fonts),
         kition_table_fonts::CHECKOUT_FILES.len(),
-        "the kition-fonts checkout at {}",
+        "the kition-resources checkout at {}",
         fonts.display()
     );
     TableDocument::open("basic.ktable", &std::fs::read(repo().join("conformance/basic.ktable")).unwrap()).unwrap()

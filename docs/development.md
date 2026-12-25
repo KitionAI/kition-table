@@ -48,7 +48,7 @@ that was not there before.
 Requirements and fonts are below. On a clean clone:
 
 ```sh
-git clone https://github.com/KitionAI/kition-fonts ../kition-fonts   # see "Fonts"
+git clone https://github.com/KitionAI/kition-resources ../kition-resources   # see "Fonts"
 
 # The headless kit, and the table tools for any MCP client
 cargo build --release -p kition-table              # target/release/kition-table
@@ -68,7 +68,7 @@ pnpm dev                                           # http://localhost:5189/dev.h
 - Rust 1.95 or newer, with the `wasm32-unknown-unknown` target for the page's engine.
 - [wasm-pack](https://rustwasm.github.io/wasm-pack/) to build the engine for the editor.
 - A current Node.js (22 or newer) and pnpm 10 for the editor.
-- The fonts the engine draws text with, in a kition-fonts checkout (see [Fonts](#fonts)). They are not
+- The fonts the engine draws text with, in a kition-resources checkout (see [Fonts](#fonts)). They are not
   in this repository; without them the headless build warns, and the editor's engine build stops with
   an error naming the missing group.
 
@@ -81,8 +81,8 @@ kept in memory only; a `.ktable` file holds no database.
 ## Fonts
 
 The picture (thumbnails, the agent's preview, `file.render`) and the grid draw text with four fonts of
-[Kition Fonts](https://github.com/KitionAI/kition-fonts), the open fonts the editors use: a checkout
-beside this repository, or the folder `KITION_FONTS_DIR` names. Its ATTRIBUTION.md has the author,
+[Kition Resources](https://github.com/KitionAI/kition-resources), the open fonts the editors use: a checkout
+beside this repository, or the folder `KITION_RESOURCES_DIR` names. Its ATTRIBUTION.md has the author,
 source, license and SHA-256 of each file. The picture and preview tests read them there and fail
 without them.
 
@@ -170,7 +170,7 @@ engine's commands, each logged to `window.__ktableGridWrites`, after which the v
 other handlers and logs each call to `window.__ktableGridEvents`. The browser flows
 (`tests/flow.mjs`) drive the same grid inside the editor. It draws with the same font
 files the engine shapes with: `pnpm fonts` copies those `resources.lock.json` lists from
-`KITION_FONTS_DIR` into `web/public/resources/`, each named by its SHA-256, and refuses any whose bytes
+`KITION_RESOURCES_DIR` into `web/public/resources/`, each named by its SHA-256, and refuses any whose bytes
 are not the ones listed. Its tests, with no HTTP proxy set:
 
 ```sh

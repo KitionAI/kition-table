@@ -11,9 +11,9 @@ use kition_table_fonts::{
 };
 
 fn checkout() -> Option<std::path::PathBuf> {
-    let dir = std::env::var_os("KITION_FONTS_DIR")
+    let dir = std::env::var_os("KITION_RESOURCES_DIR")
         .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../kition-fonts"));
+        .unwrap_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../kition-resources"));
     dir.join(CHECKOUT_FILES[0]).exists().then_some(dir)
 }
 
@@ -44,7 +44,7 @@ fn width(text: &str) -> f32 {
 #[test]
 fn text_wants_the_faces_it_lacks_and_shapes_in_each_once_it_is_registered() {
     let Some(dir) = checkout() else {
-        eprintln!("skipped: no kition-fonts checkout (set KITION_FONTS_DIR)");
+        eprintln!("skipped: no kition-resources checkout (set KITION_RESOURCES_DIR)");
         return;
     };
     let [inter, droid, nanum, emoji] = PACKAGE else { panic!("four faces") };

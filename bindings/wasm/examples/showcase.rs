@@ -25,7 +25,7 @@ use kition_table_kit::TableDocument as Doc;
 use serde_json::{Map, Value, json};
 
 /// The picture draws only the faces its host hands it (Inter, Droid Sans Fallback and Noto Color
-/// Emoji from kition-fonts): this builder is the host here.
+/// Emoji from kition-resources): this builder is the host here.
 fn add_font(bytes: &[u8]) -> usize {
     usize::from(kition_table_fonts::add_font(bytes.to_vec()).is_ok())
 }

@@ -5,7 +5,7 @@
 //! setting, from 14 px up the two differ by what the fonts crate predicts and under it they agree;
 //! `gridRaster` and `gridSpecimen` draw with the setting `gridMeasure` measures with; switching it
 //! drops what the grid measured before; an unknown name is refused and changes nothing. The faces
-//! come from the kition-fonts checkout beside this repository (or `KITION_FONTS_DIR`).
+//! come from the kition-resources checkout beside this repository (or `KITION_RESOURCES_DIR`).
 
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
 
@@ -18,11 +18,11 @@ use kition_table_kit::TableDocument;
 use serde_json::{Value, json};
 
 fn fonts() {
-    let dir = std::env::var_os("KITION_FONTS_DIR")
+    let dir = std::env::var_os("KITION_RESOURCES_DIR")
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../kition-fonts")));
+        .unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../kition-resources")));
     let found = kition_table_fonts::register_dir(&dir);
-    assert_eq!(found, kition_table_fonts::CHECKOUT_FILES.len(), "the kition-fonts checkout at {}", dir.display());
+    assert_eq!(found, kition_table_fonts::CHECKOUT_FILES.len(), "the kition-resources checkout at {}", dir.display());
 }
 
 /// Latin in Inter only (one run), wide enough that the settings' widths part by pixels at 20 px.

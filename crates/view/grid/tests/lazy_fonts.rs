@@ -9,9 +9,9 @@ use kition_table_fonts::{CHECKOUT_FILES, PACKAGE, add_package_font, fonts_from_p
 use kition_table_grid::text::{Kind, Shaper};
 
 fn checkout() -> Option<std::path::PathBuf> {
-    let dir = std::env::var_os("KITION_FONTS_DIR")
+    let dir = std::env::var_os("KITION_RESOURCES_DIR")
         .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../kition-fonts"));
+        .unwrap_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../kition-resources"));
     dir.join(CHECKOUT_FILES[0]).exists().then_some(dir)
 }
 
@@ -22,7 +22,7 @@ fn kinds(shaper: &mut Shaper, text: &str, max: f32) -> Vec<Kind> {
 #[test]
 fn the_shaper_forgets_lines_shaped_before_a_face_came() {
     let Some(dir) = checkout() else {
-        eprintln!("skipped: no kition-fonts checkout (set KITION_FONTS_DIR)");
+        eprintln!("skipped: no kition-resources checkout (set KITION_RESOURCES_DIR)");
         return;
     };
     let add = |at: usize| {

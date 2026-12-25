@@ -11,14 +11,14 @@ use kition_kit::KitDocument;
 use kition_table_kit::TableDocument;
 use serde_json::{Value, json};
 
-/// Registers the picture's faces from the kition-fonts checkout beside this repository (or
-/// `KITION_FONTS_DIR`), as the editor and the showcase do.
+/// Registers the picture's faces from the kition-resources checkout beside this repository (or
+/// `KITION_RESOURCES_DIR`), as the editor and the showcase do.
 fn fonts() {
-    let dir = std::env::var_os("KITION_FONTS_DIR")
+    let dir = std::env::var_os("KITION_RESOURCES_DIR")
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../kition-fonts")));
+        .unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../kition-resources")));
     let found = kition_table_fonts::register_dir(&dir);
-    assert_eq!(found, kition_table_fonts::CHECKOUT_FILES.len(), "the kition-fonts checkout at {}", dir.display());
+    assert_eq!(found, kition_table_fonts::CHECKOUT_FILES.len(), "the kition-resources checkout at {}", dir.display());
 }
 
 fn call(doc: &mut TableDocument, method: &str, params: Value) -> Value {

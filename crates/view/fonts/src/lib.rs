@@ -4,7 +4,7 @@
 //! asset rules), nor does the headless executable: the engine knows what the fonts the kit brings
 //! hold ([`PACKAGE`], [`fonts_from_package`]) and asks for one once text is laid out that needs it
 //! ([`package_wants`]; Kition platform E9c). The showcase builder and tests register the same files
-//! from a `kition-fonts` checkout ([`register_dir`]).
+//! from a `kition-resources` checkout ([`register_dir`]).
 //! Without a face the picture draws no text. Inter sets the table, Droid Sans Fallback the characters Inter lacks (Chinese and
 //! Japanese first), Nanum Gothic Korean, chosen per character, so a mixed line shapes as runs of one face each. A character no
 //! face covers is a tofu run ([`Run::tofu`]): a box of [`TOFU_ADVANCE`] em that every player draws the same, never a system
@@ -399,7 +399,7 @@ pub const CHECKOUT_FILES: &[&str] = &[
     "fonts/noto-color-emoji/Noto-COLRv1.ttf",
 ];
 
-/// Registers the table's faces from a `kition-fonts` checkout; answers how many it found.
+/// Registers the table's faces from a `kition-resources` checkout; answers how many it found.
 pub fn register_dir(root: &std::path::Path) -> usize {
     CHECKOUT_FILES.iter().filter_map(|file| std::fs::read(root.join(file)).ok()).filter(|bytes| add_font(bytes.clone()).is_ok()).count()
 }

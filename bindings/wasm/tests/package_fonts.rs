@@ -31,8 +31,8 @@ fn give_font(file: &str, bytes: Vec<u8>) -> bool {
 }
 
 fn read(file: &str) -> Option<Vec<u8>> {
-    let dir = std::env::var_os("KITION_FONTS_DIR")
-        .map_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../kition-fonts")), PathBuf::from);
+    let dir = std::env::var_os("KITION_RESOURCES_DIR")
+        .map_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../kition-resources")), PathBuf::from);
     kition_table_fonts::CHECKOUT_FILES.iter().find(|path| path.ends_with(file)).and_then(|path| std::fs::read(dir.join(path)).ok())
 }
 
@@ -81,7 +81,7 @@ fn count(ops: &[Op], face: Face) -> usize {
 #[test]
 fn bands_ask_for_the_files_their_text_needs_and_are_drawn_as_with_every_file() {
     if kition_table_fonts::PACKAGE.iter().any(|font| read(font.file).is_none()) {
-        eprintln!("skipped: no kition-fonts checkout (set KITION_FONTS_DIR)");
+        eprintln!("skipped: no kition-resources checkout (set KITION_RESOURCES_DIR)");
         return;
     }
     kition_table_fonts::fonts_from_package();
