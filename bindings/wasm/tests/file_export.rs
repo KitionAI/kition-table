@@ -6,6 +6,7 @@
 
 use base64::Engine as _;
 use kition_kit::KitDocument;
+use kition_table_file::ObjectKind;
 use kition_table_kit::TableDocument;
 use serde_json::{Value, json};
 
@@ -89,4 +90,25 @@ fn the_manifest_declares_the_exports_and_the_agent_export() {
         assert_eq!((answer["extension"].as_str(), answer["mime"].as_str()), (Some(extension), Some(mime)));
         assert!(!text(&answer).is_empty());
     }
+}
+
+/// Left to choose, the export says which table the file holds and which it does not: the file
+/// would otherwise be the starter table's header alone while another table holds the records.
+#[test]
+fn an_export_that_names_no_table_says_which_tables_it_leaves_out() {
+    let mut doc = TableDocument::create("Trip.ktable", 640, 420).unwrap();
+    let alone = doc.execute("file.export", json!({ "format": "csv" })).unwrap();
+    assert!(alone.get("note").is_none(), "one table, nothing left out: {alone}");
+
+    let work = doc.execute("table.add", json!({ "title": "Work" })).unwrap()["result"]["id"].as_i64().unwrap();
+    let primary = doc.execute("file.get", json!({})).unwrap()["result"]["tables"][1]["fields"][0]["name"].as_str().unwrap().to_owned();
+    doc.execute("record.add", json!({ "tableId": work, "values": { primary: "Book the hotel" } })).unwrap();
+    let id = format!("table:{}", doc.file().tool_id(ObjectKind::Table, work).unwrap());
+    for format in ["csv", "md"] {
+        let answer = doc.execute("file.export", json!({ "format": format })).unwrap();
+        let note = answer["note"].as_str().unwrap_or_else(|| panic!("no note: {answer}"));
+        assert!(note.contains("`Table` (0 records)") && note.contains(&format!("`Work` (1 record, `{id}`)")), "{note}");
+    }
+    let named = doc.execute("file.export", json!({ "format": "csv", "tableId": work })).unwrap();
+    assert!(named.get("note").is_none(), "the call chose the table: {named}");
 }
