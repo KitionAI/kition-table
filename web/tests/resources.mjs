@@ -9,7 +9,7 @@ const web = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 export const LOCK = JSON.parse(fs.readFileSync(path.join(web, '..', 'resources.lock.json'), 'utf8'))
 
 /** The file's name in the folder. */
-export const nameOf = (file) => `${file.sha256}${path.extname(file.path)}`
+export const nameOf = (file) => `${file.path.split('/')[0]}/${file.sha256}${path.extname(file.path)}`
 /** The paths of the grid's faces, and the file of one. */
 export const FACES = LOCK.files.map((file) => file.path).filter((name) => name.endsWith('.ttf'))
 export const fileAt = (name) => path.join(web, 'public', 'resources', nameOf(LOCK.files.find((file) => file.path === name)))

@@ -106,7 +106,7 @@ try {
     if (!detected) failures += 1
     console.log(`${detected ? 'PASS' : 'FAIL'} widths @${dpr} optical sizing - the page's Canvas: ${sizing?.sizing} (probe 32/14 px per-em ratio ${sizing?.ratio?.toFixed(4)}, ${sizing?.em?.toFixed(4)} em at 14 px${detected ? '' : ', not measured'})`)
     if (dpr === 1) {
-      const pins = await page.evaluate(pinnable, `/resources/${path.basename(fileAt('fonts/inter/Inter-Variable.ttf'))}`)
+      const pins = await page.evaluate(pinnable, `/resources/fonts/${path.basename(fileAt('fonts/inter/Inter-Variable.ttf'))}`)
       console.log(`INFO optical size pinning in this Canvas (32/14 px per-em ratio; 1 = opsz 14 kept, 0.910 = opsz follows size): ${Object.entries(pins).map(([name, value]) => `${name} ${typeof value === 'number' ? value.toFixed(4) : value}`).join('; ')}`)
     }
     const measured = JSON.parse(await page.evaluate((asks) => window.__ktableGrid.engine.invoke('gridMeasure', JSON.stringify(asks)), asks))
