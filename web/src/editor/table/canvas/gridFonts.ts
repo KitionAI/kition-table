@@ -1,6 +1,6 @@
 /**
  * The grid's faces on the page: the same files the engine shapes with (`fonts.lock.json`, copied
- * into the package's `fonts/` by `scripts/fonts.mjs`; the engine reads them itself, one by one, as
+ * into the package's `resources/fonts/` by `scripts/fonts.mjs`; the engine reads them itself, one by one, as
  * text needs them: `kition-table-fonts`, platform rule E9c), loaded as `FontFace`s under names of their
  * own, so a text op's `ctx.font` names exactly one face and the browser never picks another.
  *
@@ -28,7 +28,7 @@ const FILE_OF: Partial<Record<Face, string>> = {
 }
 
 /**
- * The faces the engine gets while the grid is shown (`KitEngine.onFonts`): it leaves out the text of
+ * The faces the engine gets while the grid is shown (`KitEngine.onResources`): it leaves out the text of
  * a face it has not got yet, and each face it gets makes the bands stale.
  */
 export type GridEngineFonts = {
@@ -107,7 +107,7 @@ export class GridFonts {
   private readonly loading = new Map<Face, Promise<void>>()
   private readonly failed = new Set<Face>()
 
-  /** `fontsBase` is the package's `fonts/` folder as a URL; `onLoad` runs when a lazy face arrives. */
+  /** `fontsBase` is the package's `resources/fonts/` folder as a URL; `onLoad` runs when a lazy face arrives. */
   constructor(
     private readonly fontsBase: string,
     private readonly onLoad: (face: Face) => void,

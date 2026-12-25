@@ -200,7 +200,7 @@ export interface TableDataSource {
     clear(params: { tableId: number; ids: number[]; values: Record<string, DataRecordValue> }): Promise<void>
     summary(params: { fields: string[] }): Promise<GridFieldSummary[]>
     picture(bytes: Uint8Array, maxSide: number): Promise<Uint8Array>
-    /** The engine's lazy fonts (`KitEngine.onFonts`): the grid draws again as each face comes. */
+    /** The engine's lazy fonts (`KitEngine.onResources`): the grid draws again as each face comes. */
     fonts?: GridEngineFonts
     /** The optical sizing the engine measures the grid's text with, the page Canvas's (`gridOpticalSizing`); answers whether it changed. */
     opticalSizing?(sizing: OpticalSizing): Promise<boolean>

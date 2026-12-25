@@ -236,7 +236,7 @@ chips in their tones, checkboxes, rating stars, links, people, dates in the fiel
 header rows, add rows), laid out by `crates/view/grid` as a display list and rasterized by
 `crates/view/display`; a kanban board, a gallery or a calendar list; or a dashboard's widgets
 (numbers, bar, line and pie charts, tables). Text is drawn in the faces of the package's
-`fonts/` folder, each read once text needs it (Inter, Droid Sans Fallback, Nanum Gothic and Noto Color Emoji; see
+`resources/fonts/` folder, each read once text needs it (Inter, Droid Sans Fallback, Nanum Gothic and Noto Color Emoji; see
 [development.md](../development.md#fonts)); a character none of them covers is a box. The headless executable embeds
 them at build time (`kition-table-fonts` feature `embed`, from `KITION_FONTS_DIR`). Without them
 the picture has no text.

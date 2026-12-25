@@ -118,7 +118,7 @@ export type GridStats = {
 type Region = { layer: 'body' | 'frozen' | 'rowHead' | 'header' | 'headerFrozen'; clip: Area; ox: number; oy: number }
 
 export type GridViewOptions = {
-  /** The package's `fonts/` folder, as a URL. */
+  /** The package's `resources/fonts/` folder, as a URL. */
   fontsBase: string
   /** Keeps `GridStats` (the development page's performance hook). */
   stats?: boolean

@@ -277,7 +277,7 @@ try {
   // The sample's grid draws its first frame, which waits for Inter, before the first test opens
   // another file, as a person sees the page before choosing one: opening a file loads the editor's
   // frame again, and WebKit reports the fetch of Inter it stops then as a page error ("cannot load
-  // .../fonts/Inter-Variable.ttf due to access control checks").
+  // .../resources/fonts/Inter-Variable.ttf due to access control checks").
   await until(() => drew((draw) => draw.text === 'Write the brief'), 600)
 
   // 1. Opens the file and mounts the editor's shell.

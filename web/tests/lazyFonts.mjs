@@ -92,7 +92,7 @@ try {
     await settled(page)
     // A few more requests' worth of time, in which a wrong engine would ask.
     await page.evaluate(() => new Promise((done) => setTimeout(done, 500)))
-    const wants = await page.evaluate(() => window.__ktableGrid.engine.invoke('packageFonts'))
+    const wants = await page.evaluate(() => window.__ktableGrid.engine.invoke('packageResources'))
     step('a table in Latin only never loads the lazy fonts', asked.length === 0 && wants === '[]', `asked ${asked.join(', ') || 'none'}, the engine wants ${wants}`)
     step('Latin only: page errors', errors.length === 0, errors.slice(0, 3).join(' | ') || 'none')
     await context.close()

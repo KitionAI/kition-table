@@ -115,7 +115,7 @@ export function GridView(props: GridViewProps) {
     const at = () => latest.current
     let ownWrites = 0
     const source = arrangedSource(dataSource, documentId, { axis: null, tableId, viewId, readOnly, config: {}, zone: timeZoneChanges(), theme: 'light', brand: null, palette: null })
-    const view = new GridCanvas(host, source, { fontsBase: new URL('fonts/', document.baseURI).href })
+    const view = new GridCanvas(host, source, { fontsBase: new URL('resources/fonts/', document.baseURI).href })
     const data = editorData({
       dataSource,
       documentId,

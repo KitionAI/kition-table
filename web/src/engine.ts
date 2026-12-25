@@ -16,7 +16,6 @@ export function engineManifest(): KitModuleManifest {
     // comment runs these in a read-only session.
     commentCommands: manifest.collaboration.comments.commands,
     sharedComments: true,
-    packageFonts: new URL('./fonts/', document.baseURI).href,
   }
 }
 

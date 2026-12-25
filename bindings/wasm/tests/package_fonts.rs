@@ -10,6 +10,26 @@ use kition_table_display::{Face, Layer, Op, decode};
 use kition_table_kit::TableDocument;
 use serde_json::{Value, json};
 
+/// The font files a document needs of the kit's package, by name.
+trait FontsWanted {
+    fn fonts_wanted(&self) -> Vec<String>;
+}
+
+impl FontsWanted for TableDocument {
+    fn fonts_wanted(&self) -> Vec<String> {
+        font_files(self.package_resources())
+    }
+}
+
+fn font_files(paths: Vec<String>) -> Vec<String> {
+    paths.iter().map(|path| kition_kit::resources::file_of(kition_kit::resources::FONTS, path).unwrap_or_default().to_owned()).collect()
+}
+
+/// Gives the engine a font file of the kit's package: whether it has something new.
+fn give_font(file: &str, bytes: Vec<u8>) -> bool {
+    TableDocument::add_package_resource(&format!("{}/{file}", kition_kit::resources::FONTS), bytes)
+}
+
 fn read(file: &str) -> Option<Vec<u8>> {
     let dir = std::env::var_os("KITION_FONTS_DIR")
         .map_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../kition-fonts")), PathBuf::from);
@@ -65,30 +85,30 @@ fn bands_ask_for_the_files_their_text_needs_and_are_drawn_as_with_every_file() {
         return;
     }
     kition_table_fonts::fonts_from_package();
-    let give = |file: &str| assert_eq!(TableDocument::add_package_font(file, read(file).unwrap()), 1, "{file}");
+    let give = |file: &str| assert!(give_font(file, read(file).unwrap()), "{file}");
 
     let mut latin = document(&["Quarterly planning", "Office move"]);
-    assert_eq!(latin.package_fonts(), ["Inter-Variable.ttf"], "before anything is laid out");
+    assert_eq!(latin.fonts_wanted(), ["Inter-Variable.ttf"], "before anything is laid out");
     give("Inter-Variable.ttf");
     let drawn = bands(&mut latin);
     assert!(count(&drawn, Face::Sans) > 0);
-    assert!(latin.package_fonts().is_empty(), "a table in Latin needs no other");
+    assert!(latin.fonts_wanted().is_empty(), "a table in Latin needs no other");
 
     // Chinese brings one file, not the emoji's and the Korean one too.
     let mut chinese = document(&["季度计划 Q3", "Office move"]);
     let before = bands(&mut chinese);
     assert!(count(&before, Face::Sans) > 0 && count(&before, Face::Fallback) == 0, "the first bands have what is here");
     assert!(!before.iter().any(|op| matches!(op, Op::Tofu { .. })), "and no box for what is on its way");
-    assert_eq!(chinese.package_fonts(), ["DroidSansFallbackFull.ttf"]);
+    assert_eq!(chinese.fonts_wanted(), ["DroidSansFallbackFull.ttf"]);
     give("DroidSansFallbackFull.ttf");
     let after = bands(&mut chinese);
     assert!(count(&after, Face::Fallback) > 0);
-    assert!(chinese.package_fonts().is_empty());
+    assert!(chinese.fonts_wanted().is_empty());
 
     let mut mixed = document(&["서울 지사", "Launch \u{1F680}"]);
     bands(&mut mixed);
-    assert_eq!(mixed.package_fonts(), ["NanumGothic-Regular.ttf", "Noto-COLRv1.ttf"]);
-    for file in mixed.package_fonts() {
+    assert_eq!(mixed.fonts_wanted(), ["NanumGothic-Regular.ttf", "Noto-COLRv1.ttf"]);
+    for file in mixed.fonts_wanted() {
         give(&file);
     }
     let all = bands(&mut mixed);

@@ -4,7 +4,7 @@ feature: table.editor.grid
 intent: >-
   The engine takes its faces late (Kition platform E9c, the files of its package): with only
   Inter here, Latin text wants no face, while a Chinese, Korean or emoji character takes room without
-  being drawn, and each makes packageFonts name its own face's file and no other. Every
+  being drawn, and each makes packageResources name its own face's file and no other. Every
   file that comes moves the faces' generation (the same file again does not), each script then
   shapes in its own face (Droid Sans Fallback, Nanum Gothic, the emoji face), and the grid's shaper
   forgets the lines and cut lines it shaped without it, so a band laid out again draws them in

@@ -66,7 +66,7 @@ export function App({ host, i18n }: { host: HostConnection; i18n: i18n }) {
   latest.current = session
   // The faces the engine gets, followed across the engines the session opens.
   const fontListeners = useMemo(() => new Set<() => void>(), [])
-  useEffect(() => session.doc?.onFonts(() => fontListeners.forEach((listener) => listener())), [session.doc, fontListeners])
+  useEffect(() => session.doc?.onResources(() => fontListeners.forEach((listener) => listener())), [session.doc, fontListeners])
   const source = useMemo(
     () =>
       createWorkerTableDataSource(

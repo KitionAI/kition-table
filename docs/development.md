@@ -60,7 +60,7 @@ kition mcp --workspace <folder of tables> --kit target/release/kition-table
 # The editor, in a development host
 cd web
 pnpm install
-pnpm run engine                                    # the engine (WebAssembly) into public/engine, the fonts into public/fonts
+pnpm run engine                                    # the engine (WebAssembly) into public/engine, the fonts into public/resources/fonts
 node scripts/sample.mjs                            # a sample table for dev.html
 pnpm dev                                           # http://localhost:5189/dev.html
 ```
@@ -155,7 +155,7 @@ case under `cases/regressions/`, and every feature has an entry in `features.yam
 ```sh
 cd web
 pnpm install
-pnpm run engine      # builds bindings/wasm into web/public/engine and copies the locked fonts into web/public/fonts
+pnpm run engine      # builds bindings/wasm into web/public/engine and copies the locked fonts into web/public/resources/fonts
 node scripts/sample.mjs   # web/public/sample/Sample.ktable, which dev.html opens (pnpm test, test:flow and test:modes write it first)
 pnpm build           # type check and the package in web/dist
 pnpm test            # the built engine from Node
@@ -178,7 +178,7 @@ engine's commands, each logged to `window.__ktableGridWrites`, after which the v
 other handlers and logs each call to `window.__ktableGridEvents`. The browser flows
 (`tests/flow.mjs`) drive the same grid inside the editor. It draws with the same font
 files the engine shapes with: `pnpm fonts` copies them from `KITION_FONTS_DIR` into
-`web/public/fonts/` and refuses any whose SHA-256 is not in `web/fonts.lock.json`; `pnpm build`
+`web/public/resources/fonts/` and refuses any whose SHA-256 is not in `web/fonts.lock.json`; `pnpm build`
 packages them from there. Its tests, with no HTTP proxy set:
 
 ```sh

@@ -14,13 +14,13 @@ const web = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 export const REPO = path.dirname(web)
 export const ENGINE = path.join(web, 'public', 'engine')
 
-/** Fails unless public/engine is built with the grid's extras and public/fonts holds the locked faces. */
+/** Fails unless public/engine is built with the grid's extras and public/resources/fonts holds the locked faces. */
 export function checkPackage() {
   const glue = path.join(ENGINE, 'kition_table_kit.js')
   if (!fs.existsSync(glue)) throw new Error('public/engine is not built (pnpm engine)')
   if (!fs.readFileSync(glue, 'utf8').includes('gridBands')) throw new Error('public/engine has no gridBands: rebuild it (pnpm engine)')
   const problems = verify()
-  if (problems.length) throw new Error(`public/fonts does not match fonts.lock.json (node scripts/fonts.mjs): ${problems.join('; ')}`)
+  if (problems.length) throw new Error(`public/resources/fonts does not match fonts.lock.json (node scripts/fonts.mjs): ${problems.join('; ')}`)
 }
 
 /**
@@ -30,7 +30,7 @@ export function checkPackage() {
 export async function nodeEngine() {
   const sdk = await import(new URL('kition_table_kit.js', `file://${ENGINE}/`).href)
   await sdk.default({ module_or_path: fs.readFileSync(path.join(ENGINE, 'kition_table_kit_bg.wasm')) })
-  for (const file of Object.keys(LOCK.files).filter((name) => name.endsWith('.ttf')).map(placed)) sdk.TableDocument.addPackageFont(file, fs.readFileSync(path.join(PACKAGE_FONTS, file)))
+  for (const file of Object.keys(LOCK.files).filter((name) => name.endsWith('.ttf')).map(placed)) sdk.TableDocument.addPackageResource(`fonts/${file}`, fs.readFileSync(path.join(PACKAGE_FONTS, file)))
   return sdk
 }
 

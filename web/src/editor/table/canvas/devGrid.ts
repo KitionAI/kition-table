@@ -49,11 +49,11 @@ const root = new URL('../', document.baseURI)
 const params = new URL(location.href).searchParams
 
 async function start(): Promise<{ view: GridView; engine: KitEngine; source: EngineSource }> {
-  const fontsBase = new URL('fonts/', root).href
+  const fontsBase = new URL('resources/fonts/', root).href
   const file = new URL(params.get('file') ?? 'sample/Sample.ktable', root)
   const bytes = await (await fetch(file)).arrayBuffer()
   const engine = await KitEngine.open(
-    { kitId: 'kit.table', base: new URL('engine/', root).href, module: 'kition_table_kit', documentClass: 'TableDocument', packageFonts: fontsBase },
+    { kitId: 'kit.table', base: new URL('engine/', root).href, module: 'kition_table_kit', documentClass: 'TableDocument' },
     decodeURIComponent(file.pathname.split('/').pop() ?? 'Table.ktable'),
     bytes,
   )

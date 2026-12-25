@@ -43,7 +43,7 @@ const EVERY_FACE = 'A\u4e2d\ud55c\u{1f600}'
 /** The faces a `KitEngine` reads from its package, as the grid follows them. */
 export function engineFontsOf(engine: KitEngine): GridEngineFonts {
   return {
-    subscribe: (listener) => engine.onFonts(listener),
+    subscribe: (listener) => engine.onResources(listener),
     async loadAll() {
       await engine.invoke('gridMeasure', JSON.stringify([{ text: EVERY_FACE }]))
       // A check waits for the fonts on their way.

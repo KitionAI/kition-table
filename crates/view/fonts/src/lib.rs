@@ -1,7 +1,7 @@
 //! `kition-table-fonts`: the faces the Table kit's picture draws with, registered at run time.
 //!
 //! Ported from kition-note's `kition-note-fonts`. A web build embeds no font (the kits' size and
-//! asset rules): the engine knows what the files of the package's `fonts/` folder hold ([`PACKAGE`],
+//! asset rules): the engine knows what the files of the package's `resources/fonts/` folder hold ([`PACKAGE`],
 //! [`fonts_from_package`]) and asks the editor for one once text is laid out that needs it
 //! ([`package_wants`]; Kition platform E9c). The showcase builder and tests register the same files
 //! from a `kition-fonts` checkout ([`register_dir`]). The headless executable embeds them at
@@ -234,7 +234,7 @@ fn store() -> &'static Store {
     STORE.get_or_init(|| if cfg!(target_arch = "wasm32") { Store::from_package() } else { Store::default() })
 }
 
-/// The files of the package's `fonts/` folder (`web/scripts/fonts.mjs` copies them there): one face
+/// The files of the package's `resources/fonts/` folder (`web/scripts/fonts.mjs` copies them there): one face
 /// for each role.
 pub static PACKAGE: &[&PackagedFont] = &[&INTER_VARIABLE, &DROID_SANS_FALLBACK_FULL, &NANUM_GOTHIC_REGULAR, &NOTO_COL_RV1];
 

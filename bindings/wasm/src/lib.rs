@@ -1494,15 +1494,15 @@ impl KitDocument for TableDocument {
         self.history.unsaved()
     }
 
-    /// The files of the package's `fonts/` folder the table needs and the engine has not got (Kition
+    /// The files of the package's `resources/fonts/` folder the table needs and the engine has not got (Kition
     /// platform E9c): Inter, and those of the text laid out so far. The page's first bands do not
     /// wait for the others: their text is left out until its face came.
-    fn package_fonts(&self) -> Vec<String> {
-        kition_table_fonts::package_wants().into_iter().map(str::to_owned).collect()
+    fn package_resources(&self) -> Vec<String> {
+        kition_kit::resources::paths(kition_kit::resources::FONTS, kition_table_fonts::package_wants())
     }
 
-    fn add_package_font(file: &str, bytes: Vec<u8>) -> usize {
-        kition_table_fonts::add_package_font(file, bytes)
+    fn add_package_resource(path: &str, bytes: Vec<u8>) -> bool {
+        kition_kit::resources::file_of(kition_kit::resources::FONTS, path).is_some_and(|file| kition_table_fonts::add_package_font(file, bytes) > 0)
     }
 
     fn render(&self, x: f64, y: f64, scale: f64, width: u32, height: u32) -> Result<Vec<u8>, String> {
