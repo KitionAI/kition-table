@@ -29,7 +29,7 @@ features:
     status: has
     requirements: [AX13]
     paths: [bindings/wasm/src/model.rs, apps/kition-table/tests/kdm_state.rs]
-    cases: [regressions/issue-draft-kdm-state-open, table.agent.recover/number-as-word, regressions/issue-unknown-params, regressions/issue-strict-params]
+    cases: [regressions/issue-draft-kdm-state-open, table.agent.recover/number-as-word, regressions/issue-unknown-params, regressions/issue-strict-params, regressions/issue-filter-operator-kind]
     since: "2026-11-16"
   - id: table.agent.context
     title: No agent call depends on or leaves behind what the picture shows; previews draw a named table or view

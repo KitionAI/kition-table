@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-filter-operator-kind
+feature: table.agent.recover
+intent: >-
+  An agent's tableView.add or tableView.set refuses a filter operator the field's kind does not
+  take, naming the condition and the operators that do, before anything changes. Before, the call
+  answered OK and the view left the condition out, so it showed every record (`contains` on a
+  multiSelect field, `isGreater` on a date), and an agent could report or edit unfiltered records
+  as filtered.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: filters written through the agent tools against each field kind
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-kit, test: strict_params, filter: a_filter_operator_the_fields_kind_does_not_take_is_refused }
+expected:
+  - {actual: out:exit, compare: exit, value: 0}
+since: "2026-12-25"

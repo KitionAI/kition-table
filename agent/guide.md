@@ -130,7 +130,17 @@ above that does the same.
   `isNot`, `isEmpty`, `isNotEmpty` (no `value`), `contains`, `doesNotContain`, `isGreater`,
   `isGreaterEqual`, `isLess`, `isLessEqual`, `isAnyOf`, `isNoneOf`, `hasAnyOf`, `hasAllOf`,
   `isExactly`, `isNotExactly`, `hasNoneOf`, `isWithIn`, `isBefore`, `isAfter`, `isOnOrBefore`,
-  `isOnOrAfter`. An empty group shows every record.
+  `isOnOrAfter`. An empty group shows every record. A field takes the operators of its kind; another is refused:
+  - `text`, `longText`, `url`: `is`, `isNot`, `contains`, `doesNotContain`, `isEmpty`, `isNotEmpty`
+  - `number`, `rating`, `autoNumber`: `is`, `isNot`, `isGreater`, `isGreaterEqual`, `isLess`,
+    `isLessEqual`, `isEmpty`, `isNotEmpty`
+  - `date`, `datetime`, `createdTime`, `lastModifiedTime`: `is`, `isNot`, `isWithIn`, `isBefore`,
+    `isAfter`, `isOnOrBefore`, `isOnOrAfter`, `isEmpty`, `isNotEmpty`
+  - `singleSelect`, `user`, `createdBy`, `lastModifiedBy`: `is`, `isNot`, `isAnyOf`, `isNoneOf`,
+    `isEmpty`, `isNotEmpty`
+  - `multiSelect`: `hasAnyOf`, `hasAllOf`, `isExactly`, `isNotExactly`, `hasNoneOf`, `isEmpty`,
+    `isNotEmpty`
+  - `checkbox`: `is`; `attachment`: `isEmpty`, `isNotEmpty`; any other kind: any operator
 - `sorts`, `groups`: `[{"field", "direction": "ascending" | "descending"}]`, first to last; `[]`
   for none. A kanban view's columns are its first group's field.
 - `rowHeight`: `short`, `medium`, `tall`, `extraTall`. `frozenColumnCount`: 0 or more.
