@@ -165,7 +165,8 @@ the part after `record:`).
   number would change (`00123`, `+8613800138000`, a 19-digit card number) is text. Text you have
   goes into a file of the workspace first.
 - `table_export {path, to}` writes the first table as CSV or Markdown; `options: {"tableId": "table:…"}`
-  writes the table with that id.
+  writes the table with that id. Without it, the answer for a file of several tables names those
+  left out.
 - `table_inspect {preview: true, target: {objectId}}` draws a table, view, dashboard, or a field or
   record outlined; a diagnostic's `target` works as it is.
 

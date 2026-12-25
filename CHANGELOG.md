@@ -4,6 +4,9 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- An export that names no table, of a file with several, says which table it holds and which it
+  leaves out, with their records and ids. `table_export` of a new file with a filled second table
+  wrote the empty starter table's header and said nothing about the other.
 - A page of `file.read` and of `record.history` holds no more records than an agent is given of one
   answer, so following `next` reads each one. Of 50 long records an agent got 4, and `next` went on
   from the 50th.
