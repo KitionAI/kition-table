@@ -4,6 +4,9 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- `tableView.add` and `tableView.set` from the agent tools refuse a filter operator the field's kind
+  does not take, naming the ones it does. The call answered OK and the view left the condition out,
+  so it showed every record: `contains` on a multiSelect field, `isGreater` on a date.
 - A page of `file.read` and of `record.history` holds no more records than an agent is given of one
   answer, so following `next` reads each one. Of 50 long records an agent got 4, and `next` went on
   from the 50th.
