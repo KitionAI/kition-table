@@ -12,7 +12,6 @@ export function engineManifest(): KitModuleManifest {
     base: new URL('./engine/', document.baseURI).href,
     module: 'kition_table_kit',
     documentClass: 'TableDocument',
-    locked: true,
     // The shared comment commands (kit.json `collaboration.comments`): a person who may only
     // comment runs these in a read-only session.
     commentCommands: manifest.collaboration.comments.commands,
