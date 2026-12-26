@@ -49,7 +49,7 @@ fn preview_reads_a_workspace_source_and_refuses_bad_ones() {
     assert_eq!(refuse(json!({ "source": { "kind": "workspace", "workspacePath": "../x.csv" }, "content": "" })), "Import source path is invalid");
     assert_eq!(refuse(json!({ "content": b64(PEOPLE) })), "Import file is required");
     assert_eq!(refuse(json!({ "fileName": "a.csv", "content": "not base64!" })), "Import file content must be base64");
-    assert_eq!(refuse(json!({ "fileName": "a.txt", "content": b64(PEOPLE) })), "Only CSV, TSV, and XLSX files can be imported");
+    assert_eq!(refuse(json!({ "fileName": "a.txt", "content": b64(PEOPLE) })), "Only CSV, TSV, XLSX, XLSM, XLS, and ODS files can be imported");
     assert_eq!(refuse(json!({ "fileName": "a.xlsx", "content": b64("not a zip") })), "invalid XLSX workbook");
     assert_eq!(refuse(json!({ "fileName": "a.csv", "content": b64("\n\n") })), "invalid delimited file");
 }

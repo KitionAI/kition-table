@@ -17,6 +17,7 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 - After an import, or a step of an agent, that failed, Undo still reaches the edits made before it.
 - A button opens only a web or mail address. The address comes with the file, and any script, file
   or other program's address was opened on a click.
+- A file that cannot be imported is refused with all six formats that can be: CSV, TSV, XLSX, XLSM, XLS and ODS. Three were left out.
 
 ## 0.2.2026122601
 

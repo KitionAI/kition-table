@@ -130,7 +130,7 @@ pub fn parse(filename: &str, source: ImportSource, selected_sheet: &str, raw: &[
             preview.warnings = vec![ImportWarning { code: SHEET_TOO_LARGE.into(), message: refused, severity: "error".into(), row: 0, column: 0 }];
             Ok(preview)
         }
-        _ => Err("Only CSV, TSV, and XLSX files can be imported".to_owned()),
+        _ => Err("Only CSV, TSV, XLSX, XLSM, XLS, and ODS files can be imported".to_owned()),
     }
 }
 
