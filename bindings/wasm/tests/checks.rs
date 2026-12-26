@@ -1,7 +1,7 @@
 //! `table_check` against its catalogue (`agent/checks.json`, KHP A38): every fixture in
-//! `conformance/` reports its code with a target and a fix, every code reported is catalogued,
-//! errors come first, `basic.ktable` and a new document are clean, and each code's fix (with the
-//! value the message asks for, where the author chooses it) clears the code.
+//! `conformance/` reports its code with a target and, unless the value is the author's to give, a
+//! fix, every code reported is catalogued, errors come first, `basic.ktable` and a new document are
+//! clean, and each fix, run as it is given, clears its code.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use std::path::Path;
@@ -23,6 +23,10 @@ fn fixture(name: &str) -> TableDocument {
     let bytes = std::fs::read(repo().join("conformance").join(name)).unwrap_or_else(|error| panic!("{name}: {error}"));
     TableDocument::open(name, &bytes).unwrap()
 }
+
+/// The codes whose repair is a value only the author can give: they have no fix
+/// ([`a_value_only_the_author_can_give_has_no_fix_and_the_message_names_its_command`]).
+const AUTHORS: [&str; 3] = ["table.formula-error", "table.formula-unknown-field", "table.required-empty"];
 
 fn codes(found: &[Diagnostic]) -> Vec<String> {
     found.iter().map(|diagnostic| diagnostic.code.clone()).collect()
@@ -51,8 +55,8 @@ fn every_fixture_reports_its_code() {
                 if serde_json::to_value(diagnostic.severity).unwrap() != entry["severity"] {
                     failures.push(format!("{name}: {code} is not {severity}"));
                 }
-                if diagnostic.target.object_id.is_none() || diagnostic.fix.is_none() {
-                    failures.push(format!("{name}: {code} has no target object or no fix: {diagnostic:?}"));
+                if diagnostic.target.object_id.is_none() || diagnostic.fix.is_none() != AUTHORS.contains(&code) {
+                    failures.push(format!("{name}: {code} has no target object, or no fix where one runs: {diagnostic:?}"));
                 }
             }
         }
@@ -71,22 +75,6 @@ fn every_fixture_reports_its_code() {
 fn the_basic_fixture_and_a_new_document_are_clean() {
     assert_eq!(codes(&fixture("basic.ktable").check()), Vec::<String>::new());
     assert_eq!(codes(&TableDocument::create("Tasks.ktable", 0, 0).unwrap().check()), Vec::<String>::new());
-}
-
-/// The fix's params, with the value the diagnostic's message asks for where it is the author's:
-/// the record's value its target names (`path`, `values.field:…`).
-fn completed(code: &str, params: &Value, target: &kition_kit::diagnostics::Target) -> Value {
-    let mut params = params.clone();
-    let field = target.path.as_deref().and_then(|path| path.strip_prefix("values.")).unwrap_or_default().to_owned();
-    match code {
-        "table.formula-error" | "table.formula-unknown-field" => {
-            params.as_object_mut().unwrap().insert("formula".into(), json!("1 + 1"));
-        }
-        "table.required-empty" => params["records"][0]["values"][&field] = json!("Due Friday"),
-        "table.duplicate-primary" => params["records"][0]["values"][&field] = json!("Write the plan again"),
-        _ => {}
-    }
-    params
 }
 
 /// The gate a host sets for an agent's calls: everything may run.
@@ -116,9 +104,12 @@ fn each_fix_is_a_valid_command_and_clears_its_code() {
         let mut doc = fixture(name);
         let found = doc.check();
         let diagnostic = found.iter().find(|diagnostic| diagnostic.code == code).unwrap();
+        if AUTHORS.contains(&code) {
+            continue;
+        }
         let fix = diagnostic.fix.clone().unwrap();
         assert!(kition_table_kit::agent_write::offered(&fix.command), "{code}: {} is not an agent's command", fix.command);
-        let params = completed(code, &fix.params.clone().unwrap_or(Value::Null), &diagnostic.target);
+        let params = fix.params.clone().unwrap_or(Value::Null);
         let spec = doc.commands().into_iter().find(|command| command.id == fix.command).unwrap().schema.unwrap();
         let schema = kition_table_kit::agent::to_json_schema(&json!({ "type": "object", "additionalProperties": false, "properties": spec }));
         let validator = jsonschema::validator_for(&schema).unwrap();
