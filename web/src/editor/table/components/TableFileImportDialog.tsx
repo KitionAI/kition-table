@@ -211,7 +211,7 @@ export function TableFileImportDialog({
                 </label>
               ) : null}
 
-              {/* An import is never an undo step, so replacing says what is lost before it runs. */}
+              {/* Replacing says what it deletes, and how that comes back, before it runs. */}
               {target.kind === 'existingTable' && writeMode === 'replace' ? (
                 <div role="alert" className="flex items-start gap-2 rounded-lg border border-destructive-border bg-destructive-background p-3 text-sm text-destructive-strong" data-testid="table-import-replace-warning">
                   <AlertTriangle className="mt-0.5 size-4 shrink-0" />
