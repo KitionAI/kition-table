@@ -425,8 +425,8 @@ impl TableDocument {
     /// `system:aifield` (as Kition's runtime did), and a request with
     /// `asOrigin: "system:<name>"` as that `system` origin (a host feature's write).
     ///
-    /// An `file.runImport` that fails leaves the document as it was, as Kition's import restored its
-    /// backup.
+    /// An `file.runImport` that fails leaves the document as it was, with every step that could be
+    /// undone and redone.
     pub fn call(&mut self, method: &str, params: &Value) -> Result<Value, String> {
         let mut params = params.clone();
         let as_origin = take_as_origin(&mut params)?;
@@ -436,20 +436,10 @@ impl TableDocument {
         let Some(origin) = as_origin.or_else(|| method_origin(method)) else {
             return self.run(method, &params);
         };
-        let backup = if method == "file.runImport" { Some((self.file.session_copy().map_err(error)?, self.file.kdm_state_version())) } else { None };
-        let history = backup.as_ref().map(|_| self.history.clone());
         let previous = self.file.origin().clone();
         self.file.set_origin(origin);
         let answer = self.run(method, &params);
-        self.file.set_origin(previous.clone());
-        if let (Err(_), Some((mut file, version)), Some(history)) = (&answer, backup, history)
-            && self.file.kdm_state_version() != version
-        {
-            file.set_origin(previous);
-            self.file = file;
-            self.history = history;
-            self.grid.replaced();
-        }
+        self.file.set_origin(previous);
         answer
     }
 
@@ -475,26 +465,11 @@ impl TableDocument {
     /// The work of an agent's command (`work`, one or several requests through
     /// [`TableDocument::dispatch`]) as one undo step, with the bookkeeping of
     /// [`TableDocument::run`]; when it makes `several` requests, a failure puts the document back
-    /// as it was before the first.
+    /// as it was before the first ([`TableDocument::grouped`]).
     pub(crate) fn run_steps(&mut self, several: bool, work: impl FnOnce(&mut Self) -> Result<Value, String>) -> Result<Value, String> {
         let before = self.file.kdm_state_version();
         self.file.take_last_change();
-        let backup = if several { Some((self.file.session_copy().map_err(error)?, self.history.clone())) } else { None };
-        let grouped = self.file.begin_undo_group().is_ok();
-        let result = work(self);
-        if grouped {
-            self.file.end_undo_group();
-        }
-        if result.is_err()
-            && let Some((mut file, history)) = backup
-            && self.file.kdm_state_version() != before
-        {
-            file.set_origin(self.file.origin().clone());
-            self.file = file;
-            self.history = history;
-            self.grid.replaced();
-            return result;
-        }
+        let result = self.grouped(several, work);
         self.file.take_last_change();
         let after = self.file.kdm_state_version();
         self.grid.note(&before, &after, None);
@@ -508,16 +483,34 @@ impl TableDocument {
         result
     }
 
+    /// Runs `work` as one undo step; when it makes `several` writes, a failure takes back the ones
+    /// made before it, and what could be undone and redone before still can.
+    fn grouped(&mut self, several: bool, work: impl FnOnce(&mut Self) -> Result<Value, String>) -> Result<Value, String> {
+        if self.file.begin_undo_group().is_err() {
+            return work(self);
+        }
+        let start = several.then(|| (self.file.kdm_state_version(), self.file.before_group()));
+        let result = work(self);
+        if let (Err(_), Some((version, before))) = (&result, start)
+            && self.file.kdm_state_version() != version
+        {
+            self.file.cancel_undo_group(before).map_err(error)?;
+        } else {
+            self.file.end_undo_group();
+        }
+        result
+    }
+
     /// [`TableDocument::call`] as the file's current origin.
     fn run(&mut self, method: &str, params: &Value) -> Result<Value, String> {
         let before = self.file.kdm_state_version();
         self.file.take_last_change();
         let undo_or_redo = matches!(method, "history.undo" | "history.redo");
-        let grouped = !undo_or_redo && !READ_METHODS.contains(&method) && self.file.begin_undo_group().is_ok();
-        let result = self.dispatch(method, params);
-        if grouped {
-            self.file.end_undo_group();
-        }
+        let result = if undo_or_redo || READ_METHODS.contains(&method) {
+            self.dispatch(method, params)
+        } else {
+            self.grouped(method == "file.runImport", |document| document.dispatch(method, params))
+        };
         let change = self.file.take_last_change();
         let after = self.file.kdm_state_version();
         self.grid.note(&before, &after, change.as_ref());

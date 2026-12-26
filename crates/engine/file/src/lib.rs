@@ -38,7 +38,7 @@ pub use history::{HistoryAction, HistoryEntry};
 pub use index::{DEFAULT_WIDTH as DEFAULT_COLUMN_WIDTH, TableChange};
 pub use json::internal_name;
 pub use kdm::changes::{RecordChange, RecordChanges};
-pub use kdm::commit::KdmStateImport;
+pub use kdm::commit::{BeforeGroup, KdmStateImport};
 pub use kdm::ops::{CellEdit, CreateAt, TableOp};
 pub use links::LinkRef;
 pub use session::Session;

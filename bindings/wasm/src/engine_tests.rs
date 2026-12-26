@@ -117,6 +117,72 @@ fn a_failed_import_leaves_the_document_as_it_was() {
     assert!(doc.execute("record.add", json!({ "tableId": table_id, "values": { field_name(&fields, "Title"): "Still works" } })).is_ok());
 }
 
+/// The titles of the first table's records.
+fn titles(doc: &mut TableDocument) -> Vec<Value> {
+    let (table_id, fields) = first_table(doc);
+    let title = field_name(&fields, "Title");
+    let page = doc.call("record.list", &json!({ "tableId": table_id })).unwrap();
+    page["result"]["items"].as_array().unwrap().iter().map(|record| record["values"][&title].clone()).collect()
+}
+
+/// A document with the records One and Two, the second undone: one step to undo, one to redo.
+fn with_history() -> TableDocument {
+    let mut doc = new_document();
+    let (table_id, fields) = first_table(&mut doc);
+    for title in ["One", "Two"] {
+        doc.execute("record.add", json!({ "tableId": table_id, "values": { field_name(&fields, "Title"): title } })).unwrap();
+    }
+    doc.execute("history.undo", json!({})).unwrap();
+    doc
+}
+
+/// The history [`with_history`] made still works: redo brings Two back, and undo takes both back.
+fn check_history(mut doc: TableDocument) {
+    assert_eq!(titles(&mut doc), ["One"]);
+    assert!(doc.can_undo() && doc.can_redo(), "the steps made before are still there");
+    doc.execute("history.redo", json!({})).unwrap();
+    assert_eq!(titles(&mut doc), ["One", "Two"]);
+    for _ in 0..2 {
+        doc.execute("history.undo", json!({})).unwrap();
+    }
+    assert!(titles(&mut doc).is_empty());
+    assert!(!doc.can_undo() && !doc.dirty(), "undone back to the state it was opened in");
+}
+
+#[test]
+fn a_failed_import_keeps_what_could_be_undone_and_redone() {
+    let mut doc = with_history();
+    let (table_id, _) = first_table(&mut doc);
+    let version = doc.version();
+    // The records are deleted and `Extra` made before the rows fail: `Title` is required.
+    let failed = doc.execute(
+        "file.runImport",
+        json!({
+            "fileName": "notes.csv",
+            "content": b64(b"Extra,Notes\na,b\n"),
+            "target": { "kind": "existingTable", "tableId": table_id },
+            "writeMode": "replace",
+            "schemaMode": "preserve",
+        }),
+    );
+    assert!(failed.is_err(), "{failed:?}");
+    assert_eq!(doc.version(), version);
+    check_history(doc);
+}
+
+#[test]
+fn an_agent_s_step_that_fails_halfway_keeps_what_could_be_undone_and_redone() {
+    let mut doc = with_history();
+    let table = doc.inspect().unwrap()["tables"][0].clone();
+    let title = table["fields"].as_array().unwrap().iter().find(|field| field["name"] == "title").unwrap()["id"].as_str().unwrap().to_owned();
+    let agent = crate::Origin::agent("ada");
+    // The first record is made; the second lacks the required `Title`.
+    let records = json!([{ "values": { title.as_str(): "Three" } }, { "values": {} }]);
+    let failed = doc.execute_as("record.add", json!({ "table": table["id"], "records": records }), &agent);
+    assert!(failed.is_err(), "{failed:?}");
+    check_history(doc);
+}
+
 #[test]
 fn ai_fields_prepare_prompts_and_apply_results_as_the_ai_field_origin() {
     let mut doc = new_document();

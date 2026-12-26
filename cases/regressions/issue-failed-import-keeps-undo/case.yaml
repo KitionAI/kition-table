@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-failed-import-keeps-undo
+feature: table.import-export
+intent: >-
+  An import that fails, and an agent's step that fails halfway, leave the document as it was, with
+  everything that could be undone and redone before: the document was put back from a copy without
+  its undo history, so Undo no longer reached the edits made before the failed import.
+layer: gate
+source:
+  kind: issue
+  from: "Undo after an import a required field refused"
+  license: owned
+input: []
+steps:
+  - cargo-test:
+      package: kition-table-kit
+      filter: a_failed_import_keeps_what_could_be_undone_and_redone
+  - cargo-test:
+      package: kition-table-kit
+      filter: an_agent_s_step_that_fails_halfway_keeps_what_could_be_undone_and_redone
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-25"

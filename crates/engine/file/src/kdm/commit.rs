@@ -20,6 +20,7 @@ use super::read::ModelView;
 use super::{repair, times};
 use crate::file;
 use crate::index::{Index, TableChange};
+use crate::session::Session;
 use crate::{Result, TableFile, TableFileError};
 
 impl TableFile {
@@ -416,6 +417,29 @@ impl TableFile {
         self.kdm_state.end_undo_group();
     }
 
+    /// The index and the session as they are now, for [`TableFile::cancel_undo_group`] to put back.
+    pub fn before_group(&self) -> BeforeGroup {
+        BeforeGroup { index: self.index.clone(), session: self.session.clone() }
+    }
+
+    /// Takes the open undo group back and ends it, as if none of its writes had been made: for
+    /// several writes that are one edit, one of which was refused. The KDM state is at the version
+    /// the group began at, and what could be undone and redone before it still can
+    /// ([`KdmState::cancel_undo_group`]); the index and the session are `before`'s, taken before
+    /// the group's first write. An error leaves the group open and its writes made.
+    pub fn cancel_undo_group(&mut self, before: BeforeGroup) -> Result<()> {
+        self.kdm_state.cancel_undo_group()?;
+        self.kdm_state.take_changes();
+        self.index = before.index;
+        self.session = before.session;
+        self.index_change = None;
+        self.last_change = None;
+        // The repair's record of the document may hold what the writes did.
+        self.repair_index = repair::RepairIndex::default();
+        self.base = file::find_base(&self.index, &self.kdm_state);
+        Ok(())
+    }
+
     /// This handle's KDM state version, the `since` a peer passes to
     /// [`TableFile::export_kdm_state_changes`] to get only what it lacks.
     pub fn kdm_state_version(&self) -> Version {
@@ -451,6 +475,12 @@ impl TableFile {
         self.ordered |= ordered;
         Ok(KdmStateImport { change, repaired })
     }
+}
+
+/// What a group of writes changes beside the KDM state ([`TableFile::before_group`]).
+pub struct BeforeGroup {
+    index: Index,
+    session: Session,
 }
 
 /// The principal of [`TableFile::import_kdm_state_changes`]'s `import` origin.

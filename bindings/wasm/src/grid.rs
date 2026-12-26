@@ -84,13 +84,6 @@ impl Grid {
         session.seen = after.clone();
     }
 
-    /// The document was replaced (a failed import put the old one back): arrange again.
-    pub(crate) fn replaced(&mut self) {
-        if let Some(session) = &mut self.session {
-            session.full = true;
-        }
-    }
-
     /// `gridOpen`: `{tableId, viewId?, config?, query?, collapsed?}`; answers the axis.
     pub(crate) fn open(&mut self, file: &TableFile, params: &Value) -> Result<Vec<u8>, String> {
         let table_id = params.get("tableId").and_then(Value::as_i64).ok_or("invalid params: tableId is a table's id")?;

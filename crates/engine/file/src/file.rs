@@ -138,18 +138,6 @@ impl TableFile {
         Ok(file)
     }
 
-    /// A copy of this session held apart from it (its KDM state's state, index, record history,
-    /// origin log and attachments as they are now, under a new actor and without undo history):
-    /// what a write that may fail is undone to.
-    pub fn session_copy(&self) -> Result<Self> {
-        let kdm_state = KdmState::load(schema(), &self.kdm_state.snapshot()?, crate::ids::actor())?;
-        let mut file = Self::with_kdm_state(kdm_state, self.document_id.clone(), self.created_at, self.updated_at, Some(self.index.clone()))?;
-        file.session = self.session.clone();
-        file.extra = self.extra.clone();
-        file.read_only = self.read_only.clone();
-        Ok(file)
-    }
-
     /// A session of the document `kdm_state` holds: its `documentId` is the KDM state's KDM id, it
     /// was made at `now`, and `extra` are the file's other entries, written back by every save.
     fn from_kdm_state(kdm_state: KdmState, now: i64, extra: Vec<(String, Vec<u8>)>) -> Result<Self> {
