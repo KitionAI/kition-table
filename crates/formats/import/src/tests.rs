@@ -427,6 +427,35 @@ fn a_sheet_with_a_far_away_cell_is_refused_with_its_name() {
     assert_eq!(error, refused);
 }
 
+/// A workbook whose first sheet is empty (a cover page): the preview says so, names a sheet that holds
+/// something and lists them all, so another can be chosen; a run of the empty one writes nothing (case
+/// regressions/issue-import-empty-first-sheet).
+#[test]
+fn a_workbook_whose_first_sheet_is_empty_lists_its_other_sheets() {
+    let content = encoded(include_bytes!("../fixtures/empty-first-sheet.xlsx"));
+    let empty = "The sheet \"Cover\" is empty. Import another sheet of the workbook, such as \"Data\".";
+    let cover = preview(&json!({ "fileName": "a.xlsx", "content": content })).unwrap();
+    assert_eq!((cover["selectedSheet"].as_str(), cover["fieldCount"].as_i64()), (Some("Cover"), Some(0)));
+    assert_eq!(cover["warnings"], json!([{ "code": "sheet_empty", "message": empty, "severity": "error" }]));
+    assert_eq!(cover["sheets"].as_array().unwrap().iter().map(|sheet| sheet["name"].clone()).collect::<Vec<_>>(), ["Cover", "Data"]);
+    let run_of = |sheet: &str| {
+        json!({
+            "fileName": "a.xlsx",
+            "content": content,
+            "sheet": sheet,
+            "target": { "kind": "newTable", "documentId": 1, "tableTitle": "Data" },
+            "writeMode": "append",
+            "schemaMode": "auto",
+        })
+    };
+    let mut file = new_file();
+    let tables = file.list_tables().unwrap().len();
+    assert_eq!(run_as_import(&mut file, 1, "", &run_of("")).unwrap_err().to_string(), empty);
+    assert_eq!(file.list_tables().unwrap().len(), tables);
+    let result = run_as_import(&mut file, 1, "", &run_of("Data")).unwrap();
+    assert_eq!(file.list_records(result["tableId"].as_i64().unwrap()).unwrap().len(), 1);
+}
+
 /// Excel saves "CSV (Comma delimited)" in the computer's own encoding: GBK on a Chinese Windows,
 /// Windows-1252 on a western one. Both are read, and the preview says which was.
 #[test]

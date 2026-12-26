@@ -79,8 +79,9 @@ Answer: `DataImportPreviewResponse`:
 ```
 
 `selectedSheet` and `sheets` describe a workbook. A selected sheet too large to read, in an Excel
-workbook that has others, comes without fields and with the warning `sheet_too_large`. `expiresAt` is left out: the kit keeps no
-previews.
+workbook that has others, comes without fields and with the warning `sheet_too_large`; an empty one,
+when another sheet holds something, with `sheet_empty`. A run of either is refused with that message.
+`expiresAt` is left out: the kit keeps no previews.
 
 ## `file.runImport`
 

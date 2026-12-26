@@ -121,15 +121,23 @@ pub fn parse(filename: &str, source: ImportSource, selected_sheet: &str, raw: &[
         ".xlsx" | ".xlsm" | ".xls" | ".ods" => {
             let format = &extension[1..];
             let workbook = parse_workbook(raw, format, selected_sheet)?;
-            let Some(refused) = workbook.refused else {
-                return Ok(build_preview(source, filename, format, "", "", &workbook.selected, workbook.rows, workbook.sheets));
-            };
-            if workbook.sheets.len() < 2 {
-                return Err(refused);
+            if let Some(refused) = &workbook.refused
+                && workbook.sheets.len() < 2
+            {
+                return Err(refused.clone());
             }
+            let mut preview = build_preview(source, filename, format, "", "", &workbook.selected, workbook.rows, workbook.sheets);
             // The other sheets can still be chosen: the preview lists them and says why this one is not read.
-            let mut preview = build_preview(source, filename, format, "", "", &workbook.selected, Vec::new(), workbook.sheets);
-            preview.warnings = vec![ImportWarning { code: SHEET_TOO_LARGE.into(), message: refused, severity: "error".into(), row: 0, column: 0 }];
+            let unread = |code: &str, message| vec![ImportWarning { code: code.into(), message, severity: "error".into(), row: 0, column: 0 }];
+            if let Some(refused) = workbook.refused {
+                preview.warnings = unread(SHEET_TOO_LARGE, refused);
+            } else if preview.fields.is_empty()
+                && let Some(other) = preview.sheets.iter().filter(|sheet| sheet.field_count > 0).min_by_key(|sheet| sheet.hidden)
+            {
+                let message =
+                    format!("The sheet \"{}\" is empty. Import another sheet of the workbook, such as \"{}\".", workbook.selected, other.name);
+                preview.warnings = unread(SHEET_EMPTY, message);
+            }
             Ok(preview)
         }
         _ => Err("Only CSV, TSV, XLSX, XLSM, XLS, and ODS files can be imported".to_owned()),
@@ -138,6 +146,10 @@ pub fn parse(filename: &str, source: ImportSource, selected_sheet: &str, raw: &[
 
 /// The code of the warning a preview has in place of the rows of a sheet too large to read.
 pub(crate) const SHEET_TOO_LARGE: &str = "sheet_too_large";
+
+/// The code of the warning a preview of an empty sheet has, when another sheet of the workbook holds
+/// something.
+pub(crate) const SHEET_EMPTY: &str = "sheet_empty";
 
 /// The normalized data rows (header first) for the preview's source.
 pub fn data_rows(raw: &[u8], filename: &str, selected_sheet: &str) -> Vec<Vec<String>> {

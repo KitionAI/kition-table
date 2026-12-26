@@ -219,7 +219,7 @@ export function TableFileImportDialog({
                 </div>
               ) : null}
 
-              {/* A sheet too large to read has no fields: its warning says why, and another sheet can be chosen. */}
+              {/* A sheet that is empty or too large to read has no fields: its warning says why, and another sheet can be chosen. */}
               {preview.fields.length ? <section className="grid gap-2">
                 <h3 className="text-sm font-medium">{t('fileImport.fieldMapping')}</h3>
                 <div className="max-h-64 overflow-auto rounded-xl border">

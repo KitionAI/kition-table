@@ -157,8 +157,8 @@ fn token(hash: Sha256) -> String {
 }
 
 /// Parses a source file into its preview and its normalized rows (header first). The preview of a
-/// sheet too large to read, in a workbook that has others, has no fields and says so in a warning
-/// ([`refused_sheet`]).
+/// sheet that is empty or too large to read, in a workbook that has others, has no fields and says
+/// so in a warning ([`refused_sheet`]).
 pub fn parse_source(file: &SourceFile) -> ApiResult<(ImportPreview, Vec<Vec<String>>)> {
     let mut parsed = parse::parse(&file.filename, file.source.clone(), &file.sheet, &file.bytes).map_err(ApiError::BadRequest)?;
     if parsed.field_count == 0 && refused_sheet(&parsed).is_none() {
@@ -169,9 +169,10 @@ pub fn parse_source(file: &SourceFile) -> ApiResult<(ImportPreview, Vec<Vec<Stri
     Ok((parsed, rows))
 }
 
-/// Why the sheet a preview is of cannot be imported, when it is too large.
+/// Why the sheet a preview is of cannot be imported, when it is empty or too large.
 fn refused_sheet(preview: &ImportPreview) -> Option<&str> {
-    preview.warnings.iter().find(|warning| warning.code == parse::SHEET_TOO_LARGE).map(|warning| warning.message.as_str())
+    let refuses = |code: &str| [parse::SHEET_TOO_LARGE, parse::SHEET_EMPTY].contains(&code);
+    preview.warnings.iter().find(|warning| refuses(&warning.code)).map(|warning| warning.message.as_str())
 }
 
 /// `file.previewImport`: the preview request's params (`source`, `sheet`) with `fileName` and

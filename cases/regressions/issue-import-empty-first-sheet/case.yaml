@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-import-empty-first-sheet
+feature: table.import-export
+intent: >-
+  A workbook whose first sheet is empty, a cover page for one, can be imported. Its preview says that
+  the sheet is empty, names one that holds something and lists the sheets, so the dialog lets another
+  be chosen, and a run of the empty sheet is refused with the same message. The preview was refused
+  for having no header row, and with it the choice of a sheet.
+layer: gate
+source:
+  kind: synthetic
+  from: a review of the import before the launch, 2026-12-26; the workbook is crates/formats/import/fixtures/empty-first-sheet.xlsx
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-table-import
+      filter: a_workbook_whose_first_sheet_is_empty_lists_its_other_sheets
+  - exec:
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/importDialog.spec.tsx]
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"
