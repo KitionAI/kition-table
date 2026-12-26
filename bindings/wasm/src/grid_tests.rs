@@ -336,7 +336,7 @@ fn the_check_the_filter_and_the_grid_read_the_same_values_as_dates() {
 #[test]
 fn an_open_grid_takes_in_a_whole_import_its_undo_and_its_redo() {
     let rows: Vec<String> = (0..501).map(|row| format!("row {row}")).collect();
-    let content = base64::engine::general_purpose::STANDARD.encode(format!("Title\n{}\n", rows.join("\n")));
+    let content = base64::engine::general_purpose::STANDARD.encode(format!("Title,Score\n{}\n", rows.join(",1\n") + ",1"));
     for (mode, kept, deleted) in [("append", vec!["b", "a", "c"], 0), ("replace", Vec::new(), 3)] {
         let mut t = table();
         let axis = t.open(json!({}));
