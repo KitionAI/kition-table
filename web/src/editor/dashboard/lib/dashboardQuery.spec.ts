@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { DataDashboardWidget, DataField, DataRecord } from '../../types/dataDocument'
 import { executeDashboardWidgetQuery } from './dashboardQuery'
@@ -15,7 +15,34 @@ const records = [
   { id: 3, values: { task: 'Three', progress: 'In Progress' } },
 ] as unknown as DataRecord[]
 
+afterEach(() => vi.unstubAllEnvs())
+
 describe('executeDashboardWidgetQuery', () => {
+  // Case regressions/issue-search-shown-date.
+  it("finds a time by the day the grid shows, in the page's time zone", () => {
+    const at = [{ name: 'at', title: 'At', kind: 'datetime' }] as DataField[]
+    // In Shanghai 26 December 07:00, 26 December 10:00, 25 December 12:00; and no date.
+    const times = ['2026-12-25T23:00:00Z', '2026-12-26T10:00:00+08:00', '2026-12-25T04:00:00Z', 'soon', null]
+    const dated = times.map((time, index) => ({ id: index + 1, values: { at: time } })) as unknown as DataRecord[]
+    const found = (operator: 'is' | 'isNot', value: string | null) => {
+      const query = { aggregation: 'count' as const, filters: [{ fieldName: 'at', operator, value }], columns: ['at'] }
+      const result = executeDashboardWidgetQuery({ id: 'days', title: 'Days', kind: 'table', query }, dated, at)
+      return result.kind === 'table' ? result.rows.map((row) => row.id) : []
+    }
+
+    vi.stubEnv('TZ', 'Asia/Shanghai')
+    expect(found('is', '2026-12-26')).toEqual([1, 2])
+    expect(found('is', '2026-12-25')).toEqual([3])
+    expect(found('isNot', '2026-12-26')).toEqual([3, 4, 5])
+    expect(found('is', '2026-12-26T01:00:00Z')).toEqual([1, 2])
+    expect(found('is', 'soon')).toEqual([4])
+    expect(found('is', null)).toEqual([5])
+
+    vi.stubEnv('TZ', 'UTC')
+    expect(found('is', '2026-12-26')).toEqual([2])
+    expect(found('is', '2026-12-25')).toEqual([1, 3])
+  })
+
   it('counts filtered and boolean metric values', () => {
     const completed: DataDashboardWidget = {
       id: 'completed',

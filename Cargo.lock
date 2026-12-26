@@ -1187,6 +1187,7 @@ dependencies = [
 name = "kition-table-file"
 version = "0.2.2026122601"
 dependencies = [
+ "chrono",
  "kition-container",
  "kition-kdm",
  "kition-kit",
@@ -1215,7 +1216,6 @@ dependencies = [
 name = "kition-table-grid"
 version = "0.2.2026122601"
 dependencies = [
- "chrono",
  "kition-table-display",
  "kition-table-file",
  "kition-table-fonts",
@@ -1283,6 +1283,7 @@ dependencies = [
  "kition-table-fonts",
  "kition-table-grid",
  "kition-tessera-icons",
+ "kition-time",
  "kurbo",
  "serde_json",
  "vello_cpu",

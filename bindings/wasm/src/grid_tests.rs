@@ -278,6 +278,40 @@ fn a_filter_by_day_finds_a_time_on_the_day_the_page_shows_it() {
     assert_eq!(read["total"], json!(3), "a read filters by the days of UTC: {read}");
 }
 
+/// The editor's search finds a time by the text its cell shows, in the page's time zone and the
+/// field's format, and marks that cell; what the file stores of it finds nothing (case
+/// regressions/issue-search-shown-date).
+#[test]
+fn a_search_finds_a_date_as_its_cell_shows_it() {
+    let mut t = table();
+    let mut add = |title: &str, format: &str| {
+        let params = json!({ "tableId": t.table, "title": title, "kind": "datetime", "options": { "dateFormat": format } });
+        let added = t.doc.call("field.add", &params).unwrap()["result"].clone();
+        (added["id"].as_i64().unwrap(), added["name"].as_str().unwrap().to_owned())
+    };
+    let (dashed, slashed) = (add("At", "yearMonthDayTimeDash"), add("Day", "dayMonthYearSlash"));
+    // In Shanghai 26 December 07:00, and 25 December 12:00.
+    for (title, time) in [("night", "2026-12-25T23:00:00Z"), ("noon", "2026-12-25T04:00:00Z")] {
+        let values = json!({ t.title.clone(): title, dashed.1.clone(): time, slashed.1.clone(): time });
+        t.doc.call("record.add", &json!({ "tableId": t.table, "values": values })).unwrap();
+    }
+    let shanghai = json!([[-8.64e15, 480]]);
+    let mut found = |query: &str, zone: &Value| {
+        let axis = t.open(json!({ "query": query, "zone": zone }));
+        let params = json!({ "epoch": axis.epoch, "from": 0, "count": 10, "fieldIds": [dashed.0, slashed.0] });
+        let hits = Hits::decode(&t.doc.grid_hits(&params).unwrap()).unwrap();
+        t.titles(&axis).into_iter().enumerate().map(|(row, title)| (title, hits.holds(row, 0), hits.holds(row, 1))).collect::<Vec<_>>()
+    };
+    let one = |title: &str, dashed: bool, slashed: bool| vec![(title.to_owned(), dashed, slashed)];
+    assert_eq!(found("2026-12-26", &shanghai), one("night", true, false));
+    assert_eq!(found("26/12/2026", &shanghai), one("night", false, true));
+    assert_eq!(found("2026-12-25", &shanghai), one("noon", true, false));
+    assert!(found("23:00", &shanghai).is_empty());
+    // Without a zone the grid shows UTC, and so is the search.
+    assert_eq!(found("23:00", &Value::Null), one("night", true, false));
+    assert!(found("2026-12-26", &Value::Null).is_empty());
+}
+
 /// What the agent's guide says of a time in a read: the filter's day is the time's day in UTC, and
 /// the answer holds the time as it is stored, its own offset included (case
 /// regressions/issue-date-filter-day).

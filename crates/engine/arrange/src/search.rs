@@ -1,7 +1,8 @@
 //! The editor's search: whether a record shows for a search, and which of its cells hold it.
 //!
-//! A cell holds the search when its text ([`display`]), lower-cased, contains the search,
-//! lower-cased and trimmed. A record shows when any of its table's fields holds it.
+//! A cell holds the search when the text the grid shows of it, lower-cased, contains the search,
+//! lower-cased and trimmed: a date in its field's format and the page's time zone ([`date_in`]), any
+//! other cell its text ([`display`]). A record shows when any of its table's fields holds it.
 //!
 //! A whole arrangement tests every record of the table, so it reads each record's values as the
 //! JSON text the file stores and never builds them as values: [`Search::matches_json`] first
@@ -10,9 +11,11 @@
 //! reads the cells' text straight from the JSON, stopping at the first that holds it.
 
 use std::borrow::Cow;
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::fmt;
 
+use kition_table_file::{Field, date_in, is_date_type};
+use kition_time::Zone;
 use serde::de::{DeserializeSeed, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde_json::{Map, Value};
 
@@ -23,15 +26,21 @@ use crate::value::{display, number};
 pub struct Search {
     /// Lower-cased and trimmed; never empty.
     needle: String,
-    /// The fields' names: a record shows when one of them holds the search.
-    names: HashSet<String>,
+    /// The fields by name: a record shows when one of them holds the search. A date field comes
+    /// whole, for the format its cells show.
+    fields: HashMap<String, Option<Field>>,
+    /// Where the grid reads dates.
+    zone: Zone,
+    /// Whether a date as the grid writes it can hold the search.
+    in_dates: bool,
     /// Whether a record whose JSON text does not hold the search can be left out unread.
     text_first: bool,
 }
 
 impl Search {
-    /// A search for `query` over the fields `names`; `None` for a blank query (every record shows).
-    pub fn new(query: &str, names: impl IntoIterator<Item = String>) -> Option<Self> {
+    /// A search for `query` over `fields`, whose dates show in `zone`; `None` for a blank query
+    /// (every record shows).
+    pub fn new(query: &str, fields: &[Field], zone: &Zone) -> Option<Self> {
         let needle = query.trim().to_lowercase();
         if needle.is_empty() {
             return None;
@@ -40,9 +49,14 @@ impl Search {
         // with ", ", a number may be written otherwise (an exponent: `1e21`), and a string may
         // hold escapes. A search without commas, digits, `.`, `-`, quotes, backslashes or control
         // characters is found in the JSON text whenever it is in a cell's text (escaped records
-        // are read whole).
-        let text_first = !needle.chars().any(|c| c.is_ascii_digit() || matches!(c, ',' | '.' | '-' | '"' | '\\') || c.is_control());
-        Some(Self { needle, names: names.into_iter().collect(), text_first })
+        // are read whole). A date is written otherwise than it is stored: digits, separators and
+        // an offset (`2026/12/26 07:00 (GMT+8)`).
+        let in_dates = needle.chars().all(|c| c.is_ascii_digit() || matches!(c, '/' | '-' | ':' | ' ' | '(' | ')' | '+' | 'g' | 'm' | 't'));
+        let dates = fields.iter().any(|field| is_date_type(&field.field_type));
+        let text_first =
+            !(in_dates && dates) && !needle.chars().any(|c| c.is_ascii_digit() || matches!(c, ',' | '.' | '-' | '"' | '\\') || c.is_control());
+        let fields = fields.iter().map(|field| (field.name.clone(), is_date_type(&field.field_type).then(|| field.clone()))).collect();
+        Some(Self { needle, fields, zone: zone.clone(), in_dates, text_first })
     }
 
     /// Whether a cell's text holds the search.
@@ -50,14 +64,24 @@ impl Search {
         contains_lowercase(text, &self.needle)
     }
 
-    /// Whether the cell `value` holds the search.
-    pub fn holds(&self, value: Option<&Value>) -> bool {
-        self.holds_text(&display(value))
+    /// Whether the cell `value` of the date field `field` holds the search.
+    fn holds_date(&self, field: &Field, value: Option<&Value>) -> bool {
+        // A search no date can show is only in a cell that holds no date, which shows as stored.
+        (self.in_dates || self.holds_text(&display(value))) && self.holds_text(&date_in(field, value, &self.zone))
+    }
+
+    /// Whether the cell `value` of the field `name` holds the search.
+    pub fn holds(&self, name: &str, value: Option<&Value>) -> bool {
+        match self.fields.get(name) {
+            Some(Some(field)) => self.holds_date(field, value),
+            Some(None) => self.holds_text(&display(value)),
+            None => false,
+        }
     }
 
     /// Whether a record with `values` shows.
     pub fn matches(&self, values: &Map<String, Value>) -> bool {
-        values.iter().any(|(name, value)| self.names.contains(name) && self.holds(Some(value)))
+        values.iter().any(|(name, value)| self.holds(name, Some(value)))
     }
 
     /// Whether a record whose values the file stores as the JSON text `json` shows: the same
@@ -106,10 +130,12 @@ impl<'de> Visitor<'de> for Record<'_> {
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<bool, A::Error> {
         let mut found = false;
         while let Some(name) = map.next_key::<Cow<'de, str>>()? {
-            if found || !self.0.names.contains(name.as_ref()) {
-                map.next_value::<IgnoredAny>()?;
-            } else {
-                found = self.0.holds_text(&map.next_value_seed(Text)?);
+            match self.0.fields.get(name.as_ref()).filter(|_| !found) {
+                Some(Some(field)) => found = self.0.holds_date(field, Some(&map.next_value::<Value>()?)),
+                Some(None) => found = self.0.holds_text(&map.next_value_seed(Text)?),
+                None => {
+                    map.next_value::<IgnoredAny>()?;
+                }
             }
         }
         Ok(found)
@@ -246,13 +272,20 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    fn field(name: &str, kind: &str) -> Field {
+        Field { name: name.into(), field_type: kind.into(), ..Field::default() }
+    }
+
     fn search(query: &str) -> Search {
-        Search::new(query, ["a", "b", "c"].map(str::to_owned)).unwrap()
+        Search::new(query, &["a", "b", "c"].map(|name| field(name, "text")), &Zone::default()).unwrap()
     }
 
     /// Whether the record's JSON text and its parsed values give the same answer, and which.
     fn both(query: &str, values: &Value) -> bool {
-        let search = search(query);
+        agree(&search(query), query, values)
+    }
+
+    fn agree(search: &Search, query: &str, values: &Value) -> bool {
         let parsed = search.matches(values.as_object().unwrap());
         assert_eq!(search.matches_json(&values.to_string()), parsed, "{query:?} in {values}");
         parsed
@@ -260,7 +293,50 @@ mod tests {
 
     #[test]
     fn a_blank_search_is_none() {
-        assert!(Search::new("  ", ["a".to_owned()]).is_none());
+        assert!(Search::new("  ", &[field("a", "text")], &Zone::default()).is_none());
+    }
+
+    /// A date is found by the text the grid shows, in the field's format and the page's time zone,
+    /// and by nothing the file stores of it (case regressions/issue-search-shown-date).
+    #[test]
+    fn a_date_is_found_as_the_grid_shows_it() {
+        let shanghai = Zone { changes: vec![(i64::MIN, 480)] };
+        let formatted = |kind: &str, format: &str| {
+            let mut at = field("at", kind);
+            if !format.is_empty() {
+                at.options.insert("dateFormat".into(), json!(format));
+            }
+            at
+        };
+        let found = |query: &str, at: &Field, stored: &Value| {
+            let search = Search::new(query, &[field("a", "text"), at.clone()], &shanghai).unwrap();
+            agree(&search, query, &json!({ "a": "x", "at": stored }))
+        };
+        let night = json!("2026-12-25T23:00:00Z");
+        // Shown as 2026-12-26 07:00.
+        let dashed = formatted("datetime", "yearMonthDayTimeDash");
+        assert!(found("2026-12-26", &dashed, &night));
+        assert!(found("26 07:00", &dashed, &night));
+        assert!(!found("2026-12-25", &dashed, &night));
+        assert!(!found("23:00", &dashed, &night));
+        // Nor by a letter only the stored text has.
+        assert!(!found("t", &dashed, &night));
+        assert!(!found("z", &dashed, &night));
+        // The format of the column, its separators and its offset.
+        assert!(found("26/12/2026", &formatted("datetime", "dayMonthYearSlash"), &night));
+        assert!(!found("2026-12-26", &formatted("datetime", "dayMonthYearSlash"), &night));
+        assert!(found("2026/12/26 07", &formatted("lastModifiedTime", ""), &night));
+        assert!(found("/", &formatted("createdTime", ""), &night));
+        assert!(found("gmt+8)", &formatted("datetime", "yearMonthDayTimeZoneDash"), &night));
+        // An instant stored as a number, and a day written without a zone.
+        assert!(found("2026/12/26", &formatted("datetime", ""), &json!(1_798_239_600_000_i64)));
+        assert!(found("2026/12/25", &formatted("date", ""), &json!("2026-12-25")));
+        // What is no date shows as it is stored.
+        assert!(found("SOON", &dashed, &json!("soon")));
+        assert!(found("t", &dashed, &json!("tomorrow")));
+        assert!(!found("1", &dashed, &Value::Null));
+        // A text that reads like a date is a text.
+        assert!(found("2026-12-25", &field("at", "text"), &night));
     }
 
     #[test]

@@ -5382,7 +5382,7 @@
                             ]
                           },
                           "value": {
-                            "description": "What it compares with; left out for isEmpty and isNotEmpty."
+                            "description": "What it compares with (for a date field a day, `2026-06-13`); left out for isEmpty and isNotEmpty."
                           }
                         },
                         "required": [
@@ -5613,7 +5613,7 @@
                             ]
                           },
                           "value": {
-                            "description": "What it compares with; left out for isEmpty and isNotEmpty."
+                            "description": "What it compares with (for a date field a day, `2026-06-13`); left out for isEmpty and isNotEmpty."
                           }
                         }
                       }
@@ -6844,7 +6844,7 @@
                             ]
                           },
                           "value": {
-                            "description": "What it compares with; left out for isEmpty and isNotEmpty."
+                            "description": "What it compares with (for a date field a day, `2026-06-13`); left out for isEmpty and isNotEmpty."
                           }
                         },
                         "required": [
@@ -7075,7 +7075,7 @@
                             ]
                           },
                           "value": {
-                            "description": "What it compares with; left out for isEmpty and isNotEmpty."
+                            "description": "What it compares with (for a date field a day, `2026-06-13`); left out for isEmpty and isNotEmpty."
                           }
                         }
                       }

@@ -2,7 +2,7 @@
 //! `gridOpen`, `gridSync`, `gridHits`, `gridSummary` and `gridStats`.
 //!
 //! `gridOpen` arranges a view of a table for the editor (its settings as the editor holds them,
-//! its search, its collapsed groups, its filter's days in the page's time zone) and answers the axis (`kition_table_arrange::axis`, format
+//! its search, its collapsed groups, its dates in the page's time zone) and answers the axis (`kition_table_arrange::axis`, format
 //! v2). `gridHits` answers which cells of a run of its rows hold the search, and `gridSummary`
 //! the numbers of some fields over its records (the editor's footer). The document then notes what every request and every imported change touches; `gridSync`
 //! brings the arrangement to the document's current state, moving only the records the changes
@@ -19,7 +19,7 @@ use kition_time::Zone;
 use serde_json::{Map, Value, json};
 
 /// What the editor arranges: a table, its view, the view's settings as the editor holds them,
-/// its search, and the time zone its filter reads days in.
+/// its search, and the time zone its filter and its search read dates in.
 #[derive(Clone, Debug, PartialEq)]
 struct Key {
     table_id: i64,
@@ -106,7 +106,7 @@ impl Grid {
     }
 
     /// `gridOpen`: `{tableId, viewId?, config?, query?, collapsed?}`; answers the axis.
-    /// `zone` is the page's time zone ([`zone`]), whose days the filter reads; without it, UTC.
+    /// `zone` is the page's time zone ([`zone`]), in which the filter and the search read dates; without it, UTC.
     pub(crate) fn open(&mut self, file: &TableFile, params: &Value) -> Result<Vec<u8>, String> {
         let table_id = params.get("tableId").and_then(Value::as_i64).ok_or("invalid params: tableId is a table's id")?;
         let view_id = match params.get("viewId") {

@@ -18,7 +18,7 @@
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
-use kition_table_file::{Field, FilterRule, FilterTree, FilterTreeChild, date_wall};
+use kition_table_file::{Field, FilterRule, FilterTree, FilterTreeChild, date_wall, is_date_type};
 use kition_time::Zone;
 use serde_json::{Map, Value};
 
@@ -202,11 +202,10 @@ enum Cell {
     List(Vec<String>),
 }
 
-const DATE_TYPES: [&str; 4] = ["date", "datetime", "createdTime", "lastModifiedTime"];
 const NUMBER_TYPES: [&str; 3] = ["number", "rating", "autoNumber"];
 
-/// The day a date shows in `zone`, as the grid writes it.
-fn day_of(value: &Value, zone: &Zone) -> Option<i64> {
+/// The day a date shows in `zone`, as the grid writes it; `None` for a value that is no date.
+pub fn day_of(value: &Value, zone: &Zone) -> Option<i64> {
     date_wall(value, zone).map(|(wall, _)| wall.div_euclid(86_400_000))
 }
 
@@ -214,7 +213,7 @@ fn cell_of(kind: &str, value: Option<&Value>, zone: &Zone) -> Cell {
     let Some(value) = value.filter(|value| !value.is_null()) else {
         return if kind == "checkbox" { Cell::Flag(false) } else { Cell::Empty };
     };
-    if DATE_TYPES.contains(&kind) {
+    if is_date_type(kind) {
         return day_of(value, zone).map_or(Cell::Empty, Cell::Day);
     }
     if NUMBER_TYPES.contains(&kind) {

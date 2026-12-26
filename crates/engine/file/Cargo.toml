@@ -17,6 +17,7 @@ kition-kdm = { workspace = true }
 kition-kit = { workspace = true, features = ["session"] }
 kition-time = { workspace = true }
 
+chrono = { workspace = true }
 schemars = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

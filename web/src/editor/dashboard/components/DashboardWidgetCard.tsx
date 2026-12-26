@@ -3,7 +3,8 @@ import { GripHorizontalIcon as GripHorizontal } from '@kition/tessera/icons/reac
 import { BarChart, LineChart, PieChart } from '@kition/sdk/editor'
 
 import type { DashboardQueryResult } from '../lib/dashboardQuery'
-import type { DataDashboardWidget, DataRecordValue } from '../../types/dataDocument'
+import type { DataDashboardWidget, DataField, DataRecordValue } from '../../types/dataDocument'
+import { formatTableFieldValue, isTableDateField } from '../../table/lib/dateFormatting'
 
 const chartColors = ['#5645d4', '#2a9d99', '#dd5b00', '#7b3ff2', '#1aae39', '#ff64c8']
 
@@ -99,7 +100,7 @@ function DashboardWidgetContent({
               <tr key={row.id} className="border-b border-border last:border-b-0 hover:bg-muted/40">
                 {result.columns.map((column) => (
                   <td key={column.name} className="max-w-64 truncate px-3 py-2 text-muted-foreground">
-                    {formatValue(row.values[column.name] ?? null, t)}
+                    {formatValue(column, row.values[column.name] ?? null, t)}
                   </td>
                 ))}
               </tr>
@@ -135,8 +136,10 @@ function DashboardWidgetContent({
   return <BarChart label={widget.title} data={result.points} xField="label" yField="value" color={color} integers height="fill" />
 }
 
-function formatValue(value: DataRecordValue, t: (key: string) => string) {
+function formatValue(field: DataField, value: DataRecordValue, t: (key: string) => string) {
   if (value == null || value === '') return '—'
+  // A date as the grid shows it: in the field's format and the page's time zone.
+  if (isTableDateField(field)) return formatTableFieldValue(field, value)
   if (Array.isArray(value)) {
     return value.map((item) => {
       if (!item || typeof item !== 'object') return item

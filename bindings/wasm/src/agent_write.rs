@@ -430,7 +430,7 @@ fn widgets_schema() -> Value {
                 "filters": { "type": "array", "description": "The records it counts.", "items": { "type": "object", "additionalProperties": false, "properties": {
                     "field": field("The field compared"),
                     "operator": { "type": "string", "required": true, "enum": kition_table_file::WIDGET_FILTER_OPERATORS },
-                    "value": { "type": "json", "description": "What it compares with; left out for isEmpty and isNotEmpty." },
+                    "value": { "type": "json", "description": "What it compares with (for a date field a day, `2026-06-13`); left out for isEmpty and isNotEmpty." },
                 } } },
                 "columns": { "type": "array", "items": { "type": "string" }, "description": "A table widget's columns, by field id." },
                 "limit": { "type": "integer", "description": "A table widget's most rows." },

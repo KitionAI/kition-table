@@ -9,8 +9,10 @@
 
 use std::cmp::Ordering;
 
+use kition_table_arrange::filter::day_of;
 use kition_table_arrange::{Arranged, Arrangement};
-use kition_table_file::{Dashboard, Field, Record, Table, TableFile, View};
+use kition_table_file::{Dashboard, Field, Record, Table, TableFile, View, is_date_type};
+use kition_time::Zone;
 use serde_json::{Map, Value};
 
 use crate::format::{display, natural_cmp};
@@ -244,6 +246,16 @@ pub enum Answer {
     Rows { columns: Vec<(String, String)>, rows: Vec<Map<String, Value>> },
 }
 
+/// Whether a widget's filter finds `wanted` in the cell `value` of `field`: in a date field the day
+/// the picture shows (in UTC), in any other the same value.
+fn is_value(field: Option<&Field>, value: &Value, wanted: &Value) -> bool {
+    let day = |value: &Value| field.filter(|field| is_date_type(&field.field_type)).and_then(|_| day_of(value, &Zone::default()));
+    match (day(value), day(wanted)) {
+        (Some(shown), Some(wanted)) => shown == wanted,
+        _ => value == wanted,
+    }
+}
+
 /// What a widget shows of `records`.
 pub fn answer(widget: &Value, fields: &[Field], records: &[Record]) -> Answer {
     let query = widget.get("query").cloned().unwrap_or(Value::Null);
@@ -252,11 +264,12 @@ pub fn answer(widget: &Value, fields: &[Field], records: &[Record]) -> Answer {
         .filter(|record| {
             query.get("filters").and_then(Value::as_array).into_iter().flatten().all(|filter| {
                 let name = filter.get("fieldName").and_then(Value::as_str).unwrap_or_default();
+                let field = fields.iter().find(|field| field.name == name);
                 let value = record.values.get(name).unwrap_or(&Value::Null);
                 let wanted = filter.get("value").unwrap_or(&Value::Null);
                 match filter.get("operator").and_then(Value::as_str).unwrap_or_default() {
-                    "is" => value == wanted,
-                    "isNot" => value != wanted,
+                    "is" => is_value(field, value, wanted),
+                    "isNot" => !is_value(field, value, wanted),
                     "isNotEmpty" => crate::format::truthy(value),
                     "isEmpty" => !crate::format::truthy(value),
                     _ => true,
@@ -309,4 +322,42 @@ pub fn answer(widget: &Value, fields: &[Field], records: &[Record]) -> Answer {
         vb.partial_cmp(va).unwrap_or(Ordering::Equal).then_with(|| a.cmp(b))
     });
     Answer::Series(counts)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    /// A widget's filter by day counts a time on the day the picture shows it, UTC's, and takes a day
+    /// or a time to compare with; any other field compares its value (case
+    /// regressions/issue-search-shown-date).
+    #[test]
+    fn a_widget_s_filter_by_day_counts_the_times_of_that_day() {
+        let field = |name: &str, kind: &str| Field { name: name.into(), field_type: kind.into(), ..Field::default() };
+        let fields = [field("at", "datetime"), field("note", "text")];
+        let records: Vec<Record> = ["2026-12-25T23:00:00Z", "2026-12-26T02:00:00+08:00", "2026-12-26T09:00:00Z", "soon"]
+            .iter()
+            .map(|at| Record {
+                id: 0,
+                document_id: String::new(),
+                table_id: 0,
+                row_key: String::new(),
+                order: 0,
+                values: Map::from_iter([("at".to_owned(), json!(at)), ("note".to_owned(), json!(at))]),
+                created_at: 0,
+                updated_at: 0,
+            })
+            .collect();
+        let count = |name: &str, operator: &str, value: Value| {
+            let filters = json!([{ "fieldName": name, "operator": operator, "value": value }]);
+            answer(&json!({ "kind": "metric", "query": { "aggregation": "count", "filters": filters } }), &fields, &records)
+        };
+        assert_eq!(count("at", "is", json!("2026-12-25")), Answer::Metric(2.0));
+        assert_eq!(count("at", "isNot", json!("2026-12-25")), Answer::Metric(2.0));
+        assert_eq!(count("at", "is", json!("2026-12-26T10:00:00Z")), Answer::Metric(1.0));
+        assert_eq!(count("at", "is", json!("soon")), Answer::Metric(1.0));
+        assert_eq!(count("note", "is", json!("2026-12-25")), Answer::Metric(0.0));
+    }
 }

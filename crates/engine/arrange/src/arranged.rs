@@ -55,12 +55,12 @@ pub struct Arranged {
 
 impl Arranged {
     /// Arranges the records of `tableId` (with `fields`) as `arrangement` and the search `query`
-    /// (any field's text holding it, case ignored; blank for none) show them.
+    /// (any field's shown text holding it, case ignored; blank for none) show them.
     pub fn new(file: &TableFile, table_id: i64, fields: &[Field], arrangement: &Arrangement, query: &str) -> Result<Self, String> {
         let filter = arrangement.compiled_filter(fields);
         let order = arrangement.order();
         let groups: Vec<String> = arrangement.groups.iter().map(|(field, _)| field.name.clone()).collect();
-        let search = Search::new(query, fields.iter().map(|field| field.name.clone()));
+        let search = Search::new(query, fields, &arrangement.zone);
         let mut reads: Vec<String> = Vec::new();
         for name in order.names() {
             if !reads.iter().any(|known| known == name) {
@@ -247,7 +247,7 @@ impl Arranged {
             // A record deleted since the arrangement holds nothing.
             let Ok(record) = file.get_record(self.table_id, row.id) else { continue };
             for (column, name) in names.iter().enumerate() {
-                if name.is_some_and(|name| search.holds(record.values.get(name))) {
+                if name.is_some_and(|name| search.holds(name, record.values.get(name))) {
                     hits.set(at, column);
                 }
             }

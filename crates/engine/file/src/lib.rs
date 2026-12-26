@@ -34,7 +34,7 @@ pub use blobs::{Blob, BlobInfo};
 pub use bulk::{BulkCopyResult, BulkDeleteResult};
 pub use computed::formula_references;
 pub use dashboards::Dashboard;
-pub use dates::date_wall;
+pub use dates::{cell_text_in, date_in, date_wall, is_date_type};
 pub use file::{CreateOptions, FORMAT, FORMAT_VERSION, Info, SCHEMA_VERSION, TableFile};
 pub use history::{HistoryAction, HistoryEntry};
 pub use index::{DEFAULT_WIDTH as DEFAULT_COLUMN_WIDTH, TableChange};

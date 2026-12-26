@@ -124,6 +124,11 @@ function formatWithPattern({ wall, offset }: TableDate, format: DataDateFormat):
   }
 }
 
+/** Whether a field's cells hold dates. */
+export function isTableDateField(field: Pick<DataField, 'kind'>): boolean {
+  return field.kind === 'date' || field.kind === 'datetime' || field.kind === 'createdTime' || field.kind === 'lastModifiedTime'
+}
+
 export function formatTableFieldValue(
   field: Pick<DataField, 'kind' | 'options'>,
   value: unknown,
@@ -131,11 +136,7 @@ export function formatTableFieldValue(
   const text = displayValue(value)
   if (!text) return ''
 
-  const isDateField = field.kind === 'date'
-    || field.kind === 'datetime'
-    || field.kind === 'createdTime'
-    || field.kind === 'lastModifiedTime'
-  if (!isDateField) return text
+  if (!isTableDateField(field)) return text
 
   const date = parseTableDate(value)
   if (!date) return text

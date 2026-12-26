@@ -3,8 +3,9 @@
 
 use std::cmp::Ordering;
 
-use chrono::{DateTime, Utc};
-use kition_table_file::{Field, date_wall};
+use kition_table_file::Field;
+/// A date and a cell as the grid writes them, in the page's time zone.
+pub use kition_table_file::{cell_text_in, date_in};
 use kition_time::Zone;
 use serde_json::Value;
 
@@ -88,41 +89,10 @@ pub fn natural_cmp(a: &str, b: &str) -> Ordering {
     }
 }
 
-/// `GMT+8`, `GMT-3:30`, `GMT+0`: the label of an offset, as the editor writes it.
-fn zone_label(minutes: i32) -> String {
-    let sign = if minutes >= 0 { '+' } else { '-' };
-    let (hours, rest) = (minutes.unsigned_abs() / 60, minutes.unsigned_abs() % 60);
-    if rest == 0 { format!("GMT{sign}{hours}") } else { format!("GMT{sign}{hours}:{rest:02}") }
-}
-
 /// A date field's value in its `dateFormat` (the editor's formats), in UTC. Text that is no date
 /// is shown as it is.
 pub fn date(field: &Field, value: Option<&Value>) -> String {
     date_in(field, value, &Zone::default())
-}
-
-/// A date field's value in its `dateFormat`, read in `zone`: an instant (a number, or text with
-/// its offset) shows its wall time there; a calendar day and a date-time without an offset show as
-/// they are written.
-pub fn date_in(field: &Field, value: Option<&Value>, zone: &Zone) -> String {
-    let wall = value.and_then(|value| date_wall(value, zone));
-    let Some((time, offset)) = wall.and_then(|(millis, offset)| Some((DateTime::<Utc>::from_timestamp_millis(millis)?, offset))) else {
-        return display(value);
-    };
-    let default = if field.field_type == "date" { "yearMonthDaySlash" } else { "yearMonthDayTimeSlash" };
-    let format = field.options.get("dateFormat").and_then(Value::as_str).unwrap_or(default);
-    let pattern = match format {
-        "yearMonthDayTimeSlash" => "%Y/%m/%d %H:%M",
-        "yearMonthDayTimeZoneSlash" => "%Y/%m/%d %H:%M (ZONE)",
-        "yearMonthDayDash" => "%Y-%m-%d",
-        "yearMonthDayTimeDash" => "%Y-%m-%d %H:%M",
-        "yearMonthDayTimeZoneDash" => "%Y-%m-%d %H:%M (ZONE)",
-        "monthDayDash" => "%m-%d",
-        "monthDayYearSlash" => "%m/%d/%Y",
-        "dayMonthYearSlash" => "%d/%m/%Y",
-        _ => "%Y/%m/%d",
-    };
-    time.format(pattern).to_string().replace("ZONE", &zone_label(offset))
 }
 
 /// A select choice's colours: `(background, text)`.
@@ -190,14 +160,6 @@ pub fn choices(value: Option<&Value>) -> Vec<String> {
 /// The text a cell of `field` shows, for cells drawn as text (dates in UTC).
 pub fn cell_text(field: &Field, value: Option<&Value>) -> String {
     cell_text_in(field, value, &Zone::default())
-}
-
-/// The text a cell of `field` shows, for cells drawn as text, its dates read in `zone`.
-pub fn cell_text_in(field: &Field, value: Option<&Value>, zone: &Zone) -> String {
-    match field.field_type.as_str() {
-        "date" | "datetime" | "createdTime" | "lastModifiedTime" => date_in(field, value, zone),
-        _ => display(value),
-    }
 }
 
 #[cfg(test)]

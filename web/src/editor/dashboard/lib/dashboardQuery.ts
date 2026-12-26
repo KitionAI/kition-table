@@ -4,6 +4,7 @@ import type {
   DataRecord,
   DataRecordValue,
 } from '../../types/dataDocument'
+import { isTableDateField, parseTableDate } from '../../table/lib/dateFormatting'
 
 export type DashboardMetricResult = {
   kind: 'metric'
@@ -22,7 +23,7 @@ export type DashboardSeriesResult = {
 
 export type DashboardTableResult = {
   kind: 'table'
-  columns: Array<{ name: string; title: string }>
+  columns: DataField[]
   rows: Array<{ id: number; values: Record<string, DataRecordValue> }>
 }
 
@@ -34,6 +35,9 @@ export type DashboardQueryResult =
 /** How a chart names the group of records with no value, and of those holding an attachment. */
 export type DashboardGroupLabels = { empty: string; attachment: string }
 
+/** A day, in milliseconds. */
+const DAY = 86_400_000
+
 const EN_GROUP_LABELS: DashboardGroupLabels = { empty: 'Empty', attachment: 'Attachment' }
 
 export function executeDashboardWidgetQuery(
@@ -44,12 +48,13 @@ export function executeDashboardWidgetQuery(
 ): DashboardQueryResult {
   const filtered = records.filter((record) => (
     (widget.query.filters || []).every((filter) => {
+      const field = fields.find((item) => item.name === filter.fieldName)
       const value = record.values?.[filter.fieldName] ?? null
       switch (filter.operator) {
         case 'is':
-          return valuesEqual(value, filter.value ?? null)
+          return isValue(field, value, filter.value ?? null)
         case 'isNot':
-          return !valuesEqual(value, filter.value ?? null)
+          return !isValue(field, value, filter.value ?? null)
         case 'isNotEmpty':
           return isTruthyValue(value)
         case 'isEmpty':
@@ -62,9 +67,7 @@ export function executeDashboardWidgetQuery(
 
   if (widget.kind === 'table') {
     const requestedColumns = new Set(widget.query.columns || [])
-    const columns = fields
-      .filter((field) => requestedColumns.has(field.name))
-      .map((field) => ({ name: field.name, title: field.title }))
+    const columns = fields.filter((field) => requestedColumns.has(field.name))
     return {
       kind: 'table',
       columns,
@@ -110,6 +113,18 @@ export function executeDashboardWidgetQuery(
       )).length
       : filtered.length,
   }
+}
+
+/**
+ * Whether a widget's filter finds `wanted` in a cell of `field`: in a date field the day the grid
+ * shows, in the page's time zone; in any other the same value.
+ */
+function isValue(field: DataField | undefined, value: DataRecordValue, wanted: DataRecordValue) {
+  if (field && isTableDateField(field)) {
+    const [shown, day] = [parseTableDate(value), parseTableDate(wanted)]
+    if (shown && day) return Math.floor(shown.wall / DAY) === Math.floor(day.wall / DAY)
+  }
+  return valuesEqual(value, wanted)
 }
 
 function valuesEqual(left: DataRecordValue, right: DataRecordValue) {

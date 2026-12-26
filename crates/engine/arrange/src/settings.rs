@@ -52,7 +52,8 @@ pub struct Arrangement {
     pub filter: Option<FilterTree>,
     pub groups: Vec<(Field, bool)>,
     pub sorts: Vec<(Field, bool)>,
-    /// Where the filter reads days: UTC, unless the page's zone is set (it shows its dates there).
+    /// Where the filter reads days and the search reads dates: UTC, unless the page's zone is set (it
+    /// shows its dates there).
     pub zone: Zone,
 }
 

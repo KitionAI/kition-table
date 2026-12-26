@@ -1,0 +1,26 @@
+format: 1
+id: regressions/issue-search-shown-date
+feature: table.views.arrangement
+intent: >-
+  The editor's search finds a date by the text its cell shows, in the field's format and the page's
+  time zone, whether the engine reads the record's stored JSON or its values, and marks that cell. In
+  Shanghai a time shown as 2026-12-26 07:00 was found by 2026-12-25, the text the file stores, and a
+  column written day first was not found as it is read. A dashboard's filter by day counts a time on
+  the day its page shows it (a picture's is UTC's), where it compared the stored text, and a table
+  widget writes a date as the grid does.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: a review of the filter's days, 2026-12-26; the zones are given by the tests
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-table-arrange, filter: "search::tests::a_date_is_found_as_the_grid_shows_it" }
+  - cargo-test: { package: kition-table-kit, filter: "grid_tests::a_search_finds_a_date_as_its_cell_shows_it" }
+  - cargo-test: { package: kition-table-picture, filter: "data::tests::a_widget_s_filter_by_day_counts_the_times_of_that_day" }
+  - exec:
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/editor/dashboard]
+expected:
+  - {actual: out:exit, compare: exit, value: 0}
+since: "2026-12-26"

@@ -235,7 +235,7 @@ features:
     priority: P0
     status: has
     paths: [crates/engine/arrange/**, bindings/wasm/src/grid.rs, bindings/wasm/src/grid_tests.rs, bindings/wasm/examples/grid_arrange.rs, web/src/editor/table/hooks/useTableArrangement.ts, web/src/editor/table/hooks/useTableArrangement.spec.tsx, crates/engine/time/**, web/src/editor/table/canvas/searchHits.ts, web/src/editor/table/hooks/useTableEditorDerivedState.ts, web/src/editor/table/lib/gridAxis.ts, web/src/editor/table/filter/tree.ts]
-    cases: [table.views.arrangement/filter-operators, table.views.arrangement/groups-search-relocation, table.views.arrangement/engine-axis, table.views.arrangement/page-axis, table.views.arrangement/search-hits, regressions/issue-date-filter-day]
+    cases: [table.views.arrangement/filter-operators, table.views.arrangement/groups-search-relocation, table.views.arrangement/engine-axis, table.views.arrangement/page-axis, table.views.arrangement/search-hits, regressions/issue-date-filter-day, regressions/issue-search-shown-date]
     since: "2026-11-18"
   - id: table.links
     title: "Links between records"
@@ -271,8 +271,8 @@ features:
     priority: P1
     status: has
     commands: [dashboard.list, dashboard.set, dashboard.delete]
-    paths: [bindings/wasm/src/check.rs, bindings/wasm/examples/checks.rs, web/src/editor/dashboard/lib/dashboardLayout.ts, web/src/editor/dashboard/lib/dashboardLayout.spec.ts]
-    cases: [table.dashboards/save-reopen, regressions/issue-dashboard-size-missing]
+    paths: [bindings/wasm/src/check.rs, bindings/wasm/examples/checks.rs, web/src/editor/dashboard/lib/**, web/src/editor/dashboard/components/DashboardWidgetCard.tsx, web/src/editor/dashboard/components/DashboardWidgetCard.spec.tsx]
+    cases: [table.dashboards/save-reopen, regressions/issue-dashboard-size-missing, regressions/issue-search-shown-date]
     since: "2026-11-16"
   - id: table.picture
     title: "The document's picture: what the editor shows (tables, views, typed cells, dashboards), for renders, thumbnails and previews"

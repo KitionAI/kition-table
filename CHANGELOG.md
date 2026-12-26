@@ -47,6 +47,10 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 - The record's panel and the date picker read a date as the grid does: `0099-01-02` was the year 1999, a
   time without an offset moved an hour where the clocks had just changed, and an offset no clock has
   (`+25:99`) was calculated with.
+- The search finds a date as its cell shows it, in the field's format and the time zone of the page. In
+  China a time shown as `2026-12-26 07:00` was found by `2026-12-25`, the text in the file, and a column
+  written `26/12/2026` not at all. A dashboard's filter by day counts the times of the day the grid
+  shows, and its table widget writes a date as the grid does.
 
 ## 0.2.2026122601
 
