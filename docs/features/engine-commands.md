@@ -9,7 +9,7 @@ is the `TableChange` the request made (`null` for reads), with its `origin`.
 | Method | Reads only | Writes as |
 | --- | --- | --- |
 | `file.previewImport` | yes | - |
-| `file.runImport` | no | `import:import` (Kition's import origin): never an undo step |
+| `file.runImport` | no | the caller: one undo step |
 | `ai.prepare` | yes | - |
 | `ai.apply` | no | `system:aifield` (Kition's AI field origin): never an undo step |
 | `change.list` | yes | - |
@@ -113,8 +113,9 @@ Answer: `DataImportResult`, synchronously (no job):
 { "documentId": 1, "tableId": 3, "path": "Tasks.ktable", "rowsTotal": 2, "rowsCreated": 2, "rowsUpdated": 0, "rowsSkipped": 0, "fieldsCreated": 0, "fieldsUpdated": 0, "warnings": [] }
 ```
 
-One `file.runImport` is one engine request. New records are written 500 per write. An import that
-fails leaves the document as it was.
+One `file.runImport` is one engine request and one undo step: undo takes the whole import back, the
+records `replace` deleted and the fields it changed included. New records are written 500 per write.
+An import that fails leaves the document as it was.
 
 ## `ai.prepare`
 
@@ -221,8 +222,7 @@ fields, records, views and dashboards it holds; a table file has no metadata a p
 so `set` takes only an empty object. Both read only. `file.import` takes `path`, a typed file (KHP
 A28: a host lends it, by its handle or its path), and `title?`, `sheet?`: it brings a CSV, TSV or
 workbook (XLSX, XLSM, XLS, ODS) file into the document as a new table, the fields' types read from the file,
-through `file.runImport`, and answers what it answers. An import is not an undo step (undo leaves it): deleting
-the table takes it back. A lent path names its format by its
+through `file.runImport`, and answers what it answers. A lent path names its format by its
 extension; a handle's bytes do (an OLE compound file is XLS; a ZIP whose first entry is the OpenDocument
 spreadsheet `mimetype` is ODS, any other ZIP XLSX; a first line with tabs and no commas, TSV; else
 CSV).
@@ -288,8 +288,8 @@ Answer:
 ```
 
 Each write since the version is reported with its origin: `person:<principal>` (the editor's
-person is `person:kit`), `agent:<principal>`, `extension:<principal>`, `import:import` (a file
-import), `import:sync` (a co-editor's changes), or `system:<name>` (`system:aifield`,
+person is `person:kit`), `agent:<principal>`, `extension:<principal>`,
+`import:sync` (a co-editor's changes), or `system:<name>` (`system:aifield`,
 `system:create`, a host feature's `asOrigin`). A record created and then updated is listed in
 both, in write order; repeated updates by one origin are merged. A link edit updates the linking
 record in the link field. Writes older than the last 1,000 the file remembers are reported as

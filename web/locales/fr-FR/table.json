@@ -490,7 +490,7 @@
     "writeMode": "Mode d’écriture",
     "append": "Ajouter à la table actuelle",
     "replace": "Remplacer la table actuelle",
-    "replaceWarning": "Tous les enregistrements de « {{table}} » seront supprimés, puis les lignes du fichier ajoutées. Cette action est irréversible.",
+    "replaceWarning": "Tous les enregistrements de « {{table}} » seront supprimés, puis les lignes du fichier ajoutées. Vous pourrez ensuite annuler l’importation pour retrouver les enregistrements.",
     "fieldMapping": "Mappage des champs",
     "fieldName": "Nom du champ",
     "fieldType": "Type de champ",

@@ -306,14 +306,10 @@ fn take_as_origin(params: &mut Value) -> Result<Option<Origin>, String> {
     Ok(Some(Origin::system(name)))
 }
 
-/// The origin a method writes as when the caller names none: an import's, and the AI field
-/// writes', as Kition's runtime wrote them.
+/// The origin a method writes as when the caller names none and it is not the caller's own: the AI
+/// field writes', as Kition's runtime wrote them.
 fn method_origin(method: &str) -> Option<Origin> {
-    match method {
-        "file.runImport" => Some(kition_table_import::import_origin()),
-        "ai.apply" => Some(kition_table_ai::apply_origin()),
-        _ => None,
-    }
+    (method == "ai.apply").then(kition_table_ai::apply_origin)
 }
 
 /// The scope an `undo` or `redo` request works in: its `scope` (`person` or `agent`), else `own`.
@@ -420,8 +416,8 @@ impl TableDocument {
     /// Runs one request by method name (`kition-table-api`'s [`METHODS`], `file.get`, and
     /// [`ENGINE_METHODS`]) and answers `{ "result", "change" }`. A request that changed the
     /// document moves the revision and makes the document unsaved; undo back to the saved state
-    /// makes it saved. A request is one undo step, however many writes it takes, unless it writes
-    /// as an origin undo does not revert: `file.runImport` writes as `import:import` and `ai.apply` as
+    /// makes it saved. A request is one undo step, however many writes it takes (an import too),
+    /// unless it writes as an origin undo does not revert: `ai.apply` writes as
     /// `system:aifield` (as Kition's runtime did), and a request with
     /// `asOrigin: "system:<name>"` as that `system` origin (a host feature's write).
     ///

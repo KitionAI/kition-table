@@ -488,7 +488,7 @@
     "writeMode": "写入方式",
     "append": "追加到当前表",
     "replace": "替换当前表",
-    "replaceWarning": "这会删除“{{table}}”里的全部记录，再写入文件中的行，无法撤销。",
+    "replaceWarning": "这会删除“{{table}}”里的全部记录，再写入文件中的行。用“撤销”可以恢复。",
     "fieldMapping": "字段映射",
     "fieldName": "字段名称",
     "fieldType": "字段类型",

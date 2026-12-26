@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-import-undo
+feature: table.import-export
+intent: >-
+  An import is one undo step of whoever runs it: one Undo takes back a new table made from a file, and
+  into an existing table the records it added or changed, the ones Replace current table deleted and
+  the fields it changed; one Redo puts the import back. An agent's edit.undo takes back its own
+  import and keeps the person's later edits. Before, Undo passed over an import, and the replaced
+  records came back only from the version history.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: "table_run file.import, then edit.undo, which answered done: false (kit 0.2.10)"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-kit, test: import_undo }
+  - cargo-test: { package: kition-table, test: one_way, filter: edit_undo_takes_back_an_import }
+  - flow: { spec: web/tests/flow.mjs, scenario: "imports a CSV file as a new table", browsers: [chromium, webkit] }
+expected:
+  - {actual: out:exit, compare: exit, value: 0}
+since: "2026-12-26"

@@ -8,14 +8,13 @@
 //! contract, `web/src/editor/contracts/data-import.schema.json` (`DataImportPreviewResponse`, and
 //! the job's `DataImportResult`).
 //!
-//! Kition's import wrote as [`import_origin`] (`import:import`): not a person's or an agent's, and
-//! never an undo step. The functions here write as the file's current origin; the caller sets it.
+//! An import is an edit of the person or the agent who runs it: the functions here write as the
+//! file's current origin, in several transactions, which the caller makes one undo step.
 
 pub mod parse;
 pub mod write;
 
 use base64::Engine as _;
-use kition_kdm::{Origin, OriginKind};
 use kition_table_api::{ApiError, ApiResult};
 use kition_table_file::TableFile;
 use serde::{Deserialize, Deserializer};
@@ -27,15 +26,6 @@ pub use write::{ExecuteRequest, FieldOverride, ImportResult, Target};
 
 /// The largest file an import reads.
 pub const MAX_SOURCE_BYTES: usize = 100 << 20;
-
-/// The principal of [`import_origin`].
-pub const IMPORT_PRINCIPAL: &str = "import";
-
-/// An import write's origin (`import:import`): not a person or an agent, and (like `system`) not
-/// an undo step.
-pub fn import_origin() -> Origin {
-    Origin::new(OriginKind::Import, IMPORT_PRINCIPAL)
-}
 
 /// A float as JSON, written as an integer when it has no fraction.
 pub fn float_value(value: f64) -> Value {
@@ -198,7 +188,8 @@ pub fn preview(params: &Value) -> ApiResult<Value> {
 /// and `sheet` (the preview's `selectedSheet`); writes the rows into `file` and answers
 /// `DataImportResult`. `documentId` and `path` are what the result names the document by.
 ///
-/// Writes act as the file's current origin: run it as [`import_origin`], as Kition's import ran.
+/// Writes act as the file's current origin, in several transactions: a caller groups them into one
+/// undo step ([`TableFile::begin_undo_group`]).
 /// Writes made before a failure stay: a caller that needs the import all or nothing restores the
 /// document it held before (the kit's binding does).
 pub fn run(file: &mut TableFile, document_id: i64, path: &str, params: &Value) -> ApiResult<Value> {

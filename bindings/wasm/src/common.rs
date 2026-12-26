@@ -11,7 +11,7 @@
 //!   parameter (`files::FILES`): a host lends the file, and the engine never sees a path.
 //!
 //! The first two read only and answer at the top level; `file.import` writes
-//! through `file.runImport`, which is not an undo step, and answers as it does (`{ result, change }`).
+//! through `file.runImport`, one undo step of whoever runs it, and answers as it does (`{ result, change }`).
 
 use base64::Engine as _;
 use kition_table_file::TableFile;

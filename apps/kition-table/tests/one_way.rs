@@ -194,6 +194,22 @@ fn listed(doc: &TableDocument, command: &str, pointer: &str) -> Vec<String> {
     node.as_object().unwrap().keys().cloned().collect()
 }
 
+/// `edit.undo` takes back an agent's import as it does every other write of the agent, in a later
+/// call too (case regressions/issue-import-undo).
+#[tokio::test(flavor = "multi_thread")]
+async fn edit_undo_takes_back_an_import() {
+    let mut f = Fixture::new();
+    std::fs::write(f.workspace.path().join("a.csv"), "Name,Points\nAda,10\n").unwrap();
+    f.ok("table_create", json!({ "path": "T.ktable" })).await;
+    let before = f.inspect("T.ktable").await["tables"].clone();
+    f.run("T.ktable", json!([{ "command": "file.import", "params": { "path": "a.csv" } }])).await;
+    assert_eq!(f.inspect("T.ktable").await["tables"].as_array().unwrap().len(), 2);
+    let undone = f.run("T.ktable", json!([{ "command": "edit.undo", "params": {} }])).await;
+    assert_eq!(undone["completed"][0]["result"]["done"], json!(true), "{undone}");
+    assert_eq!(f.inspect("T.ktable").await["tables"], before);
+    f.shutdown().await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn every_written_type_takes_the_members_it_lists_and_refuses_others() {
     let doc = TableDocument::create("Forms.ktable", 0, 0).unwrap();

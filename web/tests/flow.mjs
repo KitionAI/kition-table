@@ -842,6 +842,17 @@ try {
     step('imports a CSV file as a new table', added?.title === 'People' && rows.length === 2 && rows.join().includes('Ada') && commands.join() === 'file.previewImport,file.runImport', JSON.stringify({ title: added?.title, rows, commands }))
     const current = added ? await kit.getByTestId(`table-tab-${added.id}`).getAttribute('aria-current') : null
     step('shows the imported table', current === 'page')
+    // One Undo takes the whole import back and one Redo brings it again.
+    await until(() => kit.getByTestId('table-undo').isEnabled())
+    await kit.getByTestId('table-undo').click()
+    const undone = await until(async () => (await tables()).length === before.length && (await kit.getByTestId(`table-tab-${added?.id}`).count()) === 0)
+    await until(() => kit.getByTestId('table-redo').isEnabled())
+    await kit.getByTestId('table-redo').click()
+    const tab = kit.getByTestId(`table-tab-${added?.id}`)
+    const back = await until(async () => (await tab.count()) === 1 && (await records(added?.id)).length === 2)
+    step('one Undo takes the imported table back and one Redo brings it again', undone && back, JSON.stringify({ undone, back, titles: (await tables()).map((table) => table.title) }))
+    await tab.click()
+    await until(async () => (await tab.getAttribute('aria-current')) === 'page')
   })
 
   // Files dragged from the computer onto the table (the People table just imported): over a cell

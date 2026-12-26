@@ -1,3 +1,4 @@
+use kition_kdm::{Origin, OriginKind};
 use kition_table_api::tables::{BLANK_TABLE_RECORDS, add_table, blank_table_seed, default_table_seed, seed_to_spec};
 use kition_table_file::{CreateOptions, FieldSpec, TableSpec};
 use serde_json::json;
@@ -54,7 +55,15 @@ fn preview_reads_a_workspace_source_and_refuses_bad_ones() {
     assert_eq!(refuse(json!({ "fileName": "a.csv", "content": b64("\n\n") })), "invalid delimited file");
 }
 
-/// [`run`] as the import origin, as the binding runs it.
+/// The principal of [`import_origin`].
+const IMPORT_PRINCIPAL: &str = "import";
+
+/// Another origin than the file's own: an import writes as whatever the file's origin is.
+fn import_origin() -> Origin {
+    Origin::new(OriginKind::Import, IMPORT_PRINCIPAL)
+}
+
+/// [`run`] as [`import_origin`].
 fn run_as_import(file: &mut TableFile, document_id: i64, path: &str, params: &Value) -> ApiResult<Value> {
     let previous = file.origin().clone();
     file.set_origin(import_origin());
@@ -88,7 +97,7 @@ fn run_into_a_new_table_creates_its_fields_and_records_as_the_import_origin() {
     let records = file.list_records(table.id).unwrap();
     assert_eq!(records[1].values[&table.fields[1].name], json!(7.5));
     assert_eq!(records[0].values[&table.fields[1].name], json!(10));
-    // Import writes are no undo step.
+    // Written as the file's origin was then: writes of an `import` origin are no undo step.
     assert!(!file.can_undo());
     let (history, _) = file.list_record_history(table.id, records[0].id, 0, 0).unwrap();
     assert!(history.iter().all(|entry| entry.actor == IMPORT_PRINCIPAL), "{history:?}");
