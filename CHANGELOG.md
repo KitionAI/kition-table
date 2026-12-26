@@ -4,6 +4,9 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- A CSV or TSV list with a header and one column of values now previews and imports.
+  Table used to reject it as an invalid file because it found no separator.
+
 ## 0.2.2026122601
 
 - A page of `file.read` and of `record.history` holds no more records than an agent is given of one

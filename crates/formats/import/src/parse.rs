@@ -134,7 +134,7 @@ pub fn parse_delimited(raw: &[u8], extension: &str) -> Result<(Vec<Vec<String>>,
     let (mut best_score, mut rows, mut delimiter) = (-1.0, Vec::new(), b',');
     for candidate in delimiters {
         let parsed = parse_tolerant(content, candidate);
-        let score = score_rows(&parsed);
+        let score = score_rows(&parsed, candidate == delimiters[0]);
         if score > best_score {
             best_score = score;
             rows = parsed;
@@ -205,7 +205,7 @@ fn row_blank(row: &[String]) -> bool {
 }
 
 /// Favors delimiters that give many rows the same (wide) width.
-fn score_rows(rows: &[Vec<String>]) -> f64 {
+fn score_rows(rows: &[Vec<String>], preferred: bool) -> f64 {
     let mut counts: HashMap<usize, usize> = HashMap::new();
     let mut total = 0;
     for row in rows {
@@ -225,8 +225,10 @@ fn score_rows(rows: &[Vec<String>]) -> f64 {
             mode_count = count;
         }
     }
-    if mode_width <= 1 {
-        return mode_count as f64 - 1000.0;
+    if mode_width == 1 {
+        // A header and a list need no separator. Use the file extension only when no
+        // delimiter gives a better, multi-column reading.
+        return if preferred && total >= 2 && rows.iter().all(|row| row.len() == 1) { 0.0 } else { -1.0 };
     }
     mode_count as f64 / total as f64 * 1000.0 + mode_width.min(100) as f64
 }

@@ -68,6 +68,31 @@ fn run_params(target: Value, write_mode: &str, schema_mode: &str, content: &str)
 }
 
 #[test]
+fn a_single_column_previews_and_imports_as_one_field() {
+    for (name, delimiter) in [("people.csv", ","), ("people.tsv", "\t")] {
+        let mut file = new_file();
+        let mut params = run_params(json!({ "kind": "newTable", "tableTitle": "People" }), "append", "auto", "Name\r\n\"Doe, Jane\"\r\nAda");
+        params["fileName"] = json!(name);
+        let answer = preview(&params).unwrap();
+        assert_eq!(answer["delimiter"], delimiter);
+        assert_eq!(answer["fieldCount"], 1);
+        assert_eq!(answer["sampleRows"], json!([["Doe, Jane"], ["Ada"]]));
+
+        let result = run_as_import(&mut file, 1, "People.ktable", &params).unwrap();
+        let table = file.get_table(result["tableId"].as_i64().unwrap()).unwrap();
+        assert_eq!(table.fields.len(), 1);
+        assert_eq!(table.fields[0].title, "Name");
+        let records = file.list_records(table.id).unwrap();
+        assert_eq!(records.len(), 2);
+        assert_eq!(records[0].values[&table.fields[0].name], "Doe, Jane");
+        assert_eq!(records[1].values[&table.fields[0].name], "Ada");
+    }
+    for empty in ["", " \r\n\r\n", "Name\n\n", ",\n,\n"] {
+        assert!(preview(&json!({ "fileName": "people.csv", "content": b64(empty) })).is_err());
+    }
+}
+
+#[test]
 fn run_into_a_new_table_creates_its_fields_and_records_as_the_import_origin() {
     let mut file = new_file();
     let params = run_params(json!({ "kind": "newTable", "documentId": 1, "tableTitle": "People" }), "append", "auto", PEOPLE);
