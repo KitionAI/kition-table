@@ -72,6 +72,45 @@ describe('the clipboard', () => {
     ])
   })
 
+  const NOTES = field(8, 'notes', 'longText')
+  const RATING = field(9, 'stars', 'rating')
+
+  /** What pasting a copy of `records` writes: the values of each record, over as many records. */
+  function pasted(records: GridRecord[], fields: DataField[]) {
+    const text = serializeCells(records, fields)
+    const [ops, ...more] = pasteOps(1, text, records.map(({ id }) => record(id + 100, {})), fields) as Array<{ op: string; records: Array<{ values: GridRecord['values'] }> }>
+    expect(more, text).toEqual([])
+    return ops.records.map((each) => each.values)
+  }
+
+  it('pastes one copied cell into one cell, whatever its text holds', () => {
+    for (const text of ['Doe, Jane', 'a,b\nc,d', 'He said "hi", twice', '"quoted"', 'tab\there, and\nthere', ' spaced ', '1,000']) {
+      expect(pasted([record(1, { title: text })], [TITLE]), text).toEqual([{ title: text }])
+    }
+    expect(serializeCells([record(1, { title: 'Doe, Jane' })], [TITLE]), 'other programs get the text as it is').toBe('Doe, Jane')
+  })
+
+  it('pastes a copied column and a copied block back cell for cell', () => {
+    const column = ['Doe, Jane', 'Roe, Rick', '', 'line one\nline, two', 'plain', ''].map((title, index) => record(index + 1, { title: title || null }))
+    expect(pasted(column, [TITLE])).toEqual(column.map(({ values }) => values))
+    const block = [
+      record(1, { title: 'Paris, FR', notes: 'one\ntwo "2"', done: false, stars: 3, tags: ['a', 'b'], amount: 5 }),
+      record(2, { title: null, notes: null, done: true, stars: null, tags: [], amount: null }),
+      record(3, { title: 'Rome, IT', notes: '\tx', done: false, stars: 5, tags: ['c'], amount: -1.5 }),
+    ]
+    expect(pasted(block, [TITLE, NOTES, DONE, RATING, TAGS, AMOUNT])).toEqual(block.map(({ values }) => values))
+  })
+
+  it('takes text from elsewhere as one cell for each line, unless its rows are CSV', () => {
+    const values = (text: string, count = 1) => (pasteOps(1, text, Array.from({ length: count }, (_, index) => record(index + 1, {})), [TITLE, NOTES, AMOUNT])[0] as { records: Array<{ values: GridRecord['values'] }> }).records.map((each) => each.values)
+    expect(values('Hello, world')).toEqual([{ title: 'Hello, world' }])
+    expect(values('"Hello," she said')).toEqual([{ title: '"Hello," she said' }])
+    expect(values('Dear Ada,\nsee you, soon, I hope', 2)).toEqual([{ title: 'Dear Ada,' }, { title: 'see you, soon, I hope' }])
+    expect(values('Name,Notes,Amount\r\n"Doe, Jane","a\r\nb",3\r\n', 2)).toEqual([{ title: 'Name', notes: 'Notes', amount: null }, { title: 'Doe, Jane', notes: 'a\nb', amount: 3 }])
+    // A spreadsheet's cells: tab-separated, those with line breaks in quotes.
+    expect(values('Ada\t"one\ntwo"\t4\r\n')).toEqual([{ title: 'Ada', notes: 'one\ntwo', amount: 4 }])
+  })
+
   it('skips read-only and computed fields, and cells past the last field', () => {
     expect(pasteOps(1, 'a\tb\tc', [record(11, {})], [LOCKED, FORMULA])).toEqual([])
     expect(pasteOps(1, 'a\tb\tc', [record(11, {})], [TITLE])).toEqual([{ op: 'cells.set', tableId: 1, records: [{ rowKey: 'r11', values: { title: 'a' } }] }])

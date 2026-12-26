@@ -61,18 +61,26 @@ export function coveredCells(selection: GridSelection, rows: GridRows, columnCou
   }
 }
 
-function tsvCell(field: DataField, value: unknown): string {
-  const text = formatTableFieldValue(field, value).replace(/\r\n?/g, '\n')
-  return /[\t\n"]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
-}
-
 /**
  * What a copy puts on the clipboard: the cells as tab-separated values, one line per record, each
  * cell as the grid shows it (dates formatted); a cell holding a tab, a line break or a quote is
- * quoted. The same text is the plain text and the TSV.
+ * quoted. The same text is the plain text and the TSV. Cells of one column have no tab between
+ * them that says so: there a cell holding a comma is quoted too (the lines are not CSV), and an
+ * empty last cell (the text does not just end in a line break).
  */
 export function serializeCells(records: GridRecord[], fields: DataField[]): string {
-  return records.map((record) => fields.map((field) => tsvCell(field, record.values[field.name] ?? null)).join('\t')).join('\n')
+  const column = fields.length === 1 && records.length > 1
+  const awkward = column ? /[\t\n",]/ : /[\t\n"]/
+  const lines = records.map((record) =>
+    fields
+      .map((field) => {
+        const text = formatTableFieldValue(field, record.values[field.name] ?? null).replace(/\r\n?/g, '\n')
+        return awkward.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+      })
+      .join('\t'),
+  )
+  if (column && !lines[lines.length - 1]) lines[lines.length - 1] = '""'
+  return lines.join('\n')
 }
 
 /** The record rows from `row` on, in display order (`count` of them at most). */
@@ -85,6 +93,11 @@ export function recordsFrom(rows: GridRows, row: number, count: number): number[
     at = at + 1 < rows.count ? rows.recordFrom(at + 1, 1) : -1
   }
   return ids
+}
+
+/** A pasted cell's text for `field`: an empty cell clears, and only a text field keeps spaces around it. */
+function pastedText(field: DataField, cell: string): string | null {
+  return (field.kind === 'text' || field.kind === 'longText' ? cell : cell.trim()) || null
 }
 
 /**
@@ -101,7 +114,7 @@ export function pasteOps(tableId: number, text: string, targets: GridRecord[], f
     const values: Record<string, DataRecordValue> = {}
     cells.forEach((cell, col) => {
       const field = fields[col]
-      if (writable(field)) values[field.name] = coerceValue(field, cell)
+      if (writable(field)) values[field.name] = coerceValue(field, pastedText(field, cell))
     })
     if (!Object.keys(values).length) return
     const record = targets[index]

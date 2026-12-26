@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-grid-paste-cell-for-cell
+feature: table.editor.grid
+intent: >-
+  What the grid copied pastes back cell for cell: one cell holding a comma, a quote or line breaks
+  stays one cell (a cell reading `Doe, Jane` was pasted into two and overwrote its neighbour), a
+  column keeps its empty cells and its commas, an unchecked checkbox stays unchecked and a rating a
+  number. Text without tabs from elsewhere is one cell a line, its commas included; only two or more
+  rows of as many cells each are read as CSV, with line breaks in quotes kept.
+layer: gate
+source:
+  kind: issue
+  from: "copying a name with a comma to another record"
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/editor/table/canvas/editing.spec.ts]
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-25"

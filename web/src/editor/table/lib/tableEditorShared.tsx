@@ -294,7 +294,9 @@ export function extractClipboardFiles(clipboardData: DataTransfer | null) {
 }
 
 export function coerceValue(field: DataField, raw: DataRecordValue): DataRecordValue {
-  if (field.kind === 'checkbox') return Boolean(raw)
+  // A paste says it in words, the ones a CSV import reads: a copied unchecked cell is "false".
+  if (field.kind === 'checkbox') return typeof raw === 'string' ? /^(true|yes|y|1|x|checked)$/i.test(raw.trim()) : Boolean(raw)
+  if (field.kind === 'rating' && typeof raw === 'string') return raw.trim() && Number.isFinite(Number(raw)) ? Number(raw) : null
   if (field.kind === 'attachment') return normalizeAttachmentValue(raw)
   if (field.kind === 'number') {
     if (typeof raw !== 'string' || !raw.trim()) return null
@@ -443,46 +445,60 @@ export function getFieldTone(field: DataField) {
   return fieldToneByType[field.kind] || 'gray'
 }
 
-export function parsePastedTable(text: string) {
-  const normalizedText = text.replace(/\r/g, '').replace(/\n$/, '')
-  const delimiter = normalizedText.includes('\t') ? '\t' : ','
-  if (delimiter === ',') {
-    return normalizedText
-      .split('\n')
-      .filter((row) => row.length > 0)
-      .map(parseCSVLine)
+/**
+ * The rows and cells of a pasted text. Cells are separated by tabs, as the grid
+ * (`serializeCells`) and spreadsheets copy them, so a text without a tab is one cell a line, its
+ * commas included; only two or more rows of as many cells each (two at least) are read as CSV.
+ */
+export function parsePastedTable(text: string): string[][] {
+  const lines = text.replace(/\r\n?/g, '\n').replace(/\n$/, '')
+  if (!lines) return []
+  if (!lines.includes('\t')) {
+    const rows = delimitedRows(lines, ',').filter((row) => row.length > 1 || row[0].trim())
+    if (rows.length > 1 && rows[0].length > 1 && rows.every((row) => row.length === rows[0].length)) return rows.map((row) => row.map((cell) => cell.trim()))
   }
-  return normalizedText
-    .replace(/\r/g, '')
-    .split('\n')
-    .filter((row) => row.length > 0)
-    .map((row) => row.split('\t').map((cell) => cell.trim()))
+  return delimitedRows(lines, '\t')
 }
 
-function parseCSVLine(row: string) {
-  const cells: string[] = []
-  let cell = ''
-  let quoted = false
-  for (let index = 0; index < row.length; index += 1) {
-    const char = row[index]
-    if (char === '"' && row[index + 1] === '"') {
-      cell += '"'
-      index += 1
-      continue
-    }
-    if (char === '"') {
-      quoted = !quoted
-      continue
-    }
-    if (char === ',' && !quoted) {
-      cells.push(cell.trim())
-      cell = ''
-      continue
-    }
-    cell += char
+/** `text` cut at `delimiter` and at line breaks, except in a cell in quotes (`quotedCell`). */
+function delimitedRows(text: string, delimiter: string): string[][] {
+  const rows: string[][] = [[]]
+  for (let at = 0; ; at += 1) {
+    const quoted = quotedCell(text, at, delimiter)
+    let end = quoted?.end ?? at
+    if (!quoted) while (end < text.length && text[end] !== delimiter && text[end] !== '\n') end += 1
+    rows[rows.length - 1].push(quoted?.cell ?? text.slice(at, end))
+    if (end >= text.length) return rows
+    if (text[end] === '\n') rows.push([])
+    at = end
   }
-  cells.push(cell.trim())
-  return cells
+}
+
+/**
+ * The cell in quotes that starts at `at` (`""` in it is a quote) and where it ends, or null: a cell
+ * the quotes are not around the whole of (`"Hello," she said`) is its text as written. Spaces
+ * beside the quotes of a CSV cell are not part of it.
+ */
+function quotedCell(text: string, at: number, delimiter: string): { cell: string; end: number } | null {
+  const past = (from: number) => {
+    let next = from
+    if (delimiter === ',') while (text[next] === ' ') next += 1
+    return next
+  }
+  let start = past(at)
+  if (text[start] !== '"') return null
+  let cell = ''
+  for (;;) {
+    const quote = text.indexOf('"', start + 1)
+    if (quote < 0) return null
+    cell += text.slice(start + 1, quote)
+    if (text[quote + 1] !== '"') {
+      const end = past(quote + 1)
+      return end >= text.length || text[end] === delimiter || text[end] === '\n' ? { cell, end } : null
+    }
+    cell += '"'
+    start = quote + 1
+  }
 }
 
 export function reorderById<T extends { id: number }>(items: T[], sourceId: number, targetId: number) {
