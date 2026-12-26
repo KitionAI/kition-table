@@ -358,8 +358,11 @@ fn encoded(bytes: &[u8]) -> String {
     base64::engine::general_purpose::STANDARD.encode(bytes)
 }
 
-/// An Excel workbook with `sheets`, each by its name, its `state` and its cells (`A1`, a text), base64.
-fn workbook(sheets: &[(&str, &str, &[(&str, &str)])]) -> String {
+/// A sheet of [`workbook`]: its name, its `state` and its cells (`A1`, a text).
+type SheetOf<'a> = (&'a str, &'a str, &'a [(&'a str, &'a str)]);
+
+/// An Excel workbook with `sheets`, base64.
+fn workbook(sheets: &[SheetOf<'_>]) -> String {
     const MAIN: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     const TIES: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     let (mut names, mut ties, mut parts) = (String::new(), String::new(), Vec::new());
@@ -514,6 +517,49 @@ fn a_workbook_whose_first_sheet_is_empty_lists_its_other_sheets() {
     assert_eq!(file.list_tables().unwrap().len(), tables);
     let result = run_as_import(&mut file, 1, "", &run_of("Data")).unwrap();
     assert_eq!(file.list_records(result["tableId"].as_i64().unwrap()).unwrap().len(), 1);
+}
+
+/// The sheet an empty one names in its place can be imported: it is another one, it is shown, it holds more
+/// than spaces and it is not too large. Without such a sheet none is named (case
+/// regressions/issue-import-empty-first-sheet).
+#[test]
+fn an_empty_sheet_names_only_a_sheet_that_can_be_imported() {
+    let cover = ("Cover", "visible", &[("B2", " ")][..]);
+    let blank = ("Blank", "visible", &[("A1", " "), ("C3", " ")][..]);
+    let hidden = ("Lists", "hidden", &[("A1", "Name"), ("A2", "Hidden")][..]);
+    let stray = ("Stray", "visible", &[("A1", "Name"), ("A2", "Far"), ("J600001", "x")][..]);
+    let data = ("Data", "visible", &[("A1", "Name"), ("A2", "Ada")][..]);
+    let read = |content: &str| preview(&json!({ "fileName": "a.xlsx", "content": content }));
+    let mut file = new_file();
+    let (table_id, field, _) = scores_table(&mut file);
+    for (others, message) in [
+        (vec![blank, hidden, stray, data], "The sheet \"Cover\" is empty. Import another sheet of the workbook, such as \"Data\"."),
+        (vec![blank, hidden, stray], "The sheet \"Cover\" is empty."),
+        (vec![hidden], "The sheet \"Cover\" is empty."),
+        (vec![stray], "The sheet \"Cover\" is empty."),
+    ] {
+        let sheets = [vec![cover], others].concat();
+        let content = workbook(&sheets);
+        let empty = read(&content).unwrap();
+        assert_eq!(empty["warnings"], json!([{ "code": "sheet_empty", "message": message, "severity": "error" }]));
+        assert_eq!(empty["sheets"].as_array().map(Vec::len), Some(sheets.len()));
+        assert_eq!((empty["sheets"][0]["fieldCount"].as_u64(), empty["sheets"][0]["rowCount"].as_u64()), (Some(0), Some(0)));
+        // Replacing with it deletes nothing.
+        let params = json!({
+            "fileName": "a.xlsx",
+            "content": content,
+            "sheet": "Cover",
+            "importToken": empty["importToken"],
+            "target": { "kind": "existingTable", "tableId": table_id },
+            "writeMode": "replace",
+            "schemaMode": "auto",
+        });
+        assert_eq!(run_as_import(&mut file, 1, "", &params).unwrap_err().to_string(), message);
+        let records = file.list_records(table_id).unwrap();
+        assert_eq!(records.iter().map(|record| record.values[&field].clone()).collect::<Vec<_>>(), ["Ada"]);
+    }
+    let error = read(&workbook(&[cover, blank])).unwrap_err().to_string();
+    assert_eq!(error, "Import source does not contain a header row", "no sheet holds anything");
 }
 
 /// Excel saves "CSV (Comma delimited)" in the computer's own encoding: GBK on a Chinese Windows,

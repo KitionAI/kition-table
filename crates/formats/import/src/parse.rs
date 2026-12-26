@@ -131,11 +131,9 @@ pub fn parse(filename: &str, source: ImportSource, selected_sheet: &str, raw: &[
             let unread = |code: &str, message| vec![ImportWarning { code: code.into(), message, severity: "error".into(), row: 0, column: 0 }];
             if let Some(refused) = workbook.refused {
                 preview.warnings = unread(SHEET_TOO_LARGE, refused);
-            } else if preview.fields.is_empty()
-                && let Some(other) = preview.sheets.iter().filter(|sheet| sheet.field_count > 0).min_by_key(|sheet| sheet.hidden)
-            {
-                let message =
-                    format!("The sheet \"{}\" is empty. Import another sheet of the workbook, such as \"{}\".", workbook.selected, other.name);
+            } else if preview.fields.is_empty() && preview.sheets.iter().any(|sheet| sheet.field_count > 0) {
+                let other = workbook.another.map(|name| format!(" Import another sheet of the workbook, such as \"{name}\"."));
+                let message = format!("The sheet \"{}\" is empty.{}", workbook.selected, other.unwrap_or_default());
                 preview.warnings = unread(SHEET_EMPTY, message);
             }
             Ok(preview)
@@ -384,13 +382,15 @@ pub struct ParsedWorkbook {
     pub sheets: Vec<ImportSheet>,
     /// Why the selected sheet is not read: it is too large.
     pub refused: Option<String>,
+    /// The first other sheet a person can choose and import: one that is shown, holds something and fits.
+    pub another: Option<String>,
 }
 
 /// The workbook formats the import reads, by extension: Excel's (`xlsx`, `xlsm` with macros,
 /// which are not run, and the legacy binary `xls`) and OpenDocument's `ods`.
 pub const WORKBOOK_FORMATS: &[&str] = &["xlsx", "xlsm", "xls", "ods"];
 
-/// How far a sheet's cells that hold something reach, from A1.
+/// How far a sheet's cells that hold something (spaces alone are nothing) reach, from A1.
 #[derive(Debug, Clone, Copy, Default)]
 struct Reach {
     rows: u64,
@@ -468,12 +468,14 @@ fn read_workbook(
         return Err("selected workbook sheet does not exist".to_owned());
     }
     let mut sheets = Vec::with_capacity(metadata.len());
-    let (mut rows, mut refused) = (Vec::new(), None);
+    let (mut rows, mut refused, mut another) = (Vec::new(), None, None);
     for (index, sheet) in metadata.iter().enumerate() {
         let wanted = sheet.name == selected;
         let (sheet_rows, reach) = read(&sheet.name, wanted)?;
         if wanted {
             refused = reach.check(&sheet.name).err();
+        } else if another.is_none() && visible(sheet) && reach.columns > 0 && reach.fits() {
+            another = Some(sheet.name.clone());
         }
         let count = |cells: u64| usize::try_from(cells).unwrap_or(usize::MAX);
         sheets.push(ImportSheet {
@@ -487,7 +489,7 @@ fn read_workbook(
             rows = sheet_rows;
         }
     }
-    Ok(ParsedWorkbook { rows, selected: selected.to_owned(), sheets, refused })
+    Ok(ParsedWorkbook { rows, selected: selected.to_owned(), sheets, refused, another })
 }
 
 /// Puts a cell into rows laid out from A1.
@@ -517,7 +519,7 @@ fn xlsx_rows(workbook: &mut Xlsx<Cursor<&[u8]>>, name: &str, wanted: bool) -> Re
     let (mut rows, mut reach) = SheetRows::default();
     while let Some(cell) = cells.next_cell().map_err(|_| UNREADABLE_SHEET.to_owned())? {
         let text = cell_text(&Data::from(cell.get_value().clone()));
-        if text.is_empty() {
+        if text.trim().is_empty() {
             continue;
         }
         let (row, column) = cell.get_position();
@@ -539,7 +541,7 @@ fn laid_out_rows<'a, R: Reader<Cursor<&'a [u8]>>>(workbook: &mut R, name: &str, 
     let (mut rows, mut reach) = SheetRows::default();
     for (row, column, cell) in range.used_cells() {
         let text = cell_text(cell);
-        if text.is_empty() {
+        if text.trim().is_empty() {
             continue;
         }
         let (row, column) = (first_row as usize + row, first_column as usize + column);

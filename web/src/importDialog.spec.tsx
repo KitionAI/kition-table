@@ -99,6 +99,43 @@ describe('the import dialog', () => {
     expect(run().disabled).toBe(false)
   })
 
+  // Case regressions/issue-import-empty-first-sheet.
+  it('says that the first sheet is empty and lets a sheet that is shown be chosen', async () => {
+    const sheets = [
+      { name: 'Cover', index: 0, hidden: false, rowCount: 0, fieldCount: 0 },
+      { name: 'Lists', index: 1, hidden: true, rowCount: 3, fieldCount: 1 },
+      { name: 'Data', index: 2, hidden: false, rowCount: 1, fieldCount: 1 },
+    ]
+    const empty = 'The sheet "Cover" is empty. Import another sheet of the workbook, such as "Data".'
+    const prepare = vi.fn(async (_file: File, { sheet }: { sheet?: string }) => ({
+      file,
+      preview: sheet === 'Data'
+        ? { ...preview, sheets, selectedSheet: 'Data' }
+        : { ...preview, fields: [], fieldCount: 0, rowCount: 0, sheets, selectedSheet: 'Cover', warnings: [{ code: 'sheet_empty', message: empty, severity: 'error' }] },
+    }))
+    const { node, execute } = dialog({ kind: 'newTable', documentId: 1 }, prepare)
+    await mount(node)
+    const modal = byTestId('table-import-dialog')!
+    const run = () => [...modal.querySelectorAll('button')].find((button) => button.textContent === 'Import') as HTMLButtonElement
+    expect(modal.textContent).toContain(empty)
+    expect(modal.querySelector('table'), 'no fields to map').toBeNull()
+    expect(run().disabled).toBe(true)
+    const select = [...modal.querySelectorAll('select')].find((each) => each.value === 'Cover') as HTMLSelectElement
+    expect([...select.options].map((option) => option.value)).toEqual(['Cover', 'Data'])
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, 'Data')
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+      await Promise.resolve()
+    })
+    expect(modal.textContent).not.toContain(empty)
+    expect(run().disabled).toBe(false)
+    await act(async () => {
+      run().click()
+      await Promise.resolve()
+    })
+    expect(execute).toHaveBeenCalledWith(expect.objectContaining({ prepared: expect.objectContaining({ preview: expect.objectContaining({ selectedSheet: 'Data' }) }) }))
+  })
+
   it('has nothing to warn of when the file becomes a new table', async () => {
     await mount(dialog({ kind: 'newTable', documentId: 1 }).node)
     expect(byTestId('table-import-new-title')).not.toBeNull()
