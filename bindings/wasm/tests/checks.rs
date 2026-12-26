@@ -96,6 +96,13 @@ fn as_agent(doc: &mut TableDocument, command: &str, params: Value) -> Result<Val
     kition_kit::dispatch::with_gate(std::sync::Arc::new(Agent), || doc.execute(command, params))
 }
 
+/// Whether `params` are what an agent's `command` declares.
+fn matches_the_schema(doc: &TableDocument, command: &str, params: &Value) -> Result<(), String> {
+    let spec = doc.commands().into_iter().find(|declared| declared.id == command).unwrap().schema.unwrap();
+    let schema = kition_table_kit::agent::to_json_schema(&json!({ "type": "object", "additionalProperties": false, "properties": spec }));
+    jsonschema::validator_for(&schema).unwrap().validate(params).map_err(|error| error.to_string())
+}
+
 #[test]
 fn each_fix_is_a_valid_command_and_clears_its_code() {
     let mut failures = Vec::new();
@@ -111,10 +118,7 @@ fn each_fix_is_a_valid_command_and_clears_its_code() {
         let fix = diagnostic.fix.clone().unwrap();
         assert!(kition_table_kit::agent_write::offered(&fix.command), "{code}: {} is not an agent's command", fix.command);
         let params = fix.params.clone().unwrap_or(Value::Null);
-        let spec = doc.commands().into_iter().find(|command| command.id == fix.command).unwrap().schema.unwrap();
-        let schema = kition_table_kit::agent::to_json_schema(&json!({ "type": "object", "additionalProperties": false, "properties": spec }));
-        let validator = jsonschema::validator_for(&schema).unwrap();
-        if let Err(error) = validator.validate(&params) {
+        if let Err(error) = matches_the_schema(&doc, &fix.command, &params) {
             failures.push(format!("{code}: the fix params do not match {}'s schema: {error}", fix.command));
         }
         if let Err(error) = as_agent(&mut doc, &fix.command, params) {
@@ -211,6 +215,8 @@ fn a_fix_never_drops_what_a_cell_holds() {
         let given = fix.as_ref().map(|(_, params)| params["records"][0]["values"].as_object().unwrap().values().next().unwrap().clone());
         assert_eq!(given, fixed, "{kind} {value}");
         if let Some((command, params)) = fix {
+            assert!(kition_table_kit::agent_write::offered(&command), "{kind} {value}: {command} is not an agent's command");
+            matches_the_schema(&doc, &command, &params).unwrap_or_else(|error| panic!("{kind} {value}: {command} {params}: {error}"));
             as_agent(&mut doc, &command, params).unwrap();
             assert!(doc.check().is_empty(), "{kind} {value}: {:?}", doc.check());
         }
