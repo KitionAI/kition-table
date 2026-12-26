@@ -11412,7 +11412,7 @@
                         ]
                       },
                       "value": {
-                        "description": "What it compares with (for a date field a day, `2026-06-13`); left out for isEmpty and isNotEmpty."
+                        "description": "What it compares with (for a date field a day, `2026-06-13`; a picture counts a time on its day in UTC, the editor on the day it shows there); left out for isEmpty and isNotEmpty."
                       }
                     },
                     "required": [
@@ -11639,7 +11639,7 @@
                           ]
                         },
                         "value": {
-                          "description": "What it compares with (for a date field a day, `2026-06-13`); left out for isEmpty and isNotEmpty."
+                          "description": "What it compares with (for a date field a day, `2026-06-13`; a picture counts a time on its day in UTC, the editor on the day it shows there); left out for isEmpty and isNotEmpty."
                         }
                       }
                     }
@@ -14846,7 +14846,7 @@
                         ]
                       },
                       "value": {
-                        "description": "What it compares with (for a date field a day, `2026-06-13`); left out for isEmpty and isNotEmpty."
+                        "description": "What it compares with (for a date field a day, `2026-06-13`; a picture counts a time on its day in UTC, the editor on the day it shows there); left out for isEmpty and isNotEmpty."
                       }
                     },
                     "required": [
@@ -15073,7 +15073,7 @@
                           ]
                         },
                         "value": {
-                          "description": "What it compares with (for a date field a day, `2026-06-13`); left out for isEmpty and isNotEmpty."
+                          "description": "What it compares with (for a date field a day, `2026-06-13`; a picture counts a time on its day in UTC, the editor on the day it shows there); left out for isEmpty and isNotEmpty."
                         }
                       }
                     }
