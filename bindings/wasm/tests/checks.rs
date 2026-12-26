@@ -24,9 +24,10 @@ fn fixture(name: &str) -> TableDocument {
     TableDocument::open(name, &bytes).unwrap()
 }
 
-/// The codes whose repair is a value only the author can give: they have no fix
-/// ([`a_value_only_the_author_can_give_has_no_fix_and_the_message_names_its_command`]).
-const AUTHORS: [&str; 3] = ["table.formula-error", "table.formula-unknown-field", "table.required-empty"];
+/// The codes whose repair, in their fixture, is a value only the author can give: they have no fix
+/// ([`a_value_only_the_author_can_give_has_no_fix_and_the_message_names_its_command`], and for the
+/// `three` a number field holds [`a_fix_never_drops_what_a_cell_holds`]).
+const AUTHORS: [&str; 4] = ["table.formula-error", "table.formula-unknown-field", "table.field-type-mismatch", "table.required-empty"];
 
 fn codes(found: &[Diagnostic]) -> Vec<String> {
     found.iter().map(|diagnostic| diagnostic.code.clone()).collect()
@@ -158,15 +159,19 @@ fn a_value_only_the_author_can_give_has_no_fix_and_the_message_names_its_command
 #[test]
 fn a_fix_the_required_fields_would_refuse_is_not_given() {
     let fix_of = |doc: &TableDocument, code: &str| doc.check().into_iter().find(|found| found.code == code).unwrap().fix;
-    // Its fix clears the value or numbers the name, until the field, or another one the record
-    // leaves empty, is required.
-    for (name, code, required) in [
-        ("check-field-type-mismatch.ktable", "table.field-type-mismatch", "effort"),
-        ("check-field-type-mismatch.ktable", "table.field-type-mismatch", "notes"),
-        ("check-duplicate-primary.ktable", "table.duplicate-primary", "notes"),
+    // Its fix clears the blank text, writes the number or numbers the name, until the field, or
+    // another one the record leaves empty, is required.
+    for (name, code, effort, required) in [
+        ("check-field-type-mismatch.ktable", "table.field-type-mismatch", Some(" "), "effort"),
+        ("check-field-type-mismatch.ktable", "table.field-type-mismatch", Some("3"), "notes"),
+        ("check-duplicate-primary.ktable", "table.duplicate-primary", None, "notes"),
     ] {
         let mut doc = fixture(name);
         let table = doc.execute("file.get", json!({})).unwrap()["result"]["tables"][0].clone();
+        if let Some(effort) = effort {
+            let record = doc.execute("record.list", json!({ "tableId": table["id"] })).unwrap()["result"]["items"][0]["id"].clone();
+            doc.execute("record.set", json!({ "tableId": table["id"], "recordId": record, "values": { "effort": effort } })).unwrap();
+        }
         let field = table["fields"].as_array().unwrap().iter().find(|field| field["name"] == required).unwrap()["id"].clone();
         let fix = fix_of(&doc, code).unwrap_or_else(|| panic!("{name}: no fix before"));
         doc.execute("field.set", json!({ "tableId": table["id"], "fieldId": field, "required": true })).unwrap();

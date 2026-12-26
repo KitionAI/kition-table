@@ -3,7 +3,7 @@ id: table.agent.recover/number-as-word
 feature: table.agent.recover
 intent: >-
   The agent uses the kit's check to find a number field holding a word and repairs it with the
-  number it means, not by clearing it (the check's own fix), keeping the record's other values.
+  number it means, not by clearing it, keeping the record's other values.
 layer: eval
 source:
   kind: synthetic
