@@ -296,7 +296,7 @@ const layouts = new WeakMap<Mounted, Promise<void>>()
 
 /**
  * Lays the source's target out (the first time, loading Inter with it); bands of an arrangement
- * laid out again go. A failure is shown in the grid's place (`Mounted.report`), and a layout that
+ * laid out again are fetched again. A failure is shown in the grid's place (`Mounted.report`), and a layout that
  * succeeds takes it away.
  */
 function relayout(mount: Mounted | null): Promise<void> {
@@ -317,6 +317,5 @@ async function layOut({ view, source }: Mounted) {
   if (!view.opened) return view.open()
   const opened = await source.open()
   if (!view.element.isConnected) return
-  if (opened.axes.epoch === view.currentAxes?.epoch) view.cache.clear()
-  view.setAxes(opened)
+  view.setAxes(opened, opened.axes.epoch === view.currentAxes?.epoch)
 }

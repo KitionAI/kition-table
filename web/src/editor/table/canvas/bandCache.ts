@@ -1,7 +1,8 @@
 /**
  * The page's cache of display lists by band: least recently used first out, held under a count
  * and a byte budget (the encoded size), so a long scroll keeps the bands around the viewport and
- * drops the rest. Lists of another epoch (arrangement) are dropped when the epoch changes.
+ * drops the rest. Lists of another epoch (arrangement) are dropped when the epoch changes, but those
+ * of bands that did not move, which go stale (`keepEpoch`).
  *
  * A list can go stale (`markStale`: an edit changed what its band shows, the arrangement did not
  * change): it is still drawn (`get`, `drawn`) until its new list is put, but it no longer counts
@@ -100,14 +101,20 @@ export class BandCache {
     }
   }
 
-  /** Drops the lists not laid out for `epoch`. */
-  keepEpoch(epoch: number) {
+  /**
+   * Drops the lists not laid out for `epoch` (every list for null: the same arrangement is drawn
+   * otherwise), but those of the bands `unmoved` takes: they go stale.
+   */
+  keepEpoch(epoch: number | null, unmoved: (key: BandKey) => boolean = () => false) {
     for (const [id, list] of this.lists) {
-      if (list.header.epoch !== epoch) {
-        this.lists.delete(id)
-        this.stale.delete(id)
-        this.size -= list.bytes
+      if (list.header.epoch === epoch) continue
+      if (unmoved(list.header.key)) {
+        this.stale.add(id)
+        continue
       }
+      this.lists.delete(id)
+      this.stale.delete(id)
+      this.size -= list.bytes
     }
   }
 

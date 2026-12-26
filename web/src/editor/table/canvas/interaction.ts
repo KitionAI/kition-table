@@ -127,7 +127,8 @@ export function samePart(down: GridHit, up: GridHit): boolean {
 const hoverKey = (hit: GridHit | null) => (hit ? `${hit.region}:${hit.row}:${hit.col}:${hit.part?.kind ?? ''}:${hit.part?.index ?? ''}` : '')
 
 type Drag = { kind: 'cells' | 'columns'; pointer: number; x: number; y: number }
-type Press = { hit: GridHit; pointer: number; act: (hit: GridHit) => void }
+/** A press that becomes a click: `on` names the record and the field it is on (`GridInteraction.under`). */
+type Press = { hit: GridHit; on: string; pointer: number; act: (hit: GridHit) => void }
 
 export class GridInteraction {
   private state: InteractionState = { selection: NO_SELECTION, active: null }
@@ -482,7 +483,7 @@ export class GridInteraction {
     const rows = this.rows
     const part = hit.part
     const click = (act: (up: GridHit) => void) => {
-      this.press = { hit, pointer: event.pointerId, act }
+      this.press = { hit, on: this.under(hit), pointer: event.pointerId, act }
       this.capture(event)
     }
     switch (hit.region) {
@@ -602,7 +603,13 @@ export class GridInteraction {
     }
     const press = this.press
     this.endPointer()
-    if (press && samePart(press.hit, hit)) press.act(hit)
+    // A layout that came between the press and the release may have put another record or column there.
+    if (press && samePart(press.hit, hit) && press.on === this.under(hit)) press.act(hit)
+  }
+
+  /** The record and the field at `hit`, by their ids. */
+  private under(hit: GridHit): string {
+    return `${this.rows?.recordId(hit.row) ?? ''}:${this.view.currentAxes?.columns[hit.col]?.fieldId ?? ''}`
   }
 
   private endPointer() {

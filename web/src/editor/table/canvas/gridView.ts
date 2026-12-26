@@ -26,6 +26,7 @@ import { type Area, Axes, type AxesInput, bandKeys, keyId } from './axes'
 import { decodeBatch, type ImageEntry } from './bandBatch'
 import { BandCache } from './bandCache'
 import { type BandKey, DRAFT, Layer } from './displayList'
+import { unmovedBands } from './gridSync'
 import { canvasOpticalSizing, GridFonts, type FontAddress, type GridEngineFonts, type OpticalSizing, type OpticalSizingProbe } from './gridFonts'
 import type { OverlayStyle } from './overlay'
 import { play } from './player'
@@ -237,12 +238,21 @@ export class GridView {
     this.setAxes(await this.source.open())
   }
 
-  /** New axes (a new arrangement): bands of another epoch go. */
-  setAxes(opened: GridOpened) {
-    this.axes = new Axes(opened.axes)
+  /**
+   * New axes: a new arrangement, or the same one drawn otherwise (`redrawn`). The bands laid out
+   * before go, but those whose rows and columns are where they were stay drawn, and take the
+   * pointer, until their new lists come: another person's or an agent's edit takes no click.
+   */
+  setAxes(opened: GridOpened, redrawn = false) {
+    const axes = new Axes(opened.axes)
+    const before = this.axes && this.opened
+    // In another theme the old lists have the old colours.
+    const themed = opened.skeleton.background !== this.skeleton.background || opened.skeleton.line !== this.skeleton.line
+    const unmoved = before && !themed ? unmovedBands({ ...before, axes: this.axes! }, { ...opened, axes }) : undefined
+    this.axes = axes
     this.opened = opened
     this.skeleton = opened.skeleton
-    this.cache.keepEpoch(this.axes.epoch)
+    this.cache.keepEpoch(redrawn ? null : axes.epoch, unmoved)
     for (const listener of this.axesListeners) listener(opened)
     this.resize()
   }

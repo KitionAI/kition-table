@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-grid-click-during-edit
+feature: table.editor.grid
+intent: >-
+  A click on the grid does what the person sees under the pointer while another person's or an agent's
+  edit arranges the view again. The new arrangement dropped every band, and with them where a column's
+  menu, a checkbox or a link is, until the engine answered with the new ones: a click in between
+  selected the column or the cell and opened nothing, and the grid went blank for that moment. A band
+  whose rows and columns are where they were stays drawn, and takes the pointer, until its new list
+  comes. A press is no click when another record or column came under the pointer before its release.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: "test:flow in WebKit, once: a column's menu did not open right after an agent's write"
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/editor/table/canvas/gridView.spec.ts]
+expected:
+  - {actual: out:exit, compare: exit, value: 0}
+since: "2026-12-26"

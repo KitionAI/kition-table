@@ -53,6 +53,9 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
   shows, and its table widget writes a date as the grid does.
 - A workbook whose first sheet is empty can be imported: the import says that the sheet is empty and
   lets another be chosen. It was refused for having no header row.
+- A click on the grid is not lost while another person or an agent edits the table. Until the grid had
+  been drawn again, a click on a column's arrow or on a checkbox did not open the menu or tick the box,
+  and the grid went blank for a moment.
 
 ## 0.2.2026122601
 
