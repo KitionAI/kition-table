@@ -79,20 +79,27 @@ describe('file import through the engine', () => {
 
   it('Append keeps the fields and the records of a table that holds anything', async () => {
     // A new document's table, its fields named as they came, with one record typed into it.
-    const typed = [{ values: {} }, { values: { title: 'Ada', notes: '' } }]
+    const typed = [{ order: 1, values: {} }, { order: 2, values: { title: 'Ada', notes: '' } }]
     expect(await append(async () => ({ items: typed, total: 2 }))).toBe('preserve')
-    // The record that holds something is past the first page.
-    const long = Array.from({ length: 1200 }, (_, index) => ({ values: index === 1100 ? { notes: 'x' } : { title: ' ', status: null, tags: [] } }))
-    const paged = vi.fn(async ({ limit = 0, offset = 0 }: { limit?: number; offset?: number }) => ({ items: long.slice(offset, offset + limit), total: long.length }))
+    // The record that holds something is past the first page. Deleted ones left a gap before it:
+    // a page starts after a place, not after so many records.
+    const long = Array.from({ length: 1200 }, (_, index) => ({ order: index < 300 ? index + 1 : index + 2001, values: index === 1100 ? { notes: 'x' } : { title: ' ', status: null, tags: [] } }))
+    const paged = vi.fn(async ({ limit = 0, offset = 0 }: { limit?: number; offset?: number }) => ({ items: long.filter(({ order }) => order > offset).slice(0, limit), total: long.length }))
     expect(await append(paged)).toBe('preserve')
-    expect(paged.mock.calls.length).toBeGreaterThan(1)
+    expect(paged.mock.calls.map(([params]) => params.offset)).toEqual([0, 2500, 3000])
+    // An engine that answers the same page again never says that the rest is empty.
+    const stuck = vi.fn(async () => ({ items: long.slice(0, 500).map((record) => ({ ...record, order: 0 })), total: long.length }))
+    expect(await append(stuck)).toBe('preserve')
+    expect(stuck).toHaveBeenCalledTimes(1)
     // Records that cannot be read may hold something.
     expect(await append(async () => Promise.reject(new Error('The table is not open.')))).toBe('preserve')
   })
 
   it('Append into a table of empty records lets it take the columns of the file', async () => {
     expect(await append(async () => ({ items: [], total: 0 }))).toBe('auto')
-    expect(await append(async ({ offset = 0 }) => ({ items: offset ? [] : [{ values: {} }, { values: { title: null } }], total: 2 }))).toBe('auto')
+    const blank = vi.fn(async () => ({ items: [{ order: 1, values: {} }, { order: 7, values: { title: null } }], total: 2 }))
+    expect(await append(blank)).toBe('auto')
+    expect(blank, 'a page that is not full is the last').toHaveBeenCalledTimes(1)
   })
 
   it('runs the sheet the preview showed', async () => {

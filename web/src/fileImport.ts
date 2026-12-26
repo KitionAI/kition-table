@@ -19,16 +19,20 @@ const RECORDS_PAGE = 500
 
 /**
  * Whether every record of a table is empty, as the ones a blank table starts with are. Reads up to
- * the first record that holds something; records that cannot be read may hold something.
+ * the first record that holds something; records that cannot be read may hold something. A page
+ * starts after a record's place in the table (`offset` is a place, and deleted records leave gaps),
+ * so the next one is asked for from the last record's.
  */
 async function holdsNothing(source: EngineTableDataSource, documentId: number, tableId: number): Promise<boolean> {
   const empty = (value: unknown) => value == null || (typeof value === 'string' && !value.trim()) || (Array.isArray(value) && !value.length)
   try {
     for (let offset = 0; ; ) {
       const { items } = await source.records.list({ documentId, tableId, limit: RECORDS_PAGE, offset })
-      if (!items.length) return true
       if (items.some((record) => !Object.values(record.values ?? {}).every(empty))) return false
-      offset += items.length
+      if (items.length < RECORDS_PAGE) return true
+      const last = items[items.length - 1].order
+      if (!(last > offset)) return false
+      offset = last
     }
   } catch {
     return false

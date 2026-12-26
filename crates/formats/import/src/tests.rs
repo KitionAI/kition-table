@@ -314,14 +314,30 @@ fn a_run_reads_the_sheet_the_preview_showed() {
 }
 
 /// A sheet with one stray cell far from its data describes millions of cells: it is refused before
-/// they are laid out, and an Excel workbook's other sheets are read without it.
+/// they are laid out. An Excel workbook's other sheets are read without it, and a preview of the
+/// sheet itself still lists them, so another can be chosen.
 #[test]
 fn a_sheet_with_a_far_away_cell_is_refused_with_its_name() {
     let refused = "The sheet \"Stray\" is too large to import: its cells reach row 600001 and column 10, and at most 5000000 cells are read. \
                    Delete the cells far from the data and import the file again.";
     let xlsx = encoded(include_bytes!("../fixtures/far-cell.xlsx"));
-    let error = preview(&json!({ "fileName": "far.xlsx", "content": xlsx, "sheet": "Stray" })).unwrap_err().to_string();
-    assert_eq!(error, refused);
+    let stray = preview(&json!({ "fileName": "far.xlsx", "content": xlsx, "sheet": "Stray" })).unwrap();
+    assert_eq!((stray["selectedSheet"].as_str(), stray["fieldCount"].as_i64()), (Some("Stray"), Some(0)));
+    assert_eq!(stray["warnings"], json!([{ "code": "sheet_too_large", "message": refused, "severity": "error" }]));
+    assert_eq!(stray["sheets"].as_array().unwrap().iter().map(|sheet| sheet["name"].clone()).collect::<Vec<_>>(), ["Data", "Stray"]);
+    let mut file = new_file();
+    let tables = file.list_tables().unwrap().len();
+    let params = json!({
+        "fileName": "far.xlsx",
+        "content": xlsx,
+        "sheet": "Stray",
+        "importToken": stray["importToken"],
+        "target": { "kind": "newTable", "documentId": 1, "tableTitle": "Stray" },
+        "writeMode": "append",
+        "schemaMode": "auto",
+    });
+    assert_eq!(run_as_import(&mut file, 1, "", &params).unwrap_err().to_string(), refused);
+    assert_eq!(file.list_tables().unwrap().len(), tables);
     let answer = preview(&json!({ "fileName": "far.xlsx", "content": xlsx })).unwrap();
     assert_eq!((answer["selectedSheet"].as_str(), answer["rowCount"].as_i64()), (Some("Data"), Some(1)));
     assert_eq!(answer["sheets"][1], json!({ "name": "Stray", "index": 1, "hidden": false, "rowCount": 600_000, "fieldCount": 10 }));
@@ -349,6 +365,9 @@ fn a_csv_that_is_not_utf8_is_read_in_the_encoding_excel_saves() {
     // Words whose accented letters would each make a Chinese character with the letter after it.
     let words = read(b"Name,Kind\nM\xfcller,a\nDESCRI\xc7\xc3O,b\nna\xefve,c\n");
     assert_eq!(words["sampleRows"], json!([["Müller", "a"], ["DESCRIÇÃO", "b"], ["naïve", "c"]]));
+    // A character between two ASCII letters that no word could have there.
+    let between = read(b"Title,Notes\nAda,A\xc4\xe3B\n");
+    assert_eq!((between["encoding"].as_str(), between["sampleRows"].clone()), (Some("gb18030"), json!([["Ada", "A你B"]])));
     // The rows a run writes are the ones the preview showed.
     let mut file = new_file();
     let mut params = run_params(json!({ "kind": "newTable", "documentId": 1, "tableTitle": "Fruit" }), "append", "auto", "");
@@ -358,6 +377,27 @@ fn a_csv_that_is_not_utf8_is_read_in_the_encoding_excel_saves() {
     assert_eq!(table.fields[0].title, "名称");
     assert_eq!(result["warnings"][0]["code"], "decoded_text");
     // Bytes no encoding here holds are still refused.
-    let error = preview(&json!({ "fileName": "a.csv", "content": encoded(b"\x83A\x81,\x90\n") })).unwrap_err().to_string();
-    assert_eq!(error, "CSV and TSV imports must use UTF-8 encoding");
+    // So is a damaged file whose mark says it is UTF-8.
+    for bytes in [&b"\x83A\x81,\x90\n"[..], b"\xef\xbb\xbfName,Notes\nAda,\xc3\xfb\xb3\xc6\n"] {
+        let error = preview(&json!({ "fileName": "a.csv", "content": encoded(bytes) })).unwrap_err().to_string();
+        assert_eq!(error, "CSV and TSV imports must use UTF-8 encoding");
+    }
+}
+
+/// Every row of a delimited file is filled up to the widest one: one row that reaches far makes a
+/// small file millions of cells, and is refused before they are laid out.
+#[test]
+fn a_csv_with_one_far_reaching_row_is_refused() {
+    let read = |rows: usize| {
+        let text = format!("Name,City\n{}{}x\n", "a,b\n".repeat(rows), ",".repeat(1_999));
+        preview(&json!({ "fileName": "a.csv", "content": b64(&text) }))
+    };
+    let error = read(2_600).unwrap_err().to_string();
+    assert_eq!(
+        error,
+        "The file is too large to import: one of its 2602 rows reaches column 2000, and at most 5000000 empty cells are filled in. \
+         Delete the cells far from the data and import the file again."
+    );
+    let answer = read(20).unwrap();
+    assert_eq!((answer["rowCount"].as_i64(), answer["fieldCount"].as_i64()), (Some(21), Some(2_000)));
 }

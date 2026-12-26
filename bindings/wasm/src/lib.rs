@@ -484,21 +484,24 @@ impl TableDocument {
     }
 
     /// Runs `work` as one undo step; when it makes `several` writes, a failure takes back the ones
-    /// made before it, and what could be undone and redone before still can.
+    /// made before it, and what could be undone and redone before still can. Several writes that
+    /// could not be taken back are not begun, and when taking them back fails, the answer says that
+    /// they stay.
     fn grouped(&mut self, several: bool, work: impl FnOnce(&mut Self) -> Result<Value, String>) -> Result<Value, String> {
-        if self.file.begin_undo_group().is_err() {
-            return work(self);
+        if let Err(failure) = self.file.begin_undo_group() {
+            return if several { Err(error(failure)) } else { work(self) };
         }
         let start = several.then(|| (self.file.kdm_state_version(), self.file.before_group()));
         let result = work(self);
-        if let (Err(_), Some((version, before))) = (&result, start)
-            && self.file.kdm_state_version() != version
-        {
-            self.file.cancel_undo_group(before).map_err(error)?;
-        } else {
+        let Some((_, before)) = start.filter(|(version, _)| result.is_err() && self.file.kdm_state_version() != *version) else {
             self.file.end_undo_group();
-        }
-        result
+            return result;
+        };
+        let Err(failure) = self.file.cancel_undo_group(before) else { return result };
+        self.file.end_undo_group();
+        result.map_err(|refused| {
+            format!("{}. What was written before that stays: it could not be taken back ({}).", refused.trim_end_matches('.'), error(failure))
+        })
     }
 
     /// [`TableDocument::call`] as the file's current origin.

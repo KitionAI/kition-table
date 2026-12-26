@@ -61,8 +61,9 @@ the params instead of a multipart upload or a workspace read:
 ```
 
 `source` is optional: with `kind: "workspace"` the preview names that workspace path (the host
-read the bytes); otherwise it is an upload named by `fileName`. CSV and TSV must be UTF-8; a workbook (XLSX,
-XLSM, XLS, ODS) is read with its sheets; at most 100 MB.
+read the bytes); otherwise it is an upload named by `fileName`. CSV and TSV are UTF-8, or UTF-16 with its
+mark, GB18030 or Windows-1252, which a warning names; a workbook (XLSX, XLSM, XLS, ODS) is read
+with its sheets; at most 100 MB.
 
 Answer: `DataImportPreviewResponse`:
 
@@ -77,7 +78,8 @@ Answer: `DataImportPreviewResponse`:
 }
 ```
 
-`selectedSheet` and `sheets` describe a workbook. `expiresAt` is left out: the kit keeps no
+`selectedSheet` and `sheets` describe a workbook. A selected sheet too large to read, in an Excel
+workbook that has others, comes without fields and with the warning `sheet_too_large`. `expiresAt` is left out: the kit keeps no
 previews.
 
 ## `file.runImport`
@@ -101,8 +103,9 @@ Params: `DataImportExecuteRequest` with the file again:
   (`uniqueBy` field titles or names; rows without a key are skipped).
 - `schemaMode`: `auto` (a starter table's default fields are replaced), `preserve` (missing
   columns become new fields), or `replace`.
-- `importToken` is optional; when given it must be the bytes' token. `idempotencyKey` is
-  accepted and unused.
+- `importToken` is optional; when given it must be the one the preview of these bytes answered,
+  for a workbook the preview of this `sheet` (its token is of the sheet too). `idempotencyKey`
+  is accepted and unused.
 
 Answer: `DataImportResult`, synchronously (no job):
 

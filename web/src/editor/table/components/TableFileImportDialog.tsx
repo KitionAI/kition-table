@@ -219,7 +219,8 @@ export function TableFileImportDialog({
                 </div>
               ) : null}
 
-              <section className="grid gap-2">
+              {/* A sheet too large to read has no fields: its warning says why, and another sheet can be chosen. */}
+              {preview.fields.length ? <section className="grid gap-2">
                 <h3 className="text-sm font-medium">{t('fileImport.fieldMapping')}</h3>
                 <div className="max-h-64 overflow-auto rounded-xl border">
                   <table className="w-full border-collapse text-sm">
@@ -256,7 +257,7 @@ export function TableFileImportDialog({
                     </tbody>
                   </table>
                 </div>
-              </section>
+              </section> : null}
 
               {preview.warnings.length ? (
                 <section className="grid gap-2">
@@ -279,7 +280,7 @@ export function TableFileImportDialog({
           <Button size="md" variant="ghost" disabled={running} onClick={() => onOpenChange(false)}>
             {t('fileImport.cancel')}
           </Button>
-          <Button variant="primary" size="md" onClick={() => void handleImport()} disabled={!prepared || loading || running || Boolean(error) || (target.kind === 'newTable' && !tableTitle.trim())}>
+          <Button variant="primary" size="md" onClick={() => void handleImport()} disabled={!preview?.fields.length || loading || running || Boolean(error) || (target.kind === 'newTable' && !tableTitle.trim())}>
             {running ? <LoaderCircle className="size-4 animate-spin" /> : null}
             {running ? t('fileImport.importing') : t('fileImport.import')}
           </Button>

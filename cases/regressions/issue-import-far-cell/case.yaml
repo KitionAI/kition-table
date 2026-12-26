@@ -5,8 +5,9 @@ intent: >-
   A workbook sheet with one stray cell far from its data describes millions of cells. It is refused
   with its name and how far its cells reach, before they are laid out; it ended the engine that held
   the open table. Only the sheet to import is laid out, so an Excel workbook's other sheets are
-  imported whatever such a sheet holds. An OpenDocument workbook is read whole, so one such sheet
-  refuses it.
+  imported whatever such a sheet holds, and the preview of the refused one lists them. An
+  OpenDocument workbook is read whole, so one such sheet refuses it. A CSV with one row that reaches
+  far, to whose width every row is filled up, is refused the same way.
 layer: gate
 source:
   kind: issue
@@ -14,9 +15,14 @@ source:
   license: owned
 input: []
 steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/importDialog.spec.tsx]
   - cargo-test:
       package: kition-table-import
       filter: a_sheet_with_a_far_away_cell_is_refused_with_its_name
+  - cargo-test:
+      package: kition-table-import
+      filter: a_csv_with_one_far_reaching_row_is_refused
 expected:
   - actual: out:exit
     compare: exit

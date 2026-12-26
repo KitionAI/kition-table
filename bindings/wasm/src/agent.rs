@@ -849,7 +849,7 @@ fn import_preview() -> Value {
     shape(
         "What the file holds and how it would be imported.",
         json!({
-            "importToken": text("The preview's token (sha256 of the file)."),
+            "importToken": text("The preview's token: of the file and, for a workbook, the sheet the preview shows."),
             "expiresAt": int("When the preview expires; left out, since the kit keeps none."),
             "source": shape("Where the file came from.", json!({
                 "kind": text("upload."), "workspacePath": text("Unused by the kit."), "uploadName": text("The file's name."),

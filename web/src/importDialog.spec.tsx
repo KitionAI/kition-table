@@ -52,9 +52,9 @@ describe('the import dialog', () => {
   const file = new File(['Item,Cost\nRent,1200\n'], 'costs.csv', { type: 'text/csv' })
   const preview = { fields: [{ index: 0, title: 'Item', kind: 'text', nullable: false, sampleValues: ['Rent'] }], sheets: [], warnings: [], format: 'csv', rowCount: 1, fieldCount: 1, selectedSheet: '' }
 
-  function dialog(target: unknown) {
+  function dialog(target: unknown, prepare: (file: File, options: { sheet?: string }) => Promise<unknown> = async () => ({ file, preview })) {
     const execute = vi.fn(async () => ({ result: {} }))
-    const host = { fileImport: { prepare: async () => ({ file, preview }), execute } } as unknown as TableHost
+    const host = { fileImport: { prepare, execute } } as unknown as TableHost
     return { execute, node: createElement(TableHostProvider, { value: host }, createElement(TableFileImportDialog, { file, open: true, onOpenChange: vi.fn(), onCompleted: vi.fn(), target: target as never })) }
   }
 
@@ -72,6 +72,31 @@ describe('the import dialog', () => {
     })
     expect(warning()?.textContent).toBe('This deletes every record in “Budget”, then adds the rows of the file. It cannot be undone.')
     expect(execute).not.toHaveBeenCalled()
+  })
+
+  it('lets another sheet be chosen when the one shown is too large to read', async () => {
+    const sheets = [{ name: 'Stray', index: 0, hidden: false, rowCount: 600_000, fieldCount: 10 }, { name: 'Data', index: 1, hidden: false, rowCount: 1, fieldCount: 1 }]
+    const prepare = vi.fn(async (_file: File, { sheet }: { sheet?: string }) => ({
+      file,
+      preview: sheet === 'Data'
+        ? { ...preview, sheets, selectedSheet: 'Data' }
+        : { ...preview, fields: [], fieldCount: 0, rowCount: 0, sheets, selectedSheet: 'Stray', warnings: [{ code: 'sheet_too_large', message: 'The sheet "Stray" is too large to import.', severity: 'error' }] },
+    }))
+    await mount(dialog({ kind: 'newTable', documentId: 1 }, prepare).node)
+    const modal = byTestId('table-import-dialog')!
+    const run = () => [...modal.querySelectorAll('button')].find((button) => button.textContent === 'Import') as HTMLButtonElement
+    expect(modal.textContent).toContain('The sheet "Stray" is too large to import.')
+    expect(modal.querySelector('table'), 'no fields to map').toBeNull()
+    expect(run().disabled).toBe(true)
+    const select = [...modal.querySelectorAll('select')].find((each) => each.value === 'Stray') as HTMLSelectElement
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, 'Data')
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+      await Promise.resolve()
+    })
+    expect(prepare).toHaveBeenLastCalledWith(file, { sheet: 'Data' })
+    expect(modal.querySelector('table')).not.toBeNull()
+    expect(run().disabled).toBe(false)
   })
 
   it('has nothing to warn of when the file becomes a new table', async () => {

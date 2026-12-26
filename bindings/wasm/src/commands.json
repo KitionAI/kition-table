@@ -12013,7 +12013,7 @@
           "properties": {
             "importToken": {
               "type": "string",
-              "description": "The preview's token (sha256 of the file)."
+              "description": "The preview's token: of the file and, for a workbook, the sheet the preview shows."
             },
             "expiresAt": {
               "type": "integer",

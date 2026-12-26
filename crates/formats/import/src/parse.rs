@@ -118,18 +118,30 @@ pub fn parse(filename: &str, source: ImportSource, selected_sheet: &str, raw: &[
         }
         ".xlsx" | ".xlsm" | ".xls" | ".ods" => {
             let format = &extension[1..];
-            let (rows, sheet, sheets) = parse_workbook(raw, format, selected_sheet)?;
-            Ok(build_preview(source, filename, format, "", "", &sheet, rows, sheets))
+            let workbook = parse_workbook(raw, format, selected_sheet)?;
+            let Some(refused) = workbook.refused else {
+                return Ok(build_preview(source, filename, format, "", "", &workbook.selected, workbook.rows, workbook.sheets));
+            };
+            if workbook.sheets.len() < 2 {
+                return Err(refused);
+            }
+            // The other sheets can still be chosen: the preview lists them and says why this one is not read.
+            let mut preview = build_preview(source, filename, format, "", "", &workbook.selected, Vec::new(), workbook.sheets);
+            preview.warnings = vec![ImportWarning { code: SHEET_TOO_LARGE.into(), message: refused, severity: "error".into(), row: 0, column: 0 }];
+            Ok(preview)
         }
         _ => Err("Only CSV, TSV, and XLSX files can be imported".to_owned()),
     }
 }
 
+/// The code of the warning a preview has in place of the rows of a sheet too large to read.
+pub(crate) const SHEET_TOO_LARGE: &str = "sheet_too_large";
+
 /// The normalized data rows (header first) for the preview's source.
 pub fn data_rows(raw: &[u8], filename: &str, selected_sheet: &str) -> Vec<Vec<String>> {
     let lower = filename.to_lowercase();
     if let Some(format) = WORKBOOK_FORMATS.iter().find(|format| lower.ends_with(&format!(".{format}"))) {
-        return parse_workbook(raw, format, selected_sheet).map(|(rows, _, _)| normalize_rows(&rows)).unwrap_or_default();
+        return parse_workbook(raw, format, selected_sheet).map(|workbook| normalize_rows(&workbook.rows)).unwrap_or_default();
     }
     let extension = if lower.ends_with(".tsv") { ".tsv" } else { ".csv" };
     parse_delimited(raw, extension).map(|(rows, _)| normalize_rows(&rows)).unwrap_or_default()
@@ -153,6 +165,7 @@ pub fn parse_delimited(raw: &[u8], extension: &str) -> Result<(Vec<Vec<String>>,
     if rows.is_empty() {
         return Err("invalid delimited file".to_owned());
     }
+    check_filling(&rows)?;
     for row in &mut rows {
         for value in row.iter_mut() {
             *value = value.trim().to_owned();
@@ -161,9 +174,24 @@ pub fn parse_delimited(raw: &[u8], extension: &str) -> Result<(Vec<Vec<String>>,
     Ok((rows, char::from(delimiter).to_string()))
 }
 
+/// Every row is filled up to the widest one: refuses a file where one far cell makes that more than
+/// [`MAX_SHEET_CELLS`] empty ones.
+fn check_filling(rows: &[Vec<String>]) -> Result<(), String> {
+    let (columns, count) = (widest(rows), rows.iter().filter(|row| !row_blank(row)).count());
+    let held: usize = rows.iter().map(|row| row.len().min(columns)).sum();
+    if (columns as u64).saturating_mul(count as u64).saturating_sub(held as u64) <= MAX_SHEET_CELLS {
+        return Ok(());
+    }
+    Err(format!(
+        "The file is too large to import: one of its {count} rows reaches column {columns}, and at most {MAX_SHEET_CELLS} empty cells are filled in. \
+         Delete the cells far from the data and import the file again."
+    ))
+}
+
 /// A delimited file's text and the encoding it is in: UTF-8; UTF-16 when it starts with its mark;
 /// else the encoding Excel saves a CSV in on the computer it runs on, GB18030 (GBK, on a Chinese
-/// Windows) or Windows-1252 (on a western one). Refuses bytes that are none of them.
+/// Windows) or Windows-1252 (on a western one). Refuses bytes that are none of them, and a file
+/// that says it is UTF-8 by its mark and is not: it is damaged, not in another encoding.
 fn decode(raw: &[u8]) -> Result<(Cow<'_, str>, &'static str), String> {
     if let Ok(text) = std::str::from_utf8(raw) {
         return Ok((Cow::Borrowed(text), "utf-8"));
@@ -177,16 +205,21 @@ fn decode(raw: &[u8]) -> Result<(Cow<'_, str>, &'static str), String> {
     let (encoding, name) = match encoding_rs::Encoding::for_bom(raw) {
         Some((encoding, _)) if encoding == encoding_rs::UTF_16BE => (encoding, "utf-16be"),
         Some((encoding, _)) if encoding == encoding_rs::UTF_16LE => (encoding, "utf-16le"),
+        Some(_) => return Err(NOT_UTF8.to_owned()),
         _ if reads_as_chinese(raw) && read(encoding_rs::GB18030).is_some() => (encoding_rs::GB18030, "gb18030"),
         _ => (encoding_rs::WINDOWS_1252, "windows-1252"),
     };
-    read(encoding).map(|text| (text, name)).ok_or_else(|| "CSV and TSV imports must use UTF-8 encoding".to_owned())
+    read(encoding).map(|text| (text, name)).ok_or_else(|| NOT_UTF8.to_owned())
 }
+
+const NOT_UTF8: &str = "CSV and TSV imports must use UTF-8 encoding";
 
 /// Whether the bytes past ASCII are Chinese text in GBK rather than accented letters. Most Chinese
 /// text is the common characters and the punctuation of GB 2312, two bytes past ASCII each, while
-/// an accented letter stands alone between ASCII letters, or beside one other (`çã`): such a pair
-/// inside a word says nothing, and a pair with an ASCII letter for its second byte speaks against.
+/// an accented letter stands alone between ASCII letters, or beside one other (`çã`, `ÇÃ`, `Öß`):
+/// such a pair inside a word says nothing, unless it is a capital with a small letter or a sign
+/// after it, which no word has (`Äã`, the bytes of 你). A pair with an ASCII letter for its second
+/// byte speaks against.
 fn reads_as_chinese(raw: &[u8]) -> bool {
     let letter = |at: Option<usize>| at.and_then(|at| raw.get(at)).is_some_and(u8::is_ascii_alphabetic);
     let (mut common, mut other) = (0_usize, 0_usize);
@@ -198,7 +231,8 @@ fn reads_as_chinese(raw: &[u8]) -> bool {
         }
         let trail = raw.get(at + 1).copied().unwrap_or_default();
         let in_word = letter(at.checked_sub(1)) && letter(Some(at + 2));
-        if matches!(lead, 0xa1..=0xa3 | 0xb0..=0xd7) && trail >= 0xa1 && !in_word {
+        let no_word = matches!(lead, 0xc0..=0xd7) && !matches!(trail, 0xc0..=0xdf);
+        if matches!(lead, 0xa1..=0xa3 | 0xb0..=0xd7) && trail >= 0xa1 && (!in_word || no_word) {
             common += 1;
         } else {
             other += 1;
@@ -320,8 +354,17 @@ fn cell_text(cell: &Data) -> String {
     }
 }
 
-/// A workbook sheet's rows, its name, and every sheet's summary.
-pub type ParsedWorkbook = (Vec<Vec<String>>, String, Vec<ImportSheet>);
+/// What an import reads of a workbook.
+pub struct ParsedWorkbook {
+    /// The selected sheet's rows; none when it is refused.
+    pub rows: Vec<Vec<String>>,
+    /// The selected sheet's name.
+    pub selected: String,
+    /// Every sheet's summary.
+    pub sheets: Vec<ImportSheet>,
+    /// Why the selected sheet is not read: it is too large.
+    pub refused: Option<String>,
+}
 
 /// The workbook formats the import reads, by extension: Excel's (`xlsx`, `xlsm` with macros,
 /// which are not run, and the legacy binary `xls`) and OpenDocument's `ods`.
@@ -341,9 +384,13 @@ impl Reach {
         self.columns = self.columns.max(column.saturating_add(1));
     }
 
+    fn fits(self) -> bool {
+        self.rows.saturating_mul(self.columns) <= MAX_SHEET_CELLS
+    }
+
     /// Refuses more than [`MAX_SHEET_CELLS`].
     fn check(self, sheet: &str) -> Result<(), String> {
-        if self.rows.saturating_mul(self.columns) <= MAX_SHEET_CELLS {
+        if self.fits() {
             return Ok(());
         }
         Err(format!(
@@ -355,12 +402,13 @@ impl Reach {
 }
 
 /// A sheet's rows from A1, each up to its last cell that holds something (none at all when only
-/// its size was asked for), and how far its cells reach.
+/// its size was asked for, or when it is too large), and how far its cells reach.
 type SheetRows = (Vec<Vec<String>>, Reach);
 
 /// Rows of the selected (or first visible) sheet, laid out from cell A1, of a workbook in `format`
-/// (one of [`WORKBOOK_FORMATS`]). Refuses a sheet of more than [`MAX_SHEET_CELLS`]: of an Excel
-/// workbook the selected one, of an OpenDocument one any, since its reader lays all of them out.
+/// (one of [`WORKBOOK_FORMATS`]). A sheet of more than [`MAX_SHEET_CELLS`] is not laid out: the
+/// selected one of an Excel workbook is `refused`, and an OpenDocument workbook with any is an
+/// error, since its reader lays all of them out.
 pub fn parse_workbook(raw: &[u8], format: &str, selected: &str) -> Result<ParsedWorkbook, String> {
     let cursor = Cursor::new(raw);
     let invalid = || format!("invalid {} workbook", format.to_uppercase());
@@ -400,10 +448,13 @@ fn read_workbook(
         return Err("selected workbook sheet does not exist".to_owned());
     }
     let mut sheets = Vec::with_capacity(metadata.len());
-    let mut rows = Vec::new();
+    let (mut rows, mut refused) = (Vec::new(), None);
     for (index, sheet) in metadata.iter().enumerate() {
         let wanted = sheet.name == selected;
         let (sheet_rows, reach) = read(&sheet.name, wanted)?;
+        if wanted {
+            refused = reach.check(&sheet.name).err();
+        }
         let count = |cells: u64| usize::try_from(cells).unwrap_or(usize::MAX);
         sheets.push(ImportSheet {
             name: sheet.name.clone(),
@@ -416,7 +467,7 @@ fn read_workbook(
             rows = sheet_rows;
         }
     }
-    Ok((rows, selected.to_owned(), sheets))
+    Ok(ParsedWorkbook { rows, selected: selected.to_owned(), sheets, refused })
 }
 
 /// Puts a cell into rows laid out from A1.
@@ -451,8 +502,9 @@ fn xlsx_rows(workbook: &mut Xlsx<Cursor<&[u8]>>, name: &str, wanted: bool) -> Re
         }
         let (row, column) = cell.get_position();
         reach.cover(row.into(), column.into());
-        if wanted {
-            reach.check(name)?;
+        if !reach.fits() {
+            rows = Vec::new();
+        } else if wanted {
             put_cell(&mut rows, row as usize, column as usize, text);
         }
     }
@@ -472,8 +524,9 @@ fn laid_out_rows<'a, R: Reader<Cursor<&'a [u8]>>>(workbook: &mut R, name: &str, 
         }
         let (row, column) = (first_row as usize + row, first_column as usize + column);
         reach.cover(row as u64, column as u64);
-        if wanted {
-            reach.check(name)?;
+        if !reach.fits() {
+            rows = Vec::new();
+        } else if wanted {
             put_cell(&mut rows, row, column, text);
         }
     }
@@ -535,9 +588,14 @@ fn check_ods_sheets(raw: &[u8]) -> Result<(), String> {
     }
 }
 
+/// How many columns the row that reaches furthest has, up to its last cell that is not blank.
+fn widest(rows: &[Vec<String>]) -> usize {
+    rows.iter().filter_map(|row| row.iter().rposition(|v| !v.trim().is_empty()).map(|i| i + 1)).max().unwrap_or(0)
+}
+
 /// Trims cells, pads rows to the widest non-blank column, drops blank rows.
 pub fn normalize_rows(rows: &[Vec<String>]) -> Vec<Vec<String>> {
-    let columns = rows.iter().filter_map(|row| row.iter().rposition(|v| !v.trim().is_empty()).map(|i| i + 1)).max().unwrap_or(0);
+    let columns = widest(rows);
     if columns == 0 {
         return Vec::new();
     }

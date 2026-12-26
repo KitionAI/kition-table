@@ -294,9 +294,12 @@ export function extractClipboardFiles(clipboardData: DataTransfer | null) {
 }
 
 export function coerceValue(field: DataField, raw: DataRecordValue): DataRecordValue {
-  // A paste says it in words, the ones a CSV import reads: a copied unchecked cell is "false".
-  if (field.kind === 'checkbox') return typeof raw === 'string' ? /^(true|yes|y|1|x|checked)$/i.test(raw.trim()) : Boolean(raw)
-  if (field.kind === 'rating' && typeof raw === 'string') return raw.trim() && Number.isFinite(Number(raw)) ? Number(raw) : null
+  // A paste says it in words: a copied unchecked cell is "false". Any other text checks the box.
+  if (field.kind === 'checkbox') return typeof raw === 'string' ? !/^(false|no|n|0|unchecked)?$/i.test(raw.trim()) : Boolean(raw)
+  if (field.kind === 'rating' && typeof raw === 'string') {
+    if (!raw.trim()) return null
+    return Number.isFinite(Number(raw)) ? Number(raw) : raw
+  }
   if (field.kind === 'attachment') return normalizeAttachmentValue(raw)
   if (field.kind === 'number') {
     if (typeof raw !== 'string' || !raw.trim()) return null
@@ -449,27 +452,35 @@ export function getFieldTone(field: DataField) {
  * The rows and cells of a pasted text. Cells are separated by tabs, as the grid
  * (`serializeCells`) and spreadsheets copy them, so a text without a tab is one cell a line, its
  * commas included; only two or more rows of as many cells each (two at least) are read as CSV.
+ * Line breaks alone hold no cell.
  */
 export function parsePastedTable(text: string): string[][] {
   const lines = text.replace(/\r\n?/g, '\n').replace(/\n$/, '')
-  if (!lines) return []
+  if (!/[^\n]/.test(lines)) return []
   if (!lines.includes('\t')) {
-    const rows = delimitedRows(lines, ',').filter((row) => row.length > 1 || row[0].trim())
+    const rows = delimitedRows(lines, ',', false)
     if (rows.length > 1 && rows[0].length > 1 && rows.every((row) => row.length === rows[0].length)) return rows.map((row) => row.map((cell) => cell.trim()))
   }
   return delimitedRows(lines, '\t')
 }
 
-/** `text` cut at `delimiter` and at line breaks, except in a cell in quotes (`quotedCell`). */
-function delimitedRows(text: string, delimiter: string): string[][] {
-  const rows: string[][] = [[]]
+/**
+ * `text` cut at `delimiter` and at line breaks, except in a cell in quotes (`quotedCell`). Without
+ * `blankLines` a line of nothing but spaces is no row; one of an empty cell in quotes (`""`) is.
+ */
+function delimitedRows(text: string, delimiter: string, blankLines = true): string[][] {
+  const rows: string[][] = []
+  let row: string[] = []
   for (let at = 0; ; at += 1) {
     const quoted = quotedCell(text, at, delimiter)
     let end = quoted?.end ?? at
     if (!quoted) while (end < text.length && text[end] !== delimiter && text[end] !== '\n') end += 1
-    rows[rows.length - 1].push(quoted?.cell ?? text.slice(at, end))
+    row.push(quoted?.cell ?? text.slice(at, end))
+    if (end >= text.length || text[end] === '\n') {
+      if (blankLines || quoted || row.length > 1 || row[0].trim()) rows.push(row)
+      row = []
+    }
     if (end >= text.length) return rows
-    if (text[end] === '\n') rows.push([])
     at = end
   }
 }

@@ -107,8 +107,29 @@ describe('the clipboard', () => {
     expect(values('"Hello," she said')).toEqual([{ title: '"Hello," she said' }])
     expect(values('Dear Ada,\nsee you, soon, I hope', 2)).toEqual([{ title: 'Dear Ada,' }, { title: 'see you, soon, I hope' }])
     expect(values('Name,Notes,Amount\r\n"Doe, Jane","a\r\nb",3\r\n', 2)).toEqual([{ title: 'Name', notes: 'Notes', amount: null }, { title: 'Doe, Jane', notes: 'a\nb', amount: 3 }])
+    expect(values('one,two\n\nthree,four\n', 2), 'a blank line of a CSV is no row').toEqual([{ title: 'one', notes: 'two' }, { title: 'three', notes: 'four' }])
     // A spreadsheet's cells: tab-separated, those with line breaks in quotes.
     expect(values('Ada\t"one\ntwo"\t4\r\n')).toEqual([{ title: 'Ada', notes: 'one\ntwo', amount: 4 }])
+  })
+
+  it('keeps an empty cell of a copied column among cells that hold commas', () => {
+    expect(serializeCells([record(1, { title: 'a,b' }), record(2, {})], [TITLE])).toBe('"a,b"\n""')
+    // From a program that quotes only what needs it: the row of an empty cell in quotes is a row.
+    const values = (text: string) => (pasteOps(1, text, [1, 2, 3].map((id) => record(id, {})), [TITLE, NOTES])[0] as { records: Array<{ values: GridRecord['values'] }> }).records.map((each) => each.values)
+    expect(values('a,b\n""\nc,d')).toEqual([{ title: 'a,b' }, { title: null }, { title: 'c,d' }])
+  })
+
+  it('writes nothing for line breaks alone', () => {
+    for (const text of ['', '\n', '\r\n\r\n', '\n\n\n']) expect(pasteOps(1, text, [record(11, { title: 'kept' })], [TITLE]), JSON.stringify(text)).toEqual([])
+  })
+
+  it('checks a box for any text but a no, and keeps a rating that is no number as it is', () => {
+    const value = (text: string, kind: DataField) => (pasteOps(1, `${text}\tx`, [record(11, {})], [kind, NOTES])[0] as { records: Array<{ values: GridRecord['values'] }> }).records[0].values[kind.name]
+    for (const text of ['true', 'Yes', '1', 'x', 'done', '\u2713']) expect(value(text, DONE), text).toBe(true)
+    for (const text of ['false', 'FALSE', 'no', '0', 'unchecked', '']) expect(value(text, DONE), text).toBe(false)
+    expect(value('4', RATING)).toBe(4)
+    expect(value('4 stars', RATING)).toBe('4 stars')
+    expect(value('', RATING)).toBeNull()
   })
 
   it('skips read-only and computed fields, and cells past the last field', () => {

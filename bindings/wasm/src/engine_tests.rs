@@ -184,6 +184,32 @@ fn an_agent_s_step_that_fails_halfway_keeps_what_could_be_undone_and_redone() {
 }
 
 #[test]
+fn several_writes_that_cannot_be_taken_back_are_not_begun_or_say_that_they_stay() {
+    let mut doc = with_history();
+    let (table_id, fields) = first_table(&mut doc);
+    let title = field_name(&fields, "Title");
+    doc.file.begin_undo_group().unwrap();
+    let mut begun = false;
+    let refused = doc.run_steps(true, |_| {
+        begun = true;
+        Ok(Value::Null)
+    });
+    assert!(refused.is_err() && !begun, "{refused:?}");
+    doc.file.end_undo_group();
+    let refused = doc.run_steps(true, |doc| {
+        doc.dispatch("record.add", &json!({ "tableId": table_id, "values": { title.as_str(): "Three" } }))?;
+        // The group is gone, so there is nothing to take back.
+        doc.file.end_undo_group();
+        Err("The second record has no title.".to_owned())
+    });
+    let message = refused.unwrap_err();
+    assert!(message.starts_with("The second record has no title. What was written before that stays: "), "{message}");
+    assert_eq!(titles(&mut doc), ["One", "Three"]);
+    doc.execute("history.undo", json!({})).unwrap();
+    assert_eq!(titles(&mut doc), ["One"]);
+}
+
+#[test]
 fn ai_fields_prepare_prompts_and_apply_results_as_the_ai_field_origin() {
     let mut doc = new_document();
     let (table_id, fields) = first_table(&mut doc);

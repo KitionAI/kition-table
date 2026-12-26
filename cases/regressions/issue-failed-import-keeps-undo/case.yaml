@@ -18,6 +18,9 @@ steps:
   - cargo-test:
       package: kition-table-kit
       filter: an_agent_s_step_that_fails_halfway_keeps_what_could_be_undone_and_redone
+  - cargo-test:
+      package: kition-table-kit
+      filter: several_writes_that_cannot_be_taken_back_are_not_begun_or_say_that_they_stay
 expected:
   - actual: out:exit
     compare: exit

@@ -166,15 +166,22 @@ fn token(hash: Sha256) -> String {
     format!("sha256:{hex}")
 }
 
-/// Parses a source file into its preview and its normalized rows (header first).
+/// Parses a source file into its preview and its normalized rows (header first). The preview of a
+/// sheet too large to read, in a workbook that has others, has no fields and says so in a warning
+/// ([`refused_sheet`]).
 pub fn parse_source(file: &SourceFile) -> ApiResult<(ImportPreview, Vec<Vec<String>>)> {
     let mut parsed = parse::parse(&file.filename, file.source.clone(), &file.sheet, &file.bytes).map_err(ApiError::BadRequest)?;
-    if parsed.field_count == 0 {
+    if parsed.field_count == 0 && refused_sheet(&parsed).is_none() {
         return Err(ApiError::BadRequest("Import source does not contain a header row".into()));
     }
     let rows = parse::data_rows(&file.bytes, &file.filename, &parsed.selected_sheet);
     parsed.import_token = if parsed.selected_sheet.is_empty() { import_token(&file.bytes) } else { sheet_token(&file.bytes, &parsed.selected_sheet) };
     Ok((parsed, rows))
+}
+
+/// Why the sheet a preview is of cannot be imported, when it is too large.
+fn refused_sheet(preview: &ImportPreview) -> Option<&str> {
+    preview.warnings.iter().find(|warning| warning.code == parse::SHEET_TOO_LARGE).map(|warning| warning.message.as_str())
 }
 
 /// `file.previewImport`: the preview request's params (`source`, `sheet`) with `fileName` and
@@ -202,6 +209,9 @@ pub fn run(file: &mut TableFile, document_id: i64, path: &str, params: &Value) -
     let (preview, rows) = parse_source(&source)?;
     if !request.import_token.trim().is_empty() && request.import_token.trim() != preview.import_token {
         return Err(ApiError::BadRequest("Import preview token is invalid or expired".into()));
+    }
+    if let Some(message) = refused_sheet(&preview) {
+        return Err(ApiError::BadRequest(message.into()));
     }
     let fields = write::apply_overrides(&preview.fields, &request.field_overrides);
     let mut result = write::write_import(file, document_id, path, request, &rows, fields).map_err(ApiError::BadRequest)?;
