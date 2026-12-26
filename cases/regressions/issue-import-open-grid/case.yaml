@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-import-open-grid
+feature: table.import-export
+intent: >-
+  An import into the table a grid is open on shows whole, and so do its undo and its redo. It is
+  written in several transactions (new records 500 at a time, the ones Replace current table deletes
+  before them), and the grid was told of the last one only: of 501 rows appended it showed one, and
+  the records replaced stayed in it. The writes of one undo step are told as one change now, which is
+  also what the request answers in `change`.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: "a review of the import's undo: 501 rows appended to the table on screen"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-kit, filter: an_open_grid_takes_in_a_whole_import_its_undo_and_its_redo }
+expected:
+  - {actual: out:exit, compare: exit, value: 0}
+since: "2026-12-26"

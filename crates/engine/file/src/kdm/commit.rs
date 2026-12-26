@@ -34,9 +34,10 @@ impl TableFile {
         &self.origin
     }
 
-    /// What the last successful write changed, as the index reported it, once.
+    /// What the last successful write changed, as the index reported it, once. The writes of an
+    /// undo group are one step, and are told as one: what all of them changed.
     pub fn take_last_change(&mut self) -> Option<TableChange> {
-        self.last_change.take()
+        TableChange::of_writes(std::mem::take(&mut self.last_change))
     }
 
     /// Runs `f` as one transaction with this handle's origin. See the module documentation.
@@ -138,7 +139,10 @@ impl TableFile {
             self.base = ModelView::new(&self.kdm_state).base();
         }
         self.index_change = Some(indexed.clone());
-        self.last_change = Some(indexed.clone());
+        if !self.kdm_state.in_undo_group() {
+            self.last_change.clear();
+        }
+        self.last_change.push(indexed.clone());
         Ok((value, indexed, repaired))
     }
 
@@ -238,7 +242,7 @@ impl TableFile {
         // Every live table, view and record: a reader's state may differ from it anywhere.
         let change = self.index.everything();
         self.index_change = Some(change.clone());
-        self.last_change = Some(change.clone());
+        self.last_change = vec![change.clone()];
         Ok(change)
     }
 
@@ -410,7 +414,9 @@ impl TableFile {
     /// The writes until [`TableFile::end_undo_group`] undo as one step (each is still its own
     /// write). Groups do not nest.
     pub fn begin_undo_group(&mut self) -> Result<()> {
-        Ok(self.kdm_state.begin_undo_group()?)
+        self.kdm_state.begin_undo_group()?;
+        self.last_change.clear();
+        Ok(())
     }
 
     pub fn end_undo_group(&mut self) {
@@ -433,7 +439,7 @@ impl TableFile {
         self.index = before.index;
         self.session = before.session;
         self.index_change = None;
-        self.last_change = None;
+        self.last_change.clear();
         // The repair's record of the document may hold what the writes did.
         self.repair_index = repair::RepairIndex::default();
         self.base = file::find_base(&self.index, &self.kdm_state);

@@ -1,6 +1,7 @@
 //! The editor's arrangement through the engine (`gridOpen`, `gridSync`, `gridStats`): the axis
 //! follows the editor's settings, every kind of change to the document, and the agent's `read`.
 
+use base64::Engine as _;
 use kition_kit::KitDocument;
 use kition_table_arrange::{Axis, Hits};
 use serde_json::{Value, json};
@@ -275,6 +276,33 @@ fn a_filter_by_day_finds_a_time_on_the_day_the_page_shows_it() {
     t.doc.call("tableView.setFilterTree", &json!({ "tableId": t.table, "viewId": t.view, "tree": tree })).unwrap();
     let read = t.doc.call("file.read", &json!({ "viewId": t.view })).unwrap()["result"].clone();
     assert_eq!(read["total"], json!(3), "the times the read answers are UTC: {read}");
+}
+
+/// An import is written in several transactions (its new records 500 at a time, what `replace`
+/// deletes before them). A grid open on the table takes in all of them, then all of its undo and of
+/// its redo, and the request answers all it changed (case regressions/issue-import-open-grid).
+#[test]
+fn an_open_grid_takes_in_a_whole_import_its_undo_and_its_redo() {
+    let rows: Vec<String> = (0..501).map(|row| format!("row {row}")).collect();
+    let content = base64::engine::general_purpose::STANDARD.encode(format!("Title\n{}\n", rows.join("\n")));
+    for (mode, kept, deleted) in [("append", vec!["b", "a", "c"], 0), ("replace", Vec::new(), 3)] {
+        let mut t = table();
+        let axis = t.open(json!({}));
+        assert_eq!(t.titles(&axis), ["b", "a", "c"]);
+        let params = json!({
+            "fileName": "rows.csv", "content": content, "target": { "kind": "existingTable", "tableId": t.table },
+            "writeMode": mode, "schemaMode": "preserve",
+        });
+        let change = t.doc.call("file.runImport", &params).unwrap()["change"].clone();
+        let count = |list: &str| change[list].as_array().unwrap().len();
+        assert_eq!((count("recordsUpserted"), count("recordsDeleted")), (501, deleted), "{mode}");
+        let imported: Vec<String> = kept.iter().map(|title| (*title).to_owned()).chain(rows.iter().cloned()).collect();
+        assert_eq!(t.synced(), imported, "{mode}");
+        t.doc.call("history.undo", &json!({})).unwrap();
+        assert_eq!(t.synced(), ["b", "a", "c"], "{mode}, undone");
+        t.doc.call("history.redo", &json!({})).unwrap();
+        assert_eq!(t.synced(), imported, "{mode}, redone");
+    }
 }
 
 #[test]

@@ -23,6 +23,8 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 - An import can be undone. One Undo takes it back whole, with the records Replace current table deleted
   and the fields it changed; an agent's `edit.undo` takes back its own. Undo passed over it, and the
   replaced records came back only from the version history.
+- An import into the table on screen shows whole. Of more than 500 new rows only the last ones showed,
+  and the records Replace current table deleted stayed, until the table was opened again.
 - `table_check` gives a `fix` only where it runs as it is. An empty required field and a formula that
   fails or names an unknown field have none any more: their commands lacked the value only the author
   can give, and were refused. The message names the command that takes it. A fix the record's required

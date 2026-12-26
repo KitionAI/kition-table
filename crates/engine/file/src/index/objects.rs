@@ -1,7 +1,7 @@
 //! What the index reads of the KDM state's objects, and what a write applied to it reports
 //! ([`TableChange`]).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use kition_kdm::{KdmState, ObjectId};
 use serde_json::{Map, Value};
@@ -33,6 +33,42 @@ pub struct TableChange {
     pub records_reordered: Vec<i64>,
     /// A dashboard, or the base's list of them, changed.
     pub dashboards: bool,
+}
+
+impl TableChange {
+    /// What `writes` changed, made one after the other, as one change: a record is deleted when the
+    /// last write that touched it deleted it, else upserted. `None` for no writes.
+    pub(crate) fn of_writes(writes: Vec<TableChange>) -> Option<TableChange> {
+        if writes.len() < 2 {
+            return writes.into_iter().next();
+        }
+        let (mut tables, mut schema, mut views, mut reordered) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
+        // Whether each record touched is there after the writes.
+        let mut records: BTreeMap<(i64, String), bool> = BTreeMap::new();
+        let mut dashboards = false;
+        for write in writes {
+            tables.extend(write.tables);
+            schema.extend(write.schema);
+            views.extend(write.views);
+            reordered.extend(write.records_reordered);
+            records.extend(write.records_upserted.into_iter().map(|record| (record, true)));
+            records.extend(write.records_deleted.into_iter().map(|record| (record, false)));
+            dashboards |= write.dashboards;
+        }
+        let (mut records_upserted, mut records_deleted) = (Vec::new(), Vec::new());
+        for (record, there) in records {
+            if there { records_upserted.push(record) } else { records_deleted.push(record) }
+        }
+        Some(TableChange {
+            tables: tables.into_iter().collect(),
+            schema: schema.into_iter().collect(),
+            views: views.into_iter().collect(),
+            records_upserted,
+            records_deleted,
+            records_reordered: reordered.into_iter().collect(),
+            dashboards,
+        })
+    }
 }
 
 /// A table's live fields, in order.

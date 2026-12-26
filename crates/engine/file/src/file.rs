@@ -56,7 +56,9 @@ pub struct TableFile {
     pub(crate) base: Option<ObjectId>,
     /// The bases and links incremental repairs need, kept from write to write.
     pub(crate) repair_index: repair::RepairIndex,
-    pub(crate) last_change: Option<TableChange>,
+    /// What the last write changed; in an undo group, what each of its writes did
+    /// ([`TableFile::take_last_change`]).
+    pub(crate) last_change: Vec<TableChange>,
     pub(crate) ordered: bool,
     /// Why this handle refuses writes, when it does.
     pub(crate) read_only: Option<String>,
@@ -172,7 +174,7 @@ impl TableFile {
             kdm_state,
             origin: Origin::system("unknown"),
             base,
-            last_change: None,
+            last_change: Vec::new(),
             ordered: false,
             read_only: None,
             passed: 0,
