@@ -95,7 +95,10 @@ export type Op =
   | { op: Opcode.Clip; x: number; y: number; w: number; h: number }
   | { op: Opcode.Unclip }
 
-/** A clickable part of a cell or header; `row` and `col` are -1 for none. */
+/**
+ * A clickable part of a cell or header; `row` and `col` are -1 for none. `part` is what a cell's
+ * checkbox (1: ticked) or rating shows in this list, which may be older than the value.
+ */
 export type Hit = { kind: number; part: number; index: number; col: number; row: number; x: number; y: number; w: number; h: number }
 
 export type DisplayList = {

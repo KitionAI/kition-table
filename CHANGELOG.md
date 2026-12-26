@@ -56,6 +56,10 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 - A click on the grid is not lost while another person or an agent edits the table. Until the grid had
   been drawn again, a click on a column's arrow or on a checkbox did not open the menu or tick the box,
   and the grid went blank for a moment.
+- A click or a drag on the grid never changes a cell, a row or a column other than the one it was on,
+  when somebody else's change puts another there before the button is released. Regenerate wrote over the
+  text of the record that had come under the pointer. Nor does a click take back a tick or a rating
+  another person gave a moment before.
 
 ## 0.2.2026122601
 

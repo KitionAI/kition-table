@@ -7,7 +7,10 @@ intent: >-
   menu, a checkbox or a link is, until the engine answered with the new ones: a click in between
   selected the column or the cell and opened nothing, and the grid went blank for that moment. A band
   whose rows and columns are where they were stays drawn, and takes the pointer, until its new list
-  comes. A press is no click when another record or column came under the pointer before its release.
+  comes. A press is no click when another record, group or column came under the pointer before its
+  release, neither on Regenerate nor on the add button of an attachment cell, and a drag of a row, of a
+  column or of the fill handle does nothing then. A click writes only into a field that is still of the
+  kind the cell was drawn as, over the value it was drawn with.
 layer: gate
 dimension: function
 source:
@@ -17,7 +20,8 @@ source:
 input: []
 steps:
   - exec:
-      cmd: [pnpm, --dir, web, exec, vitest, run, src/editor/table/canvas/gridView.spec.ts]
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/editor/table/canvas/gridView.spec.ts, src/gridPress.spec.ts]
+  - cargo-test: { package: kition-table-grid, filter: a_checkbox_and_a_rating_say_what_they_show }
 expected:
   - {actual: out:exit, compare: exit, value: 0}
 since: "2026-12-26"

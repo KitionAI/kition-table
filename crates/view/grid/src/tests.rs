@@ -323,6 +323,22 @@ fn typed_cells() {
     assert_eq!(kinds(HitKind::ColumnMenu), 9);
 }
 
+/// A click acts on what the drawn cell shows, which may have changed since: its hit records say it
+/// (case regressions/issue-grid-click-during-edit).
+#[test]
+fn a_checkbox_and_a_rating_say_what_they_show() {
+    let fields = vec![
+        field(1, "done", "checkbox", json!({})),
+        field(2, "open", "checkbox", json!({})),
+        field(3, "stars", "rating", json!({ "max": 5 })),
+        field(4, "none", "rating", json!({ "max": 3 })),
+    ];
+    let (grid, _) = one_row(fields, json!({ "done": true, "open": false, "stars": 3, "none": null }), 40.0);
+    let shown = |kind: HitKind| -> Vec<(u16, u8)> { grid.list.hits.iter().filter(|hit| hit.kind == kind).map(|hit| (hit.index, hit.part)).collect() };
+    assert_eq!(shown(HitKind::Checkbox), [(0, 1), (0, 0)]);
+    assert_eq!(shown(HitKind::Rating), [(0, 3), (1, 3), (2, 3), (3, 3), (4, 3), (0, 0), (1, 0), (2, 0)]);
+}
+
 #[test]
 fn focus_outlines_a_cell_or_a_column_header() {
     fonts();

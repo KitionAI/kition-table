@@ -49,6 +49,12 @@ export function showsRecords(rows: GridRows, bandRows: number, ids: ReadonlySet<
 /** A layout of the grid: its axes, and what its rows are. */
 export type Layout = { axes: Axes; rows?: GridRows; groups?: GridGroup[] }
 
+/** What a row of a layout shows: a record or a group by its id, an add row by the record above it. */
+export function shownRow({ rows, groups }: Pick<Layout, 'rows' | 'groups'>, row: number): number | string | null {
+  const group = rows?.groupIndex(row)
+  return group == null ? (rows?.recordId(row) ?? rows?.appendAnchor(row) ?? null) : (groups?.[group]?.id ?? null)
+}
+
 /**
  * Which bands show the same rows and columns at the same place in `after` as in `before`: their
  * lists still say what is where, so a press finds the menu, the checkbox or the link a person sees
@@ -67,11 +73,6 @@ export function unmovedBands(before: Layout, after: Layout): (key: BandKey) => b
       return column.fieldId === other.fieldId && column.x === other.x && column.width === other.width && column.frozen === other.frozen
     })
   if (!same) return () => false
-  /** What a row shows: a record, a group by its id, or an add row by the record above it. */
-  const shown = ({ rows, groups }: Layout, row: number) => {
-    const group = rows?.groupIndex(row)
-    return group == null ? (rows?.recordId(row) ?? rows?.appendAnchor(row) ?? null) : (groups?.[group]?.id ?? null)
-  }
   const held = new Map<number, boolean>()
   const holds = (rowBand: number) => {
     let answer = held.get(rowBand)
@@ -79,7 +80,7 @@ export function unmovedBands(before: Layout, after: Layout): (key: BandKey) => b
       answer = true
       for (let row = rowBand * a.bandRows; row < (rowBand + 1) * a.bandRows && answer; row += 1) {
         answer =
-          before.rows?.kind(row) === after.rows?.kind(row) && shown(before, row) === shown(after, row) && a.rowTop(row) === b.rowTop(row) && a.rowHeight(row) === b.rowHeight(row)
+          before.rows?.kind(row) === after.rows?.kind(row) && shownRow(before, row) === shownRow(after, row) && a.rowTop(row) === b.rowTop(row) && a.rowHeight(row) === b.rowHeight(row)
       }
       held.set(rowBand, answer)
     }

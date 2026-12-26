@@ -98,7 +98,12 @@ impl Out<'_> {
     }
 
     pub fn hit(&mut self, kind: HitKind, index: u16, col: u16, row: u32, area: Area) {
-        self.list.hits.push(Hit { kind, part: 0, index, col, row, x: area.x, y: area.y, w: area.w, h: area.h });
+        self.hit_showing(kind, 0, index, col, row, area);
+    }
+
+    /// [`Self::hit`] of a part that shows a value a click changes, `shown` ([`Hit::part`]).
+    pub fn hit_showing(&mut self, kind: HitKind, shown: u8, index: u16, col: u16, row: u32, area: Area) {
+        self.list.hits.push(Hit { kind, part: shown, index, col, row, x: area.x, y: area.y, w: area.w, h: area.h });
     }
 
     /// One line of text, cut to `max`, vertically centred on `middle` from the anchor `x`.
@@ -317,8 +322,9 @@ pub fn cell(out: &mut Out<'_>, field: &Field, value: Option<&Value>, area: Area,
     match field.field_type.as_str() {
         "checkbox" => {
             let at = Area { x: start(CHECKBOX), y: middle - CHECKBOX / 2.0, w: CHECKBOX, h: CHECKBOX };
-            checkbox(out, at.x, at.y, CHECKBOX, value.is_some_and(format::truthy));
-            out.hit(HitKind::Checkbox, 0, col, row, at);
+            let ticked = value.is_some_and(format::truthy);
+            checkbox(out, at.x, at.y, CHECKBOX, ticked);
+            out.hit_showing(HitKind::Checkbox, u8::from(ticked), 0, col, row, at);
         }
         "singleSelect" | "multiSelect" => {
             let mut items = choices(value);
@@ -348,7 +354,7 @@ pub fn cell(out: &mut Out<'_>, field: &Field, value: Option<&Value>, area: Area,
                 let at = Area { x: x + index as f32 * (RATING + RATING_GAP), y: middle - RATING / 2.0, w: RATING, h: RATING };
                 let color = if index < rated { theme.rating } else { theme.line };
                 out.icon(symbol, at.x, at.y, RATING, color, true);
-                out.hit(HitKind::Rating, u16::try_from(index).unwrap_or(u16::MAX), col, row, at);
+                out.hit_showing(HitKind::Rating, u8::try_from(rated).unwrap_or(u8::MAX), u16::try_from(index).unwrap_or(u16::MAX), col, row, at);
             }
         }
         "user" | "createdBy" | "lastModifiedBy" => {

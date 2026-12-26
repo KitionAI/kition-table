@@ -10,7 +10,8 @@
  *   it). A row's checkbox toggles the row (Shift toggles the run from the last one clicked), the
  *   header's checkbox every row. The expand control, a column's menu caret, a group's toggle, the
  *   add row and the add-field column act on release, when the press and the release are over the
- *   same part.
+ *   same part of the same record, group and field: another person's or an agent's edit may lay the
+ *   grid out again in between.
  * - Keyboard (`handleKey`): arrows (Shift extends, Cmd/Ctrl jumps to the edge), Tab and Shift+Tab,
  *   Enter and F2 (edit), a printable key (edit, starting with it), Escape, Delete and Backspace,
  *   Space (expand the record), Page Up and Page Down, Cmd/Ctrl+A, Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z
@@ -25,6 +26,7 @@
  */
 import type { Area, Axes } from './axes'
 import type { DisplayList, Op } from './displayList'
+import { shownRow } from './gridSync'
 import type { GridView } from './gridView'
 import { cellArea, cellNear, fieldColumnCount, type GridHit, HitKind, hitTest, type HitSource, toScreen } from './hitTest'
 import { type OverlayStyle, overlayList, playOverlay, selectionOps } from './overlay'
@@ -76,6 +78,8 @@ export type GridHandlers = {
 export type GridGesture = {
   /** Claims the press: the gesture then gets the moves and the release, and nothing is selected. */
   down(hit: GridHit, event: PointerEvent): boolean
+  /** A click on a cell, not a drag: released over another record or field than it was pressed on, it is cancelled. */
+  click?: true
   move?(hit: GridHit, event: PointerEvent): void
   up?(hit: GridHit, event: PointerEvent): void
   cancel?(): void
@@ -127,7 +131,7 @@ export function samePart(down: GridHit, up: GridHit): boolean {
 const hoverKey = (hit: GridHit | null) => (hit ? `${hit.region}:${hit.row}:${hit.col}:${hit.part?.kind ?? ''}:${hit.part?.index ?? ''}` : '')
 
 type Drag = { kind: 'cells' | 'columns'; pointer: number; x: number; y: number }
-/** A press that becomes a click: `on` names the record and the field it is on (`GridInteraction.under`). */
+/** A press that becomes a click: `on` names the row and the field it is on (`GridInteraction.under`). */
 type Press = { hit: GridHit; on: string; pointer: number; act: (hit: GridHit) => void }
 
 export class GridInteraction {
@@ -136,7 +140,7 @@ export class GridInteraction {
   private isEditing = false
   private drag: Drag | null = null
   private press: Press | null = null
-  private claimed: { gesture: GridGesture; pointer: number } | null = null
+  private claimed: { gesture: GridGesture; on: string; pointer: number } | null = null
   private lastToggled: number | null = null
   private scrollFrame = 0
   private scrollAt = 0
@@ -474,7 +478,7 @@ export class GridInteraction {
     this.view.scroller.focus({ preventScroll: true })
     for (const gesture of this.gestures) {
       if (gesture.down(hit, event)) {
-        this.claimed = { gesture, pointer: event.pointerId }
+        this.claimed = { gesture, on: this.under(hit), pointer: event.pointerId }
         this.capture(event)
         this.setHover(null)
         return
@@ -596,9 +600,10 @@ export class GridInteraction {
     const { x, y } = this.viewportPoint(event)
     const hit = this.hitAtViewport(x, y)
     if (this.claimed) {
-      const { gesture } = this.claimed
+      const { gesture, on } = this.claimed
       this.claimed = null
-      gesture.up?.(hit, event)
+      if (gesture.click && on !== this.under(hit)) gesture.cancel?.()
+      else gesture.up?.(hit, event)
       return
     }
     const press = this.press
@@ -607,9 +612,11 @@ export class GridInteraction {
     if (press && samePart(press.hit, hit) && press.on === this.under(hit)) press.act(hit)
   }
 
-  /** The record and the field at `hit`, by their ids. */
+  /** What is at `hit`, by its ids: the record, the group or the add row (by the record above it), and the field. */
   private under(hit: GridHit): string {
-    return `${this.rows?.recordId(hit.row) ?? ''}:${this.view.currentAxes?.columns[hit.col]?.fieldId ?? ''}`
+    const rows = this.rows ?? undefined
+    const row = shownRow({ rows, groups: this.view.opened?.groups }, hit.row)
+    return `${rows?.kind(hit.row) ?? ''}:${row ?? ''}:${this.view.currentAxes?.columns[hit.col]?.fieldId ?? ''}`
   }
 
   private endPointer() {

@@ -355,9 +355,10 @@ impl Op {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[repr(u8)]
 pub enum HitKind {
+    /// A checkbox: in a cell, `part` is 1 when it is drawn ticked.
     #[default]
     Checkbox = 0,
-    /// A rating's `index`-th symbol.
+    /// A rating's `index`-th symbol; `part` is the rating drawn.
     Rating = 1,
     /// An attachment's `index`-th picture, or its add button (`part` 1).
     Attachment = 2,
@@ -404,7 +405,8 @@ impl HitKind {
 
 /// A clickable part (28 B): kind u8, part u8, index u16, col u16, 0 u16, row u32, x y w h.
 /// `row` is the linear row (records, group headers and add rows in display order) and `col` the
-/// shown column; `u32::MAX` and `u16::MAX` stand for none.
+/// shown column; `u32::MAX` and `u16::MAX` stand for none. A list may be drawn a moment after the
+/// value changed: `part` says what a checkbox or a rating shows, so a click changes only that.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Hit {
     pub kind: HitKind,

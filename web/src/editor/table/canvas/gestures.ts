@@ -7,7 +7,8 @@
  * handle), dragging the frozen columns' edge, and the fill handle at the corner of a cell range.
  * Each draws its feedback on the overlay (a line, a shadow, the handle) from the engine's axes and
  * style, and hands the result to the editor when the pointer is released; nothing is written
- * while the pointer moves.
+ * while the pointer moves. A drag names its rows and columns by their place, so it does nothing
+ * once another person's or an agent's edit puts other records or fields there.
  *
  * The geometry is pure and exported for the tests: where a column is dropped, where a row lands,
  * how many columns a freeze drag freezes, which rows a fill covers.
@@ -187,7 +188,9 @@ export function installDrags(interaction: GridInteraction, actions: DragActions)
   )
 
   // ---- column drag --------------------------------------------------------------------------
-  let columns: { cols: number[]; startX: number; grabX: number; dragging: boolean; docX: number } | null = null
+  let columns: { cols: number[]; fields: Array<number | null>; startX: number; grabX: number; dragging: boolean; docX: number } | null = null
+  /** Whether the dragged columns are where the drag took them. */
+  const columnsHold = (drag: NonNullable<typeof columns>, a: Axes) => drag.cols.every((col, index) => a.columns[col]?.fieldId === drag.fields[index])
   removers.push(
     interaction.addGesture({
       down(hit, event) {
@@ -205,9 +208,9 @@ export function installDrags(interaction: GridInteraction, actions: DragActions)
           interaction.setSelection({ kind: 'columns', anchor: hit.col, focus: hit.col }, interaction.active)
         }
         const cols = Array.from({ length: right - left + 1 }, (_, index) => left + index)
-        columns = { cols, startX: event.clientX, grabX: hit.docX - a.columns[left].x, dragging: false, docX: hit.docX }
+        columns = { cols, fields: cols.map((col) => a.columns[col].fieldId), startX: event.clientX, grabX: hit.docX - a.columns[left].x, dragging: false, docX: hit.docX }
         set((frame) => {
-          if (!columns?.dragging) return
+          if (!columns?.dragging || !columnsHold(columns, frame.axes)) return
           const first = frame.axes.columns[columns.cols[0]]
           const last = frame.axes.columns[columns.cols[columns.cols.length - 1]]
           const width = last.x + last.width - first.x
@@ -239,7 +242,7 @@ export function installDrags(interaction: GridInteraction, actions: DragActions)
           if (done.cols.length > 1 && hit.col >= 0) interaction.setSelection({ kind: 'columns', anchor: hit.col, focus: hit.col }, interaction.active)
           return
         }
-        actions.moveColumns(done.cols, columnDrop(a, hit.docX))
+        if (columnsHold(done, a)) actions.moveColumns(done.cols, columnDrop(a, hit.docX))
       },
       cancel() {
         columns = null
@@ -249,16 +252,19 @@ export function installDrags(interaction: GridInteraction, actions: DragActions)
   )
 
   // ---- row drag -----------------------------------------------------------------------------
-  let row: { source: number; over: number; docY: number; grabY: number } | null = null
+  let row: { source: number; sourceId: number | null; over: number; overId: number | null; docY: number; grabY: number } | null = null
+  /** Whether the dragged row and the row it is over are where the drag took them. */
+  const rowsHold = (drag: NonNullable<typeof row>, rows: GridRows) => rows.recordId(drag.source) === drag.sourceId && rows.recordId(drag.over) === drag.overId
   removers.push(
     interaction.addGesture({
       down(hit) {
         const a = axes()
         if (hit.region !== 'rowHead' || hit.part?.kind !== HitKind.DragHandle || !a || !actions.canMoveRows()) return false
-        row = { source: hit.row, over: hit.row, docY: hit.docY, grabY: hit.docY - a.rowTop(hit.row) }
+        const id = interaction.rows?.recordId(hit.row) ?? null
+        row = { source: hit.row, sourceId: id, over: hit.row, overId: id, docY: hit.docY, grabY: hit.docY - a.rowTop(hit.row) }
         set((frame) => {
           const rows = frame.rows
-          if (!row || !rows) return
+          if (!row || !rows || !rowsHold(row, rows)) return
           const fields = fieldColumnCount(frame.axes)
           const last = frame.axes.columns[fields - 1]
           const right = last ? last.x + last.width : frame.axes.bodyLeft
@@ -277,7 +283,10 @@ export function installDrags(interaction: GridInteraction, actions: DragActions)
         if (!row || !a) return
         const near = cellNear(a, view.viewport, interaction.rows, Math.max(hit.x, a.rowHeadWidth), hit.y)
         row.docY = hit.docY
-        if (near) row.over = near.row
+        if (near) {
+          row.over = near.row
+          row.overId = interaction.rows?.recordId(near.row) ?? null
+        }
         interaction.invalidateOverlay()
       },
       up() {
@@ -285,7 +294,7 @@ export function installDrags(interaction: GridInteraction, actions: DragActions)
         row = null
         set(null)
         const rows = interaction.rows
-        if (!done || !rows) return
+        if (!done || !rows || !rowsHold(done, rows)) return
         const drop = rowDrop(rows, done.source, done.over)
         if (drop) actions.moveRow(done.source, drop.target, drop.after)
       },
@@ -377,7 +386,16 @@ export function installDrags(interaction: GridInteraction, actions: DragActions)
   )
 
   // ---- fill handle ----------------------------------------------------------------------------
-  let fill: { bounds: CellBounds; row: number } | null = null
+  let fill: { bounds: CellBounds; row: number; rows: GridRows | null; axes: Axes } | null = null
+  /** Whether the cells filled from, and those the fill reaches, are the ones it started over. */
+  const fillHolds = ({ bounds, row: reached, rows: from, axes: laid }: NonNullable<typeof fill>) => {
+    const [rows, a] = [interaction.rows, axes()]
+    if (!rows || !from || !a) return false
+    for (let col = bounds.left; col <= bounds.right; col += 1) if (a.columns[col]?.fieldId !== laid.columns[col]?.fieldId) return false
+    if (rows === from) return true
+    for (let at = Math.min(bounds.top, reached); at <= Math.max(bounds.bottom, reached); at += 1) if (rows.recordId(at) !== from.recordId(at)) return false
+    return true
+  }
   /** The fill handle's center on the viewport, or null when there is none or it does not show. */
   const handleAt = (): { x: number; y: number } | null => {
     const a = axes()
@@ -396,7 +414,7 @@ export function installDrags(interaction: GridInteraction, actions: DragActions)
       const bounds = fillBounds(interaction.selection, interaction.active)
       if (!bounds || interaction.editing) return
       const a = frame.axes
-      if (fill) {
+      if (fill && fillHolds(fill)) {
         const span = fillSpan(fill.bounds, fill.row)
         if (span) {
           const top = Math.min(span.from, span.to)
@@ -421,8 +439,9 @@ export function installDrags(interaction: GridInteraction, actions: DragActions)
     interaction.addGesture({
       down(hit) {
         const bounds = fillBounds(interaction.selection, interaction.active)
-        if (!bounds || !onHandle(hit)) return false
-        fill = { bounds, row: bounds.bottom }
+        const a = axes()
+        if (!bounds || !a || !onHandle(hit)) return false
+        fill = { bounds, row: bounds.bottom, rows: interaction.rows, axes: a }
         return true
       },
       move(hit) {
@@ -439,7 +458,7 @@ export function installDrags(interaction: GridInteraction, actions: DragActions)
         fill = null
         interaction.invalidateOverlay()
         const span = done ? fillSpan(done.bounds, done.row) : null
-        if (done && span) actions.fill(done.bounds, span)
+        if (done && span && fillHolds(done)) actions.fill(done.bounds, span)
       },
       cancel() {
         fill = null

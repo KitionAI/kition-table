@@ -115,6 +115,23 @@ export function aiButtonArea(area: Area): Area {
 
 const inside = (area: Area, x: number, y: number) => x >= area.x && x <= area.x + area.width && y >= area.y && y <= area.y + area.height
 
+/** The parts of a cell that write or run something, and the kind of the field that has them. */
+const PART_KINDS: Partial<Record<HitKind, DataField['kind']>> = {
+  [HitKind.Checkbox]: 'checkbox',
+  [HitKind.Rating]: 'rating',
+  [HitKind.Button]: 'button',
+}
+
+/** Whether a checkbox holding `value` is drawn ticked (the engine's `truthy`). */
+const isTicked = (value: DataRecordValue): boolean => (Array.isArray(value) ? value.length > 0 : value !== 'false' && Boolean(value))
+
+/** How many symbols a rating field holding `value` lights, as the engine draws it: up to the field's symbols, which are 5 when it does not say and at most 10. */
+function shownRating(field: DataField, value: DataRecordValue): number {
+  const max = (field.options as { max?: unknown } | null | undefined)?.max
+  const symbols = typeof max === 'number' && max > 0 ? Math.trunc(Math.min(max, 10)) : 5
+  return Math.round(Math.min(Math.max(typeof value === 'number' ? value : 0, 0), symbols))
+}
+
 /** The text a text editor starts from: the value as the person typed it. */
 export function editText(field: DataField, value: DataRecordValue): string {
   if (value == null) return ''
@@ -285,6 +302,7 @@ export class GridEditing {
     this.cleanup.push(
       interaction.addGesture({
         down: (hit) => this.addButtonAt(hit) != null,
+        click: true,
         up: (hit) => {
           const at = this.addButtonAt(hit)
           if (at) this.pickFiles(at.recordId, at.field)
@@ -302,6 +320,7 @@ export class GridEditing {
     this.cleanup.push(
       interaction.addGesture({
         down: (hit) => this.aiButtonAt(hit) != null,
+        click: true,
         up: (hit) => {
           const at = this.aiButtonAt(hit)
           if (at) this.handlers.onRegenerate?.(at)
@@ -757,9 +776,16 @@ export class GridEditing {
     }, written)
   }
 
-  private async toggle(recordId: number, field: DataField) {
-    const value = await this.value(recordId, field)
-    await this.write(() => this.data.update(recordId, { [field.name]: !value }), cells([recordId]))
+  /** Ticks or unticks a checkbox: with `shown` (what a click was on) only when the cell still holds that. */
+  private async toggle(recordId: number, field: DataField, shown?: boolean) {
+    const ticked = isTicked(await this.value(recordId, field))
+    if (shown !== undefined && (ticked !== shown || !this.stillA(field))) return
+    await this.write(() => this.data.update(recordId, { [field.name]: !ticked }), cells([recordId]))
+  }
+
+  /** Whether `field` is still what it was, now that something was awaited. */
+  private stillA(field: DataField): boolean {
+    return this.data.field(field.id)?.kind === field.kind
   }
 
   /** The fields of shown columns `cols`. */
@@ -912,19 +938,27 @@ export class GridEditing {
 
   // ---- cells' parts ------------------------------------------------------------------------
 
+  /**
+   * A click on a part of a cell. The list it was drawn from may be older than the document (another
+   * person's or an agent's edit): it writes only into a field that is still of the kind it was drawn
+   * as, over the value it was drawn with. What it finds instead is drawn a moment later.
+   */
   private async cellPart(hit: GridHit) {
     const part = hit.part
     if (!part || hit.row < 0) return
     const at = this.cellOf({ row: hit.row, col: part.col })
     if (!at) return
     const { recordId, field } = at
+    const kind = PART_KINDS[part.kind]
+    if (kind && field.kind !== kind) return
     switch (part.kind) {
       case HitKind.Checkbox:
-        if (writable(field)) await this.toggle(recordId, field)
+        if (writable(field)) await this.toggle(recordId, field, part.part === 1)
         return
       case HitKind.Rating: {
         if (!writable(field)) return
-        const value = Number(await this.value(recordId, field)) || 0
+        const value = await this.value(recordId, field)
+        if (shownRating(field, value) !== part.part || !this.stillA(field)) return
         const next = part.index + 1
         await this.write(() => this.data.update(recordId, { [field.name]: value === next ? null : next }), cells([recordId]))
         return

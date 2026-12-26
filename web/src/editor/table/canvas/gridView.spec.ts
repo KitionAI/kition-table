@@ -53,6 +53,8 @@ beforeEach(() => {
   grid = new GridInteraction(view, {
     onColumnMenu: ({ fieldId }) => done.push(`menu of ${fieldId}`),
     onCellPart: (hit) => done.push(`checkbox of ${grid.rows?.recordId(hit.row)}`),
+    onToggleGroup: ({ groupId }) => done.push(`group ${groupId}`),
+    onAppendRecord: ({ anchorRecordId }) => done.push(`record after ${anchorRecordId}`),
   })
   view.setAxes(layout(1, [101, 102, 103, 104]))
   view.cache.put(list(1, HEADER, [caret]))
@@ -110,6 +112,32 @@ describe('a press while the bands of a new layout are on their way', () => {
     expect(done).toEqual([])
     click(320, 32 + 20)
     expect(done).toEqual(['checkbox of 100'])
+  })
+
+  it('leaves alone the group or the add row that came under a press before its release', () => {
+    // A group of record 101 and its add row, by the group's id and the record.
+    const grouped = (epoch: number, id: string, record: number): GridOpened => ({
+      ...layout(epoch, [101, 102]),
+      rows: GridRows.of(epoch, [[RowKind.Group, 0], [RowKind.Record, record], [RowKind.Append, record]]),
+      groups: [{ id, depth: 0, collapsed: false }],
+    })
+    const arrow: Hit = { kind: HitKind.GroupToggle, part: 0, index: 0, col: -1, row: 0, x: 14, y: 42, w: 20, h: 20 }
+    const shows = (epoch: number, id: string, record: number) => {
+      view.setAxes(grouped(epoch, id, record))
+      view.cache.put(list(epoch, { layer: Layer.RowHead, colBand: 0, rowBand: 0 }, [arrow]))
+    }
+    const add: [number, number] = [300, 32 + 2 * 40 + 10]
+    shows(2, 'Lead', 101)
+    pointer('pointerdown', 20, 50)
+    shows(3, 'Won', 101)
+    pointer('pointerup', 20, 50)
+    pointer('pointerdown', ...add)
+    shows(4, 'Won', 102)
+    pointer('pointerup', ...add)
+    expect(done).toEqual([])
+    click(20, 50)
+    click(...add)
+    expect(done).toEqual(['group Won', 'record after 102'])
   })
 
   it('keeps what did not move of the same arrangement drawn otherwise, and nothing when a column moved', () => {
