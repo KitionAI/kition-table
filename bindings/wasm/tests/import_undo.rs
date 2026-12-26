@@ -85,12 +85,16 @@ fn import(doc: &mut TableDocument, content: &str, write_mode: &str) -> Result<Va
 fn an_append_to_a_new_documents_fields_keeps_the_records() {
     let mut doc = document(false);
     let before = shown(&doc);
-    let records =
-        |doc: &TableDocument| shown(doc)[0]["records"].as_array().unwrap().iter().map(|record| record[1]["title"].clone()).collect::<Vec<_>>();
-    assert_eq!(records(&doc), ["Ada", "Grace"]);
+    // A record's values are keyed by the field's id; the title is the table's first field.
+    let titles = |doc: &TableDocument| -> Vec<Value> {
+        let table = shown(doc)[0].clone();
+        let title = table["fields"][0][0].as_str().unwrap();
+        table["records"].as_array().unwrap().iter().map(|record| record[1][title].clone()).collect()
+    };
+    assert_eq!(titles(&doc), ["Ada", "Grace"]);
     import(&mut doc, "Title,Notes\nLin,Third\nMae,Fourth\n", "append").unwrap();
     let after = shown(&doc);
-    assert_eq!(records(&doc), ["Ada", "Grace", "Lin", "Mae"]);
+    assert_eq!(titles(&doc), ["Ada", "Grace", "Lin", "Mae"]);
     assert!(doc.undo().unwrap().0);
     assert_eq!(shown(&doc), before);
     assert!(doc.redo().unwrap().0);
