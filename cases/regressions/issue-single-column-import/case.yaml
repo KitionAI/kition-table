@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-single-column-import
+feature: table.import-export
+intent: >-
+  A list with one column previews and imports as one field in CSV and TSV. A comma in a
+  quoted name stays in the name. Before, the delimiter detector rejected the whole file.
+layer: gate
+source:
+  kind: issue
+  from: "A one-column list of names passed to file.previewImport and file.runImport"
+  license: owned
+input: []
+steps:
+  - cargo-test:
+      package: kition-table-import
+      filter: a_single_column_previews_and_imports_as_one_field
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"
