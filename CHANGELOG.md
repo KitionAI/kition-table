@@ -51,6 +51,8 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
   China a time shown as `2026-12-26 07:00` was found by `2026-12-25`, the text in the file, and a column
   written `26/12/2026` not at all. A dashboard's filter by day counts the times of the day the grid
   shows, and its table widget writes a date as the grid does.
+- The import tells two sheets apart whose names differ by a space at the end alone. It read the first
+  of them for both, and Replace current table took its rows.
 - A workbook whose first sheet is empty can be imported: the import says that the sheet is empty and
   lets another be chosen. It was refused for having no header row.
 - A click on the grid is not lost while another person or an agent edits the table. Until the grid had

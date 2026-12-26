@@ -463,7 +463,7 @@ fn read_workbook(
 ) -> Result<ParsedWorkbook, String> {
     let visible = |sheet: &Sheet| matches!(sheet.visible, SheetVisible::Visible);
     let first = metadata.iter().find(|sheet| visible(sheet)).or(metadata.first()).ok_or("workbook does not contain any sheets")?;
-    let selected = if selected.trim().is_empty() { first.name.as_str() } else { selected };
+    let selected = if selected.is_empty() { first.name.as_str() } else { selected };
     if !metadata.iter().any(|sheet| sheet.name == selected) {
         return Err("selected workbook sheet does not exist".to_owned());
     }

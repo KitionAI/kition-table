@@ -82,6 +82,7 @@ pub struct WorkspaceSource {
 pub struct SourceFile {
     pub filename: String,
     pub source: ImportSource,
+    /// A workbook's sheet by its exact name, spaces around it included; empty, the first visible one.
     pub sheet: String,
     pub bytes: Vec<u8>,
 }
@@ -135,7 +136,7 @@ pub fn read_source(params: &SourceParams) -> ApiResult<SourceFile> {
     if bytes.len() > MAX_SOURCE_BYTES {
         return Err(ApiError::BadRequest(format!("import file exceeds {} MB", MAX_SOURCE_BYTES >> 20)));
     }
-    Ok(SourceFile { filename, source, sheet: params.sheet.trim().to_owned(), bytes })
+    Ok(SourceFile { filename, source, sheet: params.sheet.clone(), bytes })
 }
 
 /// The preview's `importToken`: the SHA-256 of the file's bytes (`sha256:<hex>`), and of the sheet

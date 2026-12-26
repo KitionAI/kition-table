@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-import-sheet-exact-name
+feature: table.import-export
+intent: >-
+  Of two sheets whose names differ by a space at the end alone, the import reads the one that was
+  chosen: the preview, its token and the run take the sheet's exact name. The spaces were cut off, so
+  a person who chose the second sheet for Replace current table saw, and got, the first one's rows.
+layer: gate
+source:
+  kind: synthetic
+  from: a review of the import before the launch, 2026-12-26; the test writes the workbook
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-table-import
+      filter: a_sheet_is_read_by_its_exact_name
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

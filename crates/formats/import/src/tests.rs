@@ -358,6 +358,33 @@ fn encoded(bytes: &[u8]) -> String {
     base64::engine::general_purpose::STANDARD.encode(bytes)
 }
 
+/// An Excel workbook with `sheets`, each by its name, its `state` and its cells (`A1`, a text), base64.
+fn workbook(sheets: &[(&str, &str, &[(&str, &str)])]) -> String {
+    const MAIN: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    const TIES: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    let (mut names, mut ties, mut parts) = (String::new(), String::new(), Vec::new());
+    for (index, (name, state, cells)) in sheets.iter().enumerate() {
+        names.push_str(&format!(r#"<sheet name="{name}" sheetId="{0}" state="{state}" r:id="rId{0}"/>"#, index + 1));
+        ties.push_str(&format!(r#"<Relationship Id="rId{0}" Type="{TIES}/worksheet" Target="worksheets/sheet{0}.xml"/>"#, index + 1));
+        let cells: String = cells
+            .iter()
+            .map(|(at, text)| format!(r#"<row><c r="{at}" t="inlineStr"><is><t xml:space="preserve">{text}</t></is></c></row>"#))
+            .collect();
+        let sheet = format!(r#"<worksheet xmlns="{MAIN}"><sheetData>{cells}</sheetData></worksheet>"#);
+        parts.push((format!("xl/worksheets/sheet{}.xml", index + 1), sheet));
+    }
+    let book = format!(r#"<workbook xmlns="{MAIN}" xmlns:r="{TIES}"><sheets>{names}</sheets></workbook>"#);
+    parts.push(("xl/workbook.xml".to_owned(), book));
+    let ties = format!(r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">{ties}</Relationships>"#);
+    parts.push(("xl/_rels/workbook.xml.rels".to_owned(), ties));
+    let mut file = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for (path, part) in parts {
+        file.start_file(path, zip::write::SimpleFileOptions::default()).unwrap();
+        std::io::Write::write_all(&mut file, part.as_bytes()).unwrap();
+    }
+    encoded(&file.finish().unwrap().into_inner())
+}
+
 /// Two sheets with the same columns: `Q1` holds the record A, `Q2` the record B.
 const QUARTERS: &[u8] = include_bytes!("../fixtures/two-sheets.xlsx");
 
@@ -391,6 +418,39 @@ fn a_run_reads_the_sheet_the_preview_showed() {
     let table = file.get_table(result["tableId"].as_i64().unwrap()).unwrap();
     let records = file.list_records(table.id).unwrap();
     assert_eq!(records.iter().map(|record| record.values[&table.fields[0].name].clone()).collect::<Vec<_>>(), [json!("B")]);
+}
+
+/// Two sheets may differ by a space at the end of their names alone. The preview, its token and the run all
+/// read the one that was named: Replace took the other one's rows (case regressions/issue-import-sheet-exact-name).
+#[test]
+fn a_sheet_is_read_by_its_exact_name() {
+    let content = workbook(&[("Data", "visible", &[("A1", "Name"), ("A2", "Old")]), ("Data ", "visible", &[("A1", "Name"), ("A2", "New")])]);
+    let shown = |sheet: &str| preview(&json!({ "fileName": "a.xlsx", "content": content, "sheet": sheet })).unwrap();
+    for (sheet, name) in [("Data", "Old"), ("Data ", "New")] {
+        let shown = shown(sheet);
+        assert_eq!((shown["selectedSheet"].as_str(), shown["sampleRows"].clone()), (Some(sheet), json!([[name]])));
+    }
+    let mut file = new_file();
+    let (table_id, field, _) = scores_table(&mut file);
+    let replace = |sheet: &str, token: &Value| {
+        json!({
+            "fileName": "a.xlsx",
+            "content": content,
+            "sheet": sheet,
+            "importToken": token,
+            "target": { "kind": "existingTable", "tableId": table_id },
+            "writeMode": "replace",
+            "schemaMode": "preserve",
+        })
+    };
+    let names = |file: &TableFile| file.list_records(table_id).unwrap().iter().map(|record| record.values[&field].clone()).collect::<Vec<_>>();
+    let token = shown("Data ")["importToken"].clone();
+    for (sheet, refused) in [("Data", "Import preview token is invalid or expired"), (" Data", "selected workbook sheet does not exist")] {
+        assert_eq!(run_as_import(&mut file, 1, "", &replace(sheet, &token)).unwrap_err().to_string(), refused, "{sheet:?}");
+        assert_eq!(names(&file), ["Ada"], "{sheet:?}");
+    }
+    run_as_import(&mut file, 1, "", &replace("Data ", &token)).unwrap();
+    assert_eq!(names(&file), ["New"]);
 }
 
 /// A sheet with one stray cell far from its data describes millions of cells: it is refused before
