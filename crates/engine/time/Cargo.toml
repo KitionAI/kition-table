@@ -1,6 +1,6 @@
 [package]
 name = "kition-time"
-description = "Millisecond Unix timestamps: the clock, the RFC 3339 text a file stores and the time zone dates are read in, with no runtime dependencies (builds for wasm32)."
+description = "Millisecond Unix timestamps: the clock, the RFC 3339 text a file stores and the time zone dates are read in, without an operating system (builds for wasm32)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,7 +12,5 @@ workspace = true
 
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["std"] }
-
-# Browsers have no system clock through std: the time comes from `Date.now()`.
-[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
-js-sys = "0.3"
+# The clock.
+kition-kit = { workspace = true }

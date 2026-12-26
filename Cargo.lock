@@ -1298,7 +1298,7 @@ name = "kition-time"
 version = "0.2.2026122601"
 dependencies = [
  "chrono",
- "js-sys",
+ "kition-kit",
 ]
 
 [[package]]

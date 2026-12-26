@@ -4,8 +4,8 @@
 //! returns. A file stores an instant as RFC 3339 text ([`to_rfc3339`]), read back by
 //! [`parse_rfc3339`], which reads that form only.
 //!
-//! This crate has no runtime dependencies, so table documents
-//! (`kition-table-file`) build for `wasm32-unknown-unknown`.
+//! This crate needs no operating system, so table documents (`kition-table-file`) build for
+//! `wasm32-unknown-unknown`.
 
 use chrono::{DateTime, NaiveDate, NaiveDateTime, TimeZone, Utc};
 
@@ -13,8 +13,8 @@ use chrono::{DateTime, NaiveDate, NaiveDateTime, TimeZone, Utc};
 pub type Millis = i64;
 
 /// `SOURCE_DATE_EPOCH` (seconds), when the process has it: a reproducible build (a showcase
-/// sample, a gate case) then stores this time instead of the clock's. It never changes ids
-/// (`kition-table-file`'s ids count only with their `reproducible-ids` feature and
+/// sample, a gate case) then stores this time, also where a file has a time of its own. It never
+/// changes ids (`kition-table-file`'s ids count only with their `reproducible-ids` feature and
 /// `KITION_REPRODUCIBLE_IDS`). Read once.
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub fn source_date_epoch() -> Option<i64> {
@@ -28,23 +28,10 @@ pub fn source_date_epoch() -> Option<i64> {
     None
 }
 
-/// The current time in Unix milliseconds ([`source_date_epoch`] when it is set).
-#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
-#[allow(clippy::disallowed_methods, reason = "off wasm only; the page reads Date.now()")]
+/// The current time in Unix milliseconds, from kition-sdk's clock (platform E24): the page's in a
+/// page; in the headless kit the computer's, or the one [`source_date_epoch`] fixes.
 pub fn now_millis() -> Millis {
-    if let Some(seconds) = source_date_epoch() {
-        return seconds.saturating_mul(1000);
-    }
-    match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
-        Ok(elapsed) => Millis::try_from(elapsed.as_millis()).unwrap_or(Millis::MAX),
-        Err(before) => Millis::try_from(before.duration().as_millis()).map(|millis| -millis).unwrap_or(Millis::MIN),
-    }
-}
-
-/// The current time in Unix milliseconds, from the page's `Date.now()`.
-#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
-pub fn now_millis() -> Millis {
-    js_sys::Date::now() as Millis
+    kition_kit::clock::now()
 }
 
 /// Parses an RFC 3339 timestamp (date and time joined by `T`, with its offset) and returns Unix
