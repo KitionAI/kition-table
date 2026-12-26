@@ -69,6 +69,51 @@ fn one_undo_takes_back_the_whole_import_and_one_redo_puts_it_back() {
     }
 }
 
+/// An import of the CSV text into the first table under the fields it has (`schemaMode: "preserve"`).
+fn import(doc: &mut TableDocument, content: &str, write_mode: &str) -> Result<Value, String> {
+    let params = json!({
+        "fileName": "More.csv", "content": base64::engine::general_purpose::STANDARD.encode(content),
+        "target": { "kind": "existingTable", "tableId": 1 }, "writeMode": write_mode, "schemaMode": "preserve",
+    });
+    doc.execute("file.runImport", params)
+}
+
+/// The editor appends under the table's own fields: in a table whose fields are still a new
+/// document's, where the engine left to choose takes the file's columns, the records stay through the
+/// import, its undo and its redo.
+#[test]
+fn an_append_to_a_new_documents_fields_keeps_the_records() {
+    let mut doc = document(false);
+    let before = shown(&doc);
+    let records =
+        |doc: &TableDocument| shown(doc)[0]["records"].as_array().unwrap().iter().map(|record| record[1]["title"].clone()).collect::<Vec<_>>();
+    assert_eq!(records(&doc), ["Ada", "Grace"]);
+    import(&mut doc, "Title,Notes\nLin,Third\nMae,Fourth\n", "append").unwrap();
+    let after = shown(&doc);
+    assert_eq!(records(&doc), ["Ada", "Grace", "Lin", "Mae"]);
+    assert!(doc.undo().unwrap().0);
+    assert_eq!(shown(&doc), before);
+    assert!(doc.redo().unwrap().0);
+    assert_eq!(shown(&doc), after);
+}
+
+/// An import that fails halfway (it makes the field `Extra`, then its rows lack the required `Title`)
+/// leaves the import before it undoable: the records that one replaced come back.
+#[test]
+fn a_failed_import_keeps_the_import_before_it_undoable() {
+    let mut doc = document(false);
+    let before = shown(&doc);
+    import(&mut doc, "Title,Notes\nLin,Third\n", "replace").unwrap();
+    let replaced = shown(&doc);
+    assert_eq!(replaced[0]["records"].as_array().unwrap().len(), 1);
+    assert!(import(&mut doc, "Extra,Notes\na,b\n", "append").is_err());
+    assert_eq!(shown(&doc), replaced, "the failed import left nothing");
+    assert!(doc.undo().unwrap().0);
+    assert_eq!(shown(&doc), before, "the records it replaced are back");
+    assert!(doc.redo().unwrap().0);
+    assert_eq!(shown(&doc), replaced);
+}
+
 /// An agent's `edit.undo` takes back its own import, which is no step of the person's; a person's
 /// later edit stays (case regressions/issue-import-undo).
 #[test]

@@ -4,9 +4,10 @@ feature: table.import-export
 intent: >-
   An import is one undo step of whoever runs it: one Undo takes back a new table made from a file, and
   into an existing table the records it added or changed, the ones Replace current table deleted and
-  the fields it changed; one Redo puts the import back. An agent's edit.undo takes back its own
-  import and keeps the person's later edits. Before, Undo passed over an import, and the replaced
-  records came back only from the version history.
+  the fields it changed; one Redo puts the import back. Append into a table that still has a new
+  document's fields keeps its records through both, and an import that fails leaves the one before it
+  undoable. An agent's edit.undo takes back its own import and keeps the person's later edits. Before,
+  Undo passed over an import, and the replaced records came back only from the version history.
 layer: gate
 dimension: function
 source:
