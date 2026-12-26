@@ -79,9 +79,9 @@ Every sample is built with Table's own commands. [See all of them](https://githu
 
 ### Formats
 
-| Format | Extensions | MIME type | Role |
-| --- | --- | --- | --- |
-| ktable | .ktable | `application/vnd.kition.table+zip` | edit |
+| Opens | Creates | Exports |
+| --- | --- | --- |
+| `.ktable` | `.ktable` | `.csv`, `.md` |
 
 New files are named `Untitled table.ktable` and hold one starter table. Tables export to CSV and
 Markdown; CSV, TSV, Excel (.xlsx, .xlsm, .xls) and ODS files import with type inference.
