@@ -3,7 +3,7 @@ id: regressions/issue-import-dialog-warns
 feature: table.import-export
 intent: >-
   The import dialog says, once Replace current table is chosen and before it runs, that the table's
-  records are deleted and that this cannot be undone (an import is never an undo step). File ▸
+  records are deleted and that Undo brings them back (an import is one undo step). File ▸
   Import… offers every kind of file the table imports, the same as a file dropped on it (.csv, .tsv,
   .xlsx, .xlsm, .xls, .ods); it offered the first three alone.
 layer: gate

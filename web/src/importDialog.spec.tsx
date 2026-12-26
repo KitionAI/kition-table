@@ -1,6 +1,6 @@
 // Importing a spreadsheet in the editor: File ▸ Import… offers every kind of file a drop on the
 // table takes, and the import dialog says before Replace current table runs that it deletes the
-// table's records for good.
+// table's records, which Undo brings back.
 import { act, createElement, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -60,7 +60,7 @@ describe('the import dialog', () => {
 
   const warning = () => byTestId('table-import-replace-warning')
 
-  it('says before Replace current table runs that the records are deleted and cannot come back by Undo', async () => {
+  it('says before Replace current table runs that the records are deleted and Undo brings them back', async () => {
     const { node, execute } = dialog({ kind: 'existingTable', documentId: 1, table: { id: 1, title: 'Budget' } as DataTable })
     await mount(node)
     expect(warning(), 'nothing to warn of while the rows are added').toBeNull()
@@ -70,7 +70,7 @@ describe('the import dialog', () => {
       select.dispatchEvent(new Event('change', { bubbles: true }))
       await Promise.resolve()
     })
-    expect(warning()?.textContent).toBe('This deletes every record in “Budget”, then adds the rows of the file. It cannot be undone.')
+    expect(warning()?.textContent).toBe('This deletes every record in “Budget”, then adds the rows of the file. Undo brings the records back.')
     expect(execute).not.toHaveBeenCalled()
   })
 

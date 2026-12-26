@@ -58,7 +58,7 @@ fn engine_methods_are_commands_and_the_reads_do_not_mutate() {
 const PEOPLE: &[u8] = b"Name,Score\nAda,10\nGrace,7\n";
 
 #[test]
-fn import_previews_and_runs_as_one_request_outside_the_undo_history() {
+fn import_previews_and_runs_as_one_request_and_one_undo_step() {
     let mut doc = new_document();
     let start = version(&doc);
     let preview = doc.execute("file.previewImport", json!({ "fileName": "people.csv", "content": b64(PEOPLE) })).unwrap();
@@ -83,13 +83,13 @@ fn import_previews_and_runs_as_one_request_outside_the_undo_history() {
     assert_eq!((result["rowsCreated"].as_i64(), result["fieldsCreated"].as_i64()), (Some(2), Some(2)));
     assert_eq!(result["documentId"], 1);
     assert_eq!(result["path"], "Tasks.ktable");
-    assert_eq!(run["change"]["origin"], "import:import");
+    assert_eq!(run["change"]["origin"], "person:kit");
     assert!(doc.dirty());
-    assert!(!doc.can_undo(), "an import is no undo step");
+    assert!(doc.can_undo(), "an import is an undo step of whoever runs it");
     let changes = since(&mut doc, &start);
     let created = changes["created"].as_array().unwrap();
     assert_eq!(created.len(), 2);
-    assert!(created.iter().all(|item| item["origin"] == "import:import" && item["tableId"] == result["tableId"]));
+    assert!(created.iter().all(|item| item["origin"] == "person:kit" && item["tableId"] == result["tableId"]));
     assert_eq!(changes["version"], version(&doc));
 }
 
