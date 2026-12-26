@@ -1,16 +1,22 @@
 //! Parsing import sources (CSV, TSV, and the workbooks XLSX, XLSM, XLS, ODS) into rows and inferring a schema. Pure: bytes in, rows
 //! and a preview out.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
-use std::io::Cursor;
+use std::io::{BufReader, Cursor};
 use std::sync::OnceLock;
 
-use calamine::{Data, Ods, Reader, SheetVisible, Xls, Xlsx};
+use calamine::{Data, Ods, Reader, Sheet, SheetVisible, Xls, Xlsx, XlsxError};
+use quick_xml::events::Event;
 use regex::Regex;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
 pub const SAMPLE_LIMIT: usize = 20;
+
+/// The most cells of a workbook sheet an import lays out, counted from A1 to the last row and the
+/// last column that hold something: one stray cell far away makes a small file a huge sheet.
+pub const MAX_SHEET_CELLS: u64 = 5_000_000;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -105,7 +111,10 @@ pub fn parse(filename: &str, source: ImportSource, selected_sheet: &str, raw: &[
     match extension.as_str() {
         ".csv" | ".tsv" => {
             let (rows, delimiter) = parse_delimited(raw, &extension)?;
-            Ok(build_preview(source, filename, &extension[1..], "utf-8", &delimiter, "", rows, Vec::new()))
+            let (_, encoding) = decode(raw)?;
+            let mut preview = build_preview(source, filename, &extension[1..], encoding, &delimiter, "", rows, Vec::new());
+            preview.warnings.extend(decoded_warning(encoding));
+            Ok(preview)
         }
         ".xlsx" | ".xlsm" | ".xls" | ".ods" => {
             let format = &extension[1..];
@@ -127,8 +136,8 @@ pub fn data_rows(raw: &[u8], filename: &str, selected_sheet: &str) -> Vec<Vec<St
 }
 
 pub fn parse_delimited(raw: &[u8], extension: &str) -> Result<(Vec<Vec<String>>, String), String> {
-    let content = std::str::from_utf8(raw).map_err(|_| "CSV and TSV imports must use UTF-8 encoding".to_owned())?;
-    let content = content.strip_prefix('\u{feff}').unwrap_or(content);
+    let (content, _) = decode(raw)?;
+    let content = content.strip_prefix('\u{feff}').unwrap_or(&content);
     let delimiters: [u8; 3] = if extension == ".tsv" { *b"\t,;" } else { *b",\t;" };
     // A delimiter must beat -1, the score of a source without data rows.
     let (mut best_score, mut rows, mut delimiter) = (-1.0, Vec::new(), b',');
@@ -150,6 +159,69 @@ pub fn parse_delimited(raw: &[u8], extension: &str) -> Result<(Vec<Vec<String>>,
         }
     }
     Ok((rows, char::from(delimiter).to_string()))
+}
+
+/// A delimited file's text and the encoding it is in: UTF-8; UTF-16 when it starts with its mark;
+/// else the encoding Excel saves a CSV in on the computer it runs on, GB18030 (GBK, on a Chinese
+/// Windows) or Windows-1252 (on a western one). Refuses bytes that are none of them.
+fn decode(raw: &[u8]) -> Result<(Cow<'_, str>, &'static str), String> {
+    if let Ok(text) = std::str::from_utf8(raw) {
+        return Ok((Cow::Borrowed(text), "utf-8"));
+    }
+    let read = |encoding: &'static encoding_rs::Encoding| {
+        let (text, malformed) = encoding.decode_with_bom_removal(raw);
+        // Windows-1252 has no character for five bytes, which decode as control characters: other
+        // text, Japanese for one, is full of them.
+        (!malformed && !text.contains(|c| ('\u{80}'..='\u{9f}').contains(&c))).then_some(text)
+    };
+    let (encoding, name) = match encoding_rs::Encoding::for_bom(raw) {
+        Some((encoding, _)) if encoding == encoding_rs::UTF_16BE => (encoding, "utf-16be"),
+        Some((encoding, _)) if encoding == encoding_rs::UTF_16LE => (encoding, "utf-16le"),
+        _ if reads_as_chinese(raw) && read(encoding_rs::GB18030).is_some() => (encoding_rs::GB18030, "gb18030"),
+        _ => (encoding_rs::WINDOWS_1252, "windows-1252"),
+    };
+    read(encoding).map(|text| (text, name)).ok_or_else(|| "CSV and TSV imports must use UTF-8 encoding".to_owned())
+}
+
+/// Whether the bytes past ASCII are Chinese text in GBK rather than accented letters. Most Chinese
+/// text is the common characters and the punctuation of GB 2312, two bytes past ASCII each, while
+/// an accented letter stands alone between ASCII letters, or beside one other (`çã`): such a pair
+/// inside a word says nothing, and a pair with an ASCII letter for its second byte speaks against.
+fn reads_as_chinese(raw: &[u8]) -> bool {
+    let letter = |at: Option<usize>| at.and_then(|at| raw.get(at)).is_some_and(u8::is_ascii_alphabetic);
+    let (mut common, mut other) = (0_usize, 0_usize);
+    let mut at = 0;
+    while let Some(&lead) = raw.get(at) {
+        if lead <= 0x80 {
+            at += 1;
+            continue;
+        }
+        let trail = raw.get(at + 1).copied().unwrap_or_default();
+        let in_word = letter(at.checked_sub(1)) && letter(Some(at + 2));
+        if matches!(lead, 0xa1..=0xa3 | 0xb0..=0xd7) && trail >= 0xa1 && !in_word {
+            common += 1;
+        } else {
+            other += 1;
+        }
+        at += 2;
+    }
+    common > other
+}
+
+/// Says that a file was not UTF-8 and what it was read as, since bytes alone do not tell for sure.
+pub(crate) fn decoded_warning(encoding: &str) -> Option<ImportWarning> {
+    let name = match encoding {
+        "gb18030" => "GB18030 (Chinese)",
+        "windows-1252" => "Windows-1252 (Western European)",
+        _ => return None,
+    };
+    Some(ImportWarning {
+        code: "decoded_text".into(),
+        message: format!("The file is not UTF-8. It was read as {name}: if its text looks wrong, save it as CSV UTF-8 and import it again."),
+        severity: "warning".into(),
+        row: 0,
+        column: 0,
+    })
 }
 
 /// RFC 4180-ish parsing that never fails: quotes open only at the start of
@@ -255,59 +327,212 @@ pub type ParsedWorkbook = (Vec<Vec<String>>, String, Vec<ImportSheet>);
 /// which are not run, and the legacy binary `xls`) and OpenDocument's `ods`.
 pub const WORKBOOK_FORMATS: &[&str] = &["xlsx", "xlsm", "xls", "ods"];
 
-/// Rows of the selected (or first visible) sheet, laid out from cell A1, of a workbook in `format`
-/// (one of [`WORKBOOK_FORMATS`]).
-pub fn parse_workbook(raw: &[u8], format: &str, selected: &str) -> Result<ParsedWorkbook, String> {
-    let cursor = Cursor::new(raw.to_vec());
-    let invalid = || format!("invalid {} workbook", format.to_uppercase());
-    match format {
-        "xls" => read_workbook(&mut calamine::open_workbook_from_rs::<Xls<_>, _>(cursor).map_err(|_| invalid())?, selected),
-        "ods" => read_workbook(&mut calamine::open_workbook_from_rs::<Ods<_>, _>(cursor).map_err(|_| invalid())?, selected),
-        _ => read_workbook(&mut calamine::open_workbook_from_rs::<Xlsx<_>, _>(cursor).map_err(|_| invalid())?, selected),
+/// How far a sheet's cells that hold something reach, from A1.
+#[derive(Debug, Clone, Copy, Default)]
+struct Reach {
+    rows: u64,
+    columns: u64,
+}
+
+impl Reach {
+    /// Takes in a cell that holds something, by its zero-based row and column.
+    fn cover(&mut self, row: u64, column: u64) {
+        self.rows = self.rows.max(row.saturating_add(1));
+        self.columns = self.columns.max(column.saturating_add(1));
+    }
+
+    /// Refuses more than [`MAX_SHEET_CELLS`].
+    fn check(self, sheet: &str) -> Result<(), String> {
+        if self.rows.saturating_mul(self.columns) <= MAX_SHEET_CELLS {
+            return Ok(());
+        }
+        Err(format!(
+            "The sheet \"{sheet}\" is too large to import: its cells reach row {} and column {}, and at most {MAX_SHEET_CELLS} cells are read. \
+             Delete the cells far from the data and import the file again.",
+            self.rows, self.columns
+        ))
     }
 }
 
-fn read_workbook<R: Reader<Cursor<Vec<u8>>>>(workbook: &mut R, selected: &str) -> Result<ParsedWorkbook, String> {
-    let metadata = workbook.sheets_metadata().to_vec();
-    if metadata.is_empty() {
-        return Err("workbook does not contain any sheets".to_owned());
+/// A sheet's rows from A1, each up to its last cell that holds something (none at all when only
+/// its size was asked for), and how far its cells reach.
+type SheetRows = (Vec<Vec<String>>, Reach);
+
+/// Rows of the selected (or first visible) sheet, laid out from cell A1, of a workbook in `format`
+/// (one of [`WORKBOOK_FORMATS`]). Refuses a sheet of more than [`MAX_SHEET_CELLS`]: of an Excel
+/// workbook the selected one, of an OpenDocument one any, since its reader lays all of them out.
+pub fn parse_workbook(raw: &[u8], format: &str, selected: &str) -> Result<ParsedWorkbook, String> {
+    let cursor = Cursor::new(raw);
+    let invalid = || format!("invalid {} workbook", format.to_uppercase());
+    match format {
+        "xls" => {
+            let mut workbook: Xls<_> = calamine::open_workbook_from_rs(cursor).map_err(|_| invalid())?;
+            let sheets = workbook.sheets_metadata().to_vec();
+            read_workbook(&sheets, selected, |name, wanted| laid_out_rows(&mut workbook, name, wanted))
+        }
+        "ods" => {
+            check_ods_sheets(raw)?;
+            let mut workbook: Ods<_> = calamine::open_workbook_from_rs(cursor).map_err(|_| invalid())?;
+            let sheets = workbook.sheets_metadata().to_vec();
+            read_workbook(&sheets, selected, |name, wanted| laid_out_rows(&mut workbook, name, wanted))
+        }
+        _ => {
+            let mut workbook: Xlsx<_> = calamine::open_workbook_from_rs(cursor).map_err(|_| invalid())?;
+            let sheets = workbook.sheets_metadata().to_vec();
+            read_workbook(&sheets, selected, |name, wanted| xlsx_rows(&mut workbook, name, wanted))
+        }
+    }
+}
+
+const UNREADABLE_SHEET: &str = "failed to read workbook sheet";
+
+/// The selected sheet's rows and every sheet's summary; `read` answers a sheet, with its rows when
+/// they are wanted.
+fn read_workbook(
+    metadata: &[Sheet],
+    selected: &str,
+    mut read: impl FnMut(&str, bool) -> Result<SheetRows, String>,
+) -> Result<ParsedWorkbook, String> {
+    let visible = |sheet: &Sheet| matches!(sheet.visible, SheetVisible::Visible);
+    let first = metadata.iter().find(|sheet| visible(sheet)).or(metadata.first()).ok_or("workbook does not contain any sheets")?;
+    let selected = if selected.trim().is_empty() { first.name.as_str() } else { selected };
+    if !metadata.iter().any(|sheet| sheet.name == selected) {
+        return Err("selected workbook sheet does not exist".to_owned());
     }
     let mut sheets = Vec::with_capacity(metadata.len());
-    let mut all_rows: HashMap<String, Vec<Vec<String>>> = HashMap::new();
-    let mut default_sheet = String::new();
+    let mut rows = Vec::new();
     for (index, sheet) in metadata.iter().enumerate() {
-        let visible = matches!(sheet.visible, SheetVisible::Visible);
-        let range = workbook.worksheet_range(&sheet.name).map_err(|_| "failed to read workbook sheet".to_owned())?;
-        let mut rows: Vec<Vec<String>> = Vec::new();
-        if let Some((start_row, start_col)) = range.start() {
-            for _ in 0..start_row {
-                rows.push(Vec::new());
-            }
-            for range_row in range.rows() {
-                let mut row = vec![String::new(); start_col as usize];
-                row.extend(range_row.iter().map(cell_text));
-                while row.last().is_some_and(String::is_empty) {
-                    row.pop();
+        let wanted = sheet.name == selected;
+        let (sheet_rows, reach) = read(&sheet.name, wanted)?;
+        let count = |cells: u64| usize::try_from(cells).unwrap_or(usize::MAX);
+        sheets.push(ImportSheet {
+            name: sheet.name.clone(),
+            index,
+            hidden: !visible(sheet),
+            row_count: count(reach.rows).saturating_sub(1),
+            field_count: count(reach.columns),
+        });
+        if wanted {
+            rows = sheet_rows;
+        }
+    }
+    Ok((rows, selected.to_owned(), sheets))
+}
+
+/// Puts a cell into rows laid out from A1.
+fn put_cell(rows: &mut Vec<Vec<String>>, row: usize, column: usize, text: String) {
+    if rows.len() <= row {
+        rows.resize_with(row + 1, Vec::new);
+    }
+    if let Some(cells) = rows.get_mut(row) {
+        if cells.len() <= column {
+            cells.resize_with(column + 1, String::new);
+        }
+        if let Some(cell) = cells.get_mut(column) {
+            *cell = text;
+        }
+    }
+}
+
+/// A sheet of an Excel workbook (`xlsx`, `xlsm`), read cell by cell as the file lists them, so a
+/// sheet that is only counted, or is refused, is never laid out.
+fn xlsx_rows(workbook: &mut Xlsx<Cursor<&[u8]>>, name: &str, wanted: bool) -> Result<SheetRows, String> {
+    let mut cells = match workbook.worksheet_cells_reader(name) {
+        Ok(cells) => cells,
+        // A chart's sheet has no cells.
+        Err(XlsxError::NotAWorksheet(_)) => return Ok(SheetRows::default()),
+        Err(_) => return Err(UNREADABLE_SHEET.to_owned()),
+    };
+    let (mut rows, mut reach) = SheetRows::default();
+    while let Some(cell) = cells.next_cell().map_err(|_| UNREADABLE_SHEET.to_owned())? {
+        let text = cell_text(&Data::from(cell.get_value().clone()));
+        if text.is_empty() {
+            continue;
+        }
+        let (row, column) = cell.get_position();
+        reach.cover(row.into(), column.into());
+        if wanted {
+            reach.check(name)?;
+            put_cell(&mut rows, row as usize, column as usize, text);
+        }
+    }
+    Ok((rows, reach))
+}
+
+/// A sheet of a workbook whose reader laid every sheet out when it opened it: `ods` once
+/// [`check_ods_sheets`] let it, and `xls`, whose format ends at row 65,536 and column 256.
+fn laid_out_rows<'a, R: Reader<Cursor<&'a [u8]>>>(workbook: &mut R, name: &str, wanted: bool) -> Result<SheetRows, String> {
+    let range = workbook.worksheet_range(name).map_err(|_| UNREADABLE_SHEET.to_owned())?;
+    let Some((first_row, first_column)) = range.start() else { return Ok(SheetRows::default()) };
+    let (mut rows, mut reach) = SheetRows::default();
+    for (row, column, cell) in range.used_cells() {
+        let text = cell_text(cell);
+        if text.is_empty() {
+            continue;
+        }
+        let (row, column) = (first_row as usize + row, first_column as usize + column);
+        reach.cover(row as u64, column as u64);
+        if wanted {
+            reach.check(name)?;
+            put_cell(&mut rows, row, column, text);
+        }
+    }
+    Ok((rows, reach))
+}
+
+/// Refuses an OpenDocument workbook with a sheet of more than [`MAX_SHEET_CELLS`], before its
+/// reader lays the sheets out: a cell or a row stands for as many as its `number-…-repeated` says.
+/// A file that cannot be read is left to the reader to refuse.
+fn check_ods_sheets(raw: &[u8]) -> Result<(), String> {
+    let Ok(mut archive) = zip::ZipArchive::new(Cursor::new(raw)) else { return Ok(()) };
+    let Ok(content) = archive.by_name("content.xml") else { return Ok(()) };
+    let mut reader = quick_xml::Reader::from_reader(BufReader::new(content));
+    let config = reader.config_mut();
+    config.expand_empty_elements = true;
+    config.check_end_names = false;
+    let (mut sheet, mut reach) = (String::new(), Reach::default());
+    // The row being read: where it is, how many rows it stands for, its next column, whether a cell holds something.
+    let (mut row, mut repeated, mut column, mut used) = (0_u64, 1_u64, 0_u64, false);
+    let mut buffer = Vec::new();
+    loop {
+        buffer.clear();
+        let Ok(event) = reader.read_event_into(&mut buffer) else { return Ok(()) };
+        match event {
+            Event::Start(element) => {
+                let decoder = reader.decoder();
+                let attribute = |name: &str| {
+                    let value = element.try_get_attribute(name).ok().flatten()?;
+                    value.decode_and_unescape_value(decoder).ok().map(Cow::into_owned)
+                };
+                let repeats = |name: &str| attribute(name).and_then(|count| count.parse::<u64>().ok()).unwrap_or(1);
+                match element.name().as_ref() {
+                    b"table:table" => {
+                        (sheet, reach) = (attribute("table:name").unwrap_or_default(), Reach::default());
+                        row = 0;
+                    }
+                    b"table:table-row" => (repeated, column, used) = (repeats("table:number-rows-repeated"), 0, false),
+                    b"table:table-cell" | b"table:covered-table-cell" => {
+                        let after = column.saturating_add(repeats("table:number-columns-repeated"));
+                        if attribute("office:value-type").is_some() || attribute("table:formula").is_some() {
+                            reach.cover(row, after.saturating_sub(1));
+                            used = true;
+                        }
+                        column = after;
+                    }
+                    _ => {}
                 }
-                rows.push(row);
             }
-            while rows.last().is_some_and(Vec::is_empty) {
-                rows.pop();
+            Event::End(element) if element.name().as_ref() == b"table:table-row" => {
+                row = row.saturating_add(repeated);
+                if used {
+                    reach.cover(row.saturating_sub(1), 0);
+                    reach.check(&sheet)?;
+                }
             }
+            Event::Eof => return Ok(()),
+            _ => {}
         }
-        let field_count = rows.iter().map(Vec::len).max().unwrap_or(0);
-        sheets.push(ImportSheet { name: sheet.name.clone(), index, hidden: !visible, row_count: rows.len().saturating_sub(1), field_count });
-        if default_sheet.is_empty() && visible {
-            default_sheet = sheet.name.clone();
-        }
-        all_rows.insert(sheet.name.clone(), rows);
     }
-    if default_sheet.is_empty() {
-        default_sheet = metadata[0].name.clone();
-    }
-    let selected = if selected.trim().is_empty() { default_sheet } else { selected.to_owned() };
-    let rows = all_rows.remove(&selected).ok_or_else(|| "selected workbook sheet does not exist".to_owned())?;
-    Ok((rows, selected, sheets))
 }
 
 /// Trims cells, pads rows to the widest non-blank column, drops blank rows.

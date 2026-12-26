@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-import-append-keeps-records
+feature: table.import-export
+intent: >-
+  Importing a file into the open table with Append keeps the table's records and fields and adds the
+  file's rows; a column no field has the title of becomes a new field. The editor asked the engine
+  to choose, and in a table whose fields were still named as in a new document (Title, Status,
+  Notes) that deleted every record typed into it. Only Replace, or a table none of whose records
+  holds anything, takes the file's columns as its fields; a table whose records cannot be read is
+  taken to hold some.
+layer: gate
+source:
+  kind: issue
+  from: "a CSV dropped on a table with records, Append left selected"
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/fileImport.spec.ts]
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-25"

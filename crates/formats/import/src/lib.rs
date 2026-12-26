@@ -148,11 +148,21 @@ pub fn read_source(params: &SourceParams) -> ApiResult<SourceFile> {
     Ok(SourceFile { filename, source, sheet: params.sheet.trim().to_owned(), bytes })
 }
 
-/// The preview's `importToken`: the SHA-256 of the file's bytes (`sha256:<hex>`). The kit keeps
+/// The preview's `importToken`: the SHA-256 of the file's bytes (`sha256:<hex>`), and of the sheet
+/// it shows when the file is a workbook ([`sheet_token`]). The kit keeps
 /// no previews; `file.runImport` carries the file again and, when it names a token, checks it.
 pub fn import_token(bytes: &[u8]) -> String {
-    let digest = Sha256::digest(bytes);
-    let hex: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
+    token(Sha256::new_with_prefix(bytes))
+}
+
+/// The `importToken` of a preview of `sheet`, of the file's bytes and the sheet's name, so a run
+/// that would read another sheet than the preview showed is refused.
+pub fn sheet_token(bytes: &[u8], sheet: &str) -> String {
+    token(Sha256::new_with_prefix(bytes).chain_update([0]).chain_update(sheet))
+}
+
+fn token(hash: Sha256) -> String {
+    let hex: String = hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect();
     format!("sha256:{hex}")
 }
 
@@ -163,7 +173,7 @@ pub fn parse_source(file: &SourceFile) -> ApiResult<(ImportPreview, Vec<Vec<Stri
         return Err(ApiError::BadRequest("Import source does not contain a header row".into()));
     }
     let rows = parse::data_rows(&file.bytes, &file.filename, &parsed.selected_sheet);
-    parsed.import_token = import_token(&file.bytes);
+    parsed.import_token = if parsed.selected_sheet.is_empty() { import_token(&file.bytes) } else { sheet_token(&file.bytes, &parsed.selected_sheet) };
     Ok((parsed, rows))
 }
 
@@ -194,7 +204,8 @@ pub fn run(file: &mut TableFile, document_id: i64, path: &str, params: &Value) -
         return Err(ApiError::BadRequest("Import preview token is invalid or expired".into()));
     }
     let fields = write::apply_overrides(&preview.fields, &request.field_overrides);
-    let result = write::write_import(file, document_id, path, request, &rows, fields).map_err(ApiError::BadRequest)?;
+    let mut result = write::write_import(file, document_id, path, request, &rows, fields).map_err(ApiError::BadRequest)?;
+    result.warnings.extend(parse::decoded_warning(&preview.encoding));
     Ok(serde_json::to_value(result)?)
 }
 

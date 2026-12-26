@@ -87,6 +87,8 @@ export type DataImportFieldOverride = {
 
 export type DataImportExecuteRequest = {
   importToken: string
+  /** The preview's `selectedSheet`; left out, a workbook's first visible sheet. */
+  sheet?: string
   target: DataImportTarget
   writeMode: "replace" | "append" | "upsert"
   schemaMode: "auto" | "preserve" | "replace"

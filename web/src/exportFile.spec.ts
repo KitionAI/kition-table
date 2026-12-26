@@ -44,6 +44,14 @@ describe('exportFile', () => {
     expect(calls.slice(2)).toEqual([['file.export', { format: 'csv', tableId: 1 }], ['file.export', { format: 'csv', tableId: 2 }]])
   })
 
+  it("marks a person's CSV file as UTF-8, so Excel on Windows shows its text; a Markdown file has no mark", async () => {
+    const document = { path: 'People.ktable', name: 'People.ktable' }
+    const [csv] = await exportTables(engine([]), document, 'csv', [{ id: 1, title: 'Staff' }], 1)
+    expect([...csv.bytes.subarray(0, 4)]).toEqual([0xef, 0xbb, 0xbf, 'N'.charCodeAt(0)])
+    const [md] = await exportTables(engine([]), document, 'md', [{ id: 1, title: 'Staff' }], 1)
+    expect(md.bytes[0]).toBe('N'.charCodeAt(0))
+  })
+
   it('asks for a folder only when All tables writes more than one file', () => {
     expect(exportsSeveralFiles('all', 2)).toBe(true)
     expect(exportsSeveralFiles('all', 1)).toBe(false)

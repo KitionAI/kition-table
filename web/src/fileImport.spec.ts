@@ -64,6 +64,45 @@ describe('file import through the engine', () => {
     }))
   })
 
+  /** Imports with Append into table 2 of document 4, whose records `list` answers. */
+  async function append(list: (params: { limit?: number; offset?: number }) => Promise<unknown>) {
+    const result = { tableId: 2 }
+    const command = vi.fn(async (method: string, _params?: Record<string, unknown>) => (method === 'file.previewImport' ? preview : result))
+    const importer = engineFileImport({ command, records: { list } } as unknown as EngineTableDataSource)
+    const prepared = await importer.prepare(new File(['Title,Points\nA,3\n'], 'rows.csv'))
+    await importer.execute({ fieldTypes: [], prepared, target: { kind: 'existingTable', documentId: 4, table: { id: 2 } as never }, writeMode: 'append' })
+    const [method, request] = command.mock.calls.at(-1) ?? []
+    expect(method).toBe('file.runImport')
+    expect(request).toMatchObject({ target: { kind: 'existingTable', documentId: 4, tableId: 2 }, writeMode: 'append' })
+    return request?.schemaMode
+  }
+
+  it('Append keeps the fields and the records of a table that holds anything', async () => {
+    // A new document's table, its fields named as they came, with one record typed into it.
+    const typed = [{ values: {} }, { values: { title: 'Ada', notes: '' } }]
+    expect(await append(async () => ({ items: typed, total: 2 }))).toBe('preserve')
+    // The record that holds something is past the first page.
+    const long = Array.from({ length: 1200 }, (_, index) => ({ values: index === 1100 ? { notes: 'x' } : { title: ' ', status: null, tags: [] } }))
+    const paged = vi.fn(async ({ limit = 0, offset = 0 }: { limit?: number; offset?: number }) => ({ items: long.slice(offset, offset + limit), total: long.length }))
+    expect(await append(paged)).toBe('preserve')
+    expect(paged.mock.calls.length).toBeGreaterThan(1)
+    // Records that cannot be read may hold something.
+    expect(await append(async () => Promise.reject(new Error('The table is not open.')))).toBe('preserve')
+  })
+
+  it('Append into a table of empty records lets it take the columns of the file', async () => {
+    expect(await append(async () => ({ items: [], total: 0 }))).toBe('auto')
+    expect(await append(async ({ offset = 0 }) => ({ items: offset ? [] : [{ values: {} }, { values: { title: null } }], total: 2 }))).toBe('auto')
+  })
+
+  it('runs the sheet the preview showed', async () => {
+    const { importer, command } = setup()
+    command.mockImplementationOnce(async () => ({ ...preview, format: 'xlsx', selectedSheet: 'Q2' }) as never)
+    const prepared = await importer.prepare(new File(['x'], 'quarters.xlsx'), { sheet: 'Q2' })
+    await importer.execute({ fieldTypes: [], prepared, target: { kind: 'newTable', documentId: 4, tableTitle: 'Q2' }, writeMode: 'append' })
+    expect(command).toHaveBeenLastCalledWith('file.runImport', expect.objectContaining({ importToken: 'token-1', sheet: 'Q2' }))
+  })
+
   it('sends legacy XLS and OpenDocument workbooks to the engine, which reads them', async () => {
     const { importer, command } = setup()
     for (const name of ['old.xls', 'budget.ods', 'macros.xlsm']) {

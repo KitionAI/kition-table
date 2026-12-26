@@ -1230,15 +1230,18 @@ dependencies = [
  "base64",
  "calamine",
  "chrono",
+ "encoding_rs",
  "kition-kdm",
  "kition-table-api",
  "kition-table-file",
+ "quick-xml",
  "regex",
  "schemars",
  "serde",
  "serde_json",
  "sha2",
  "url",
+ "zip 4.6.1",
 ]
 
 [[package]]

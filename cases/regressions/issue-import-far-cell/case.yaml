@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-import-far-cell
+feature: table.import-export
+intent: >-
+  A workbook sheet with one stray cell far from its data describes millions of cells. It is refused
+  with its name and how far its cells reach, before they are laid out; it ended the engine that held
+  the open table. Only the sheet to import is laid out, so an Excel workbook's other sheets are
+  imported whatever such a sheet holds. An OpenDocument workbook is read whole, so one such sheet
+  refuses it.
+layer: gate
+source:
+  kind: issue
+  from: "previewing a small workbook with a value in a far-away cell"
+  license: owned
+input: []
+steps:
+  - cargo-test:
+      package: kition-table-import
+      filter: a_sheet_with_a_far_away_cell_is_refused_with_its_name
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-25"

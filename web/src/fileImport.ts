@@ -4,7 +4,7 @@ import type {
   ExecuteDataImportPayload,
   TableHost,
 } from './editor'
-import type { DataImportPreviewRequest } from './editor/contracts/data-import'
+import type { DataImportExecuteRequest, DataImportPreviewRequest } from './editor/contracts/data-import'
 import { toBase64, type EngineTableDataSource } from './dataSource'
 
 /** What every import command carries besides its request: the file's name and its bytes in base64. */
@@ -12,6 +12,38 @@ type FileParams = { fileName: string; content: string }
 
 async function fileParams(file: File): Promise<FileParams> {
   return { fileName: file.name, content: toBase64(new Uint8Array(await file.arrayBuffer())) }
+}
+
+/** How many records {@link holdsNothing} reads at a time. */
+const RECORDS_PAGE = 500
+
+/**
+ * Whether every record of a table is empty, as the ones a blank table starts with are. Reads up to
+ * the first record that holds something; records that cannot be read may hold something.
+ */
+async function holdsNothing(source: EngineTableDataSource, documentId: number, tableId: number): Promise<boolean> {
+  const empty = (value: unknown) => value == null || (typeof value === 'string' && !value.trim()) || (Array.isArray(value) && !value.length)
+  try {
+    for (let offset = 0; ; ) {
+      const { items } = await source.records.list({ documentId, tableId, limit: RECORDS_PAGE, offset })
+      if (!items.length) return true
+      if (items.some((record) => !Object.values(record.values ?? {}).every(empty))) return false
+      offset += items.length
+    }
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The engine's `schemaMode` for an import. `auto` lets a table still in the shape a new document
+ * starts with (Title, Status, Notes) take the file's columns, which deletes its records: only where
+ * the person chose Replace, or where no record holds anything. Every other Append is `preserve`,
+ * which keeps the table's fields and records and adds a field for a column no field has the title of.
+ */
+async function schemaModeOf(source: EngineTableDataSource, target: DataImportExecuteRequest['target'], writeMode: string): Promise<DataImportExecuteRequest['schemaMode']> {
+  if (target.kind !== 'existingTable' || writeMode === 'replace') return 'auto'
+  return (await holdsNothing(source, target.documentId, target.tableId)) ? 'auto' : 'preserve'
 }
 
 /**
@@ -41,14 +73,17 @@ export function engineFileImport(source: EngineTableDataSource): NonNullable<Tab
     },
     async execute({ fieldTypes, prepared, target, writeMode }) {
       const { preview } = prepared
+      const into: ExecuteDataImportPayload['target'] =
+        target.kind === 'existingTable'
+          ? { kind: 'existingTable', documentId: target.documentId, tableId: target.table.id }
+          : { kind: 'newTable', documentId: target.documentId, tableTitle: target.tableTitle }
       const request: ExecuteDataImportPayload = {
         importToken: preview.importToken,
-        target:
-          target.kind === 'existingTable'
-            ? { kind: 'existingTable', documentId: target.documentId, tableId: target.table.id }
-            : { kind: 'newTable', documentId: target.documentId, tableTitle: target.tableTitle },
+        // The sheet the person saw, not the workbook's first.
+        ...(preview.selectedSheet ? { sheet: preview.selectedSheet } : {}),
+        target: into,
         writeMode: target.kind === 'newTable' ? 'append' : writeMode,
-        schemaMode: 'auto',
+        schemaMode: await schemaModeOf(source, into, writeMode),
         fieldOverrides: preview.fields.map((field, index) => ({
           index: field.index,
           title: field.title,

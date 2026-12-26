@@ -1,0 +1,26 @@
+format: 1
+id: regressions/issue-csv-encodings
+feature: table.import-export
+intent: >-
+  CSV files go to Excel and back with their text. The CSV file a person exports starts with the
+  UTF-8 mark, without which Excel on Windows shows Chinese and accented text garbled; the bytes an
+  agent's `file.export` answers have none. The import reads a file Excel saved in the computer's own
+  encoding, GB18030 (GBK) or Windows-1252, and a UTF-16 one with its mark, and warns which encoding
+  it read; bytes that are none of them are refused.
+layer: gate
+source:
+  kind: issue
+  from: "a CSV of Chinese names opened in and saved from Excel on Windows"
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/exportFile.spec.ts]
+  - cargo-test:
+      package: kition-table-import
+      filter: a_csv_that_is_not_utf8_is_read_in_the_encoding_excel_saves
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-25"

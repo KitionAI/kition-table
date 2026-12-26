@@ -49,6 +49,11 @@ kition-tessera-icons = { git = "https://github.com/KitionAI/kition-tessera", rev
 base64 = "0.22"
 calamine = { version = "0.30", features = ["dates"] }
 chrono = { version = "0.4", default-features = false, features = ["std"] }
+# What calamine reads workbooks with, at its versions: the import measures an OpenDocument
+# workbook's sheets before calamine lays them out, and reads a CSV in the encodings Excel saves.
+encoding_rs = "0.8"
+quick-xml = "0.37"
+zip = { version = "4.6", default-features = false, features = ["deflate"] }
 csv = "1"
 # The preview's PNG (`file.render`), the version kition-headless already brings.
 png = "0.17"

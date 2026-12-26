@@ -39,6 +39,19 @@ export function decodeBase64(text: string): Uint8Array {
   return bytes
 }
 
+/** The UTF-8 mark a CSV file starts with: without it Excel on Windows reads the text in the computer's own encoding. */
+const UTF8_MARK = [0xef, 0xbb, 0xbf]
+
+/** The bytes of the file a person gets: the engine's, a CSV file marked as UTF-8. */
+function fileBytes(answer: ExportAnswer): Uint8Array {
+  const bytes = decodeBase64(answer.data)
+  if (answer.extension !== 'csv') return bytes
+  const marked = new Uint8Array(UTF8_MARK.length + bytes.length)
+  marked.set(UTF8_MARK)
+  marked.set(bytes, UTF8_MARK.length)
+  return marked
+}
+
 /** Checks the engine's answer: the format asked for, with its bytes. */
 export function parseAnswer(text: string | null, format: TableExportFormat): ExportAnswer {
   const answer = (text ? JSON.parse(text) : null) as Partial<ExportAnswer> | null
@@ -80,7 +93,7 @@ export async function exportTables(
     signal?.throwIfAborted()
     const answer = parseAnswer(result, format)
     const path = exportPath(document.path, document.name, answer.extension, documentTables > 1 ? table.title : null)
-    files.push({ name: path.slice(path.lastIndexOf('/') + 1), bytes: decodeBase64(answer.data), mime: answer.mime })
+    files.push({ name: path.slice(path.lastIndexOf('/') + 1), bytes: fileBytes(answer), mime: answer.mime })
   }
   return files
 }

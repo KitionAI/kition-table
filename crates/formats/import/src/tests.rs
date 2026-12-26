@@ -273,3 +273,91 @@ fn a_damaged_workbook_is_named_by_its_format() {
         assert_eq!(error, format!("invalid {} workbook", name.rsplit_once('.').unwrap().1.to_uppercase()));
     }
 }
+
+fn encoded(bytes: &[u8]) -> String {
+    base64::engine::general_purpose::STANDARD.encode(bytes)
+}
+
+/// Two sheets with the same columns: `Q1` holds the record A, `Q2` the record B.
+const QUARTERS: &[u8] = include_bytes!("../fixtures/two-sheets.xlsx");
+
+/// The token of a preview is of the sheet it showed: a run of the same file that reads another
+/// sheet (or names none, so reads the first) is refused, not written.
+#[test]
+fn a_run_reads_the_sheet_the_preview_showed() {
+    let content = encoded(QUARTERS);
+    let shown = preview(&json!({ "fileName": "quarters.xlsx", "content": content, "sheet": "Q2" })).unwrap();
+    assert_eq!((shown["selectedSheet"].as_str(), shown["sampleRows"][0].clone()), (Some("Q2"), json!(["B", 2])));
+    let mut file = new_file();
+    let run_of = |sheet: Option<&str>| {
+        let mut params = json!({
+            "fileName": "quarters.xlsx",
+            "content": content,
+            "importToken": shown["importToken"],
+            "target": { "kind": "newTable", "documentId": 1, "tableTitle": "Quarter" },
+            "writeMode": "append",
+            "schemaMode": "auto",
+        });
+        if let Some(sheet) = sheet {
+            params["sheet"] = json!(sheet);
+        }
+        params
+    };
+    for other in [None, Some("Q1")] {
+        let error = run_as_import(&mut file, 1, "", &run_of(other)).unwrap_err().to_string();
+        assert_eq!(error, "Import preview token is invalid or expired", "{other:?}");
+    }
+    let result = run_as_import(&mut file, 1, "", &run_of(Some("Q2"))).unwrap();
+    let table = file.get_table(result["tableId"].as_i64().unwrap()).unwrap();
+    let records = file.list_records(table.id).unwrap();
+    assert_eq!(records.iter().map(|record| record.values[&table.fields[0].name].clone()).collect::<Vec<_>>(), [json!("B")]);
+}
+
+/// A sheet with one stray cell far from its data describes millions of cells: it is refused before
+/// they are laid out, and an Excel workbook's other sheets are read without it.
+#[test]
+fn a_sheet_with_a_far_away_cell_is_refused_with_its_name() {
+    let refused = "The sheet \"Stray\" is too large to import: its cells reach row 600001 and column 10, and at most 5000000 cells are read. \
+                   Delete the cells far from the data and import the file again.";
+    let xlsx = encoded(include_bytes!("../fixtures/far-cell.xlsx"));
+    let error = preview(&json!({ "fileName": "far.xlsx", "content": xlsx, "sheet": "Stray" })).unwrap_err().to_string();
+    assert_eq!(error, refused);
+    let answer = preview(&json!({ "fileName": "far.xlsx", "content": xlsx })).unwrap();
+    assert_eq!((answer["selectedSheet"].as_str(), answer["rowCount"].as_i64()), (Some("Data"), Some(1)));
+    assert_eq!(answer["sheets"][1], json!({ "name": "Stray", "index": 1, "hidden": false, "rowCount": 600_000, "fieldCount": 10 }));
+    // An OpenDocument workbook is read whole, so one such sheet refuses it.
+    let ods = encoded(include_bytes!("../fixtures/far-cell.ods"));
+    let error = preview(&json!({ "fileName": "far.ods", "content": ods })).unwrap_err().to_string();
+    assert_eq!(error, refused);
+}
+
+/// Excel saves "CSV (Comma delimited)" in the computer's own encoding: GBK on a Chinese Windows,
+/// Windows-1252 on a western one. Both are read, and the preview says which was.
+#[test]
+fn a_csv_that_is_not_utf8_is_read_in_the_encoding_excel_saves() {
+    let read = |bytes: &[u8]| preview(&json!({ "fileName": "a.csv", "content": encoded(bytes) })).unwrap();
+    let titles = |answer: &Value| answer["fields"].as_array().unwrap().iter().map(|field| field["title"].clone()).collect::<Vec<_>>();
+    let chinese = read(b"\xc3\xfb\xb3\xc6,\xca\xfd\xc1\xbf\n\xc6\xbb\xb9\xfb,3\n\xce\xf7\xba\xec\xca\xc1,12\n");
+    assert_eq!(chinese["encoding"], "gb18030");
+    assert_eq!(titles(&chinese), ["名称", "数量"]);
+    assert_eq!(chinese["sampleRows"], json!([["苹果", 3], ["西红柿", 12]]));
+    assert_eq!(chinese["warnings"][0]["code"], "decoded_text");
+    let western = read(b"Nome,Descri\xe7\xe3o\nJo\xe3o,A\xe7\xe3o \x805\nZo\xeb,\x93d\xe9j\xe0 vu\x94\n");
+    assert_eq!(western["encoding"], "windows-1252");
+    assert_eq!(titles(&western), ["Nome", "Descrição"]);
+    assert_eq!(western["sampleRows"], json!([["João", "Ação €5"], ["Zoë", "“déjà vu”"]]));
+    // Words whose accented letters would each make a Chinese character with the letter after it.
+    let words = read(b"Name,Kind\nM\xfcller,a\nDESCRI\xc7\xc3O,b\nna\xefve,c\n");
+    assert_eq!(words["sampleRows"], json!([["Müller", "a"], ["DESCRIÇÃO", "b"], ["naïve", "c"]]));
+    // The rows a run writes are the ones the preview showed.
+    let mut file = new_file();
+    let mut params = run_params(json!({ "kind": "newTable", "documentId": 1, "tableTitle": "Fruit" }), "append", "auto", "");
+    params["content"] = json!(encoded(b"\xc3\xfb\xb3\xc6,\xca\xfd\xc1\xbf\n\xc6\xbb\xb9\xfb,3\n"));
+    let result = run_as_import(&mut file, 1, "", &params).unwrap();
+    let table = file.get_table(result["tableId"].as_i64().unwrap()).unwrap();
+    assert_eq!(table.fields[0].title, "名称");
+    assert_eq!(result["warnings"][0]["code"], "decoded_text");
+    // Bytes no encoding here holds are still refused.
+    let error = preview(&json!({ "fileName": "a.csv", "content": encoded(b"\x83A\x81,\x90\n") })).unwrap_err().to_string();
+    assert_eq!(error, "CSV and TSV imports must use UTF-8 encoding");
+}

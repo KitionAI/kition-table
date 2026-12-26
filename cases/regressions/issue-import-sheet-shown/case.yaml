@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-import-sheet-shown
+feature: table.import-export
+intent: >-
+  Importing a workbook writes the sheet the preview showed. The run was sent without the sheet, so a
+  person who chose the second sheet and saw its rows got the first one's records. The preview's
+  token names the sheet as well as the file's bytes, so a run that would read another sheet is
+  refused.
+layer: gate
+source:
+  kind: issue
+  from: "importing the second sheet of a workbook"
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/fileImport.spec.ts]
+  - cargo-test:
+      package: kition-table-import
+      filter: a_run_reads_the_sheet_the_preview_showed
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-25"
