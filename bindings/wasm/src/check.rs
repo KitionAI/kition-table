@@ -4,10 +4,9 @@
 //!
 //! Targets name the object by its typed id (`objectId`: `field:…`, `record:…`, `dashboard:…`),
 //! a record's value with the value's path in it too (`path: "values.field:…"`), as the reads and
-//! the commands name them. Fixes are an agent's commands as `<prefix>_run` takes them. The fix of
-//! records with one primary value sets them apart as it is given; where the right value is the
-//! author's to choose (a formula, a required value), the params name the object and the message
-//! says which value to set.
+//! the commands name them. A fix is an agent's command as `<prefix>_run` takes it, given only when it
+//! runs as it is. Where the right value is the author's to choose (a formula, a required value) there
+//! is none: the message says which command takes the value.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -56,6 +55,15 @@ fn blank(value: Option<&Value>) -> bool {
         Some(Value::Array(items)) => items.is_empty(),
         Some(_) => false,
     }
+}
+
+/// Whether `record.set` takes `value` for `field` of `record`: it refuses a record one of whose
+/// required fields is left empty, whichever field it writes.
+fn takes(fields: &[Field], record: &Record, field: &Field, value: &Value) -> bool {
+    fields.iter().filter(|other| other.required).all(|other| {
+        let written = if other.id == field.id { Some(value) } else { record.values.get(&other.name) };
+        !matches!(written, None | Some(Value::Null)) && !written.and_then(Value::as_str).is_some_and(|text| text.trim().is_empty())
+    })
 }
 
 fn option_id(options: &Map<String, Value>, key: &str) -> Option<i64> {
@@ -160,6 +168,11 @@ impl Checker<'_> {
         self.field(field).as_str().unwrap_or_default().to_owned()
     }
 
+    /// How an agent gives a record a value of `field`, for a message.
+    fn set_value(&self, field: &Field) -> String {
+        format!("set values[\"{}\"] with record.set {{records: [{{id, values}}]}}", self.field_key(field))
+    }
+
     /// The field's options as an agent writes them, with `key` set to `value`.
     fn options_with(&self, field: &Field, key: &str, value: Value) -> Value {
         let mut options = crate::agent_read::options_json(self.file, &field.options);
@@ -209,14 +222,13 @@ impl Checker<'_> {
                                 "table.formula-unknown-field",
                                 Severity::Error,
                                 format!(
-                                    "The formula of \"{}\" in \"{}\" names fields that do not exist ({}); rewrite its formula.",
+                                    "The formula of \"{}\" in \"{}\" names fields that do not exist ({}); rewrite it with field.set {{id, formula}}.",
                                     label(field),
                                     table.title,
                                     unknown.join(", ")
                                 ),
                             )
-                            .on(field_target(self.file, field))
-                            .fix("field.set", Some(json!({ "id": self.field(field), "formula": field.formula }))),
+                            .on(field_target(self.file, field)),
                         );
                     }
                 }
@@ -277,14 +289,13 @@ impl Checker<'_> {
                                 "table.formula-error",
                                 Severity::Error,
                                 format!(
-                                    "The formula of \"{}\" in \"{}\" fails on record {}:{message}; rewrite its formula.",
+                                    "The formula of \"{}\" in \"{}\" fails on record {}:{message}; rewrite it with field.set {{id, formula}}.",
                                     label(field),
                                     table.title,
                                     record_id(record)
                                 ),
                             )
-                            .on(cell_target(self.file, record, field))
-                            .fix("field.set", Some(json!({ "id": self.field(field), "formula": field.formula }))),
+                            .on(cell_target(self.file, record, field)),
                         );
                     }
                     continue;
@@ -293,22 +304,25 @@ impl Checker<'_> {
                     continue;
                 }
                 if let Some(fixed) = value.and_then(|value| mismatch(&field.field_type, value)) {
-                    self.found.push(
-                        Diagnostic::new(
-                            "table.field-type-mismatch",
-                            Severity::Error,
-                            format!(
-                                "Record {} of \"{}\" holds {} in the {} field \"{}\".",
-                                record_id(record),
-                                table.title,
-                                value.map(Value::to_string).unwrap_or_default(),
-                                field.field_type,
-                                label(field)
-                            ),
-                        )
-                        .on(cell_target(self.file, record, field))
-                        .fix("record.set", Some(json!({ "records": [{ "id": record_id(record), "values": { self.field_key(field): fixed } }] }))),
-                    );
+                    let mut found = Diagnostic::new(
+                        "table.field-type-mismatch",
+                        Severity::Error,
+                        format!(
+                            "Record {} of \"{}\" holds {} in the {} field \"{}\"; {}.",
+                            record_id(record),
+                            table.title,
+                            value.map(Value::to_string).unwrap_or_default(),
+                            field.field_type,
+                            label(field),
+                            self.set_value(field)
+                        ),
+                    )
+                    .on(cell_target(self.file, record, field));
+                    if takes(fields, record, field, &fixed) {
+                        found = found
+                            .fix("record.set", Some(json!({ "records": [{ "id": record_id(record), "values": { self.field_key(field): fixed } }] })));
+                    }
+                    self.found.push(found);
                     continue;
                 }
                 if field.field_type == "singleSelect" || field.field_type == "multiSelect" {
@@ -349,15 +363,14 @@ impl Checker<'_> {
                             "table.required-empty",
                             Severity::Warning,
                             format!(
-                                "Record {} of \"{}\" leaves the required field \"{}\" empty; set its value, values[\"{}\"].",
+                                "Record {} of \"{}\" leaves the required field \"{}\" empty; {}.",
                                 record_id(record),
                                 table.title,
                                 label(field),
-                                self.field_key(field)
+                                self.set_value(field)
                             ),
                         )
-                        .on(cell_target(self.file, record, field))
-                        .fix("record.set", Some(json!({ "records": [{ "id": record_id(record), "values": {} }] }))),
+                        .on(cell_target(self.file, record, field)),
                     );
                 }
             }
@@ -370,17 +383,18 @@ impl Checker<'_> {
                             "table.duplicate-primary",
                             Severity::Warning,
                             format!(
-                                "Records {first} and {} of \"{}\" have the same {} {key}, so links and lookups cannot tell them apart; set values[\"{}\"] of one.",
+                                "Records {first} and {} of \"{}\" have the same {} {key}, so links and lookups cannot tell them apart; in one of them, {}.",
                                 record_id(record),
                                 table.title,
                                 label(primary),
-                                self.field_key(primary)
+                                self.set_value(primary)
                             ),
                         )
                         .on(cell_target(self.file, record, primary));
                         // A text is told apart by a number after it; what sets two numbers or
                         // dates apart is the author's to say, so those get the message alone.
-                        if let Some(free) = names.after(value.and_then(Value::as_str)) {
+                        let free = names.after(value.and_then(Value::as_str));
+                        if let Some(free) = free.map(Value::String).filter(|free| takes(fields, record, primary, free)) {
                             found = found.fix(
                                 "record.set",
                                 Some(json!({ "records": [{ "id": record_id(record), "values": { self.field_key(primary): free } }] })),

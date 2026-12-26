@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-check-fix-lacks-a-value
+feature: table.agent.recover
+intent: >-
+  A fix of table_check runs as it is given. An empty required field and a formula that fails or names
+  an unknown field need a value only the author can give: they have no fix, and the message names the
+  command that takes the value. So does a value whose fix the record's required fields would refuse.
+  Before, those had a fix without the value, which was refused when run.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: "the fixes of conformance/check-required-empty.ktable, check-formula-error.ktable and check-formula-unknown-field.ktable run as given"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-table-kit, test: checks, filter: a_value_only_the_author_can_give_has_no_fix_and_the_message_names_its_command }
+  - cargo-test: { package: kition-table-kit, test: checks, filter: a_fix_the_required_fields_would_refuse_is_not_given }
+  - cargo-test: { package: kition-table-kit, test: checks, filter: each_fix_is_a_valid_command_and_clears_its_code }
+expected:
+  - {actual: out:exit, compare: exit, value: 0}
+since: "2026-12-26"

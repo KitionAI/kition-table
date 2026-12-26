@@ -137,6 +137,54 @@ fn each_fix_is_a_valid_command_and_clears_its_code() {
     assert!(failures.is_empty(), "{failures:#?}");
 }
 
+/// A formula and a required value are the author's to write: no fix, which could only be refused,
+/// and a message naming the command that takes them. Giving them clears the code (case
+/// regressions/issue-check-fix-lacks-a-value).
+#[test]
+fn a_value_only_the_author_can_give_has_no_fix_and_the_message_names_its_command() {
+    for (code, command) in [
+        ("table.formula-error", "field.set {id, formula}"),
+        ("table.formula-unknown-field", "field.set {id, formula}"),
+        ("table.required-empty", "record.set {records: [{id, values}]}"),
+    ] {
+        let mut doc = fixture(&format!("check-{}.ktable", code.trim_start_matches("table.")));
+        let found = doc.check().into_iter().find(|found| found.code == code).unwrap();
+        assert!(found.fix.is_none() && found.message.contains(command), "{found:?}");
+        let target = serde_json::to_value(&found.target).unwrap();
+        let field = target["path"].as_str().map_or(target["objectId"].as_str().unwrap(), |path| path.trim_start_matches("values."));
+        let (command, params) = if command.starts_with("field.set") {
+            ("field.set", json!({ "id": field, "formula": "1 + 1" }))
+        } else {
+            ("record.set", json!({ "records": [{ "id": target["objectId"], "values": { field: "Due Friday" } }] }))
+        };
+        as_agent(&mut doc, command, params).unwrap_or_else(|error| panic!("{code}: {error}"));
+        assert!(!codes(&doc.check()).iter().any(|other| other == code), "{code} is still reported");
+    }
+}
+
+/// `record.set` refuses a record that leaves a required field empty, whichever field it writes: a
+/// value that would be refused is no fix (case regressions/issue-check-fix-lacks-a-value).
+#[test]
+fn a_fix_the_required_fields_would_refuse_is_not_given() {
+    let fix_of = |doc: &TableDocument, code: &str| doc.check().into_iter().find(|found| found.code == code).unwrap().fix;
+    // Its fix clears the value or numbers the name, until the field, or another one the record
+    // leaves empty, is required.
+    for (name, code, required) in [
+        ("check-field-type-mismatch.ktable", "table.field-type-mismatch", "effort"),
+        ("check-field-type-mismatch.ktable", "table.field-type-mismatch", "notes"),
+        ("check-duplicate-primary.ktable", "table.duplicate-primary", "notes"),
+    ] {
+        let mut doc = fixture(name);
+        let table = doc.execute("file.get", json!({})).unwrap()["result"]["tables"][0].clone();
+        let field = table["fields"].as_array().unwrap().iter().find(|field| field["name"] == required).unwrap()["id"].clone();
+        let fix = fix_of(&doc, code).unwrap_or_else(|| panic!("{name}: no fix before"));
+        doc.execute("field.set", json!({ "tableId": table["id"], "fieldId": field, "required": true })).unwrap();
+        let error = as_agent(&mut doc, &fix.command, fix.params.unwrap()).unwrap_err();
+        assert!(error.contains("required field is blank"), "{name}: {error}");
+        assert!(fix_of(&doc, code).is_none(), "{name} with {required} required still offers it");
+    }
+}
+
 /// A check reads; it never changes the document.
 #[test]
 fn a_check_changes_nothing() {

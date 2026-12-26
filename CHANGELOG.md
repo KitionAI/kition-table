@@ -20,6 +20,10 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 - A file that cannot be imported is refused with all six formats that can be: CSV, TSV, XLSX, XLSM, XLS and ODS. Three were left out.
 - A filter by day finds a time on the day the grid shows it. In China a time between midnight and 8 in
   the morning was found only on the day before.
+- `table_check` gives a `fix` only where it runs as it is. An empty required field and a formula that
+  fails or names an unknown field have none any more: their commands lacked the value only the author
+  can give, and were refused. The message names the command that takes it. A fix the record's required
+  fields would refuse is not given either.
 
 ## 0.2.2026122601
 
