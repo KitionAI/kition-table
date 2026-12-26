@@ -50,7 +50,8 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 - The search finds a date as its cell shows it, in the field's format and the time zone of the page. In
   China a time shown as `2026-12-26 07:00` was found by `2026-12-25`, the text in the file, and a column
   written `26/12/2026` not at all. A dashboard's filter by day counts the times of the day the grid
-  shows, and its table widget writes a date as the grid does.
+  shows, and its table widget writes a date as the grid does. All of them, the record's panel and
+  `table_check` take a time with its letters in lower case (`2026-12-25t23:00:00z`) for a time.
 - The import tells two sheets apart whose names differ by a space at the end alone. It read the first
   of them for both, and Replace current table took its rows.
 - A workbook whose first sheet is empty can be imported: the import says that the sheet is empty and

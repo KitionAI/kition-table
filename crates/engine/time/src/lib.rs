@@ -89,9 +89,9 @@ impl Zone {
     }
 
     /// The wall time of a date as a cell's text writes it (as [`Zone::wall`] answers it): ISO 8601,
-    /// a space for the `T` too, the seconds and the offset left out or not. Text with its offset is
-    /// an instant; a calendar day (`2026-11-28`) and a date-time without an offset are as they are
-    /// written, in every zone. `None` for text that is no date.
+    /// a space for the `T` too, `T` and `Z` in lower case too (RFC 3339 allows it), the seconds and the
+    /// offset left out or not. Text with its offset is an instant; a calendar day (`2026-11-28`) and a
+    /// date-time without an offset are as they are written, in every zone. `None` for text that is no date.
     pub fn wall_of(&self, text: &str) -> Option<(Millis, i32)> {
         let text = text.trim();
         // A year is four digits; the layouts would read fewer (`26-11-28`).
@@ -99,6 +99,7 @@ impl Zone {
         if !rest.starts_with('-') || !year.bytes().all(|byte| byte.is_ascii_digit()) {
             return None;
         }
+        let text = &text.to_ascii_uppercase();
         if let Ok(date) = NaiveDate::parse_from_str(text, "%Y-%m-%d") {
             return date.and_hms_opt(0, 0, 0).map(|time| (time.and_utc().timestamp_millis(), 0));
         }

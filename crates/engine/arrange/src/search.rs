@@ -322,6 +322,11 @@ mod tests {
         // Nor by a letter only the stored text has.
         assert!(!found("t", &dashed, &night));
         assert!(!found("z", &dashed, &night));
+        // The same time with its letters in lower case, which RFC 3339 allows.
+        let lower = json!("2026-12-25t23:00:00z");
+        assert!(found("26 07:00", &dashed, &lower));
+        assert!(!found("2026-12-25", &dashed, &lower));
+        assert!(!found("z", &dashed, &lower));
         // The format of the column, its separators and its offset.
         assert!(found("26/12/2026", &formatted("datetime", "dayMonthYearSlash"), &night));
         assert!(!found("2026-12-26", &formatted("datetime", "dayMonthYearSlash"), &night));

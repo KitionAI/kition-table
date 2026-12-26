@@ -3,8 +3,8 @@ import type { DataDateFormat, DataField, DataFieldType } from '../../types/dataD
 import { minutesEast } from '../canvas/timeZone'
 import { displayValue } from './tableEditorShared'
 
-/** ISO 8601, a space for the `T` too, the seconds and the offset left out or not. */
-const DATE_PATTERN = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2}):(\d{1,2})(?::(\d{1,2})(\.\d+)?)?\s*(Z|[+-]\d{2}:?(?:\d{2})?)?)?$/
+/** ISO 8601, a space for the `T` too, `T` and `Z` in lower case too, the seconds and the offset left out or not. */
+const DATE_PATTERN = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2}):(\d{1,2})(?::(\d{1,2})(\.\d+)?)?\s*(Z|[+-]\d{2}:?(?:\d{2})?)?)?$/i
 
 export const TABLE_DATE_FORMATS: DataDateFormat[] = [
   'yearMonthDaySlash',

@@ -43,6 +43,18 @@ describe('executeDashboardWidgetQuery', () => {
     expect(found('is', '2026-12-25')).toEqual([1, 3])
   })
 
+  it('counts a time with its letters in lower case on the day the grid shows', () => {
+    const at = [{ name: 'at', title: 'At', kind: 'datetime' }] as DataField[]
+    const dated = [{ id: 1, values: { at: '2026-12-25t23:00:00z' } }] as unknown as DataRecord[]
+    const count = (value: string) => {
+      const query = { aggregation: 'count' as const, filters: [{ fieldName: 'at', operator: 'is' as const, value }] }
+      return executeDashboardWidgetQuery({ id: 'days', title: 'Days', kind: 'metric', query }, dated, at)
+    }
+    vi.stubEnv('TZ', 'Asia/Shanghai')
+    expect(count('2026-12-26')).toEqual({ kind: 'metric', value: 1 })
+    expect(count('2026-12-25')).toEqual({ kind: 'metric', value: 0 })
+  })
+
   it('counts filtered and boolean metric values', () => {
     const completed: DataDashboardWidget = {
       id: 'completed',
