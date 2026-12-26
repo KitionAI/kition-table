@@ -194,3 +194,30 @@ describe('DataInlineCell with an AI field', () => {
     expect(container.querySelector('input, textarea')).not.toBeNull()
   })
 })
+
+describe('a button field in the record panel', () => {
+  const button = (url: string) => ({ id: 12, name: 'go', title: 'Go', kind: 'button', required: false, readonly: false, options: { label: 'Go', action: { kind: 'openUrl', url } } }) as unknown as DataField
+  const show = (url: string) => mount(createElement(DataInlineCell, { field: button(url), value: null, tableId: 1, recordId: 2, onCommit: () => {} } as any))
+
+  it('opens a web or mail address, and no other address a file brings', async () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    try {
+      for (const url of ['https://kition.ai/a', 'mailto:ada@example.com']) {
+        await show(url)
+        await act(async () => container.querySelector('button')!.click())
+        expect(open).toHaveBeenLastCalledWith(url, '_blank', 'noopener,noreferrer')
+        await unmount()
+      }
+      open.mockClear()
+      for (const url of ['javascript:alert(1)', 'file:///etc/hosts', 'someapp://run', 'data:text/html,x', '']) {
+        await show(url)
+        expect(container.textContent).toBe('Go')
+        await act(async () => container.querySelector('button')?.click())
+        await unmount()
+      }
+      expect(open).not.toHaveBeenCalled()
+    } finally {
+      open.mockRestore()
+    }
+  })
+})

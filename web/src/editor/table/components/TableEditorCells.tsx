@@ -25,7 +25,7 @@ import { useAICellStatus, buildCellKey } from '../store/aiCellGenerationStore'
 import { isAttachmentAIConfig } from '../../types/aiConfig'
 
 import { AttachmentCell } from './AttachmentCell'
-import { buttonConfig } from '../lib/buttonAction'
+import { buttonConfig, buttonUrl } from '../lib/buttonAction'
 import { Select } from '@kition/sdk/editor'
 
 type LinkRefLike = { rowKey?: string; display?: string }
@@ -555,9 +555,11 @@ export function DataInlineCell({
 
   if (field.kind === 'button') {
     const { label, action } = buttonConfig(field, t('cell.runButton'))
-    // A workflow runs in the app: without `runWorkflow` (or a workflow), the button only names it.
+    // A workflow runs in the app: without `runWorkflow` (or a workflow), the button only names it,
+    // as it does without an address it may open.
     const runWorkflow = host.runWorkflow
-    if (action.kind === 'runWorkflow' && (!runWorkflow || action.workflowId == null || !tableId || !recordId)) {
+    const url = buttonUrl(action)
+    if (action.kind === 'runWorkflow' ? !runWorkflow || action.workflowId == null || !tableId || !recordId : !url) {
       return <span className="data-inline-readonly-cell">{label}</span>
     }
     return (
@@ -567,8 +569,8 @@ export function DataInlineCell({
         onClick={(event) => {
           event.preventDefault()
           event.stopPropagation()
-          if (action.kind === 'openUrl' && action.url) {
-            window.open(action.url, '_blank', 'noopener,noreferrer')
+          if (url) {
+            window.open(url, '_blank', 'noopener,noreferrer')
           } else if (action.kind === 'runWorkflow' && runWorkflow && action.workflowId != null && tableId && recordId) {
             void runWorkflow({ workflowId: action.workflowId, tableId, recordId })
           }

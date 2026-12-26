@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-button-address
+feature: table.schema
+intent: >-
+  A button field opens only an address a host opens (http, https, mailto), in the grid and in the
+  record panel, whether or not the table may be edited: the address comes with the file, and a
+  script, a file or another app's address in it opened on a click. A button without such an address
+  only shows its name.
+layer: gate
+source:
+  kind: issue
+  from: "a button field in a file from someone else"
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/editor/table/lib/buttonAction.spec.ts]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/editor/table/components/TableEditorCells.spec.tsx]
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-25"

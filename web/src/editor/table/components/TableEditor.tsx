@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { isOpenableUrl, useFrameComments } from '@kition/sdk/editor'
+import { useFrameComments } from '@kition/sdk/editor'
 import { openFileChooser } from '@kition/tessera/ui'
 import type {
   DataField,
@@ -19,7 +19,7 @@ import {
   DATA_TABLE_ACTION_EVENT,
   type TableActionEventDetail,
 } from '../lib/tableActions'
-import { buttonConfig } from '../lib/buttonAction'
+import { buttonConfig, buttonUrl } from '../lib/buttonAction'
 import { buildTableLiveChangeHandlers } from '../lib/tableLiveChangeDispatch'
 import { getViewTypeLabelKey, normalizeLegacyViewTitle, type DataInlineViewMode } from '../lib/tableEditorShared'
 import { usePublishTableEditorCommands, type TableEditorCommand, type TableEditorCommands } from '../ports/TableEditorCommands'
@@ -526,7 +526,8 @@ function TableEditorBody({
   /** A button cell: its link opens, or its workflow runs in the host (without one, nothing happens). */
   function runButton(recordId: number, field: DataField) {
     const { action } = buttonConfig(field, '')
-    if (action.kind === 'openUrl' && action.url && (!readOnly || isOpenableUrl(action.url))) window.open(action.url, '_blank', 'noopener,noreferrer')
+    const url = buttonUrl(action)
+    if (url) window.open(url, '_blank', 'noopener,noreferrer')
     else if (!readOnly && action.kind === 'runWorkflow' && action.workflowId != null) void host.runWorkflow?.({ workflowId: action.workflowId, tableId: field.tableId, recordId })
   }
 
