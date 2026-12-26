@@ -121,7 +121,7 @@ struct Layout {
     tops: Vec<f32>,
     band_rows: usize,
     /// Where the page reads dates (`gridAxes`' `zone`).
-    zone: kition_table_grid::format::Zone,
+    zone: kition_time::Zone,
 }
 
 /// How many band times `gridStats` keeps (the latest).
@@ -442,24 +442,7 @@ impl Bands {
         if let Some(palette) = params.get("palette").and_then(Value::as_object) {
             theme = with_palette(theme, palette);
         }
-        // The page's time zone: `[[from (Unix ms), minutes east of UTC], ...]`, oldest first.
-        let zone = match params.get("zone") {
-            None | Some(Value::Null) => kition_table_grid::format::Zone::default(),
-            Some(Value::Array(changes)) => kition_table_grid::format::Zone {
-                changes: changes
-                    .iter()
-                    .map(|change| {
-                        let at = change.get(0).and_then(Value::as_f64)?;
-                        let minutes = change.get(1).and_then(Value::as_i64).and_then(|minutes| i32::try_from(minutes).ok())?;
-                        // Unix milliseconds well inside an f64's exact range.
-                        #[allow(clippy::cast_possible_truncation)]
-                        Some((at as i64, minutes))
-                    })
-                    .collect::<Option<Vec<_>>>()
-                    .ok_or("invalid params: zone lists [from, minutes] pairs")?,
-            },
-            Some(_) => return Err("invalid params: zone lists [from, minutes] pairs".into()),
-        };
+        let zone = crate::grid::zone(params)?;
         let config = match params.get("config") {
             None | Some(Value::Null) => None,
             Some(Value::Object(config)) => Some(config),
@@ -1090,7 +1073,7 @@ impl Bands {
             size: (width, height),
             ..Header::default()
         });
-        let zone = kition_table_grid::format::Zone::default();
+        let zone = kition_time::Zone::default();
         let mut out = Out { list: &mut list, resources: &mut self.resources, shaper: &mut self.shaper, theme, zone: &zone };
         out.rect(kition_table_grid::Area { x: 0.0, y: 0.0, w: width, h: height }, theme.paper);
         let mut top = 0.0;

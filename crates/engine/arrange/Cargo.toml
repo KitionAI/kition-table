@@ -9,7 +9,7 @@ publish.workspace = true
 
 [dependencies]
 kition-table-file = { workspace = true }
-chrono = { workspace = true }
+kition-time = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 

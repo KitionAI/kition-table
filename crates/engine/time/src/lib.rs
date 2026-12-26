@@ -1,4 +1,4 @@
-//! Millisecond timestamps.
+//! Millisecond timestamps, and the time zone a person reads them in ([`Zone`]).
 //!
 //! Kition works with an instant as a Unix timestamp in milliseconds (`i64`), the form HTTP JSON
 //! returns. A file stores an instant as RFC 3339 text ([`to_rfc3339`]), read back by
@@ -7,7 +7,7 @@
 //! This crate has no runtime dependencies, so table documents
 //! (`kition-table-file`) build for `wasm32-unknown-unknown`.
 
-use chrono::{DateTime, TimeZone, Utc};
+use chrono::{DateTime, NaiveDate, NaiveDateTime, TimeZone, Utc};
 
 /// Milliseconds since the Unix epoch.
 pub type Millis = i64;
@@ -63,9 +63,80 @@ pub fn to_rfc3339(millis: Millis) -> String {
     Utc.timestamp_millis_opt(millis).single().map(|time| time.to_rfc3339_opts(chrono::SecondsFormat::Millis, true)).unwrap_or_default()
 }
 
+/// Where dates are read: the UTC offset (minutes east) from each instant (Unix milliseconds) on,
+/// oldest first, as the page's time zone has them; none is UTC (a picture, a read of the headless
+/// kit: the same on every machine). An instant before the first change takes the first offset.
+///
+/// What a cell shows and which day a filter finds it on are both its wall time in the zone
+/// ([`Zone::wall`], [`Zone::wall_of`]), so they agree.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Zone {
+    pub changes: Vec<(Millis, i32)>,
+}
+
+impl Zone {
+    /// The offset (minutes east of UTC) at `millis`.
+    pub fn offset_at(&self, millis: Millis) -> i32 {
+        let after = self.changes.partition_point(|(at, _)| *at <= millis);
+        self.changes.get(after.saturating_sub(1)).map_or(0, |(_, minutes)| *minutes)
+    }
+
+    /// The wall time of the instant `millis`, as the Unix milliseconds of the same clock reading in
+    /// UTC, and the offset it is read with.
+    pub fn wall(&self, millis: Millis) -> (Millis, i32) {
+        let offset = self.offset_at(millis);
+        (millis.saturating_add(i64::from(offset) * 60_000), offset)
+    }
+
+    /// The wall time of a date as a cell's text writes it (as [`Zone::wall`] answers it): text with
+    /// its offset is an instant; a calendar day (`2026-11-28`) and a date-time without an offset
+    /// are as they are written, in every zone. `None` for text that is no date.
+    pub fn wall_of(&self, text: &str) -> Option<(Millis, i32)> {
+        let text = text.trim();
+        if let Ok(date) = NaiveDate::parse_from_str(text, "%Y-%m-%d") {
+            return date.and_hms_opt(0, 0, 0).map(|time| (time.and_utc().timestamp_millis(), 0));
+        }
+        if let Ok(time) = DateTime::parse_from_rfc3339(text) {
+            return Some(self.wall(time.timestamp_millis()));
+        }
+        ["%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"]
+            .iter()
+            .find_map(|layout| NaiveDateTime::parse_from_str(text, layout).ok())
+            .map(|time| (time.and_utc().timestamp_millis(), 0))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 2026-06-13T18:30:00Z.
+    const EVENING: Millis = 1_781_375_400_000;
+
+    #[test]
+    fn an_instant_is_read_in_the_zone_and_a_written_day_is_as_written() {
+        let shanghai = Zone { changes: vec![(i64::MIN, 480)] };
+        assert_eq!(shanghai.wall_of("2026-06-13T18:30:00Z"), Some((EVENING + 480 * 60_000, 480)));
+        assert_eq!(shanghai.wall_of("2026-06-14T02:30:00+08:00"), Some((EVENING + 480 * 60_000, 480)), "the same instant");
+        assert_eq!(shanghai.wall(EVENING), (EVENING + 480 * 60_000, 480));
+        assert_eq!(Zone::default().wall_of("2026-06-13T18:30:00Z"), Some((EVENING, 0)));
+        // No offset is written: the same in every zone.
+        for (text, millis) in [("2026-06-13", EVENING - 66_600_000), ("2026-06-13T18:30", EVENING), ("2026-06-13 18:30:00", EVENING)] {
+            assert_eq!(shanghai.wall_of(text), Some((millis, 0)), "{text}");
+            assert_eq!(Zone::default().wall_of(text), Some((millis, 0)), "{text}");
+        }
+        assert_eq!(shanghai.wall_of("soon"), None);
+    }
+
+    #[test]
+    fn a_zone_has_the_offset_of_each_instant() {
+        // Daylight saving time ends at 1_793_512_800_000 (New York, 2026-11-01).
+        let new_york = Zone { changes: vec![(i64::MIN, -300), (1_772_953_200_000, -240), (1_793_512_800_000, -300)] };
+        assert_eq!(new_york.offset_at(EVENING), -240);
+        assert_eq!(new_york.offset_at(1_793_512_800_000), -300);
+        assert_eq!(new_york.offset_at(0), -300);
+        assert_eq!(Zone { changes: vec![(0, 60)] }.offset_at(-1), 60, "before the first change, the first offset");
+    }
 
     #[test]
     fn parses_rfc3339_and_nothing_else() {

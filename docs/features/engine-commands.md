@@ -183,7 +183,8 @@ failed result is an error. Without it: `RunDataAIFieldBatchResponse`:
 The records of one table, or of one view, a page at a time (KHP A24a, A25): what `inspect()` lists
 of each table's first records, for the rest. Params: `{ "tableId" | "viewId", "limit"?: 50,
 "cursor"? }`. A table's records come in order; a view's are the ones its filter keeps, in its order
-(groups, then sorts), as the editor shows them. `limit` is 1 to 200; `cursor` is the `next` cursor
+(groups, then sorts), as the editor shows them; a filter by day reads the days of times in UTC, as the
+answer writes them (the editor in the person's time zone). `limit` is 1 to 200; `cursor` is the `next` cursor
 of a previous answer (the number of records before the page, as a string).
 
 Answer: `{ "tableId", "viewId"?, "columns", "rows", "from", "to", "total", "next"? }`. `columns` are

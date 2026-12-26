@@ -1159,9 +1159,9 @@ dependencies = [
 name = "kition-table-arrange"
 version = "0.2.2026122601"
 dependencies = [
- "chrono",
  "js-sys",
  "kition-table-file",
+ "kition-time",
  "serde",
  "serde_json",
 ]
@@ -1219,6 +1219,7 @@ dependencies = [
  "kition-table-display",
  "kition-table-file",
  "kition-table-fonts",
+ "kition-time",
  "serde_json",
  "unicode-linebreak",
 ]
@@ -1263,6 +1264,7 @@ dependencies = [
  "kition-table-grid",
  "kition-table-import",
  "kition-table-picture",
+ "kition-time",
  "png 0.17.16",
  "schemars",
  "serde",

@@ -1,8 +1,9 @@
 /**
- * The page's time zone as the engine reads dates in it (`gridAxes`' `zone`): the UTC offset in
+ * The page's time zone as the engine reads dates in it (`zone` of `gridAxes` and `gridOpen`): the UTC offset in
  * minutes east from each instant on where it changes, between `from` and `to` (years), oldest
  * first. The engine has no time zone database; the browser's, read once here, carries its daylight
- * saving rules, so the grid shows an instant's wall time as `Date` does in the page.
+ * saving rules, so the grid shows an instant's wall time as `Date` does in the page, and a filter
+ * finds it on that day.
  */
 const WEEK = 7 * 86_400_000
 /** Before every instant a date can name (`new Date` refuses earlier ones). */

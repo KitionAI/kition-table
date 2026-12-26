@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTableDataSource, type GridOpenParams } from '../ports/TableDataSource'
+import { timeZoneChanges } from '../canvas/timeZone'
 import type { GridAxis } from '../lib/gridAxis'
 
 type UseTableArrangementArgs = {
@@ -39,6 +40,7 @@ export function useTableArrangement({ tableId, viewId, config, query, collapsedG
       config: JSON.parse(configKey) as Record<string, unknown>,
       query,
       collapsed: JSON.parse(collapsedKey) as string[],
+      zone: timeZoneChanges(),
     }
     const previous = opened.current
     opened.current = params

@@ -1,7 +1,6 @@
-//! Cell values as the arrangement reads them: their text, numbers, truth, dates, and the order
-//! of their text.
+//! Cell values as the arrangement reads them: their text, numbers, truth, and the order of their
+//! text.
 
-use chrono::{DateTime, NaiveDate, NaiveDateTime};
 use serde_json::Value;
 
 pub use kition_table_file::collate::{display, number};
@@ -16,24 +15,6 @@ pub fn truthy(value: &Value) -> bool {
         Value::Array(items) => !items.is_empty(),
         Value::Object(_) => true,
     }
-}
-
-/// Unix milliseconds of a date (`2026-11-28`, a date-time with an offset, or one without, read as
-/// UTC).
-pub fn parse_time(text: &str) -> Option<i64> {
-    let text = text.trim();
-    if let Ok(date) = NaiveDate::parse_from_str(text, "%Y-%m-%d") {
-        return date.and_hms_opt(0, 0, 0).map(|time| time.and_utc().timestamp_millis());
-    }
-    if let Ok(time) = DateTime::parse_from_rfc3339(text) {
-        return Some(time.timestamp_millis());
-    }
-    for layout in ["%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"] {
-        if let Ok(time) = NaiveDateTime::parse_from_str(text, layout) {
-            return Some(time.and_utc().timestamp_millis());
-        }
-    }
-    None
 }
 
 pub use kition_table_file::collate::{natural_cmp, sort_key};

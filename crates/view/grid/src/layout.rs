@@ -184,7 +184,7 @@ pub fn lay_out(view: &View<'_>, top: f32, width: f32, focus: Option<Focus>, reso
     });
     let mut resources = resources;
     let mut shaper = Shaper::default();
-    let zone = crate::format::Zone::default();
+    let zone = kition_time::Zone::default();
     let mut out = Out { list: &mut list, resources: &mut resources, shaper: &mut shaper, theme, zone: &zone };
     let g = &geometry;
     let bottom = top + g.height;

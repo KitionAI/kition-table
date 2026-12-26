@@ -130,7 +130,9 @@ above that does the same.
   `isNot`, `isEmpty`, `isNotEmpty` (no `value`), `contains`, `doesNotContain`, `isGreater`,
   `isGreaterEqual`, `isLess`, `isLessEqual`, `isAnyOf`, `isNoneOf`, `hasAnyOf`, `hasAllOf`,
   `isExactly`, `isNotExactly`, `hasNoneOf`, `isWithIn`, `isBefore`, `isAfter`, `isOnOrBefore`,
-  `isOnOrAfter`. An empty group shows every record.
+  `isOnOrAfter`. An empty group shows every record. The operators of dates compare days
+  (`"2026-06-13"`): a time's day is UTC's in what you read and in a picture, as they write it, and in
+  the editor the day it shows in the person's time zone.
 - `sorts`, `groups`: `[{"field", "direction": "ascending" | "descending"}]`, first to last; `[]`
   for none. A kanban view's columns are its first group's field.
 - `rowHeight`: `short`, `medium`, `tall`, `extraTall`. `frozenColumnCount`: 0 or more.

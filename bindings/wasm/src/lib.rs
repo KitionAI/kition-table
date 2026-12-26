@@ -758,9 +758,10 @@ impl TableDocument {
     }
 
     /// Arranges a view for the editor (`gridOpen`): `{tableId, viewId?, config?, query?,
-    /// collapsed?}`, where `config` is the view's config as the editor holds it, `query` its
-    /// search and `collapsed` its collapsed group ids. Answers the axis
-    /// (`kition_table_arrange::axis`, format v2).
+    /// collapsed?, zone?}`, where `config` is the view's config as the editor holds it, `query` its
+    /// search, `collapsed` its collapsed group ids and `zone` the page's time zone (as `gridAxes`
+    /// takes it), whose days the filter reads. Answers the axis (`kition_table_arrange::axis`,
+    /// format v2).
     pub fn grid_open(&mut self, params: &Value) -> Result<Vec<u8>, String> {
         self.grid.open(&self.file, params)
     }

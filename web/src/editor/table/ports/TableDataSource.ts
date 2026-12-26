@@ -62,8 +62,8 @@ type ListWindow = { limit?: number; offset?: number }
 
 /**
  * What the editor arranges (`gridOpen`): a view of a table with the view's config as the editor
- * holds it (its saved settings, or the ones it has not saved yet), the search, and the collapsed
- * group ids.
+ * holds it (its saved settings, or the ones it has not saved yet), the search, the collapsed
+ * group ids, and the time zone the filter reads days in.
  */
 export type GridOpenParams = {
   tableId: number
@@ -71,6 +71,8 @@ export type GridOpenParams = {
   config: Record<string, unknown>
   query: string
   collapsed: string[]
+  /** The page's time zone (as {@link GridLayoutParams} has it): a filter finds a time on the day the page shows it. */
+  zone: Array<[number, number]>
 }
 
 /**

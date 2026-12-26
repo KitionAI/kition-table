@@ -234,6 +234,49 @@ fn collapsed_groups_are_marked_without_arranging_again() {
     assert_eq!(t.doc.grid_stats()["arrange"]["count"], json!(1));
 }
 
+/// A filter by day finds a time on the day the page shows it, in the page's time zone; where no
+/// person looks (the agent's `read`, the picture) times are UTC, and so are the filter's days
+/// (case regressions/issue-date-filter-day).
+#[test]
+fn a_filter_by_day_finds_a_time_on_the_day_the_page_shows_it() {
+    let mut t = table();
+    let at = t.doc.call("field.add", &json!({ "tableId": t.table, "title": "At", "kind": "datetime" })).unwrap()["result"].clone();
+    let (at_id, at) = (at["id"].as_i64().unwrap(), at["name"].as_str().unwrap().to_owned());
+    // In Shanghai 14 June 02:30, and 13 June 12:00.
+    let add = |t: &mut Table, title: &str, time: &str| {
+        t.doc.call("record.add", &json!({ "tableId": t.table, "values": { t.title.clone(): title, at.clone(): time } })).unwrap();
+    };
+    add(&mut t, "night", "2026-06-13T18:30:00Z");
+    add(&mut t, "noon", "2026-06-13T04:00:00Z");
+    let shanghai = json!([[-8.64e15, 480]]);
+    let on = |t: &mut Table, day: &str, zone: Value| {
+        let condition = json!({ "id": "c", "kind": "condition", "fieldName": at, "operator": "is", "value": day });
+        let axis = t
+            .open(json!({ "config": { "filterTree": { "id": "g", "kind": "group", "conjunction": "and", "children": [condition] } }, "zone": zone }));
+        t.titles(&axis)
+    };
+    assert_eq!(on(&mut t, "2026-06-13", Value::Null), ["night", "noon"]);
+    assert_eq!(on(&mut t, "2026-06-13", shanghai.clone()), ["noon"]);
+    assert_eq!(on(&mut t, "2026-06-14", shanghai.clone()), ["night"]);
+    // A record written after takes its place by the same days.
+    add(&mut t, "later", "2026-06-13T20:00:00Z");
+    assert_eq!(t.synced(), ["night", "later"]);
+    // Every record the filter keeps shows the day it asks for.
+    let zone = kition_time::Zone { changes: vec![(i64::MIN, 480)] };
+    let field = t.doc.file().get_table(t.table).unwrap().fields.into_iter().find(|field| field.id == at_id).unwrap();
+    for record in t.doc.file().list_records(t.table).unwrap() {
+        let shown = kition_table_grid::format::date_in(&field, record.values.get(&at), &zone);
+        let title = record.values[&t.title].as_str().unwrap().to_owned();
+        assert_eq!(shown.starts_with("2026/06/14"), ["night", "later"].contains(&title.as_str()), "{title}: {shown}");
+    }
+    assert!(t.doc.grid_open(&json!({ "tableId": t.table, "viewId": t.view, "zone": [[0, "east"]] })).unwrap_err().contains("zone"));
+
+    let tree = json!({ "conjunction": "and", "children": [{ "condition": { "fieldId": at_id, "operator": "is", "value": "2026-06-13" } }] });
+    t.doc.call("tableView.setFilterTree", &json!({ "tableId": t.table, "viewId": t.view, "tree": tree })).unwrap();
+    let read = t.doc.call("file.read", &json!({ "viewId": t.view })).unwrap()["result"].clone();
+    assert_eq!(read["total"], json!(3), "the times the read answers are UTC: {read}");
+}
+
 #[test]
 fn a_sync_before_an_open_and_a_missing_view_are_errors() {
     let mut t = table();

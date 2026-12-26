@@ -5,6 +5,7 @@
 //! `tableView.setSorts`, `tableView.setGroups`) write alike.
 
 use kition_table_file::{Field, FilterTree, Record, TableFile, View, ViewSort};
+use kition_time::Zone;
 use serde_json::{Map, Value};
 
 use crate::filter::{Filter, count_conditions, tree_of_config};
@@ -51,6 +52,8 @@ pub struct Arrangement {
     pub filter: Option<FilterTree>,
     pub groups: Vec<(Field, bool)>,
     pub sorts: Vec<(Field, bool)>,
+    /// Where the filter reads days: UTC, unless the page's zone is set (it shows its dates there).
+    pub zone: Zone,
 }
 
 impl Arrangement {
@@ -92,7 +95,7 @@ impl Arrangement {
         let groups = engine("groups", &|| file.list_view_groups(view.id).map_err(failed))?;
         let sorts = engine("sorts", &|| file.list_view_sorts(view.id).map_err(failed))?;
         let owned = |items: Vec<(&Field, bool)>| items.into_iter().map(|(field, descending)| (field.clone(), descending)).collect();
-        Ok(Self { filter, groups: owned(groups), sorts: owned(sorts) })
+        Ok(Self { filter, groups: owned(groups), sorts: owned(sorts), zone: Zone::default() })
     }
 
     /// How many filter conditions the view has.
@@ -102,7 +105,7 @@ impl Arrangement {
 
     /// The filter, ready to test records of a table with `fields`.
     pub fn compiled_filter(&self, fields: &[Field]) -> Option<Filter> {
-        self.filter.as_ref().map(|tree| Filter::new(tree, fields))
+        self.filter.as_ref().map(|tree| Filter::new(tree, fields, &self.zone))
     }
 
     /// The order of the records: the groups' fields, then the sorts'.

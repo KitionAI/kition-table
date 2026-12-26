@@ -236,6 +236,7 @@ fn relocating_edited_records_matches_arranging_again() {
             filter: filter.as_ref().and_then(|tree| kition_table_arrange::filter::tree_of_config(tree, &fields)),
             groups: if case % 2 == 0 { vec![(field(&fields, "stage").clone(), case % 4 == 0)] } else { Vec::new() },
             sorts: vec![(field(&fields, "name").clone(), case % 5 == 0), (field(&fields, "n").clone(), true)],
+            ..Arrangement::default()
         };
         let query = ["", "a", "item", "RED"][case % 4];
         let mut arranged = Arranged::new(&file, id, &fields, &arrangement, query).unwrap();

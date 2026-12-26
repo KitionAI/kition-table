@@ -10,14 +10,19 @@
 //! nothing, blank text, an empty list). A field of a kind the editor's filter menu does not list
 //! (a formula, a lookup, ...) takes any operator of the set. A group with nothing left in it keeps
 //! every record.
+//!
+//! The operators of dates compare days, the day a cell shows: an instant's in the time zone the
+//! filter is made with ([`Zone`]: the page's in the editor, UTC in a picture and an agent's read,
+//! which show UTC), a day written without a time zone as it is written.
 
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
 use kition_table_file::{Field, FilterRule, FilterTree, FilterTreeChild};
+use kition_time::Zone;
 use serde_json::{Map, Value};
 
-use crate::value::{display, number, parse_time, truthy};
+use crate::value::{display, number, truthy};
 
 /// The operators, the same words for every writer.
 pub use kition_table_file::FILTER_OPERATORS;
@@ -98,6 +103,7 @@ pub fn count_conditions(tree: &FilterTree) -> usize {
 pub struct Filter {
     any: bool,
     nodes: Vec<Node>,
+    zone: Zone,
 }
 
 #[derive(Clone, Debug)]
@@ -107,19 +113,19 @@ enum Node {
 }
 
 impl Filter {
-    /// `tree` over a table with `fields`; the conditions left out (see the module's notes) are
-    /// dropped here.
-    pub fn new(tree: &FilterTree, fields: &[Field]) -> Self {
+    /// `tree` over a table with `fields`, its days those of `zone`; the conditions left out (see
+    /// the module's notes) are dropped here.
+    pub fn new(tree: &FilterTree, fields: &[Field], zone: &Zone) -> Self {
         let by_id: HashMap<i64, &Field> = fields.iter().map(|field| (field.id, field)).collect();
-        Self::compile(tree, &by_id)
+        Self::compile(tree, &by_id, zone)
     }
 
-    fn compile(tree: &FilterTree, fields: &HashMap<i64, &Field>) -> Self {
+    fn compile(tree: &FilterTree, fields: &HashMap<i64, &Field>, zone: &Zone) -> Self {
         let nodes = tree
             .children
             .iter()
             .filter_map(|child| match (&child.group, &child.condition) {
-                (Some(group), _) => Some(Node::Group(Self::compile(group, fields))),
+                (Some(group), _) => Some(Node::Group(Self::compile(group, fields, zone))),
                 (None, Some(rule)) => {
                     let field = fields.get(&rule.field_id)?;
                     active(&field.field_type, &rule.operator, &rule.value).then(|| Node::Condition {
@@ -132,7 +138,7 @@ impl Filter {
                 _ => None,
             })
             .collect();
-        Self { any: tree.conjunction.trim().eq_ignore_ascii_case("or"), nodes }
+        Self { any: tree.conjunction.trim().eq_ignore_ascii_case("or"), nodes, zone: zone.clone() }
     }
 
     /// The names of the fields its conditions read.
@@ -153,7 +159,7 @@ impl Filter {
     pub fn keeps(&self, values: &Map<String, Value>) -> bool {
         let results = self.nodes.iter().filter_map(|node| match node {
             Node::Group(group) => Some(group.keeps(values)),
-            Node::Condition { name, kind, operator, value } => condition(kind, operator, value, values.get(name)),
+            Node::Condition { name, kind, operator, value } => condition(kind, operator, value, values.get(name), &self.zone),
         });
         let results: Vec<bool> = results.collect();
         if results.is_empty() {
@@ -199,21 +205,22 @@ enum Cell {
 const DATE_TYPES: [&str; 4] = ["date", "datetime", "createdTime", "lastModifiedTime"];
 const NUMBER_TYPES: [&str; 3] = ["number", "rating", "autoNumber"];
 
-fn day_of(value: &Value) -> Option<i64> {
-    let millis = match value {
-        Value::Number(number) => number.as_f64()? as i64,
-        Value::String(text) => parse_time(text)?,
+/// The day a date shows in `zone`, as the grid writes it.
+fn day_of(value: &Value, zone: &Zone) -> Option<i64> {
+    let (wall, _) = match value {
+        Value::Number(number) => zone.wall(number.as_f64()? as i64),
+        Value::String(text) => zone.wall_of(text)?,
         _ => return None,
     };
-    Some(millis.div_euclid(86_400_000))
+    Some(wall.div_euclid(86_400_000))
 }
 
-fn cell_of(kind: &str, value: Option<&Value>) -> Cell {
+fn cell_of(kind: &str, value: Option<&Value>, zone: &Zone) -> Cell {
     let Some(value) = value.filter(|value| !value.is_null()) else {
         return if kind == "checkbox" { Cell::Flag(false) } else { Cell::Empty };
     };
     if DATE_TYPES.contains(&kind) {
-        return day_of(value).map_or(Cell::Empty, Cell::Day);
+        return day_of(value, zone).map_or(Cell::Empty, Cell::Day);
     }
     if NUMBER_TYPES.contains(&kind) {
         return match value {
@@ -239,9 +246,9 @@ fn cell_of(kind: &str, value: Option<&Value>) -> Cell {
 }
 
 /// A filter value in the cell's terms.
-fn value_as(cell: &Cell, value: &Value) -> Cell {
+fn value_as(cell: &Cell, value: &Value, zone: &Zone) -> Cell {
     match cell {
-        Cell::Day(_) => day_of(value).map_or(Cell::Empty, Cell::Day),
+        Cell::Day(_) => day_of(value, zone).map_or(Cell::Empty, Cell::Day),
         Cell::Number(_) => match value {
             Value::Number(number) => number.as_f64().map_or(Cell::Empty, Cell::Number),
             Value::String(text) => text.trim().parse::<f64>().map_or_else(|_| Cell::Text(text.clone()), Cell::Number),
@@ -275,11 +282,11 @@ fn same(a: &Cell, b: &Cell) -> bool {
     }
 }
 
-/// Whether a condition holds for a cell of a field of type `kind`; `None` when its operator is
-/// unknown (it is left out).
-fn condition(kind: &str, operator: &str, value: &Value, raw: Option<&Value>) -> Option<bool> {
-    let cell = cell_of(kind, raw);
-    let wanted = value_as(&cell, value);
+/// Whether a condition holds for a cell of a field of type `kind`, its days those of `zone`; `None`
+/// when its operator is unknown (it is left out).
+fn condition(kind: &str, operator: &str, value: &Value, raw: Option<&Value>, zone: &Zone) -> Option<bool> {
+    let cell = cell_of(kind, raw, zone);
+    let wanted = value_as(&cell, value, zone);
     let lower = |text: &str| text.to_lowercase();
     let contains = || {
         let needle = lower(&display(Some(value)));
@@ -336,6 +343,9 @@ mod tests {
             field(4, "stage", "singleSelect"),
             field(5, "tags", "multiSelect"),
             field(6, "flag", "checkbox"),
+            field(7, "at", "datetime"),
+            field(8, "made", "createdTime"),
+            field(9, "changed", "lastModifiedTime"),
         ]
     }
 
@@ -347,11 +357,15 @@ mod tests {
         json!({ "id": "g1", "kind": "group", "conjunction": conjunction, "children": children })
     }
 
-    /// Whether `values` pass the editor tree `tree`.
+    /// Whether `values` pass the editor tree `tree`, read in UTC.
     fn keeps(tree: Value, values: Value) -> bool {
+        keeps_in(&Zone::default(), tree, values)
+    }
+
+    fn keeps_in(zone: &Zone, tree: Value, values: Value) -> bool {
         let fields = fields();
         let tree = tree_of_config(&tree, &fields).unwrap();
-        Filter::new(&tree, &fields).keeps(values.as_object().unwrap())
+        Filter::new(&tree, &fields, zone).keeps(values.as_object().unwrap())
     }
 
     fn one(field_name: &str, operator: &str, value: Value, values: Value) -> bool {
@@ -392,6 +406,47 @@ mod tests {
         assert!(one("due", "isOnOrBefore", json!("2026-06-13"), r.clone()));
         assert!(one("due", "isOnOrAfter", json!("2026-06-13"), r.clone()));
         assert!(!one("due", "is", json!("2026-06-14"), r));
+    }
+
+    // Case regressions/issue-date-filter-day: every day from 00:00 to 08:00 in Shanghai is the day
+    // before in UTC.
+    #[test]
+    fn a_time_is_filtered_by_the_day_it_shows_in_the_zone() {
+        let shanghai = Zone { changes: vec![(i64::MIN, 480)] };
+        // Shown as 2026/06/14 02:30 in Shanghai, as 2026/06/13 18:30 in UTC.
+        let instant = "2026-06-13T18:30:00Z";
+        for name in ["at", "made", "changed"] {
+            let r = json!({ name: instant });
+            let one = |zone: &Zone, operator: &str, day: &str| keeps_in(zone, group(vec![cond(name, operator, json!(day))], "and"), r.clone());
+            for (operator, day) in [("is", "2026-06-14"), ("isWithIn", "2026-06-14"), ("isAfter", "2026-06-13"), ("isOnOrAfter", "2026-06-14")] {
+                assert!(one(&shanghai, operator, day), "{name} {operator} {day} in Shanghai");
+                assert!(!one(&Zone::default(), operator, day), "{name} {operator} {day} in UTC");
+            }
+            for (operator, day) in [("is", "2026-06-13"), ("isBefore", "2026-06-14"), ("isOnOrBefore", "2026-06-13")] {
+                assert!(!one(&shanghai, operator, day), "{name} {operator} {day} in Shanghai");
+                assert!(one(&Zone::default(), operator, day), "{name} {operator} {day} in UTC");
+            }
+            assert!(!one(&shanghai, "isNot", "2026-06-14") && one(&shanghai, "isNot", "2026-06-13"));
+            // The conditions of a group inside a group read the same zone.
+            let nested = group(vec![group(vec![cond(name, "is", json!("2026-06-14"))], "or")], "and");
+            assert!(keeps_in(&shanghai, nested, r.clone()));
+        }
+        // West of UTC the late hours are the day after in UTC, with the offset of that instant.
+        let new_york = Zone { changes: vec![(i64::MIN, -300), (1_772_953_200_000, -240), (1_793_512_800_000, -300)] };
+        let day = |instant: &str, day: &str| keeps_in(&new_york, group(vec![cond("at", "is", json!(day))], "and"), json!({ "at": instant }));
+        assert!(day("2026-07-15T03:59:00Z", "2026-07-14") && day("2026-07-15T04:00:00Z", "2026-07-15"));
+        assert!(day("2026-01-15T04:59:00Z", "2026-01-14") && day("2026-01-15T05:00:00Z", "2026-01-15"));
+    }
+
+    // Case regressions/issue-date-filter-day.
+    #[test]
+    fn a_day_written_without_a_time_zone_is_the_same_day_in_every_zone() {
+        for minutes in [-720, 0, 480, 840] {
+            let zone = Zone { changes: vec![(i64::MIN, minutes)] };
+            for (name, value) in [("due", "2026-06-13"), ("at", "2026-06-13T00:30"), ("at", "2026-06-13 23:30:00")] {
+                assert!(keeps_in(&zone, group(vec![cond(name, "is", json!("2026-06-13"))], "and"), json!({ name: value })), "{value} at {minutes}");
+            }
+        }
     }
 
     #[test]

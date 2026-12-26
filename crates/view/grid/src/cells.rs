@@ -67,7 +67,7 @@ pub struct Out<'a> {
     pub shaper: &'a mut Shaper,
     pub theme: Theme,
     /// Where dates are read (`Zone::default()`, UTC, for a picture).
-    pub zone: &'a format::Zone,
+    pub zone: &'a kition_time::Zone,
 }
 
 impl Out<'_> {

@@ -2,7 +2,7 @@
 //! `gridOpen`, `gridSync`, `gridHits`, `gridSummary` and `gridStats`.
 //!
 //! `gridOpen` arranges a view of a table for the editor (its settings as the editor holds them,
-//! its search, its collapsed groups) and answers the axis (`kition_table_arrange::axis`, format
+//! its search, its collapsed groups, its filter's days in the page's time zone) and answers the axis (`kition_table_arrange::axis`, format
 //! v2). `gridHits` answers which cells of a run of its rows hold the search, and `gridSummary`
 //! the numbers of some fields over its records (the editor's footer). The document then notes what every request and every imported change touches; `gridSync`
 //! brings the arrangement to the document's current state, moving only the records the changes
@@ -15,16 +15,37 @@ use std::collections::{BTreeSet, HashSet};
 use kition_kdm::Version;
 use kition_table_arrange::{Arranged, Arrangement, Stats, Stopwatch};
 use kition_table_file::{TableChange, TableFile, View};
+use kition_time::Zone;
 use serde_json::{Map, Value, json};
 
 /// What the editor arranges: a table, its view, the view's settings as the editor holds them,
-/// its search.
+/// its search, and the time zone its filter reads days in.
 #[derive(Clone, Debug, PartialEq)]
 struct Key {
     table_id: i64,
     view_id: Option<i64>,
     config: Option<Map<String, Value>>,
     query: String,
+    zone: Zone,
+}
+
+/// The page's time zone as `params` give it (`zone`): `[[from (Unix ms), minutes east of UTC],
+/// ...]`, oldest first; UTC without it.
+pub(crate) fn zone(params: &Value) -> Result<Zone, String> {
+    let refused = || "invalid params: zone lists [from, minutes] pairs".to_owned();
+    let changes = match params.get("zone") {
+        None | Some(Value::Null) => return Ok(Zone::default()),
+        Some(Value::Array(changes)) => changes,
+        Some(_) => return Err(refused()),
+    };
+    let change = |change: &Value| {
+        let at = change.get(0).and_then(Value::as_f64)?;
+        let minutes = change.get(1).and_then(Value::as_i64).and_then(|minutes| i32::try_from(minutes).ok())?;
+        // Unix milliseconds well inside an f64's exact range.
+        #[allow(clippy::cast_possible_truncation)]
+        Some((at as i64, minutes))
+    };
+    Ok(Zone { changes: changes.iter().map(change).collect::<Option<_>>().ok_or_else(refused)? })
 }
 
 struct Session {
@@ -64,7 +85,7 @@ fn settings(file: &TableFile, key: &Key) -> Result<(Vec<kition_table_file::Field
         (Some(view), Some(config)) => Arrangement::of_config(file, &table.fields, view, config)?,
         (view, _) => Arrangement::of(file, &table.fields, view)?,
     };
-    Ok((table.fields, settings))
+    Ok((table.fields, Arrangement { zone: key.zone.clone(), ..settings }))
 }
 
 impl Grid {
@@ -85,6 +106,7 @@ impl Grid {
     }
 
     /// `gridOpen`: `{tableId, viewId?, config?, query?, collapsed?}`; answers the axis.
+    /// `zone` is the page's time zone ([`zone`]), whose days the filter reads; without it, UTC.
     pub(crate) fn open(&mut self, file: &TableFile, params: &Value) -> Result<Vec<u8>, String> {
         let table_id = params.get("tableId").and_then(Value::as_i64).ok_or("invalid params: tableId is a table's id")?;
         let view_id = match params.get("viewId") {
@@ -107,7 +129,7 @@ impl Grid {
                 .and_then(|items| items.iter().map(|item| item.as_str().map(str::to_owned)).collect::<Option<_>>())
                 .ok_or("invalid params: collapsed lists group ids")?,
         };
-        let key = Key { table_id, view_id, config, query };
+        let key = Key { table_id, view_id, config, query, zone: zone(params)? };
         let same = self.session.as_ref().is_some_and(|session| session.key == key);
         if same {
             // Only the collapsed groups differ: the arrangement stands, brought up to date.

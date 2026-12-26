@@ -3,8 +3,9 @@
 
 use std::cmp::Ordering;
 
-use chrono::{DateTime, NaiveDate, Utc};
+use chrono::{DateTime, Utc};
 use kition_table_file::Field;
+use kition_time::Zone;
 use serde_json::Value;
 
 use crate::theme::{Mode, Rgba, Theme, hex};
@@ -87,40 +88,6 @@ pub fn natural_cmp(a: &str, b: &str) -> Ordering {
     }
 }
 
-/// Unix milliseconds of a date (`2026-11-28`, a date-time with an offset, or one without, read as
-/// UTC).
-pub fn parse_time(text: &str) -> Option<i64> {
-    let text = text.trim();
-    if let Ok(date) = NaiveDate::parse_from_str(text, "%Y-%m-%d") {
-        return date.and_hms_opt(0, 0, 0).map(|time| time.and_utc().timestamp_millis());
-    }
-    if let Ok(time) = DateTime::parse_from_rfc3339(text) {
-        return Some(time.timestamp_millis());
-    }
-    for layout in ["%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"] {
-        if let Ok(time) = chrono::NaiveDateTime::parse_from_str(text, layout) {
-            return Some(time.and_utc().timestamp_millis());
-        }
-    }
-    None
-}
-
-/// Where dates are read: the UTC offset (minutes east) from each instant (Unix milliseconds) on,
-/// oldest first, as the page's time zone has them; none is UTC (a picture, the same on every
-/// machine). An instant before the first change takes the first offset.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Zone {
-    pub changes: Vec<(i64, i32)>,
-}
-
-impl Zone {
-    /// The offset (minutes east of UTC) at `millis`.
-    pub fn offset_at(&self, millis: i64) -> i32 {
-        let after = self.changes.partition_point(|(at, _)| *at <= millis);
-        self.changes.get(after.saturating_sub(1)).map_or(0, |(_, minutes)| *minutes)
-    }
-}
-
 /// `GMT+8`, `GMT-3:30`, `GMT+0`: the label of an offset, as the editor writes it.
 fn zone_label(minutes: i32) -> String {
     let sign = if minutes >= 0 { '+' } else { '-' };
@@ -138,16 +105,12 @@ pub fn date(field: &Field, value: Option<&Value>) -> String {
 /// its offset) shows its wall time there; a calendar day and a date-time without an offset show as
 /// they are written.
 pub fn date_in(field: &Field, value: Option<&Value>, zone: &Zone) -> String {
-    let (millis, instant) = match value {
-        Some(Value::Number(number)) => (number.as_f64().map(|n| n as i64), true),
-        Some(Value::String(text)) => (parse_time(text), DateTime::parse_from_rfc3339(text.trim()).is_ok()),
-        _ => (None, false),
+    let wall = match value {
+        Some(Value::Number(number)) => number.as_f64().map(|millis| zone.wall(millis as i64)),
+        Some(Value::String(text)) => zone.wall_of(text),
+        _ => None,
     };
-    let offset = match millis {
-        Some(millis) if instant => zone.offset_at(millis),
-        _ => 0,
-    };
-    let Some(time) = millis.and_then(|millis| DateTime::<Utc>::from_timestamp_millis(millis + i64::from(offset) * 60_000)) else {
+    let Some((time, offset)) = wall.and_then(|(millis, offset)| Some((DateTime::<Utc>::from_timestamp_millis(millis)?, offset))) else {
         return display(value);
     };
     let default = if field.field_type == "date" { "yearMonthDaySlash" } else { "yearMonthDayTimeSlash" };

@@ -10,7 +10,7 @@ and the headless kit fit together. How to build and test it is in [development.m
 | `kit.json` | The kit manifest (KHP 202612 and Kition platform fields) |
 | `crates/engine/file` | `kition-table-file`: the `.ktable` file (the shared Kition document container), the document's KDM state, the in-memory index derived from it when the document opens (tables, fields, views and records by integer id, derived values, links; never stored), and what the session keeps beside it (record history, origin log, attachment bytes) |
 | `crates/engine/api` | `kition-table-api`: the request layer, `handle(file, method, params)` |
-| `crates/engine/time` | `kition-time`: millisecond timestamps that build for wasm32 |
+| `crates/engine/time` | `kition-time`: millisecond timestamps that build for wasm32, and the time zone dates are read in |
 | `crates/engine/arrange` | `kition-table-arrange`: the view model, which records a view shows and in what order (filter, sorts, groups, search), kept up to date edit by edit: the editor's views (extras `gridOpen`, `gridSync`, `gridHits`, `gridSummary`, `gridStats`), the agent's `read` and the picture |
 | `crates/engine/ai-field` | `kition-table-ai`: AI fields' prompts and results; the host runs the model (`host/generate`) |
 | `crates/formats/import` | `kition-table-import`: CSV, TSV and workbook (XLSX, XLSM, XLS, ODS) import with type inference |
@@ -48,6 +48,10 @@ and the headless kit fit together. How to build and test it is in [development.m
   The editor talks to its host only over that protocol and to the engine only through engine
   commands and extras. Its controls come from `@kition/tessera`; its theme and strings are this
   repository's (`web/src/styles`, `web/locales`).
+- **Dates.** A time is stored as an instant. The page gives the engine its time zone (`zone` of
+  `gridOpen` and `gridAxes`): the grid shows an instant there, and a filter by day finds it on the day
+  shown. A picture and an agent's read show UTC, and their filters' days are UTC. A day written without
+  a time zone is the same day everywhere.
 - **Headless.** `kition-table` speaks the Kit Protocol of the
   [Kit Harness Protocol (KHP)](https://github.com/kitharness/kitharness); `kition mcp`, the Kition SDK's
   command line, serves it to agents.
