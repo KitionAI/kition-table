@@ -4,6 +4,19 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- What the grid copied pastes back cell for cell: a comma, a quote, a line break or an empty cell
+  stays in its cell. A cell reading `Doe, Jane` was pasted into two and overwrote the one beside it,
+  an unchecked checkbox came back checked and a rating as text.
+- Appending rows to a table whose fields still have the names of a new table keeps its records. The
+  editor deleted every one of them.
+- The import takes the sheet its preview showed, not the first one. A sheet with a cell far away
+  from its data is refused with its name and size; it could use up the editor's memory.
+- A CSV file in GB18030, Windows-1252 or UTF-16 is read, and the import says which encoding it
+  found. An exported CSV starts with the UTF-8 mark, so Excel on Windows reads its text.
+- After an import, or a step of an agent, that failed, Undo still reaches the edits made before it.
+- A button opens only a web or mail address. The address comes with the file, and any script, file
+  or other program's address was opened on a click.
+
 ## 0.2.2026122601
 
 - A page of `file.read` and of `record.history` holds no more records than an agent is given of one
