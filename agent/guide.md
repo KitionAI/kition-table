@@ -131,8 +131,9 @@ above that does the same.
   `isGreaterEqual`, `isLess`, `isLessEqual`, `isAnyOf`, `isNoneOf`, `hasAnyOf`, `hasAllOf`,
   `isExactly`, `isNotExactly`, `hasNoneOf`, `isWithIn`, `isBefore`, `isAfter`, `isOnOrBefore`,
   `isOnOrAfter`. An empty group shows every record. The operators of dates compare days
-  (`"2026-06-13"`): a time's day is UTC's in what you read and in a picture, as they write it, and in
-  the editor the day it shows in the person's time zone.
+  (`"2026-06-13"`): for `file.read` and a picture a time's day is its day in UTC, and in the editor
+  the day it shows in the person's time zone. A read answers a time as it is stored:
+  `2026-06-14T02:30:00+08:00` is on `2026-06-13` in UTC.
 - `sorts`, `groups`: `[{"field", "direction": "ascending" | "descending"}]`, first to last; `[]`
   for none. A kanban view's columns are its first group's field.
 - `rowHeight`: `short`, `medium`, `tall`, `extraTall`. `frozenColumnCount`: 0 or more.

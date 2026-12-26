@@ -19,7 +19,8 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
   or other program's address was opened on a click.
 - A file that cannot be imported is refused with all six formats that can be: CSV, TSV, XLSX, XLSM, XLS and ODS. Three were left out.
 - A filter by day finds a time on the day the grid shows it. In China a time between midnight and 8 in
-  the morning was found only on the day before.
+  the morning was found only on the day before. The agent's guide says which day a filter reads for
+  `file.read` (UTC's), and that a time is answered as it is stored.
 - An import can be undone. One Undo takes it back whole, with the records Replace current table deleted
   and the fields it changed; an agent's `edit.undo` takes back its own. Undo passed over it, and the
   replaced records came back only from the version history.

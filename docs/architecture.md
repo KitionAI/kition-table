@@ -50,8 +50,8 @@ and the headless kit fit together. How to build and test it is in [development.m
   repository's (`web/src/styles`, `web/locales`).
 - **Dates.** A time is stored as an instant. The page gives the engine its time zone (`zone` of
   `gridOpen` and `gridAxes`): the grid shows an instant there, and a filter by day finds it on the day
-  shown. A picture and an agent's read show UTC, and their filters' days are UTC. A day written without
-  a time zone is the same day everywhere.
+  shown. A picture shows UTC, and the filter's days are UTC's for it and for an agent's read, which
+  answers a time as it is stored. A day written without a time zone is the same day everywhere.
 - **Headless.** `kition-table` speaks the Kit Protocol of the
   [Kit Harness Protocol (KHP)](https://github.com/kitharness/kitharness); `kition mcp`, the Kition SDK's
   command line, serves it to agents.

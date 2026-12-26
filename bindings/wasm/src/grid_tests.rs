@@ -236,7 +236,7 @@ fn collapsed_groups_are_marked_without_arranging_again() {
 }
 
 /// A filter by day finds a time on the day the page shows it, in the page's time zone; where no
-/// person looks (the agent's `read`, the picture) times are UTC, and so are the filter's days
+/// person looks (the agent's `read`, the picture) the filter's days are UTC's
 /// (case regressions/issue-date-filter-day).
 #[test]
 fn a_filter_by_day_finds_a_time_on_the_day_the_page_shows_it() {
@@ -275,7 +275,26 @@ fn a_filter_by_day_finds_a_time_on_the_day_the_page_shows_it() {
     let tree = json!({ "conjunction": "and", "children": [{ "condition": { "fieldId": at_id, "operator": "is", "value": "2026-06-13" } }] });
     t.doc.call("tableView.setFilterTree", &json!({ "tableId": t.table, "viewId": t.view, "tree": tree })).unwrap();
     let read = t.doc.call("file.read", &json!({ "viewId": t.view })).unwrap()["result"].clone();
-    assert_eq!(read["total"], json!(3), "the times the read answers are UTC: {read}");
+    assert_eq!(read["total"], json!(3), "a read filters by the days of UTC: {read}");
+}
+
+/// What the agent's guide says of a time in a read: the filter's day is the time's day in UTC, and
+/// the answer holds the time as it is stored, its own offset included (case
+/// regressions/issue-date-filter-day).
+#[test]
+fn a_read_filters_by_the_day_in_utc_and_answers_a_time_as_it_is_stored() {
+    let mut t = table();
+    let at = t.doc.call("field.add", &json!({ "tableId": t.table, "title": "At", "kind": "datetime" })).unwrap()["result"].clone();
+    let stored = "2026-06-14T02:30:00+08:00";
+    let values = json!({ t.title.clone(): "night", at["name"].as_str().unwrap(): stored });
+    t.doc.call("record.add", &json!({ "tableId": t.table, "values": values })).unwrap();
+    for (day, total) in [("2026-06-13", 1), ("2026-06-14", 0)] {
+        let tree = json!({ "conjunction": "and", "children": [{ "condition": { "fieldId": at["id"], "operator": "is", "value": day } }] });
+        t.doc.call("tableView.setFilterTree", &json!({ "tableId": t.table, "viewId": t.view, "tree": tree })).unwrap();
+        let read = t.doc.call("file.read", &json!({ "viewId": t.view })).unwrap()["result"].clone();
+        assert_eq!(read["total"], json!(total), "{day}: {read}");
+        assert_eq!(read["rows"].to_string().contains(stored), total == 1, "{day}: {read}");
+    }
 }
 
 /// The check, the filter and the grid read the same values as dates (`date_forms.json`): the grid

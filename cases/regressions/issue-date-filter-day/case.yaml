@@ -3,9 +3,10 @@ id: regressions/issue-date-filter-day
 feature: table.views.arrangement
 intent: >-
   A filter by day finds a time (`datetime`, created, last modified) on the day the reader sees it:
-  in the editor the page's time zone, the one its grid shows dates in; in an agent's read and a
-  picture UTC, which they show. In Shanghai a time between 00:00 and 08:00 was found only on the day
-  before. A day written without a time zone is the same day everywhere.
+  in the editor the page's time zone, the one its grid shows dates in; in a picture UTC, which it
+  shows, and in an agent's read UTC too, which answers a time as it is stored. In Shanghai a time
+  between 00:00 and 08:00 was found only on the day before. A day written without a time zone is the
+  same day everywhere.
 layer: gate
 dimension: function
 source:
@@ -17,6 +18,7 @@ steps:
   - cargo-test: { package: kition-time, filter: "tests::" }
   - cargo-test: { package: kition-table-arrange, filter: "filter::tests" }
   - cargo-test: { package: kition-table-kit, filter: "grid_tests::a_filter_by_day_finds_a_time_on_the_day_the_page_shows_it" }
+  - cargo-test: { package: kition-table-kit, filter: "grid_tests::a_read_filters_by_the_day_in_utc_and_answers_a_time_as_it_is_stored" }
   - exec:
       cmd: [pnpm, --dir, web, exec, vitest, run, src/editor/table/hooks/useTableArrangement.spec.tsx]
 expected:
