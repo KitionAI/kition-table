@@ -1235,6 +1235,7 @@ dependencies = [
  "kition-kdm",
  "kition-table-api",
  "kition-table-file",
+ "kition-time",
  "quick-xml",
  "regex",
  "schemars",

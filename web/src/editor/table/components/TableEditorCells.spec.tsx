@@ -2,6 +2,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { TableCollaboration } from '../../../collaboration'
 import type { DataField } from '../../types/dataDocument'
 import { aiCellStore, buildCellKey } from '../store/aiCellGenerationStore'
 import { TableHostProvider, type TableHost } from '../ports/TableHost'
@@ -192,6 +193,79 @@ describe('DataInlineCell with an AI field', () => {
       }),
     )
     expect(container.querySelector('input, textarea')).not.toBeNull()
+  })
+})
+
+// Case regressions/issue-untouched-field-writes-nothing.
+describe('leaving a field of the record panel', () => {
+  beforeEach(async () => {
+    await unmount()
+  })
+
+  /** A live session: the cell is leased while its field has the focus. */
+  const live = {
+    coordinated: true,
+    cell: async () => [],
+    withScopes: async (_scopes: unknown, run: () => Promise<unknown>) => run(),
+  } as unknown as TableCollaboration
+  const show = async (kind: string, value: unknown, collaboration?: TableCollaboration) => {
+    const onCommit = vi.fn()
+    const field = { id: 3, name: 'cell', title: 'Cell', kind, required: false, readonly: false, options: null } as unknown as DataField
+    await mount(createElement(DataInlineCell, { field, value, tableId: 1, recordId: 2, onCommit, collaboration } as any))
+    return { onCommit, input: container.querySelector('input, textarea') as HTMLInputElement }
+  }
+  const focus = (input: HTMLInputElement) => act(async () => {
+    input.focus()
+    await new Promise((done) => setTimeout(done, 0))
+  })
+  const type = (input: HTMLInputElement, text: string) => act(async () => {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')!.set!.call(input, text)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+
+  it.each([
+    ['date', '2026-06-13'],
+    ['date', '2026-06-13T18:30:00Z'],
+    ['date', '2024/1/3'],
+    ['date', 1781375400000],
+    ['date', null],
+    ['datetime', '2026-06-13T18:30:00.334Z'],
+    ['datetime', '2026-07-23T04:14:00Z'],
+    ['datetime', '2026-06-13T18:30'],
+    ['datetime', '2026-03-08T02:30'],
+    ['datetime', 1781375400334],
+    ['datetime', 'next week'],
+    ['number', 3.5],
+    ['number', 'three'],
+    ['number', '00123'],
+    ['number', null],
+    ['text', 'Ada'],
+    ['longText', 'one\r\ntwo'],
+  ])('writes nothing when nobody changed the %s field that holds %j', async (kind, value) => {
+    for (const collaboration of [undefined, live]) {
+      const { onCommit, input } = await show(kind, value, collaboration)
+      await focus(input)
+      await act(async () => input.blur())
+      expect(onCommit, collaboration ? 'in a live session' : 'alone').not.toHaveBeenCalled()
+      await unmount()
+    }
+  })
+
+  it.each([
+    ['date', '2024/1/3', '2024-01-04', '2024-01-04'],
+    ['date', '2026-06-13', '', ''],
+    ['datetime', '2026-06-13T18:30:00.334Z', '2026-06-14T09:15:20', new Date('2026-06-14T09:15:20').toISOString()],
+    ['number', 'three', '3', '3'],
+    ['number', 3.5, '', ''],
+  ])('writes what was typed over the %s field that holds %j', async (kind, value, typed, written) => {
+    for (const collaboration of [undefined, live]) {
+      const { onCommit, input } = await show(kind, value, collaboration)
+      await focus(input)
+      await type(input, typed)
+      await act(async () => input.blur())
+      expect(onCommit.mock.calls.map(([next]) => next), collaboration ? 'in a live session' : 'alone').toEqual([written])
+      await unmount()
+    }
   })
 })
 

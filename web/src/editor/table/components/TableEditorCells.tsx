@@ -292,7 +292,9 @@ export function DataInlineCell({
     const input = event.currentTarget
     let finish: () => void
     const completed = new Promise<void>(resolve => { finish = resolve })
-    const state = {original:input.value, granted:field.kind === 'longText', finish:(write?: Promise<unknown>) => {
+    // What the field shows, not what the input makes of it: a time input drops its zero seconds, a
+    // text area its carriage returns.
+    const state = {original:draft, granted:field.kind === 'longText', finish:(write?: Promise<unknown>) => {
       if (write) void write.then(finish, finish)
       else finish()
     }}
@@ -316,7 +318,12 @@ export function DataInlineCell({
   function commitDraft(next: DataRecordValue) {
     const state = editing.current
     editing.current = null
-    if (!state) { onCommit(next); return }
+    if (!state) {
+      // Leaving a field nobody changed writes nothing: it may not show all the cell holds (the
+      // milliseconds of a time, a text that is no date).
+      if (draft !== editableDraftValue(field, value)) onCommit(next)
+      return
+    }
     if (!state.granted || draft === state.original) { state.finish(); return }
     state.finish(Promise.resolve(onCommit(next, field.kind === 'longText' ? state.original : undefined)))
   }

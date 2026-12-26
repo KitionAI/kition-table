@@ -121,7 +121,7 @@ A table has few measured values; it keeps its domain's units (`KitModel` M29):
 | Value | Unit |
 | --- | --- |
 | `createdAt`, `updatedAt` | an ISO 8601 UTC time with milliseconds |
-| a `date` or `datetime` cell | the text as written; the editor writes `2026-12-06` and `2026-12-06T10:00:00Z` |
+| a `date` or `datetime` cell | the text as written; the editor writes `2026-12-06` and `2026-12-06T10:00:00Z`, and an import writes a date it recognises (`2026/12/6 10:00`) as `2026-12-06T10:00:00`, with an offset only when the file has one |
 | `View.widths` | pixels of the editor's grid at 100% zoom, 40 to 1200 |
 | a widget's `layout` | `gridColumn` and `gridRow`, below: a dashboard's grid is 12 columns across, its rows 80 pixels high |
 | `rating` options' `max`, a cell of a `rating` field | a count of symbols |

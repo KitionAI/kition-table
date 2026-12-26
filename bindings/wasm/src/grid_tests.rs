@@ -331,6 +331,38 @@ fn the_check_the_filter_and_the_grid_read_the_same_values_as_dates() {
     }
 }
 
+/// A date column written with slashes and without its zeros imports as dates: the grid shows them, a
+/// filter by day finds them and the check has nothing to report. A column whose day and month cannot
+/// be told apart stays text (case regressions/issue-import-dates-as-stored).
+#[test]
+fn an_imported_date_is_shown_filtered_and_checked_as_a_date() {
+    let mut t = table();
+    let content = "Title,Day,At,Either\nfirst,2024/1/3,2024/1/3 9:05,3/4/2024\nsecond,2024/11/30,2024/11/30 18:30:15,5/6/2024\n";
+    let params = json!({
+        "fileName": "days.csv", "content": base64::engine::general_purpose::STANDARD.encode(content),
+        "target": { "kind": "existingTable", "tableId": t.table }, "writeMode": "append", "schemaMode": "preserve",
+    });
+    t.doc.call("file.runImport", &params).unwrap();
+    let fields = t.doc.file().get_table(t.table).unwrap().fields;
+    let field = |title: &str| fields.iter().find(|field| field.title == title).unwrap().clone();
+    let (day, at, either) = (field("Day"), field("At"), field("Either"));
+    assert_eq!([&day, &at, &either].map(|field| field.field_type.as_str()), ["date", "datetime", "text"]);
+    let records = t.doc.file().list_records(t.table).unwrap();
+    let row = records.iter().find(|record| record.values.get(&t.title) == Some(&json!("first"))).unwrap();
+    assert_eq!(row.values[&day.name], json!("2024-01-03"));
+    assert_eq!(row.values[&at.name], json!("2024-01-03T09:05:00"));
+    assert_eq!(row.values[&either.name], json!("3/4/2024"));
+    assert_eq!(kition_table_grid::format::date(&day, row.values.get(&day.name)), "2024/01/03");
+    assert_eq!(kition_table_grid::format::date(&at, row.values.get(&at.name)), "2024/01/03 09:05");
+    assert!(t.doc.check().is_empty(), "{:?}", t.doc.check());
+    for field in [&day, &at] {
+        let tree = json!({ "conjunction": "and", "children": [{ "condition": { "fieldId": field.id, "operator": "is", "value": "2024-01-03" } }] });
+        t.doc.call("tableView.setFilterTree", &json!({ "tableId": t.table, "viewId": t.view, "tree": tree })).unwrap();
+        let read = t.doc.call("file.read", &json!({ "viewId": t.view })).unwrap()["result"].clone();
+        assert_eq!(read["total"], json!(1), "{}: {read}", field.title);
+    }
+}
+
 /// An import is written in several transactions (its new records 500 at a time, what `replace`
 /// deletes before them). A grid open on the table takes in all of them, then all of its undo and of
 /// its redo, and the request answers all it changed (case regressions/issue-import-open-grid).

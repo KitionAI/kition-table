@@ -7,6 +7,8 @@ use std::io::{BufReader, Cursor};
 use std::sync::OnceLock;
 
 use calamine::{Data, Ods, Reader, Sheet, SheetVisible, Xls, Xlsx, XlsxError};
+use kition_table_file::date_wall;
+use kition_time::Zone;
 use quick_xml::events::Event;
 use regex::Regex;
 use serde::Serialize;
@@ -94,13 +96,13 @@ pub struct ImportPreview {
 
 fn date_pattern() -> &'static Regex {
     static PATTERN: OnceLock<Regex> = OnceLock::new();
-    PATTERN.get_or_init(|| Regex::new(r"^\d{4}[-/]\d{1,2}[-/]\d{1,2}$").unwrap_or_else(|err| panic!("{err}")))
+    PATTERN.get_or_init(|| Regex::new(r"^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$").unwrap_or_else(|err| panic!("{err}")))
 }
 
 fn datetime_pattern() -> &'static Regex {
     static PATTERN: OnceLock<Regex> = OnceLock::new();
     PATTERN.get_or_init(|| {
-        Regex::new(r"^\d{4}[-/]\d{1,2}[-/]\d{1,2}[T\s]\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?$")
+        Regex::new(r"^(\d{4})[-/](\d{1,2})[-/](\d{1,2})[T\s](\d{1,2}):(\d{2})(:\d{2}(?:\.\d+)?)?(?:(Z)|([+-]\d{2}):?(\d{2}))?$")
             .unwrap_or_else(|err| panic!("{err}"))
     })
 }
@@ -779,6 +781,22 @@ fn is_web_url(value: &str) -> bool {
     url::Url::parse(value).ok().is_some_and(|url| matches!(url.scheme(), "http" | "https") && url.host_str().is_some_and(|h| !h.is_empty()))
 }
 
+/// A date the import recognises, as a cell stores it: `2024/1/3` is `2024-01-03`, `2024/1/3 9:05` is
+/// `2024-01-03T09:05:00`, with its offset when the file gives one. `None` for any other text, and
+/// for a day or a time there is not (`2024/2/30`): the cell keeps what the file says.
+fn stored_date(text: &str) -> Option<String> {
+    let parts = datetime_pattern().captures(text).or_else(|| date_pattern().captures(text))?;
+    let part = |group: usize| parts.get(group).map(|part| part.as_str());
+    let mut date = format!("{}-{:0>2}-{:0>2}", part(1)?, part(2)?, part(3)?);
+    if let (Some(hour), Some(minute)) = (part(4), part(5)) {
+        date += &format!("T{hour:0>2}:{minute}{}{}", part(6).unwrap_or(":00"), part(7).unwrap_or_default());
+        if let (Some(hours), Some(minutes)) = (part(8), part(9)) {
+            date += &format!("{hours}:{minutes}");
+        }
+    }
+    date_wall(&Value::String(date.clone()), &Zone::default()).map(|_| date)
+}
+
 /// The JSON value for one imported cell of the given field type.
 pub fn coerce_value(value: &str, field_type: &str) -> Value {
     if value.is_empty() {
@@ -793,6 +811,7 @@ pub fn coerce_value(value: &str, field_type: &str) -> Value {
         "multiSelect" => {
             Value::Array(value.split(',').map(str::trim).filter(|item| !item.is_empty()).map(|item| Value::String(item.to_owned())).collect())
         }
+        "date" | "datetime" => Value::String(stored_date(value).unwrap_or_else(|| value.to_owned())),
         _ => Value::String(value.to_owned()),
     }
 }
@@ -827,6 +846,32 @@ mod tests {
         let (kind, options) = infer_field(&statuses);
         assert_eq!(kind, "singleSelect");
         assert_eq!(options.map(Value::Object), Some(json!({"choices": ["Open", "Done"]})));
+    }
+
+    /// A date is stored as the engine reads it; what is no date, or may be one of two, stays as the
+    /// file has it (case regressions/issue-import-dates-as-stored).
+    #[test]
+    fn a_recognised_date_is_stored_as_a_cell_holds_dates() {
+        for (text, stored) in [
+            ("2024-01-03", "2024-01-03"),
+            ("2024/1/3", "2024-01-03"),
+            ("2024-1-3", "2024-01-03"),
+            ("2024/12/31", "2024-12-31"),
+            ("2024/1/3 9:05", "2024-01-03T09:05:00"),
+            ("2024-01-03 10:00:30", "2024-01-03T10:00:30"),
+            ("2024-01-03T10:00:30.25Z", "2024-01-03T10:00:30.25Z"),
+            ("2024/1/3 10:00+0800", "2024-01-03T10:00:00+08:00"),
+            ("2024-01-03T10:00:00-05:30", "2024-01-03T10:00:00-05:30"),
+        ] {
+            assert_eq!(coerce_value(text, "date"), json!(stored), "{text}");
+            assert_eq!(coerce_value(text, "datetime"), json!(stored), "{text}");
+            assert_eq!(coerce_value(text, "text"), json!(text), "a text field keeps {text}");
+        }
+        for text in ["3/4/2024", "2024/2/30", "2024/13/1", "2024/1/3 25:00", "2024-01-03T10:00:00+25:99", "2024/1", "next week"] {
+            assert_eq!(coerce_value(text, "date"), json!(text), "{text}");
+            assert_eq!(coerce_value(text, "datetime"), json!(text), "{text}");
+        }
+        assert_eq!(infer_field(&["3/4/2024", "5/6/2024"]).0, "text");
     }
 
     /// A column a number field would give back otherwise than it was written is text; notation (a
