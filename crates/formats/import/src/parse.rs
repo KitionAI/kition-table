@@ -332,7 +332,13 @@ fn score_rows(rows: &[Vec<String>]) -> f64 {
         }
     }
     if mode_width <= 1 {
-        return mode_count as f64 - 1000.0;
+        // A heading and at least one row that this delimiter splits nowhere are a table of one
+        // column, below every reading with more of them. A heading alone is no table, and a row of
+        // nothing but delimiters, which another one leaves whole, is no row.
+        let written = |c: char| !c.is_whitespace() && !matches!(c, ',' | ';' | '\t');
+        let filled = rows.iter().filter(|row| row.iter().any(|value| value.contains(written))).count();
+        let one_column = filled > 1 && rows.iter().all(|row| row.len() <= 1 || row_blank(row));
+        return if one_column { 0.0 } else { mode_count as f64 - 1000.0 };
     }
     mode_count as f64 / total as f64 * 1000.0 + mode_width.min(100) as f64
 }

@@ -55,6 +55,38 @@ fn preview_reads_a_workspace_source_and_refuses_bad_ones() {
     assert_eq!(refuse(json!({ "fileName": "a.csv", "content": b64("\n\n") })), "invalid delimited file");
 }
 
+/// A file of one column has no delimiter to find: a heading and at least one row are a table of one
+/// column, a delimiter inside quotes or in a few of its rows a part of the text. A file without
+/// rows is refused (case regressions/issue-import-one-column).
+#[test]
+fn a_file_of_one_column_is_a_table_of_one_column() {
+    let address = "Address\nBerlin\n12 Main St, Springfield\nOslo\n";
+    for (name, content, title, rows) in [
+        ("people.csv", "Email\nada@example.com\n", "Email", vec!["ada@example.com"]),
+        ("people.tsv", "Email\r\n\r\nada@example.com\r\ngrace@example.com", "Email", vec!["ada@example.com", "grace@example.com"]),
+        ("people.csv", "Name\n\"Doe, Jane\"\n,,\nAda\n", "Name", vec!["Doe, Jane", "Ada"]),
+        ("people.csv", address, "Address", vec!["Berlin", "12 Main St, Springfield", "Oslo"]),
+    ] {
+        let answer = preview(&json!({ "fileName": name, "content": b64(content) })).unwrap();
+        assert_eq!((answer["fieldCount"].as_u64(), answer["rowCount"].as_u64()), (Some(1), Some(rows.len() as u64)), "{content:?}: {answer}");
+        let mut file = new_file();
+        let mut params = run_params(json!({ "kind": "newTable", "documentId": 1, "tableTitle": "One" }), "append", "auto", content);
+        params["fileName"] = json!(name);
+        let result = run_as_import(&mut file, 1, "One.ktable", &params).unwrap();
+        let table = file.get_table(result["tableId"].as_i64().unwrap()).unwrap();
+        assert_eq!(table.fields.iter().map(|field| field.title.as_str()).collect::<Vec<_>>(), [title], "{content:?}");
+        let records = file.list_records(table.id).unwrap();
+        assert_eq!(records.iter().map(|record| record.values[&table.fields[0].name].clone()).collect::<Vec<_>>(), rows, "{content:?}");
+    }
+    // The columns a delimiter does find are read as they were.
+    let wide = preview(&json!({ "fileName": "a.csv", "content": b64("Name;Score\nAda;1\n") })).unwrap();
+    assert_eq!((&wide["delimiter"], &wide["fieldCount"]), (&json!(";"), &json!(2)));
+    for empty in ["", "\n\n", " \n", "Email\n", ",,\n,,\n", "Email\n,,\n", ";;\n;;\n"] {
+        let error = preview(&json!({ "fileName": "a.csv", "content": b64(empty) })).unwrap_err().to_string();
+        assert_eq!(error, "invalid delimited file", "{empty:?}");
+    }
+}
+
 /// The principal of [`import_origin`].
 const IMPORT_PRINCIPAL: &str = "import";
 

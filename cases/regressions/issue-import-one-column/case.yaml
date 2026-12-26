@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-import-one-column
+feature: table.import-export
+intent: >-
+  A CSV or TSV file of one column imports as a table of one column: a heading and at least one row, a
+  list of e-mail addresses for one. No delimiter splits such a file, so it was refused as `invalid
+  delimited file` until a person added an empty second column. A comma inside quotes, or in a few of
+  the rows, stays in its text. An empty file, blank lines and a heading alone are refused as before,
+  and a file that a delimiter does split is read as before.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: "a test file with one column, refused in CI while an import into an open grid was fixed"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-import, filter: a_file_of_one_column_is_a_table_of_one_column }
+  - cargo-test: { package: kition-table-import, filter: preview_reads_a_workspace_source_and_refuses_bad_ones }
+expected:
+  - {actual: out:exit, compare: exit, value: 0}
+since: "2026-12-26"
