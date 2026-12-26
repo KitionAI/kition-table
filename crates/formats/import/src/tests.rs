@@ -145,7 +145,7 @@ fn run_into_a_starter_table_replaces_its_default_schema() {
     let mut file = new_file();
     let table = file.create_table(&seed_to_spec(&default_table_seed("Table"))).unwrap();
     file.create_record(table.id, json!({ table.fields[0].name.clone(): "Old" }).as_object().unwrap()).unwrap();
-    let params = run_params(json!({ "kind": "existingTable", "tableId": table.id }), "append", "auto", "Title,Points\nA,1\nB,2\n");
+    let params = run_params(json!({ "kind": "existingTable", "tableId": table.id }), "replace", "auto", "Title,Points\nA,1\nB,2\n");
     let result = run_as_import(&mut file, 1, "", &params).unwrap();
     assert_eq!((result["fieldsUpdated"].as_i64(), result["fieldsCreated"].as_i64()), (Some(2), Some(0)));
     assert!(result.get("path").is_none());
