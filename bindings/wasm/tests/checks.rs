@@ -176,6 +176,42 @@ fn a_fix_the_required_fields_would_refuse_is_not_given() {
     }
 }
 
+/// The fix of a value of the wrong type says what the value says; a value it could only lose has
+/// none, and the message names the command that takes the right one (case
+/// regressions/issue-check-date-forms).
+#[test]
+fn a_fix_never_drops_what_a_cell_holds() {
+    for (kind, value, fixed) in [
+        ("number", json!("3.5"), Some(json!(3.5))),
+        ("number", json!(" "), Some(Value::Null)),
+        ("number", json!("three"), None),
+        // A code, which a number would change.
+        ("number", json!("00123"), None),
+        ("number", json!("1234567890123456789"), None),
+        ("text", json!(5), Some(json!("5"))),
+        ("text", json!(["a"]), None),
+        ("checkbox", json!("yes"), None),
+        ("date", json!("next week"), None),
+        ("date", json!(""), Some(Value::Null)),
+    ] {
+        let mut doc = TableDocument::create("Tasks.ktable", 0, 0).unwrap();
+        let table = doc.execute("file.get", json!({})).unwrap()["result"]["tables"][0]["id"].clone();
+        let name = doc.execute("field.add", json!({ "tableId": table, "title": "Cell", "kind": kind })).unwrap()["result"]["name"].clone();
+        let values = json!({ "title": "Row", name.as_str().unwrap(): value });
+        doc.execute("record.add", json!({ "tableId": table, "values": values })).unwrap();
+        let found = doc.check();
+        assert_eq!(codes(&found), ["table.field-type-mismatch"], "{kind} {value}");
+        assert!(found[0].message.contains(&value.to_string()) && found[0].message.contains("record.set {records: [{id, values}]}"), "{found:?}");
+        let fix = found[0].fix.clone().map(|fix| (fix.command, fix.params.unwrap()));
+        let given = fix.as_ref().map(|(_, params)| params["records"][0]["values"].as_object().unwrap().values().next().unwrap().clone());
+        assert_eq!(given, fixed, "{kind} {value}");
+        if let Some((command, params)) = fix {
+            as_agent(&mut doc, &command, params).unwrap();
+            assert!(doc.check().is_empty(), "{kind} {value}: {:?}", doc.check());
+        }
+    }
+}
+
 /// A check reads; it never changes the document.
 #[test]
 fn a_check_changes_nothing() {

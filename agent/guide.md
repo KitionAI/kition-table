@@ -178,8 +178,9 @@ record's value `path: "values.field:…"`) and, for some, a `fix` (a step as `ta
 it only when it is what the person asked for). It finds values that are not one of a select's
 choices, empty required fields, duplicate primary values, values that do not fit their field,
 broken links and lookups, formula errors, and dashboards on missing tables. The fix of a duplicate
-primary value puts a number after it (`Rent 2`). A `fix` runs as it is. A formula and a required value
-are yours to write: they have none, and the `message` names the command that takes them.
+primary value puts a number after it (`Rent 2`). A `fix` runs as it is and never drops a value: `"3"`
+in a number field becomes 3, `"three"` has no `fix`. That number, a formula and a required value are
+yours to write, and the `message` names the command that takes them.
 
 ## Examples
 

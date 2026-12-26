@@ -74,6 +74,12 @@ pub struct Zone {
     pub changes: Vec<(Millis, i32)>,
 }
 
+/// The layouts of a date-time without an offset ([`Zone::wall_of`]).
+const AS_WRITTEN: [&str; 4] = ["%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S%.f", "%Y-%m-%d %H:%M"];
+
+/// The layouts of an instant RFC 3339 does not write: without seconds, or its offset as `+0800`.
+const WITH_OFFSET: [&str; 4] = ["%Y-%m-%dT%H:%M:%S%.f%#z", "%Y-%m-%dT%H:%M%#z", "%Y-%m-%d %H:%M:%S%.f%#z", "%Y-%m-%d %H:%M%#z"];
+
 impl Zone {
     /// The offset (minutes east of UTC) at `millis`.
     pub fn offset_at(&self, millis: Millis) -> i32 {
@@ -88,21 +94,34 @@ impl Zone {
         (millis.saturating_add(i64::from(offset) * 60_000), offset)
     }
 
-    /// The wall time of a date as a cell's text writes it (as [`Zone::wall`] answers it): text with
-    /// its offset is an instant; a calendar day (`2026-11-28`) and a date-time without an offset
-    /// are as they are written, in every zone. `None` for text that is no date.
+    /// The wall time of an instant held as a number (Unix milliseconds); `None` for one past the
+    /// calendar.
+    pub fn wall_of_number(&self, millis: f64) -> Option<(Millis, i32)> {
+        let wall = self.wall(millis as Millis);
+        DateTime::<Utc>::from_timestamp_millis(wall.0).map(|_| wall)
+    }
+
+    /// The wall time of a date as a cell's text writes it (as [`Zone::wall`] answers it): ISO 8601,
+    /// a space for the `T` too, the seconds and the offset left out or not. Text with its offset is
+    /// an instant; a calendar day (`2026-11-28`) and a date-time without an offset are as they are
+    /// written, in every zone. `None` for text that is no date.
     pub fn wall_of(&self, text: &str) -> Option<(Millis, i32)> {
         let text = text.trim();
+        // A year is four digits; the layouts would read fewer (`26-11-28`).
+        let (year, rest) = text.split_at_checked(4)?;
+        if !rest.starts_with('-') || !year.bytes().all(|byte| byte.is_ascii_digit()) {
+            return None;
+        }
         if let Ok(date) = NaiveDate::parse_from_str(text, "%Y-%m-%d") {
             return date.and_hms_opt(0, 0, 0).map(|time| (time.and_utc().timestamp_millis(), 0));
         }
         if let Ok(time) = DateTime::parse_from_rfc3339(text) {
             return Some(self.wall(time.timestamp_millis()));
         }
-        ["%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"]
-            .iter()
-            .find_map(|layout| NaiveDateTime::parse_from_str(text, layout).ok())
-            .map(|time| (time.and_utc().timestamp_millis(), 0))
+        if let Some(time) = AS_WRITTEN.iter().find_map(|layout| NaiveDateTime::parse_from_str(text, layout).ok()) {
+            return Some((time.and_utc().timestamp_millis(), 0));
+        }
+        WITH_OFFSET.iter().find_map(|layout| DateTime::parse_from_str(text, layout).ok()).map(|time| self.wall(time.timestamp_millis()))
     }
 }
 

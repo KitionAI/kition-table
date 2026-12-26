@@ -1,0 +1,26 @@
+format: 1
+id: regressions/issue-check-date-forms
+feature: table.agent.recover
+intent: >-
+  The grid, a filter, the record's panel and `table_check` read the same values as dates: a number is
+  an instant in Unix milliseconds, a text ISO 8601 with a `T` or a space, the seconds and the offset
+  left out or not. The check called a time stored as a number an error and its fix cleared the time;
+  and it took `2026-02-30`, which nothing shows as a date. A fix never drops what a cell holds: a
+  value that has no equal of the field's type (`three` in a number field, `next week` in a date) has
+  no fix, and the message names the command that takes the right one.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: "a review of the check's fixes: 1781375400000 in a date-time field"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-file, test: date_forms }
+  - cargo-test: { package: kition-table-kit, filter: the_check_the_filter_and_the_grid_read_the_same_values_as_dates }
+  - cargo-test: { package: kition-table-kit, test: checks, filter: a_fix_never_drops_what_a_cell_holds }
+  - exec:
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/editor/table/lib/dateFormatting.spec.ts]
+expected:
+  - {actual: out:exit, compare: exit, value: 0}
+since: "2026-12-26"

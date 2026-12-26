@@ -5,15 +5,18 @@
 //! Targets name the object by its typed id (`objectId`: `field:…`, `record:…`, `dashboard:…`),
 //! a record's value with the value's path in it too (`path: "values.field:…"`), as the reads and
 //! the commands name them. A fix is an agent's command as `<prefix>_run` takes it, given only when it
-//! runs as it is. Where the right value is the author's to choose (a formula, a required value) there
-//! is none: the message says which command takes the value.
+//! runs as it is and loses nothing. Where the right value is the author's to choose (a formula, a
+//! required value, the number a word in a number field means) there is none: the message says which
+//! command takes the value.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use kition_kit::diagnostics::{Diagnostic, ObjectRef, Severity, Target};
 
 use crate::agent_ids::{Kind, of_local, typed};
-use kition_table_file::{Field, Record, Table, TableFile, formula_references};
+use kition_table_file::{Field, Record, Table, TableFile, date_wall, formula_references};
+use kition_table_import::parse::number_keeps;
+use kition_time::Zone;
 use serde_json::{Map, Value, json};
 
 const FORMULA_ERROR: &str = "#ERROR:";
@@ -74,38 +77,35 @@ fn option_id(options: &Map<String, Value>, key: &str) -> Option<i64> {
     }
 }
 
-/// `YYYY-MM-DD`, optionally followed by a time.
-fn is_date(text: &str) -> bool {
-    let bytes = text.as_bytes();
-    bytes.len() >= 10
-        && bytes.iter().take(10).enumerate().all(|(at, byte)| if at == 4 || at == 7 { *byte == b'-' } else { byte.is_ascii_digit() })
-        && (bytes.len() == 10 || matches!(bytes.get(10), Some(b'T' | b' ')))
+/// Whether a field of the type holds `value` (every type holds nothing, `null`). A date is what
+/// the grid shows as one and a filter compares as one ([`date_wall`]).
+fn fits(field_type: &str, value: &Value) -> bool {
+    value.is_null()
+        || match field_type {
+            "number" | "rating" => value.is_number(),
+            "checkbox" => value.is_boolean(),
+            "date" | "datetime" => date_wall(value, &Zone::default()).is_some(),
+            "multiSelect" => value.as_array().is_some_and(|items| items.iter().all(Value::is_string)),
+            "singleSelect" | "text" | "longText" | "url" => value.is_string(),
+            _ => true,
+        }
 }
 
-/// The value the field's type would store for `value`, when it does not already hold one:
-/// `Some(fixed)` (a number written as text becomes the number, anything else `null`), or `None`
-/// when the value fits the type.
-fn mismatch(field_type: &str, value: &Value) -> Option<Value> {
-    if value.is_null() {
-        return None;
+/// A value of the type that says what `value`, which the type does not hold, says: a number
+/// written as text, a number or a flag as text, nothing for a blank one. `None` where only the
+/// author can tell: a fix never drops what a cell holds.
+fn converted(field_type: &str, value: &Value) -> Option<Value> {
+    if blank(Some(value)) {
+        return Some(Value::Null);
     }
-    let fits = match field_type {
-        "number" | "rating" => value.is_number(),
-        "checkbox" => value.is_boolean(),
-        "date" | "datetime" => value.as_str().is_some_and(is_date),
-        "multiSelect" => value.as_array().is_some_and(|items| items.iter().all(Value::is_string)),
-        "singleSelect" | "text" | "longText" | "url" => value.is_string(),
-        _ => true,
-    };
-    if fits {
-        return None;
+    match field_type {
+        "number" | "rating" => {
+            let text = value.as_str().map(str::trim).filter(|text| number_keeps(text))?;
+            text.parse().ok().and_then(serde_json::Number::from_f64).map(Value::Number)
+        }
+        "text" | "longText" | "url" | "singleSelect" if value.is_number() || value.is_boolean() => Some(Value::String(value.to_string())),
+        _ => None,
     }
-    let number = || value.as_str().and_then(|text| text.trim().parse::<f64>().ok()).and_then(serde_json::Number::from_f64).map(Value::Number);
-    Some(match field_type {
-        "number" | "rating" => number().unwrap_or(Value::Null),
-        "text" | "longText" | "url" | "singleSelect" if value.is_number() || value.is_boolean() => Value::String(value.to_string()),
-        _ => Value::Null,
-    })
 }
 
 fn choices(field: &Field) -> Vec<String> {
@@ -303,7 +303,7 @@ impl Checker<'_> {
                 if derived {
                     continue;
                 }
-                if let Some(fixed) = value.and_then(|value| mismatch(&field.field_type, value)) {
+                if let Some(value) = value.filter(|value| !fits(&field.field_type, value)) {
                     let mut found = Diagnostic::new(
                         "table.field-type-mismatch",
                         Severity::Error,
@@ -311,14 +311,14 @@ impl Checker<'_> {
                             "Record {} of \"{}\" holds {} in the {} field \"{}\"; {}.",
                             record_id(record),
                             table.title,
-                            value.map(Value::to_string).unwrap_or_default(),
+                            value,
                             field.field_type,
                             label(field),
                             self.set_value(field)
                         ),
                     )
                     .on(cell_target(self.file, record, field));
-                    if takes(fields, record, field, &fixed) {
+                    if let Some(fixed) = converted(&field.field_type, value).filter(|fixed| takes(fields, record, field, fixed)) {
                         found = found
                             .fix("record.set", Some(json!({ "records": [{ "id": record_id(record), "values": { self.field_key(field): fixed } }] })));
                     }

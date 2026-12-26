@@ -750,7 +750,7 @@ pub fn parse_float(value: &str) -> Option<f64> {
 /// Whether a number field gives `text` (which [`parse_float`] reads) back as the value it says: it
 /// has no leading `+` or zeros, and no more digits than a number holds. Notation is not a part of
 /// the value: a decimal's trailing zeros and an exponent do not make a column text.
-fn number_keeps(text: &str) -> bool {
+pub fn number_keeps(text: &str) -> bool {
     let Some(number) = parse_float(text).filter(|number| number.is_finite()) else { return false };
     let digits = text.strip_prefix('-').unwrap_or(text);
     let leading_zero = digits.strip_prefix('0').is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()));

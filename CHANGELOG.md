@@ -29,6 +29,10 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
   fails or names an unknown field have none any more: their commands lacked the value only the author
   can give, and were refused. The message names the command that takes it. A fix the record's required
   fields would refuse is not given either.
+- `table_check` takes for a date what the grid shows and a filter finds as one: a time stored as a
+  number was an error, and its fix cleared it. No fix clears a value any more: `three` in a number field
+  is reported without one. The grid and a filter read a time written without seconds
+  (`2026-06-13T18:30Z`), and the record's panel shows a time stored as a number.
 
 ## 0.2.2026122601
 

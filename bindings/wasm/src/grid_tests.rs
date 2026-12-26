@@ -278,6 +278,39 @@ fn a_filter_by_day_finds_a_time_on_the_day_the_page_shows_it() {
     assert_eq!(read["total"], json!(3), "the times the read answers are UTC: {read}");
 }
 
+/// The check, the filter and the grid read the same values as dates (`date_forms.json`): the grid
+/// shows any other as it is stored, the filter finds no day in it, and the check reports it, without
+/// a fix, which could only clear it (case regressions/issue-check-date-forms).
+#[test]
+fn the_check_the_filter_and_the_grid_read_the_same_values_as_dates() {
+    let forms: Vec<Value> = serde_json::from_str(include_str!("../../../crates/engine/file/tests/date_forms.json")).unwrap();
+    let mut t = table();
+    let at = t.doc.call("field.add", &json!({ "tableId": t.table, "title": "At", "kind": "datetime" })).unwrap()["result"].clone();
+    let (at_id, at) = (at["id"].as_i64().unwrap(), at["name"].as_str().unwrap().to_owned());
+    for (number, form) in forms.iter().enumerate() {
+        let values = json!({ t.title.clone(): format!("form {number}"), at.clone(): form["value"] });
+        t.doc.call("record.add", &json!({ "tableId": t.table, "values": values })).unwrap();
+    }
+    let condition = json!({ "id": "c", "kind": "condition", "fieldName": at, "operator": "isNotEmpty" });
+    let axis = t.open(json!({ "config": { "filterTree": { "id": "g", "kind": "group", "conjunction": "and", "children": [condition] } } }));
+    let filtered = t.titles(&axis);
+    let found = t.doc.check();
+    let field = t.doc.file().get_table(t.table).unwrap().fields.into_iter().find(|field| field.id == at_id).unwrap();
+    let records = t.doc.file().list_records(t.table).unwrap();
+    for (number, form) in forms.iter().enumerate() {
+        let is_date = form["instant"].is_number() || form["written"].is_number();
+        let title = format!("form {number}");
+        let record = records.iter().find(|record| record.values[&t.title] == json!(title)).unwrap();
+        let shown = kition_table_grid::format::date(&field, Some(&form["value"]));
+        assert_eq!(shown.starts_with("2026/06/13 "), is_date, "the grid shows {form} as {shown}");
+        assert_eq!(filtered.contains(&title), is_date, "the filter reads {form}");
+        let id = json!(crate::agent_ids::typed(crate::agent_ids::Kind::Record, &record.row_key));
+        let reported = found.iter().find(|found| serde_json::to_value(&found.target).unwrap()["objectId"] == id);
+        assert_eq!(reported.is_none(), is_date, "the check reads {form}: {reported:?}");
+        assert!(reported.is_none_or(|found| found.code == "table.field-type-mismatch" && found.fix.is_none()), "{form}: {reported:?}");
+    }
+}
+
 /// An import is written in several transactions (its new records 500 at a time, what `replace`
 /// deletes before them). A grid open on the table takes in all of them, then all of its undo and of
 /// its redo, and the request answers all it changed (case regressions/issue-import-open-grid).

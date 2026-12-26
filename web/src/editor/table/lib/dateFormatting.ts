@@ -3,7 +3,8 @@ import type { DataDateFormat, DataField, DataFieldType } from '../../types/dataD
 import { minutesEast } from '../canvas/timeZone'
 import { displayValue } from './tableEditorShared'
 
-const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
+/** ISO 8601, a space for the `T` too, the seconds and the offset left out or not. */
+const DATE_PATTERN = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2}):(\d{1,2})(?::(\d{1,2})(\.\d+)?)?\s*(Z|[+-]\d{2}:?(?:\d{2})?)?)?$/
 
 export const TABLE_DATE_FORMATS: DataDateFormat[] = [
   'yearMonthDaySlash',
@@ -23,24 +24,29 @@ function pad(value: number): string {
   return String(value).padStart(2, '0')
 }
 
-function parseCalendarDate(value: string): Date | null {
-  const match = DATE_ONLY_PATTERN.exec(value)
-  if (!match) return null
-
-  const year = Number(match[1])
-  const month = Number(match[2])
-  const day = Number(match[3])
-  const date = new Date(year, month - 1, day)
-
-  if (
-    date.getFullYear() !== year
-    || date.getMonth() !== month - 1
-    || date.getDate() !== day
-  ) {
-    return null
+/**
+ * The date a cell's value holds, as the engine reads it for the grid and the filter (`date_wall`;
+ * both are tested by `crates/engine/file/tests/date_forms.json`): a number is an instant in Unix
+ * milliseconds, a text ISO 8601. A day and a time without an offset are the page's local ones, so
+ * they show as they are written. `null` for a value that is no date.
+ */
+export function parseTableDate(value: unknown): Date | null {
+  if (typeof value === 'number') {
+    const date = new Date(value)
+    return Number.isNaN(date.getTime()) ? null : date
   }
-
-  return date
+  const match = DATE_PATTERN.exec(displayValue(value).trim())
+  if (!match) return null
+  const [year, month, day, hour, minute, second] = match.slice(1, 7).map((part) => Number(part ?? 0))
+  const milliseconds = Math.trunc(Number(match[7] ?? 0) * 1000)
+  const written = new Date(Date.UTC(year, month - 1, day))
+  // The calendar has no 30 February and the clock no 25:00.
+  if (written.getUTCMonth() !== month - 1 || written.getUTCDate() !== day || hour > 23 || minute > 59 || second > 59) return null
+  const offset = match[8]
+  if (!offset) return new Date(year, month - 1, day, hour, minute, second, milliseconds)
+  const digits = offset.replace(/\D/g, '').padEnd(4, '0')
+  const minutes = (Number(digits.slice(0, 2)) * 60 + Number(digits.slice(2))) * (offset.startsWith('-') ? -1 : 1)
+  return new Date(Date.UTC(year, month - 1, day, hour, minute - minutes, second, milliseconds))
 }
 
 function defaultDateFormat(type: DataFieldType): DataDateFormat {
@@ -52,15 +58,6 @@ export function getTableDateFormat(field: Pick<DataField, 'kind' | 'options'>): 
   return typeof configured === 'string' && DATE_FORMAT_SET.has(configured as DataDateFormat)
     ? configured as DataDateFormat
     : defaultDateFormat(field.kind)
-}
-
-function parseFieldDate(field: Pick<DataField, 'kind'>, value: string): Date | null {
-  if (field.kind === 'date' && DATE_ONLY_PATTERN.test(value)) {
-    return parseCalendarDate(value)
-  }
-
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? null : date
 }
 
 function timezoneLabel(date: Date): string {
@@ -114,7 +111,7 @@ export function formatTableFieldValue(
     || field.kind === 'lastModifiedTime'
   if (!isDateField) return text
 
-  const date = parseFieldDate(field, text)
+  const date = parseTableDate(value)
   if (!date) return text
 
   return formatWithPattern(date, getTableDateFormat(field))
@@ -124,15 +121,8 @@ export function toDateInputValue(
   inputType: 'date' | 'datetime-local',
   value: unknown,
 ): string {
-  const text = displayValue(value)
-  if (!text) return ''
-
-  if (inputType === 'date' && DATE_ONLY_PATTERN.test(text)) {
-    return parseCalendarDate(text) ? text : ''
-  }
-
-  const date = new Date(text)
-  if (Number.isNaN(date.getTime())) return ''
+  const date = parseTableDate(value)
+  if (!date) return ''
 
   const datePart = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
   if (inputType === 'date') return datePart

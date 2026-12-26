@@ -4,7 +4,7 @@
 use std::cmp::Ordering;
 
 use chrono::{DateTime, Utc};
-use kition_table_file::Field;
+use kition_table_file::{Field, date_wall};
 use kition_time::Zone;
 use serde_json::Value;
 
@@ -105,11 +105,7 @@ pub fn date(field: &Field, value: Option<&Value>) -> String {
 /// its offset) shows its wall time there; a calendar day and a date-time without an offset show as
 /// they are written.
 pub fn date_in(field: &Field, value: Option<&Value>, zone: &Zone) -> String {
-    let wall = match value {
-        Some(Value::Number(number)) => number.as_f64().map(|millis| zone.wall(millis as i64)),
-        Some(Value::String(text)) => zone.wall_of(text),
-        _ => None,
-    };
+    let wall = value.and_then(|value| date_wall(value, zone));
     let Some((time, offset)) = wall.and_then(|(millis, offset)| Some((DateTime::<Utc>::from_timestamp_millis(millis)?, offset))) else {
         return display(value);
     };

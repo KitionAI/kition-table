@@ -18,7 +18,7 @@
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
-use kition_table_file::{Field, FilterRule, FilterTree, FilterTreeChild};
+use kition_table_file::{Field, FilterRule, FilterTree, FilterTreeChild, date_wall};
 use kition_time::Zone;
 use serde_json::{Map, Value};
 
@@ -207,12 +207,7 @@ const NUMBER_TYPES: [&str; 3] = ["number", "rating", "autoNumber"];
 
 /// The day a date shows in `zone`, as the grid writes it.
 fn day_of(value: &Value, zone: &Zone) -> Option<i64> {
-    let (wall, _) = match value {
-        Value::Number(number) => zone.wall(number.as_f64()? as i64),
-        Value::String(text) => zone.wall_of(text)?,
-        _ => return None,
-    };
-    Some(wall.div_euclid(86_400_000))
+    date_wall(value, zone).map(|(wall, _)| wall.div_euclid(86_400_000))
 }
 
 fn cell_of(kind: &str, value: Option<&Value>, zone: &Zone) -> Cell {

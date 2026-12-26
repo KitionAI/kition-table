@@ -1,12 +1,45 @@
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   formatTableFieldValue,
   fromDateInputValue,
+  parseTableDate,
   toDateInputValue,
 } from './dateFormatting'
 
 afterEach(() => vi.restoreAllMocks())
+
+// Case regressions/issue-check-date-forms.
+describe('parseTableDate', () => {
+  type Form = { value: unknown; instant?: number; written?: number }
+  const file = path.resolve(import.meta.dirname, '../../../../../crates/engine/file/tests/date_forms.json')
+  const forms = JSON.parse(readFileSync(file, 'utf8')) as Form[]
+
+  it.each(forms)('reads $value as the engine does', ({ value, instant, written }) => {
+    const date = parseTableDate(value)
+    if (instant !== undefined) {
+      expect(date?.getTime()).toBe(instant)
+    } else if (written !== undefined) {
+      const clock = new Date(written)
+      expect(date).toEqual(new Date(clock.getUTCFullYear(), clock.getUTCMonth(), clock.getUTCDate(), clock.getUTCHours(), clock.getUTCMinutes(), clock.getUTCSeconds(), clock.getUTCMilliseconds()))
+    } else {
+      expect(date).toBeNull()
+      // Shown as it is stored, and the date picker starts empty.
+      expect(formatTableFieldValue({ kind: 'datetime' }, value)).toBe(String(value))
+      expect(toDateInputValue('datetime-local', value)).toBe('')
+    }
+  })
+
+  it('shows and edits a time stored as a number, and a day in a date-time field as it is written', () => {
+    const [stored, day] = [{ kind: 'datetime' as const }, '2026-06-13']
+    expect(formatTableFieldValue(stored, 1781375400000)).toBe(formatTableFieldValue(stored, '2026-06-13T18:30:00Z'))
+    expect(toDateInputValue('datetime-local', 1781375400000)).toBe(toDateInputValue('datetime-local', '2026-06-13T18:30:00Z'))
+    expect(formatTableFieldValue(stored, day)).toBe('2026/06/13 00:00')
+  })
+})
 
 describe('formatTableFieldValue', () => {
   it('formats date-only values without changing the calendar day', () => {
