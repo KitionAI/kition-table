@@ -36,6 +36,9 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
   number was an error, and its fix cleared it. No fix clears a value any more: `three` in a number field
   is reported without one. The grid and a filter read a time written without seconds
   (`2026-06-13T18:30Z`), and the record's panel shows a time stored as a number.
+- The record's panel and the date picker read a date as the grid does: `0099-01-02` was the year 1999, a
+  time without an offset moved an hour where the clocks had just changed, and an offset no clock has
+  (`+25:99`) was calculated with.
 
 ## 0.2.2026122601
 

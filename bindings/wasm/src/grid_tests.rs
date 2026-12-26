@@ -321,7 +321,8 @@ fn the_check_the_filter_and_the_grid_read_the_same_values_as_dates() {
         let title = format!("form {number}");
         let record = records.iter().find(|record| record.values[&t.title] == json!(title)).unwrap();
         let shown = kition_table_grid::format::date(&field, Some(&form["value"]));
-        assert_eq!(shown.starts_with("2026/06/13 "), is_date, "the grid shows {form} as {shown}");
+        let day = form["day"].as_str().unwrap_or("2026/06/13");
+        assert_eq!(shown.starts_with(&format!("{day} ")), is_date, "the grid shows {form} as {shown}");
         assert_eq!(filtered.contains(&title), is_date, "the filter reads {form}");
         let id = json!(crate::agent_ids::typed(crate::agent_ids::Kind::Record, &record.row_key));
         let reported = found.iter().find(|found| serde_json::to_value(&found.target).unwrap()["objectId"] == id);

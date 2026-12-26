@@ -27,21 +27,27 @@ const HALF_HOURS = Array.from({ length: 48 }, (_, index) => `${String(Math.floor
 
 const pad = (value: number) => String(value).padStart(2, '0')
 
-/** A `YYYY-MM-DD` day or a date-time, as a local `Date`. */
-export function parseEditorDate(value: string): Date | null {
-  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
-  const date = day ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])) : new Date(value)
-  return Number.isNaN(date.getTime()) ? null : date
+/** The start of a day, as a local `Date`, whose constructor takes a year below 100 for one of the 1900s. */
+function localDay(year: number, month: number, day: number): Date {
+  const date = new Date(2000, 0, 1)
+  date.setFullYear(year, month, day)
+  return date
 }
 
-const dayKey = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+/** The day of a `YYYY-MM-DD` day or of a date-time, as a local `Date`. */
+export function parseEditorDate(value: string): Date | null {
+  const day = /^(\d{4})-(\d{2})-(\d{2})/.exec(value)
+  return day && localDay(Number(day[1]), Number(day[2]) - 1, Number(day[3]))
+}
+
+const dayKey = (date: Date) => `${String(date.getFullYear()).padStart(4, '0')}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 const sameDay = (a: Date, b: Date) => dayKey(a) === dayKey(b)
 
 /** The 42 days a month's calendar shows, from the Sunday on or before its first. */
 export function monthDays(month: Date): Date[] {
-  const start = new Date(month.getFullYear(), month.getMonth(), 1)
+  const start = localDay(month.getFullYear(), month.getMonth(), 1)
   start.setDate(1 - start.getDay())
-  return Array.from({ length: 42 }, (_, index) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + index))
+  return Array.from({ length: 42 }, (_, index) => localDay(start.getFullYear(), start.getMonth(), start.getDate() + index))
 }
 
 /** What a date cell stores for a picked local date-time: the day for a date field, the instant for a date-time one. */
@@ -74,9 +80,14 @@ function DateCellEditor({ popup, locale, style }: { popup: CellPopup; locale: st
     popup.commit(next === '' ? null : next)
   }
   const chooseDay = (day: Date) => {
-    const base = selected ?? today
-    const keep = inputType === 'datetime-local'
-    commit(storedDate(inputType, new Date(day.getFullYear(), day.getMonth(), day.getDate(), keep ? base.getHours() : 0, keep ? base.getMinutes() : 0, keep ? base.getSeconds() : 0)))
+    const next = localDay(day.getFullYear(), day.getMonth(), day.getDate())
+    if (inputType === 'datetime-local') {
+      // The time the cell shows, which may be one the clock skipped on its own day.
+      const time = value.split('T')[1]
+      const [hours, minutes, seconds] = time ? time.split(':').map(Number) : [today.getHours(), today.getMinutes(), today.getSeconds()]
+      next.setHours(hours, minutes, seconds)
+    }
+    commit(storedDate(inputType, next))
   }
   const chooseTime = (time: string) => {
     const [hours, minutes] = time.split(':').map(Number)
@@ -140,7 +151,7 @@ function DateCellEditor({ popup, locale, style }: { popup: CellPopup; locale: st
                   key={offset}
                   type="button"
                   aria-label={t(label)}
-                  onClick={() => setMonth((current) => new Date(current.getFullYear(), current.getMonth() + offset, 1))}
+                  onClick={() => setMonth((current) => localDay(current.getFullYear(), current.getMonth() + offset, 1))}
                   className="grid size-7 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
                 >
                   <Icon className="size-4" />

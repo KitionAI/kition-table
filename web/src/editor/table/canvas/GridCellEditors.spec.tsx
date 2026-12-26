@@ -4,7 +4,7 @@
 // pick and keeps a multiple choice's picks as a draft.
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DataField, DataRecordValue } from '../../types/dataDocument'
 import { GridCellPopup, monthDays, storedDate } from './GridCellEditors'
 import type { CellPopup } from './gridEditing'
@@ -15,6 +15,7 @@ let root: Root | null = null
 let container: HTMLDivElement | null = null
 
 afterEach(async () => {
+  vi.unstubAllEnvs()
   await act(async () => root?.unmount())
   root = null
   container?.remove()
@@ -78,6 +79,25 @@ describe('the date editor', () => {
     const [y, m, d] = picked.split('-').map(Number)
     expect(calls.commits).toEqual([new Date(y, m - 1, d, base.getHours(), base.getMinutes(), base.getSeconds()).toISOString()])
     expect(document.querySelector('[data-testid="table-date-calendar"]')).toBeNull()
+  })
+
+  // Case regressions/issue-check-date-forms.
+  it('picks a day in a year below 100, and keeps the time the cell shows', async () => {
+    vi.stubEnv('TZ', 'America/Los_Angeles')
+    const pick = async (type: DataField['kind'], value: string, date: string) => {
+      const { made, calls } = popup(type, value)
+      await render(made)
+      expect(document.querySelector('[data-testid="table-date-trigger"]')?.textContent).toBe(value.slice(0, 10))
+      await act(async () => {
+        document.querySelector(`[data-date="${date}"]`)!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }))
+      })
+      await act(async () => root?.unmount())
+      container?.remove()
+      return calls.commits
+    }
+    expect(await pick('date', '0099-01-02', '0099-01-20')).toEqual(['0099-01-20'])
+    // The clocks skip 2:30 on 8 March 2026: the day picked after it has one.
+    expect(await pick('datetime', '2026-03-08T02:30', '2026-03-10')).toEqual(['2026-03-10T09:30:00.000Z'])
   })
 
   it('stores a date field as its day, and Escape closes without a value', async () => {

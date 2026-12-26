@@ -25,28 +25,51 @@ function pad(value: number): string {
 }
 
 /**
+ * A date as a cell shows it: its clock reading, as the Unix milliseconds of the same reading in UTC
+ * (read it with the `getUTC` functions), and the offset it is read with, in minutes east.
+ */
+export interface TableDate {
+  wall: number
+  offset: number
+}
+
+/** The milliseconds of a clock reading in UTC. `Date.UTC` takes a year below 100 for one of the 1900s. */
+function clockReading(year: number, month: number, day: number, hour: number, minute: number, second: number, milliseconds: number): number {
+  const date = new Date(0)
+  date.setUTCFullYear(year, month - 1, day)
+  return date.setUTCHours(hour, minute, second, milliseconds)
+}
+
+/** The clock reading of an instant (Unix milliseconds) in the page's time zone; `null` for one past the calendar. */
+function inPageZone(instant: number): TableDate | null {
+  const date = new Date(instant)
+  if (Number.isNaN(date.getTime())) return null
+  const offset = minutesEast(date)
+  return { wall: date.getTime() + offset * 60_000, offset }
+}
+
+/**
  * The date a cell's value holds, as the engine reads it for the grid and the filter (`date_wall`;
  * both are tested by `crates/engine/file/tests/date_forms.json`): a number is an instant in Unix
- * milliseconds, a text ISO 8601. A day and a time without an offset are the page's local ones, so
- * they show as they are written. `null` for a value that is no date.
+ * milliseconds, a text ISO 8601. A day and a time without an offset are as they are written, in
+ * every time zone, an hour the page's clock skips too. `null` for a value that is no date.
  */
-export function parseTableDate(value: unknown): Date | null {
-  if (typeof value === 'number') {
-    const date = new Date(value)
-    return Number.isNaN(date.getTime()) ? null : date
-  }
+export function parseTableDate(value: unknown): TableDate | null {
+  if (typeof value === 'number') return inPageZone(value)
   const match = DATE_PATTERN.exec(displayValue(value).trim())
   if (!match) return null
   const [year, month, day, hour, minute, second] = match.slice(1, 7).map((part) => Number(part ?? 0))
-  const milliseconds = Math.trunc(Number(match[7] ?? 0) * 1000)
-  const written = new Date(Date.UTC(year, month - 1, day))
+  const milliseconds = Number((match[7] ?? '').slice(1, 4).padEnd(3, '0'))
+  const wall = clockReading(year, month, day, hour, minute, second, milliseconds)
+  const written = new Date(wall)
   // The calendar has no 30 February and the clock no 25:00.
   if (written.getUTCMonth() !== month - 1 || written.getUTCDate() !== day || hour > 23 || minute > 59 || second > 59) return null
   const offset = match[8]
-  if (!offset) return new Date(year, month - 1, day, hour, minute, second, milliseconds)
+  if (!offset) return { wall, offset: 0 }
   const digits = offset.replace(/\D/g, '').padEnd(4, '0')
-  const minutes = (Number(digits.slice(0, 2)) * 60 + Number(digits.slice(2))) * (offset.startsWith('-') ? -1 : 1)
-  return new Date(Date.UTC(year, month - 1, day, hour, minute - minutes, second, milliseconds))
+  const [hours, minutes] = [Number(digits.slice(0, 2)), Number(digits.slice(2))]
+  if (hours > 23 || minutes > 59) return null
+  return inPageZone(wall - (hours * 60 + minutes) * (offset.startsWith('-') ? -1 : 1) * 60_000)
 }
 
 function defaultDateFormat(type: DataFieldType): DataDateFormat {
@@ -60,8 +83,7 @@ export function getTableDateFormat(field: Pick<DataField, 'kind' | 'options'>): 
     : defaultDateFormat(field.kind)
 }
 
-function timezoneLabel(date: Date): string {
-  const offsetMinutes = minutesEast(date)
+function timezoneLabel(offsetMinutes: number): string {
   const sign = offsetMinutes >= 0 ? '+' : '-'
   const absoluteMinutes = Math.abs(offsetMinutes)
   const hours = Math.floor(absoluteMinutes / 60)
@@ -69,23 +91,27 @@ function timezoneLabel(date: Date): string {
   return `GMT${sign}${hours}${minutes ? `:${pad(minutes)}` : ''}`
 }
 
-function formatWithPattern(date: Date, format: DataDateFormat): string {
-  const year = String(date.getFullYear())
-  const month = pad(date.getMonth() + 1)
-  const day = pad(date.getDate())
-  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`
+/** The year, month and day of a clock reading, each in all its digits. */
+function dayParts(date: Date): [string, string, string] {
+  return [String(date.getUTCFullYear()).padStart(4, '0'), pad(date.getUTCMonth() + 1), pad(date.getUTCDate())]
+}
+
+function formatWithPattern({ wall, offset }: TableDate, format: DataDateFormat): string {
+  const date = new Date(wall)
+  const [year, month, day] = dayParts(date)
+  const time = `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`
 
   switch (format) {
     case 'yearMonthDayTimeSlash':
       return `${year}/${month}/${day} ${time}`
     case 'yearMonthDayTimeZoneSlash':
-      return `${year}/${month}/${day} ${time} (${timezoneLabel(date)})`
+      return `${year}/${month}/${day} ${time} (${timezoneLabel(offset)})`
     case 'yearMonthDayDash':
       return `${year}-${month}-${day}`
     case 'yearMonthDayTimeDash':
       return `${year}-${month}-${day} ${time}`
     case 'yearMonthDayTimeZoneDash':
-      return `${year}-${month}-${day} ${time} (${timezoneLabel(date)})`
+      return `${year}-${month}-${day} ${time} (${timezoneLabel(offset)})`
     case 'monthDayDash':
       return `${month}-${day}`
     case 'monthDayYearSlash':
@@ -121,13 +147,14 @@ export function toDateInputValue(
   inputType: 'date' | 'datetime-local',
   value: unknown,
 ): string {
-  const date = parseTableDate(value)
-  if (!date) return ''
+  const parsed = parseTableDate(value)
+  if (!parsed) return ''
 
-  const datePart = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+  const date = new Date(parsed.wall)
+  const datePart = dayParts(date).join('-')
   if (inputType === 'date') return datePart
 
-  return `${datePart}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+  return `${datePart}T${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())}`
 }
 
 export function fromDateInputValue(

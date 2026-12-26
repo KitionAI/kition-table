@@ -3,6 +3,7 @@ import path from 'node:path'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { minutesEast } from '../canvas/timeZone'
 import {
   formatTableFieldValue,
   fromDateInputValue,
@@ -10,7 +11,10 @@ import {
   toDateInputValue,
 } from './dateFormatting'
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllEnvs()
+})
 
 // Case regressions/issue-check-date-forms.
 describe('parseTableDate', () => {
@@ -21,10 +25,10 @@ describe('parseTableDate', () => {
   it.each(forms)('reads $value as the engine does', ({ value, instant, written }) => {
     const date = parseTableDate(value)
     if (instant !== undefined) {
-      expect(date?.getTime()).toBe(instant)
+      const offset = minutesEast(new Date(instant))
+      expect(date).toEqual({ wall: instant + offset * 60_000, offset })
     } else if (written !== undefined) {
-      const clock = new Date(written)
-      expect(date).toEqual(new Date(clock.getUTCFullYear(), clock.getUTCMonth(), clock.getUTCDate(), clock.getUTCHours(), clock.getUTCMinutes(), clock.getUTCSeconds(), clock.getUTCMilliseconds()))
+      expect(date).toEqual({ wall: written, offset: 0 })
     } else {
       expect(date).toBeNull()
       // Shown as it is stored, and the date picker starts empty.
@@ -38,6 +42,25 @@ describe('parseTableDate', () => {
     expect(formatTableFieldValue(stored, 1781375400000)).toBe(formatTableFieldValue(stored, '2026-06-13T18:30:00Z'))
     expect(toDateInputValue('datetime-local', 1781375400000)).toBe(toDateInputValue('datetime-local', '2026-06-13T18:30:00Z'))
     expect(formatTableFieldValue(stored, day)).toBe('2026/06/13 00:00')
+  })
+
+  it('shows and edits a year below 100 as that year', () => {
+    expect(formatTableFieldValue({ kind: 'date' }, '0099-01-02')).toBe('0099/01/02')
+    expect(toDateInputValue('date', '0099-01-02')).toBe('0099-01-02')
+    expect(toDateInputValue('datetime-local', '0099-01-02T10:05:00')).toBe('0099-01-02T10:05:00')
+    expect(fromDateInputValue('datetime-local', '0099-01-02T10:05:00')).toMatch(/^0099-01-0[123]T/)
+  })
+
+  it("keeps the clock reading of a time without an offset, an hour the page's clock skips too", () => {
+    vi.stubEnv('TZ', 'America/Los_Angeles')
+    // The clocks go from 2:00 to 3:00 that night: a local `Date` has no 2:30.
+    expect(new Date(2026, 2, 8, 2, 30).getHours()).toBe(3)
+    const zoned = { kind: 'datetime' as const, options: { dateFormat: 'yearMonthDayTimeZoneDash' as const } }
+    expect(formatTableFieldValue(zoned, '2026-03-08T02:30')).toBe('2026-03-08 02:30 (GMT+0)')
+    expect(toDateInputValue('datetime-local', '2026-03-08T02:30')).toBe('2026-03-08T02:30:00')
+    // An instant is read by the page's clock, before and after.
+    expect(formatTableFieldValue(zoned, '2026-03-08T09:59:00Z')).toBe('2026-03-08 01:59 (GMT-8)')
+    expect(formatTableFieldValue(zoned, '2026-03-08T10:00:00Z')).toBe('2026-03-08 03:00 (GMT-7)')
   })
 })
 
