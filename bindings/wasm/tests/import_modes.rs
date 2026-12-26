@@ -3,6 +3,7 @@
 //! the starter shape, whose fields only `replace` may change); `replace` deletes the records first.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
+use base64::Engine as _;
 use kition_kit::KitDocument;
 use kition_kit::host::set_root;
 use kition_table_kit::TableDocument;
@@ -25,6 +26,31 @@ fn document(own: bool) -> TableDocument {
         doc.execute("record.add", json!({ "tableId": 1, "values": { "title": title, "status": status, "notes": notes } })).unwrap();
     }
     doc
+}
+
+/// An append that lets the engine choose the fields (`file.runImport`, `schemaMode: auto`) replaces
+/// those of a starter table only where no record holds anything, and rests on the records only then:
+/// what it does and what it rests on are one question (case regressions/issue-import-auto-keeps-records).
+#[test]
+fn an_append_with_auto_rests_on_the_records_only_where_it_replaces_them() {
+    let content = base64::engine::general_purpose::STANDARD.encode("Title,Points\nLin,3\n");
+    for holds in [true, false] {
+        let mut doc = if holds { document(false) } else { TableDocument::create_blank("Team.ktable").unwrap() };
+        let table = doc.file().list_tables().unwrap()[0].id;
+        let before = doc.file().list_records(table).unwrap();
+        assert!(!before.is_empty());
+        let params = json!({
+            "fileName": "people.csv", "content": content, "writeMode": "append", "schemaMode": "auto",
+            "target": { "kind": "existingTable", "tableId": table },
+        });
+        let under = doc.editor_under("file.runImport", &params).unwrap().unwrap();
+        let rests = before.iter().filter(|record| under.premises.iter().any(|premise| premise.id == json!(record.row_key))).count();
+        assert_eq!(rests, if holds { 0 } else { before.len() }, "holds a record: {holds}");
+        doc.execute("file.runImport", params).unwrap();
+        let after = doc.file().list_records(table).unwrap();
+        let kept = before.iter().filter(|record| after.iter().any(|other| other.row_key == record.row_key)).count();
+        assert_eq!((kept, after.len()), if holds { (before.len(), before.len() + 1) } else { (0, 1) }, "holds a record: {holds}");
+    }
 }
 
 #[test]

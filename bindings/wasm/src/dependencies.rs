@@ -426,9 +426,7 @@ fn import(file: &TableFile, needs: &mut Needs, selected: &mut Selection, params:
     let Some(id) = resolve(file, "Table", &json!(table)) else { return };
     needs.set(id.clone(), Vec::new(), Vec::new());
     let fields = table_schema(file, needs, selected, table);
-    let schema_replaced = request.schema_mode == "replace"
-        || (request.schema_mode == "auto"
-            && matches!(fields.as_slice(),[a,b,c] if a.title == "Title" && a.field_type == "text" && b.title == "Status" && b.field_type == "singleSelect" && c.title == "Notes" && c.field_type == "longText"));
+    let schema_replaced = write::replaces_schema(file, &request, &fields).unwrap_or(true);
     // A replaced schema deletes the fields past the source's columns except the primary one.
     if schema_replaced {
         let columns = serde_json::from_value::<SourceParams>(params.clone())

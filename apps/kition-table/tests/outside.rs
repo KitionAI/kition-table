@@ -129,9 +129,10 @@ impl Fixture {
             if existing {
                 let doc = seen.unwrap_or_else(|| self.disk());
                 import["table"] = respell::table(&doc, &target["tableId"]);
-                // The editor's `schemaMode: auto` into a table still in the starter shape replaces
-                // its fields and so its records (the engine makes that append a replace): an
-                // agent's `replace`. Otherwise the agent's mode is the editor's.
+                // `schemaMode: auto` into a table still in the starter shape stands here for an import
+                // that replaces its fields and so its records (the engine does that to an append only
+                // where no record holds anything): an agent's `replace`. Otherwise the agent's mode is
+                // the editor's.
                 let inspect = doc.inspect().unwrap();
                 let fields = inspect["tables"].as_array().unwrap().iter().find(|table| table["id"] == import["table"]).unwrap()["fields"].clone();
                 let shape: Vec<(&str, &str)> =

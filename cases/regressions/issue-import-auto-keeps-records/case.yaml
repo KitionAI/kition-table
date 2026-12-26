@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-import-auto-keeps-records
+feature: table.import-export
+intent: >-
+  An import that leaves the choice of fields to the engine (`schemaMode: auto`) looks, in the same
+  write, whether the table holds anything. In a table still in the shape a new document starts with,
+  an append or an upsert keeps the fields and the records when one record holds something; only where
+  none does (no records, or empty ones) it takes the file's columns as the fields. It looked at the
+  names of the fields alone, so a record written after the editor had asked and before the import ran
+  was deleted. What the request rests on is decided by the same question.
+layer: gate
+dimension: data-safety
+source:
+  kind: probe
+  from: "a review of the import fixes: a colleague's record between the editor's question and its import"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-import, filter: run_with_auto_into_a_starter_table_that_holds_a_record_keeps_it }
+  - cargo-test: { package: kition-table-import, filter: run_into_a_blank_starter_table_replaces_its_empty_records }
+  - cargo-test: { package: kition-table-kit, test: import_modes }
+  - cargo-test: { package: kition-table-kit, test: blank_table, filter: an_import_into_a_blank_table_replaces_its_empty_records }
+expected:
+  - {actual: out:exit, compare: exit, value: 0}
+since: "2026-12-26"

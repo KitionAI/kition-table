@@ -9,6 +9,9 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
   an unchecked checkbox came back checked and a rating as text. Line breaks alone paste nothing.
 - Appending rows to a table whose fields still have the names of a new table keeps its records. The
   editor deleted every one of them.
+- An append that leaves the choice of fields to the engine (`file.runImport`, `schemaMode: auto`) looks
+  for records as it writes, and keeps the table when it holds any. It looked only at the names of the
+  fields, so a record typed while the import was prepared was deleted.
 - The import takes the sheet its preview showed, not the first one. A sheet with a cell far away
   from its data is refused with its name and size, and another sheet of the workbook can be chosen;
   it could use up the editor's memory. So could a CSV file with one row that reaches far.

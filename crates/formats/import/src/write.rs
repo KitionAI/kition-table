@@ -192,7 +192,8 @@ pub fn write_import(
         (table, fields.len(), 0)
     } else {
         let table = file.get_table(request.target.table_id).map_err(|_| "Table does not exist".to_owned())?;
-        let (created, updated, replaced) = prepare_schema(file, &table.fields, table.id, &fields, &request.schema_mode).map_err(|e| e.to_string())?;
+        let replaced = replaces_schema(file, &request, &table.fields).map_err(|e| e.to_string())?;
+        let (created, updated) = prepare_schema(file, &table.fields, table.id, &fields, replaced).map_err(|e| e.to_string())?;
         if replaced {
             request.write_mode = "replace".into();
         }
@@ -221,19 +222,42 @@ fn is_default_schema(fields: &[Field]) -> bool {
             && notes.title == "Notes" && notes.field_type == "longText")
 }
 
-/// Adapts the target table's schema. Returns (created, updated, replaced).
+/// Whether an import into a table whose fields are `existing` takes the file's columns as its
+/// fields, which deletes its records. `replace` asks for it. `auto` does it in a table still in the
+/// default shape where nothing is lost: the records are replaced anyway, or none of them holds
+/// anything. The import asks this as it writes, and what the request rests on asks the same.
+pub fn replaces_schema(file: &TableFile, request: &ExecuteRequest, existing: &[Field]) -> kition_table_file::Result<bool> {
+    Ok(match request.schema_mode.as_str() {
+        "replace" => true,
+        "auto" if is_default_schema(existing) => {
+            request.write_mode == "replace" || file.list_records(request.target.table_id)?.iter().all(|record| record.values.values().all(is_empty))
+        }
+        _ => false,
+    })
+}
+
+/// Whether a cell's value is empty, as the editor reads it (`holdsNothing`, `web/src/fileImport.ts`).
+fn is_empty(value: &Value) -> bool {
+    match value {
+        Value::Null => true,
+        Value::String(text) => text.trim().is_empty(),
+        Value::Array(items) => items.is_empty(),
+        _ => false,
+    }
+}
+
+/// Adapts the target table's schema. Returns (created, updated).
 ///
-/// `replace` (or `auto` on a table still in the default shape) retitles and retypes the
-/// existing fields in order, adds the rest, and deletes the extra non-primary fields; otherwise
-/// every column without a field of its title (case-insensitive) gets a new field.
+/// `replaced` ([`replaces_schema`]) retitles and retypes the existing fields in order, adds the
+/// rest, and deletes the extra non-primary fields; otherwise every column without a field of its
+/// title (case-insensitive) gets a new field.
 pub fn prepare_schema(
     file: &mut TableFile,
     existing: &[Field],
     table_id: i64,
     fields: &[ImportField],
-    schema_mode: &str,
-) -> kition_table_file::Result<(usize, usize, bool)> {
-    let replaced = schema_mode == "replace" || (schema_mode == "auto" && is_default_schema(existing));
+    replaced: bool,
+) -> kition_table_file::Result<(usize, usize)> {
     let (mut created, mut updated) = (0, 0);
     let options = |f: &ImportField| f.options.clone().map_or(Value::Null, Value::Object);
     if replaced {
@@ -268,7 +292,7 @@ pub fn prepare_schema(
                 file.delete_field(table_id, current.id)?;
             }
         }
-        return Ok((created, updated, true));
+        return Ok((created, updated));
     }
     let titles: HashSet<String> = existing.iter().map(|f| f.title.to_lowercase()).collect();
     for field in fields {
@@ -281,7 +305,7 @@ pub fn prepare_schema(
         )?;
         created += 1;
     }
-    Ok((created, updated, false))
+    Ok((created, updated))
 }
 
 /// Text form used for upsert keys, like the legacy `%v` formatting.

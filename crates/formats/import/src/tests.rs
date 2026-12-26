@@ -156,6 +156,40 @@ fn run_into_a_starter_table_replaces_its_default_schema() {
     assert_eq!(file.list_records(table.id).unwrap().len(), 2);
 }
 
+/// `auto` looks at the records as it writes: an append, or an upsert, into a table that still has
+/// the default fields and a record that holds something keeps both (case
+/// regressions/issue-import-auto-keeps-records). A record of blank cells holds nothing.
+#[test]
+fn run_with_auto_into_a_starter_table_that_holds_a_record_keeps_it() {
+    for (mode, held, kept) in [("append", "Old", true), ("upsert", "Old", true), ("append", " ", false)] {
+        let mut file = new_file();
+        let table = add_table(&mut file, &blank_table_seed("Table")).unwrap();
+        let title = table.fields[0].name.clone();
+        file.create_record(table.id, json!({ title.clone(): held }).as_object().unwrap()).unwrap();
+        let mut params = run_params(json!({ "kind": "existingTable", "tableId": table.id }), mode, "auto", "Title,Points\nOld,1\nB,2\n");
+        if mode == "upsert" {
+            params["uniqueBy"] = json!(["Title"]);
+        }
+        let result = run_as_import(&mut file, 1, "", &params).unwrap();
+        let after = file.get_table(table.id).unwrap();
+        let titles: Vec<&str> = after.fields.iter().map(|field| field.title.as_str()).collect();
+        let rows = file.list_records(table.id).unwrap();
+        let held: Vec<&str> = rows.iter().filter_map(|record| record.values.get(&title)?.as_str()).collect();
+        let counts = ["fieldsUpdated", "fieldsCreated", "rowsUpdated", "rowsCreated"].map(|name| result[name].as_i64().unwrap());
+        if kept {
+            assert_eq!(titles, ["Title", "Status", "Notes", "Points"], "{mode}");
+            let (added, expected) = if mode == "append" { (2, vec!["Old", "Old", "B"]) } else { (1, vec!["Old", "B"]) };
+            assert_eq!(rows.len(), BLANK_TABLE_RECORDS + 1 + added, "{mode}");
+            assert_eq!(held, expected, "{mode}");
+            assert_eq!(counts, if mode == "append" { [0, 1, 0, 2] } else { [0, 1, 1, 1] }, "{mode}");
+        } else {
+            assert_eq!(titles, ["Title", "Points"], "{mode}");
+            assert_eq!(held, ["Old", "B"], "{mode}");
+            assert_eq!(counts, [2, 0, 0, 2], "{mode}");
+        }
+    }
+}
+
 #[test]
 fn run_into_a_blank_starter_table_replaces_its_empty_records() {
     let mut file = new_file();
@@ -165,6 +199,11 @@ fn run_into_a_blank_starter_table_replaces_its_empty_records() {
     let params = run_params(json!({ "kind": "existingTable", "tableId": table.id }), "append", "auto", "Title,Points\nA,1\nB,2\n");
     let result = run_as_import(&mut file, 1, "", &params).unwrap();
     assert_eq!(result["rowsCreated"].as_i64(), Some(2));
+    // The table takes the file's columns as its fields: Notes, which the file has no column for, goes.
+    let fields = file.get_table(table.id).unwrap().fields;
+    let shape: Vec<(&str, &str)> = fields.iter().map(|field| (field.title.as_str(), field.field_type.as_str())).collect();
+    assert_eq!(shape, [("Title", "text"), ("Points", "number")]);
+    assert!(fields.iter().all(|field| field.title != "Notes"));
     // The imported rows, not the empty records followed by them.
     let rows = file.list_records(table.id).unwrap();
     let title = &file.get_table(table.id).unwrap().fields[0].name;

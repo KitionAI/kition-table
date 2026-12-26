@@ -101,8 +101,16 @@ Params: `DataImportExecuteRequest` with the file again:
   document). `documentId` is not checked.
 - `writeMode`: `append`, `replace` (the table's records are deleted first), or `upsert`
   (`uniqueBy` field titles or names; rows without a key are skipped).
-- `schemaMode`: `auto` (a starter table's default fields are replaced), `preserve` (missing
-  columns become new fields), or `replace`.
+- `schemaMode`: what becomes of the table's fields.
+  - `preserve`: they stay, and a column no field has the title of becomes a new field.
+  - `replace`: the file's columns become the table's fields, in order (a field past them is deleted,
+    the primary one stays), and the table's records are deleted, whatever `writeMode` is.
+  - `auto`: in a table that has records, `preserve`: an append or an upsert keeps its fields and its
+    records. In a table still in the shape a new document starts with (Title, Status, Notes) that has
+    none, `replace`. A record whose cells are all empty counts as none, so the ten a blank table
+    starts with do not stand in the way. The engine looks as it writes. With `writeMode: replace`,
+    which deletes the records anyway, a table in that shape takes the file's columns; any other
+    table keeps its fields.
 - `importToken` is optional; when given it must be the one the preview of these bytes answered,
   for a workbook the preview of this `sheet` (its token is of the sheet too). `idempotencyKey`
   is accepted and unused.
