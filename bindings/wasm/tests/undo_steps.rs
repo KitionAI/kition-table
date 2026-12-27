@@ -115,7 +115,7 @@ fn an_edit_of_another_person_and_its_undo_leave_nothing_unsaved() {
 #[test]
 fn a_save_that_failed_leaves_the_file_as_it_was() {
     let person = Origin::person("bo");
-    let mut tasks = Tasks::new();
+    let tasks = Tasks::new();
     let file = tasks.doc.saved_bytes().unwrap();
     let mut tasks = Tasks { doc: TableDocument::open("Tasks.ktable", &file).unwrap(), ..tasks };
     tasks.write("title", "Mine", &person);
