@@ -467,7 +467,6 @@ impl TableFile {
         self.writable()?;
         let live = kition_kdm::live_port::LiveRequest::from_import(changes);
         let ordered = live.is_some();
-        let agreed = matches!(live, Some(kition_kdm::live_port::LiveRequest::Accept(..)));
         let import = Origin::new(OriginKind::Import, IMPORT_PRINCIPAL);
         let previous = std::mem::replace(&mut self.origin, import.clone());
         let written = self.write(&import.encode(), !ordered, no_step, None, |kdm_state| {
@@ -481,7 +480,7 @@ impl TableFile {
         self.origin = previous;
         let ((), change, repaired) = written?;
         self.ordered |= ordered;
-        Ok(KdmStateImport { change, repaired, agreed })
+        Ok(KdmStateImport { change, repaired })
     }
 }
 
@@ -502,8 +501,6 @@ pub struct KdmStateImport {
     /// Whether the repair after the import wrote anything: changes of this KDM state's own that
     /// the peers lack, so they must be exported to them like a local edit.
     pub repaired: bool,
-    /// Whether it was the answer to changes this KDM state submitted to a live session.
-    pub agreed: bool,
 }
 
 /// Where a write's value holds the undo scope its step recorded, for the repair after it to join

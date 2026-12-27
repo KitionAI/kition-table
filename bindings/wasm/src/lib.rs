@@ -519,12 +519,9 @@ impl TableDocument {
             return Ok(json!({ "kind": "none" }));
         }
         self.revision += 1;
-        // The answer to this document's own live submission may leave it as its file is.
-        if imported.agreed {
-            self.saved.stepped(self.file.kdm_state())
-        } else {
-            self.saved.changed()
-        }
+        // The answer to this document's own live submission, and another person's undo, may leave it as its
+        // file is.
+        self.saved.stepped(self.file.kdm_state());
         if imported.change != TableChange::default() {
             let mut value = change_json(&self.doc.document_id.to_string(), &import_origin(), &imported.change);
             value["documentPath"] = Value::from(self.name.clone());
@@ -1584,14 +1581,15 @@ impl KitDocument for TableDocument {
         if fresh.file.kdm_state().doc_id() != self.file.kdm_state().doc_id() {
             return Ok(false);
         }
-        let ours = self.file.kdm_state_version();
-        if ours.includes(&fresh.file.kdm_state_version()) {
-            return Ok(true);
-        }
-        // A file opened from its bytes is on a line of its own: it is reconciled only when the
-        // session holds nothing the person did not save.
+        // A file opened from its bytes is on a line of its own: it is reconciled only when the session holds
+        // nothing the person did not save, or when this session's changes were made on what the file holds.
+        // The members this version does not read are the file's either way.
         if self.dirty() {
-            return Ok(false);
+            let ahead = self.file.kdm_state_version().includes(&fresh.file.kdm_state_version());
+            if ahead {
+                self.file.take_members(&fresh.file);
+            }
+            return Ok(ahead);
         }
         let blobs = fresh.file.all_blobs_section().map_err(error)?;
         if !blobs.is_empty() {

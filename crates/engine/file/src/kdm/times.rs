@@ -221,20 +221,36 @@ fn write_times(tx: &mut Tx<'_>, targets: &BTreeSet<ObjectId>, now: i64) -> kitio
     Ok(())
 }
 
-/// A draft's merge that changed `changed`, of which the repair left nothing but the times the draft
-/// gave to records (each link it made is gone with the record it linked to): the records get back the
-/// times they had in `was`, before the merge, so that it changes nothing.
+/// A draft's merge that changed `changed`: a record of which the repair left nothing but the time the draft
+/// gave it (each link it made is gone with the record it linked to) gets back the time it had in `was`,
+/// before the merge, so that a merge that changes nothing is none.
 pub(super) fn unchanged(tx: &mut Tx<'_>, was: &KdmState, changed: &BTreeSet<ObjectId>) -> kition_kdm::Result<()> {
-    let mut records = Vec::new();
+    let holder = |ty: &str, member: &dyn Fn(&str) -> kition_kdm::Result<Value>| -> kition_kdm::Result<Option<ObjectId>> {
+        let name = match ty {
+            LINK => "from",
+            CELL_TEXT => "record",
+            _ => return Ok(None),
+        };
+        Ok(member(name)?.as_str().map(ObjectId::from_string))
+    };
+    let (mut records, mut edited) = (Vec::new(), BTreeSet::new());
     for id in changed {
-        let record = tx.object_type(id).is_ok_and(|ty| ty == RECORD) && is(was, id, RECORD);
-        if record && tx.map_entries(id, "values")? == was.map_entries(id, "values")? {
-            records.push(id);
-        } else if tx.exists(id) || was.exists(id) {
-            return Ok(());
+        let (now, then) = (tx.object_type(id).ok(), was.object_type(id).ok());
+        if now.as_deref() == Some(RECORD) && then.as_deref() == Some(RECORD) {
+            if tx.map_entries(id, "values")? == was.map_entries(id, "values")? {
+                records.push(id);
+            }
+            continue;
+        }
+        // A link or a long text that is there, or was, is its record's.
+        if let Some(ty) = &now {
+            edited.extend(holder(ty, &|name| tx.get(id, name))?);
+        }
+        if let Some(ty) = &then {
+            edited.extend(holder(ty, &|name| was.get(id, name))?);
         }
     }
-    for id in records {
+    for id in records.into_iter().filter(|id| !edited.contains(*id)) {
         tx.set(id, UPDATED_AT, was.get(id, UPDATED_AT)?)?;
     }
     Ok(())

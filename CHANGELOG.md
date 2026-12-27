@@ -87,7 +87,7 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 - Agents work with comments: they list, start, answer, resolve, move and delete threads on cells,
   records and fields, and change the words of their own. A comment is written as its caller: an agent
   gives no `author`, `name` or `created`.
-- An undo back to what the file holds leaves nothing unsaved, an agent's step too. A failed agent call
+- An undo back to what the file holds leaves nothing unsaved, an agent's and another person's too. A failed agent call
   that was taken back left the table unsaved, and the agent's earlier steps could not be undone. The same
   holds after a save that failed, for comments the host kept beside the file, and in a shared table
   when the room's answer comes after the undo.

@@ -155,6 +155,13 @@ fn a_file_read_again_brings_the_members_this_version_does_not_know() {
     assert_eq!(notes(&host_save(&mut opened)).as_deref(), Some(&b"theirs"[..]), "the next save holds it");
     opened.mark_saved();
 
+    // Also when both were opened on the KDM state the host stored, so that their versions say nothing of it.
+    let stored = opened.snapshot().unwrap();
+    let on_stored = |bytes: &[u8]| TableDocument::open_with_kdm_state(FILE, bytes, &stored, &[]).unwrap();
+    let mut same = on_stored(&theirs);
+    assert!(same.reconcile_reread(&on_stored(&with_notes(&theirs, "again"))).unwrap());
+    assert_eq!(notes(&host_save(&mut same)).as_deref(), Some(&b"again"[..]));
+
     let mut other = TableDocument::open(FILE, &theirs).unwrap();
     run(&mut other, "record.set", json!({ "tableId": 1, "recordId": kept, "values": { "title": "Changed" } }));
     let changed = with_notes(&host_save(&mut other), "changed");

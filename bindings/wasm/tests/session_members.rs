@@ -306,6 +306,38 @@ fn a_draft_the_repair_cancels_records_nothing_and_undo_takes_back_the_person_s_s
     assert!(doc.dirty());
 }
 
+// regressions/issue-merge-changing-nothing
+#[test]
+fn a_record_of_which_nothing_of_the_draft_is_left_keeps_its_time() {
+    let mut doc = document();
+    run(
+        &mut doc,
+        "field.add",
+        json!({ "tableId": 1, "name": "related", "title": "Related", "kind": "linkToRecord", "options": { "targetTable": 1, "allowMultiple": true } }),
+    );
+    add(&mut doc, "Target");
+    add(&mut doc, "Other");
+    let (kept, _) = record_titled(&mut doc, "Kept");
+    let (other, _) = record_titled(&mut doc, "Other");
+    let (target, target_key) = record_titled(&mut doc, "Target");
+    let time = |doc: &mut TableDocument, title: &str| {
+        let page = run(doc, "record.list", json!({ "tableId": 1 }));
+        page["items"].as_array().unwrap().iter().find(|record| record["values"]["title"] == title).unwrap()["updatedAt"].clone()
+    };
+    let before = time(&mut doc, "Kept");
+    let (mut draft, base) = draft(&doc);
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    run(&mut draft, "record.set", json!({ "tableId": 1, "recordId": kept, "values": { "related": [target_key] } }));
+    run(&mut draft, "record.set", json!({ "tableId": 1, "recordId": other, "values": { "title": "By the draft" } }));
+    assert_ne!(time(&mut draft, "Kept"), before);
+    let changes = draft.export_changes(&base).unwrap();
+    run(&mut doc, "record.delete", json!({ "tableId": 1, "recordId": target }));
+    doc.merge_changes(&changes, &Origin::agent("helper")).unwrap();
+    assert!(doc.file().kdm_state().objects_of_type("Link").is_empty(), "the link went with the record it named");
+    assert_eq!(time(&mut doc, "Kept"), before, "nothing of it changed");
+    assert_eq!(time(&mut doc, "By the draft"), time(&mut draft, "By the draft"));
+}
+
 // regressions/issue-draft-single-link
 #[test]
 fn a_draft_that_links_a_record_elsewhere_than_the_document_does_is_refused() {

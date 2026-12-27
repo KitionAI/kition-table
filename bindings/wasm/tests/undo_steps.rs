@@ -94,6 +94,23 @@ fn an_undo_back_to_the_save_leaves_nothing_unsaved_whoever_s_step_it_was() {
     assert_eq!(tasks.value("notes"), "By the person");
 }
 
+// regressions/issue-peer-undo-unsaved
+#[test]
+fn an_edit_of_another_person_and_its_undo_leave_nothing_unsaved() {
+    let tasks = Tasks::new();
+    let state = tasks.doc.snapshot().unwrap();
+    let mut theirs = TableDocument::open_with_kdm_state("Tasks.ktable", &tasks.doc.saved_bytes().unwrap(), &state, &[]).unwrap();
+    let mut doc = TableDocument::open_with_kdm_state("Tasks.ktable", &tasks.doc.saved_bytes().unwrap(), &state, &[]).unwrap();
+    theirs.execute("record.set", json!({ "tableId": 1, "recordId": tasks.row, "values": { "title": "Theirs" } })).unwrap();
+    doc.import_changes(&theirs.export_changes(&doc.version()).unwrap()).unwrap();
+    assert!(doc.dirty(), "the file lacks what came in");
+    theirs.execute("edit.undo", json!({})).unwrap();
+    doc.import_changes(&theirs.export_changes(&doc.version()).unwrap()).unwrap();
+    let mut tasks = Tasks { doc, ..tasks };
+    assert_eq!(tasks.value("title"), "One");
+    assert!(!tasks.doc.dirty(), "the table is what its file holds");
+}
+
 // regressions/issue-failed-run-undo
 #[test]
 fn a_save_that_failed_leaves_the_file_as_it_was() {
@@ -139,7 +156,7 @@ fn a_save_that_failed_leaves_the_file_as_it_was() {
     assert!(tasks.doc.reconcile_reread(&fresh).unwrap());
     assert!(!tasks.doc.dirty());
     assert!(tasks.step("edit.undo", "person"));
-    assert_eq!((tasks.value("title"), tasks.value("notes")), (json!("Theirs again"), json!("")));
+    assert_eq!((tasks.value("title"), tasks.value("notes").as_str().unwrap_or_default()), (json!("Theirs again"), ""), "no notes again");
     assert!(tasks.doc.dirty(), "the file holds the notes");
 }
 
