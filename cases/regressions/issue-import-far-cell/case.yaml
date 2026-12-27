@@ -4,10 +4,9 @@ feature: table.import-export
 intent: >-
   A workbook sheet with one stray cell far from its data describes millions of cells. It is refused
   with its name and how far its cells reach, before they are laid out; it ended the engine that held
-  the open table. Only the sheet to import is laid out, so an Excel workbook's other sheets are
-  imported whatever such a sheet holds, and the preview of the refused one lists them. An
-  OpenDocument workbook is read whole, so one such sheet refuses it. A CSV with one row that reaches
-  far, to whose width every row is filled up, is refused the same way.
+  the open table. Such a sheet is not laid out, so the workbook's other sheets are imported whatever
+  it holds, those of an OpenDocument workbook too, and the preview of the refused one lists them. A
+  CSV with one row that reaches far, to whose width every row is filled up, is refused the same way.
 layer: gate
 source:
   kind: issue

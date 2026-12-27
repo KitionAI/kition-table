@@ -524,8 +524,8 @@ fn a_sheet_is_read_by_its_exact_name() {
 }
 
 /// A sheet with one stray cell far from its data describes millions of cells: it is refused before
-/// they are laid out. An Excel workbook's other sheets are read without it, and a preview of the
-/// sheet itself still lists them, so another can be chosen.
+/// they are laid out. The workbook's other sheets are read without it, and a preview of the sheet
+/// itself still lists them, so another can be chosen.
 #[test]
 fn a_sheet_with_a_far_away_cell_is_refused_with_its_name() {
     let refused = "The sheet \"Stray\" is too large to import: its cells reach row 600001 and column 10, and at most 5000000 cells are read. \
@@ -551,10 +551,15 @@ fn a_sheet_with_a_far_away_cell_is_refused_with_its_name() {
     let answer = preview(&json!({ "fileName": "far.xlsx", "content": xlsx })).unwrap();
     assert_eq!((answer["selectedSheet"].as_str(), answer["rowCount"].as_i64()), (Some("Data"), Some(1)));
     assert_eq!(answer["sheets"][1], json!({ "name": "Stray", "index": 1, "hidden": false, "rowCount": 600_000, "fieldCount": 10 }));
-    // An OpenDocument workbook is read whole, so one such sheet refuses it.
+    // The same of an OpenDocument workbook, whose reader lays every sheet out.
     let ods = encoded(include_bytes!("../fixtures/far-cell.ods"));
-    let error = preview(&json!({ "fileName": "far.ods", "content": ods })).unwrap_err().to_string();
-    assert_eq!(error, refused);
+    let stray = preview(&json!({ "fileName": "far.ods", "content": ods, "sheet": "Stray" })).unwrap();
+    assert_eq!(stray["warnings"], json!([{ "code": "sheet_too_large", "message": refused, "severity": "error" }]));
+    assert_eq!(stray["fieldCount"].as_i64(), Some(0));
+    let answer = preview(&json!({ "fileName": "far.ods", "content": ods })).unwrap();
+    assert_eq!((answer["selectedSheet"].as_str(), answer["rowCount"].as_i64()), (Some("Data"), Some(1)));
+    assert_eq!(answer["sampleRows"], json!([["A", 1]]));
+    assert_eq!(answer["sheets"][1], json!({ "name": "Stray", "index": 1, "hidden": false, "rowCount": 600_000, "fieldCount": 10 }));
 }
 
 /// A workbook whose first sheet is empty (a cover page): the preview says so, names a sheet that holds
