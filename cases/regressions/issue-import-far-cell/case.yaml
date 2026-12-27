@@ -7,6 +7,8 @@ intent: >-
   the open table. Such a sheet is not laid out, so the workbook's other sheets are imported whatever
   it holds, those of an OpenDocument workbook too, and the preview of the refused one lists them. A
   CSV with one row that reaches far, to whose width every row is filled up, is refused the same way.
+  The preview of any sheet says which of the others cannot be imported and why, and the dialog marks
+  them.
 layer: gate
 source:
   kind: issue
@@ -19,6 +21,9 @@ steps:
   - cargo-test:
       package: kition-table-import
       filter: a_sheet_with_a_far_away_cell_is_refused_with_its_name
+  - cargo-test:
+      package: kition-table-import
+      filter: a_preview_names_the_sheets_that_cannot_be_imported
   - cargo-test:
       package: kition-table-import
       filter: a_csv_with_one_far_reaching_row_is_refused

@@ -875,6 +875,9 @@ fn import_preview() -> Value {
                 "name": text("Its name."), "index": int("Its position, from 0."), "hidden": flag("Hidden in the spreadsheet."),
                 "rowCount": int("How many data rows."), "fieldCount": int("How many columns."),
             }))),
+            "unreadSheets": list(shape("A sheet that cannot be imported; left out when every sheet can.", json!({
+                "name": text("Its name."), "message": text("Why."),
+            }))),
         }),
     )
 }

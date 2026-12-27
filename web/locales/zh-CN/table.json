@@ -483,6 +483,7 @@
     "sheet": "工作表",
     "notApplicable": "不适用",
     "selectSheet": "选择工作表",
+    "sheetUnread": "{{sheet}}（无法导入）",
     "newTableTitle": "新表名称",
     "newTableTitlePlaceholder": "例如：问题",
     "writeMode": "写入方式",

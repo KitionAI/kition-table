@@ -484,6 +484,7 @@
     "sheet": "Sheet",
     "notApplicable": "N/A",
     "selectSheet": "Sheet to import",
+    "sheetUnread": "{{sheet}} (cannot be imported)",
     "newTableTitle": "New table name",
     "newTableTitlePlaceholder": "For example: Issues",
     "writeMode": "Write mode",

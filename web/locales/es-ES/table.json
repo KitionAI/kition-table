@@ -485,6 +485,7 @@
     "sheet": "Hoja",
     "notApplicable": "N/D",
     "selectSheet": "Hoja para importar",
+    "sheetUnread": "{{sheet}} (no se puede importar)",
     "newTableTitle": "Nombre de la nueva tabla",
     "newTableTitlePlaceholder": "Por ejemplo: Incidencias",
     "writeMode": "Modo de escritura",

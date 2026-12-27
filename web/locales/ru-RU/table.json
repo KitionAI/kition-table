@@ -483,6 +483,7 @@
     "sheet": "Лист",
     "notApplicable": "Н/Д",
     "selectSheet": "Лист для импорта",
+    "sheetUnread": "{{sheet}} (нельзя импортировать)",
     "newTableTitle": "Название новой таблицы",
     "newTableTitlePlaceholder": "Например: Задачи",
     "writeMode": "Режим записи",

@@ -485,6 +485,7 @@
     "sheet": "Planilha",
     "notApplicable": "N/D",
     "selectSheet": "Planilha para importar",
+    "sheetUnread": "{{sheet}} (não pode ser importada)",
     "newTableTitle": "Nome da nova tabela",
     "newTableTitlePlaceholder": "Por exemplo: Problemas",
     "writeMode": "Modo de gravação",

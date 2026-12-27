@@ -21,7 +21,7 @@ use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-pub use parse::{ImportField, ImportPreview, ImportSheet, ImportSource, ImportWarning};
+pub use parse::{ImportField, ImportPreview, ImportSheet, ImportSource, ImportWarning, UnreadSheet};
 pub use write::{ExecuteRequest, FieldOverride, ImportResult, Target};
 
 /// The largest file an import reads.

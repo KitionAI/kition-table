@@ -127,6 +127,10 @@ export function TableFileImportDialog({
   }
 
   const preview = prepared?.preview
+  const visibleSheets = preview?.sheets.filter((sheet) => !sheet.hidden) ?? []
+  // Why a sheet that is not shown cannot be imported; the one shown says it in its warning.
+  const unread = new Map(preview?.unreadSheets?.map((sheet) => [sheet.name, sheet.message]))
+  const reasons = visibleSheets.flatMap((sheet) => (sheet.name === selectedSheet ? [] : unread.get(sheet.name) ?? []))
 
   return (
     <Modal open={open} onOpenChange={(nextOpen) => {
@@ -184,12 +188,15 @@ export function TableFileImportDialog({
                 <label className="grid gap-1.5 text-sm sm:max-w-xs">
                   <span className="font-medium">{t('fileImport.selectSheet')}</span>
                   <Select size="lg" value={selectedSheet} onChange={(event) => setSelectedSheet(event.target.value)} disabled={running}>
-                    {preview.sheets.filter((sheet) => !sheet.hidden).map((sheet) => (
+                    {visibleSheets.map((sheet) => (
                       <option key={sheet.name} value={sheet.name}>
-                        {sheet.name} ({sheet.rowCount.toLocaleString()} {t('fileImport.rows').toLocaleLowerCase()})
+                        {unread.has(sheet.name)
+                          ? t('fileImport.sheetUnread', { sheet: sheet.name })
+                          : `${sheet.name} (${sheet.rowCount.toLocaleString()} ${t('fileImport.rows').toLocaleLowerCase()})`}
                       </option>
                     ))}
                   </Select>
+                  {reasons.map((reason) => <span key={reason} className="text-xs text-muted-foreground" data-testid="table-import-sheet-unread">{reason}</span>)}
                 </label>
               ) : null}
 

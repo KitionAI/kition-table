@@ -81,6 +81,8 @@ Answer: `DataImportPreviewResponse`:
 `selectedSheet` and `sheets` describe a workbook. A selected sheet too large to read, in a
 workbook that has others, comes without fields and with the warning `sheet_too_large`; an empty one,
 when another sheet holds something, with `sheet_empty`. A run of either is refused with that message.
+`unreadSheets` (`[{ "name", "message" }]`) says of every sheet that is too large to read why it cannot
+be imported, whichever is selected; it is left out when all can be.
 `expiresAt` is left out: the kit keeps no previews.
 
 ## `file.runImport`

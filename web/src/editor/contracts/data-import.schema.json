@@ -83,6 +83,15 @@
         "fieldCount": { "type": "integer", "minimum": 0 }
       }
     },
+    "unread_sheet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "message"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "message": { "type": "string", "minLength": 1 }
+      }
+    },
     "preview_request": {
       "type": "object",
       "additionalProperties": false,
@@ -126,6 +135,10 @@
         "sheets": {
           "type": "array",
           "items": { "$ref": "#/$defs/sheet" }
+        },
+        "unreadSheets": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/unread_sheet" }
         }
       }
     },

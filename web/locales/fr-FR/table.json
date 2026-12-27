@@ -485,6 +485,7 @@
     "sheet": "Feuille",
     "notApplicable": "N/A",
     "selectSheet": "Feuille à importer",
+    "sheetUnread": "{{sheet}} (ne peut pas être importée)",
     "newTableTitle": "Nom de la nouvelle table",
     "newTableTitlePlaceholder": "Par exemple : Problèmes",
     "writeMode": "Mode d’écriture",

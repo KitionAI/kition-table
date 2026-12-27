@@ -92,6 +92,16 @@ pub struct ImportPreview {
     pub sample_rows: Vec<Vec<Value>>,
     pub warnings: Vec<ImportWarning>,
     pub sheets: Vec<ImportSheet>,
+    /// The sheets that cannot be imported, whichever is selected.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub unread_sheets: Vec<UnreadSheet>,
+}
+
+/// A sheet of a workbook that is not read, and why.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct UnreadSheet {
+    pub name: String,
+    pub message: String,
 }
 
 fn date_pattern() -> &'static Regex {
@@ -127,6 +137,7 @@ pub fn parse(filename: &str, source: ImportSource, selected_sheet: &str, raw: &[
                 return Err(refused.clone());
             }
             let mut preview = build_preview(source, filename, format, "", "", &workbook.selected, workbook.rows, workbook.sheets);
+            preview.unread_sheets = workbook.unread;
             // The other sheets can still be chosen: the preview lists them and says why this one is not read.
             let unread = |code: &str, message| vec![ImportWarning { code: code.into(), message, severity: "error".into(), row: 0, column: 0 }];
             if let Some(refused) = workbook.refused {
@@ -382,6 +393,8 @@ pub struct ParsedWorkbook {
     pub sheets: Vec<ImportSheet>,
     /// Why the selected sheet is not read: it is too large.
     pub refused: Option<String>,
+    /// Every sheet that is too large to read.
+    pub unread: Vec<UnreadSheet>,
     /// The first other sheet a person can choose and import: one that is shown, holds something and fits.
     pub another: Option<String>,
 }
@@ -474,12 +487,14 @@ fn read_workbook(
         return Err("selected workbook sheet does not exist".to_owned());
     }
     let mut sheets = Vec::with_capacity(metadata.len());
-    let (mut rows, mut refused, mut another) = (Vec::new(), None, None);
+    let (mut rows, mut unread, mut refused, mut another) = (Vec::new(), Vec::new(), None, None);
     for (index, sheet) in metadata.iter().enumerate() {
         let wanted = sheet.name == selected;
         let (sheet_rows, reach) = read(&sheet.name, wanted)?;
+        let too_large = reach.check(&sheet.name).err();
+        unread.extend(too_large.clone().map(|message| UnreadSheet { name: sheet.name.clone(), message }));
         if wanted {
-            refused = reach.check(&sheet.name).err();
+            refused = too_large;
         } else if another.is_none() && visible(sheet) && reach.columns > 0 && reach.fits() {
             another = Some(sheet.name.clone());
         }
@@ -495,7 +510,7 @@ fn read_workbook(
             rows = sheet_rows;
         }
     }
-    Ok(ParsedWorkbook { rows, selected: selected.to_owned(), sheets, refused, another })
+    Ok(ParsedWorkbook { rows, selected: selected.to_owned(), sheets, refused, unread, another })
 }
 
 /// Puts a cell into rows laid out from A1.
@@ -725,6 +740,7 @@ fn build_preview(
         sample_rows: Vec::new(),
         warnings: Vec::new(),
         sheets,
+        unread_sheets: Vec::new(),
     };
     let rows = normalize_rows(&raw_rows);
     if rows.is_empty() {

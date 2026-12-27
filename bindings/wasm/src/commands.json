@@ -12171,6 +12171,24 @@
                   }
                 }
               }
+            },
+            "unreadSheets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": true,
+                "description": "A sheet that cannot be imported; left out when every sheet can.",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Its name."
+                  },
+                  "message": {
+                    "type": "string",
+                    "description": "Why."
+                  }
+                }
+              }
             }
           }
         },

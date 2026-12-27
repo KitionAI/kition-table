@@ -42,6 +42,12 @@ export type DataImportSheet = {
   fieldCount: number
 }
 
+/** A sheet that cannot be imported, and why. */
+export type DataImportUnreadSheet = {
+  name: string
+  message: string
+}
+
 export type DataImportPreviewRequest = {
   source: DataImportSource
   sheet?: string
@@ -62,6 +68,8 @@ export type DataImportPreviewResponse = {
   sampleRows: Array<Array<string | number | boolean | null>>
   warnings: DataImportWarning[]
   sheets: DataImportSheet[]
+  /** Left out when every sheet can be imported. */
+  unreadSheets?: DataImportUnreadSheet[]
 }
 
 export type DataImportTarget = {

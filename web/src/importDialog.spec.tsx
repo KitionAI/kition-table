@@ -99,6 +99,18 @@ describe('the import dialog', () => {
     expect(run().disabled).toBe(false)
   })
 
+  // Case regressions/issue-import-far-cell.
+  it('marks a sheet that cannot be imported and says why while another one is shown', async () => {
+    const sheets = [{ name: 'Data', index: 0, hidden: false, rowCount: 1, fieldCount: 1 }, { name: 'Stray', index: 1, hidden: false, rowCount: 600_000, fieldCount: 10 }]
+    const reason = 'The sheet "Stray" is too large to import.'
+    const prepare = vi.fn(async () => ({ file, preview: { ...preview, sheets, selectedSheet: 'Data', unreadSheets: [{ name: 'Stray', message: reason }] } }))
+    await mount(dialog({ kind: 'newTable', documentId: 1 }, prepare).node)
+    const modal = byTestId('table-import-dialog')!
+    const select = [...modal.querySelectorAll('select')].find((each) => each.value === 'Data') as HTMLSelectElement
+    expect([...select.options].map((option) => option.textContent)).toEqual(['Data (1 rows)', 'Stray (cannot be imported)'])
+    expect(byTestId('table-import-sheet-unread')?.textContent).toBe(reason)
+  })
+
   // Case regressions/issue-import-empty-first-sheet.
   it('says that the first sheet is empty and lets a sheet that is shown be chosen', async () => {
     const sheets = [

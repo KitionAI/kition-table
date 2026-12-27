@@ -562,6 +562,25 @@ fn a_sheet_with_a_far_away_cell_is_refused_with_its_name() {
     assert_eq!(answer["sheets"][1], json!({ "name": "Stray", "index": 1, "hidden": false, "rowCount": 600_000, "fieldCount": 10 }));
 }
 
+/// The preview says which sheets cannot be imported and why, whichever sheet it shows, so that nobody
+/// chooses one to find out (case regressions/issue-import-far-cell).
+#[test]
+fn a_preview_names_the_sheets_that_cannot_be_imported() {
+    for (name, bytes) in
+        [("far.xlsx", &include_bytes!("../fixtures/far-cell.xlsx")[..]), ("far.ods", &include_bytes!("../fixtures/far-cell.ods")[..])]
+    {
+        for sheet in ["Data", "Stray"] {
+            let answer = preview(&json!({ "fileName": name, "content": encoded(bytes), "sheet": sheet })).unwrap();
+            let unread = answer["unreadSheets"].as_array().unwrap();
+            assert_eq!(unread.len(), 1, "{name}, {sheet}: {unread:?}");
+            assert_eq!(unread[0]["name"], "Stray");
+            assert!(unread[0]["message"].as_str().unwrap().starts_with("The sheet \"Stray\" is too large to import"), "{unread:?}");
+        }
+    }
+    let whole = preview(&json!({ "fileName": "a.xlsx", "content": workbook(&[("Data", "visible", &[("A1", "Name"), ("A2", "Ada")][..])]) })).unwrap();
+    assert!(whole.get("unreadSheets").is_none(), "{whole}");
+}
+
 /// A workbook whose first sheet is empty (a cover page): the preview says so, names a sheet that holds
 /// something and lists them all, so another can be chosen; a run of the empty one writes nothing (case
 /// regressions/issue-import-empty-first-sheet).
