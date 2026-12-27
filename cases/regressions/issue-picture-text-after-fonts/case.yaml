@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-picture-text-after-fonts
+feature: table.picture
+intent: >-
+  A picture drawn before the host brought the fonts it was asked for is drawn again when they came. It was
+  kept by the document's revision and stayed without text.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: a starter project whose thumbnails had no text
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-kit, test: package_fonts }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

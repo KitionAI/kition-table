@@ -89,6 +89,8 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
   is still refused.
 - A record's `updatedAt` only goes later. In a shared table a writer whose clock was behind, or an
   undo, put it back, over the changes of others.
+- The document's picture is drawn again when the host brings a font it asked for: the first picture
+  stayed without text.
 
 ## 0.2.2026122601
 

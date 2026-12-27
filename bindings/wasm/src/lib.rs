@@ -1534,6 +1534,14 @@ impl KitDocument for TableDocument {
         kition_kit::resources::file_of(kition_kit::resources::FONTS, path).is_some_and(|file| kition_table_fonts::add_package_font(file, bytes) > 0)
     }
 
+    /// The picture is kept by revision, and one drawn while a font was on its way has no text in it:
+    /// it is drawn again. (The editor's bands are drawn for each request.)
+    fn resources_came(&mut self) {
+        if self.picture.get_mut().take().is_some() {
+            self.revision += 1;
+        }
+    }
+
     fn render(&self, x: f64, y: f64, scale: f64, width: u32, height: u32) -> Result<Vec<u8>, String> {
         Ok(self.picture()?.render(x, y, scale, width, height))
     }

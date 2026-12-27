@@ -89,7 +89,18 @@ fn bands_ask_for_the_files_their_text_needs_and_are_drawn_as_with_every_file() {
 
     let mut latin = document(&["Quarterly planning", "Office move"]);
     assert_eq!(latin.fonts_wanted(), ["inter/Inter-Variable.ttf"], "before anything is laid out");
+    // The whole picture too, for a host that gives the files it is asked for (case
+    // regressions/issue-picture-text-after-fonts): drawn before the font came it has no text.
+    latin.mark_saved();
+    let picture = |doc: &TableDocument| doc.render(0.0, 0.0, 1.0, doc.width(), doc.height()).unwrap();
+    let blank = picture(&latin);
     give("inter/Inter-Variable.ttf");
+    let revision = latin.revision();
+    latin.resources_came();
+    assert!(picture(&latin) != blank, "the picture is drawn again with its text");
+    assert!(latin.revision() > revision && !latin.dirty(), "a new picture of a document nobody changed");
+    let (shown, revision) = (picture(&latin), latin.revision());
+    assert_eq!((picture(&latin) == shown, latin.revision()), (true, revision), "and kept while nothing changes");
     let drawn = bands(&mut latin);
     assert!(count(&drawn, Face::Sans) > 0);
     assert!(latin.fonts_wanted().is_empty(), "a table in Latin needs no other");

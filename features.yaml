@@ -281,7 +281,7 @@ features:
     status: has
     commands: [file.render, preview.show]
     paths: [crates/view/fonts/**, crates/view/picture/**, bindings/wasm/src/preview.rs, bindings/wasm/tests/picture.rs, bindings/wasm/tests/preview.rs, bindings/wasm/tests/thumbnails.rs, apps/kition-table/src/main.rs, apps/kition-table/build.rs, apps/kition-table/tests/render.rs, apps/kition-table/tests/fonts.rs, conformance/expected/**]
-    cases: [regressions/issue-4, regressions/issue-render-command, regressions/issue-emoji-cuts-cell, regressions/issue-picture-filter-as-editor, regressions/issue-file-chip, regressions/issue-headless-package-fonts, table.picture/thumbnails, table.picture/gallery-and-formats]
+    cases: [regressions/issue-4, regressions/issue-render-command, regressions/issue-emoji-cuts-cell, regressions/issue-picture-filter-as-editor, regressions/issue-file-chip, regressions/issue-headless-package-fonts, table.picture/thumbnails, table.picture/gallery-and-formats, regressions/issue-picture-text-after-fonts]
     since: "2026-11-16"
   - id: table.outline
     title: "The document's outline: the file's tables and dashboards for agents (hosts do not list them under the file; the editor's sidebar does)"
