@@ -9,6 +9,12 @@ const WEEK = 7 * 86_400_000
 /** Before every instant a date can name (`new Date` refuses earlier ones). */
 const FIRST = -8.64e15
 
+/** The years whose changes the engine is given: from before any place had a standard time. */
+const [FROM, TO] = [1800, 2100]
+
+/** From here on the engine has no more changes: it reads every later instant with the last offset. */
+export const ZONE_END = Date.UTC(TO, 0, 1)
+
 /**
  * The page's UTC offset at `date`, in whole minutes east. A browser may count the seconds of an old
  * local time (Istanbul before 1910 is 116.93 minutes in Chromium 156); the engine takes whole
@@ -18,10 +24,15 @@ export function minutesEast(date: Date): number {
   return Math.trunc(-date.getTimezoneOffset())
 }
 
+/** The offset the engine reads `instant` (Unix milliseconds) with: the page's, from {@link ZONE_END} on the last it has. */
+export function engineOffset(instant: number): number {
+  return minutesEast(new Date(Math.min(instant, ZONE_END)))
+}
+
 let cached: Array<[number, number]> | null = null
 
-export function timeZoneChanges(from = 1900, to = 2100): Array<[number, number]> {
-  if (cached && from === 1900 && to === 2100) return cached
+export function timeZoneChanges(from = FROM, to = TO): Array<[number, number]> {
+  if (cached && from === FROM && to === TO) return cached
   const offset = (at: number) => minutesEast(new Date(at))
   const end = Date.UTC(to, 0, 1)
   let at = Date.UTC(from, 0, 1)
@@ -45,6 +56,6 @@ export function timeZoneChanges(from = 1900, to = 2100): Array<[number, number]>
     }
     at = next
   }
-  if (from === 1900 && to === 2100) cached = changes
+  if (from === FROM && to === TO) cached = changes
   return changes
 }

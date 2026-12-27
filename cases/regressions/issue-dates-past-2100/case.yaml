@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-dates-past-2100
+feature: table.dashboards
+intent: >-
+  A date-time past the year 2100 is shown by a dashboard, and stored from the date picker, with the offset
+  the grid shows it with: the last one the engine was given. In summer a dashboard was an hour off, and a
+  time picked in a cell came back an hour earlier. Before standard time the engine is given a place's own
+  offset too.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: dates written in the test
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/editor/table/lib/dateFormatting.spec.ts]
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

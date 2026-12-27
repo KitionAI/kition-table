@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { minutesEast } from '../canvas/timeZone'
+import { minutesEast, timeZoneChanges } from '../canvas/timeZone'
 import {
   formatTableFieldValue,
   fromDateInputValue,
@@ -61,6 +61,24 @@ describe('parseTableDate', () => {
     // An instant is read by the page's clock, before and after.
     expect(formatTableFieldValue(zoned, '2026-03-08T09:59:00Z')).toBe('2026-03-08 01:59 (GMT-8)')
     expect(formatTableFieldValue(zoned, '2026-03-08T10:00:00Z')).toBe('2026-03-08 03:00 (GMT-7)')
+  })
+})
+
+// Case regressions/issue-dates-past-2100: the engine is given the changes of the offset until 2100.
+describe('a date past the years the engine knows the time zone of', () => {
+  it('is shown and typed with the last offset the grid has', () => {
+    vi.stubEnv('TZ', 'America/New_York')
+    const [, winter] = timeZoneChanges(2090, 2100).at(-1)!
+    expect(winter).toBe(-300)
+    const stored = '2150-07-01T12:00:00.000Z'
+    // The page's own clock is on summer time then.
+    expect(new Date(stored).getHours()).toBe(8)
+    expect(formatTableFieldValue({ kind: 'datetime' }, stored)).toBe('2150/07/01 07:00')
+    expect(toDateInputValue('datetime-local', stored)).toBe('2150-07-01T07:00:00')
+    expect(fromDateInputValue('datetime-local', '2150-07-01T07:00:00')).toBe(stored)
+    expect(formatTableFieldValue({ kind: 'datetime' }, '2099-07-01T12:00:00Z')).toBe('2099/07/01 08:00')
+    // Before a place had a standard time both read its own: New York's was 4:56 behind until 1883.
+    expect(timeZoneChanges()[0][1]).toBe(minutesEast(new Date('1850-07-01T12:00:00Z')))
   })
 })
 

@@ -1,6 +1,6 @@
 import type { DataDateFormat, DataField, DataFieldType } from '../../types/dataDocument'
 
-import { minutesEast } from '../canvas/timeZone'
+import { engineOffset, ZONE_END } from '../canvas/timeZone'
 import { displayValue } from './tableEditorShared'
 
 /** ISO 8601, a space for the `T` too, `T` and `Z` in lower case too, the seconds and the offset left out or not. */
@@ -40,11 +40,11 @@ function clockReading(year: number, month: number, day: number, hour: number, mi
   return date.setUTCHours(hour, minute, second, milliseconds)
 }
 
-/** The clock reading of an instant (Unix milliseconds) in the page's time zone; `null` for one past the calendar. */
+/** The clock reading of an instant (Unix milliseconds) in the page's time zone, as the grid shows it; `null` for one past the calendar. */
 function inPageZone(instant: number): TableDate | null {
   const date = new Date(instant)
   if (Number.isNaN(date.getTime())) return null
-  const offset = minutesEast(date)
+  const offset = engineOffset(date.getTime())
   return { wall: date.getTime() + offset * 60_000, offset }
 }
 
@@ -164,7 +164,9 @@ export function fromDateInputValue(
 ): string {
   if (!value || inputType === 'date') return value
 
-  const date = new Date(value)
+  // What the grid shows with the last offset it has is typed with it too.
+  const wall = parseTableDate(value)?.wall
+  const date = wall != null && wall >= ZONE_END ? new Date(wall - engineOffset(wall) * 60_000) : new Date(value)
   if (Number.isNaN(date.getTime())) return value
 
   return date.toISOString()
