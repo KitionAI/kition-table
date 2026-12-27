@@ -136,6 +136,33 @@ fn a_file_opened_alone_is_the_same_document_with_its_ids_and_edits() {
     assert_eq!(TableDocument::open(FILE, &again).unwrap().file().get_record(1, kept).unwrap().values["notes"], "Start, then more");
 }
 
+// regressions/issue-reread-loses-file-members
+#[test]
+fn a_file_read_again_brings_the_members_this_version_does_not_know() {
+    let (mut doc, kept) = table_with_history();
+    let bytes = host_save(&mut doc);
+    let mut opened = TableDocument::open(FILE, &bytes).unwrap();
+    // Another program puts a member of its own into the file, and later changes the table too.
+    let with_notes = |bytes: &[u8], notes: &str| {
+        let mut parts = container::read(bytes).unwrap();
+        parts.extra.retain(|(name, _)| name != "notes.txt");
+        parts.extra.push(("notes.txt".to_owned(), notes.as_bytes().to_vec()));
+        container::write(&parts).unwrap()
+    };
+    let notes = |bytes: &[u8]| container::read(bytes).unwrap().extra.into_iter().find(|(name, _)| name == "notes.txt").map(|(_, bytes)| bytes);
+    let theirs = with_notes(&bytes, "theirs");
+    assert!(opened.reconcile_reread(&TableDocument::open(FILE, &theirs).unwrap()).unwrap());
+    assert_eq!(notes(&host_save(&mut opened)).as_deref(), Some(&b"theirs"[..]), "the next save holds it");
+    opened.mark_saved();
+
+    let mut other = TableDocument::open(FILE, &theirs).unwrap();
+    run(&mut other, "record.set", json!({ "tableId": 1, "recordId": kept, "values": { "title": "Changed" } }));
+    let changed = with_notes(&host_save(&mut other), "changed");
+    assert!(opened.reconcile_reread(&TableDocument::open(FILE, &changed).unwrap()).unwrap());
+    assert_eq!(opened.file().get_record(1, kept).unwrap().values["title"], "Changed");
+    assert_eq!(notes(&host_save(&mut opened)).as_deref(), Some(&b"changed"[..]));
+}
+
 #[test]
 fn undo_after_a_save_takes_back_the_last_edit() {
     let (mut doc, kept) = table_with_history();

@@ -1572,8 +1572,9 @@ impl KitDocument for TableDocument {
     /// A file read again after an outside write: when it is this document and the session holds
     /// nothing unsaved, what it adds is taken in, outside both undo histories, so this session
     /// keeps its own: its state (it holds the document's content alone), compared with this
-    /// KDM state's and written by object id as one `import` change, with its blobs, after which the
-    /// session holds what the file holds (saved). A file of another document, or one read while
+    /// KDM state's and written by object id as one `import` change, with its blobs and the members
+    /// of its container this version does not read, after which the session holds what the file
+    /// holds (saved). A file of another document, or one read while
     /// the session holds an unsaved change, cannot be reconciled: `false`, nothing changed.
     fn reconcile_reread(&mut self, fresh: &Self) -> Result<bool, String> {
         if fresh.file.kdm_state().doc_id() != self.file.kdm_state().doc_id() {
@@ -1595,6 +1596,7 @@ impl KitDocument for TableDocument {
         let before = kition_kit::session::state(self.file.kdm_state()).map_err(error)?;
         let after = kition_kit::session::state(fresh.file.kdm_state()).map_err(error)?;
         if before == after {
+            self.file.take_members(&fresh.file);
             self.saved.took_in(self.file.kdm_state(), true);
             return Ok(true);
         }
@@ -1633,6 +1635,7 @@ impl KitDocument for TableDocument {
             .map_err(error)?;
         self.grid.note(&version, &self.file.kdm_state_version(), Some(&change));
         self.revision += 1;
+        self.file.take_members(&fresh.file);
         self.saved.took_in(self.file.kdm_state(), true);
         if change != TableChange::default() {
             let mut value = change_json(&self.doc.document_id.to_string(), &import_origin(), &change);

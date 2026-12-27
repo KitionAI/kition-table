@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-reread-loses-file-members
+feature: table.file.content-only
+intent: >-
+  A table file that another program wrote is read again with the members of the file this version does
+  not know, and the next save writes them back. The save put the members of before in their place.
+layer: gate
+dimension: data-safety
+source:
+  kind: synthetic
+  from: a table file with a member written by another program
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-kit, test: content_file, filter: a_file_read_again_brings_the_members_this_version_does_not_know }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

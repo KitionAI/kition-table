@@ -182,6 +182,12 @@ impl TableFile {
         })
     }
 
+    /// Takes the other entries of `file`, this document read again from its file: every save
+    /// writes them back, as [`TableFile::open_bytes`] has it.
+    pub fn take_members(&mut self, file: &Self) {
+        self.extra.clone_from(&file.extra);
+    }
+
     /// The document's in-memory index.
     pub fn index(&self) -> &Index {
         &self.index

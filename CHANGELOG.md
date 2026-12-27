@@ -89,6 +89,8 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
   that was taken back left the table unsaved, and the agent's earlier steps could not be undone. The same
   holds after a save that failed, for comments the host kept beside the file, and in a shared table
   when the room's answer comes after the undo.
+- A table file another program wrote keeps what that program put into it beside the table when it is read
+  again. The next save took it out.
 - A draft that changes a record merges in though somebody changed another cell of the record meanwhile.
   It was refused, over the record's time of change (`updatedAt`). The same cell changed on both sides
   is still refused.
