@@ -202,7 +202,8 @@ enum Cell {
     List(Vec<String>),
 }
 
-const NUMBER_TYPES: [&str; 3] = ["number", "rating", "autoNumber"];
+/// The field types whose cells are numbers.
+pub(crate) const NUMBER_TYPES: [&str; 3] = ["number", "rating", "autoNumber"];
 
 /// The day a date shows in `zone`, as the grid writes it; `None` for a value that is no date.
 pub fn day_of(value: &Value, zone: &Zone) -> Option<i64> {

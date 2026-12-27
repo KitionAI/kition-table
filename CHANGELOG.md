@@ -63,6 +63,8 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
   when somebody else's change puts another there before the button is released. Regenerate wrote over the
   text of the record that had come under the pointer. Nor does a click take back a tick or a rating
   another person gave a moment before.
+- A view sorted or grouped by a number field orders numbers by their value. Decimals and negative
+  numbers came in the order of their digits: 1.3, 1.5, 1.25 and -1, -5, -10.
 
 ## 0.2.2026122601
 
