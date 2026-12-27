@@ -117,7 +117,7 @@ export function screenUnion(axes: Axes, viewport: Viewport, area: Area): Area | 
 /** What the drags hand over when the pointer is released. */
 export type DragActions = {
   /** Column `col` (its field `fieldId`) resized to `width`. */
-  resize(col: number, fieldId: number, width: number): void
+  resize(fieldId: number, width: number): void
   /** Shown columns `cols` (in order) dropped before shown column `drop`. */
   moveColumns(cols: number[], drop: number): void
   /** The record of row `source` moved to the place of the record of row `target` (after it when `after`). */
@@ -149,7 +149,7 @@ export function installDrags(interaction: GridInteraction, actions: DragActions)
   }
 
   // ---- resize -----------------------------------------------------------------------------
-  let resize: { col: number; fieldId: number; width: number; startX: number; now: number } | null = null
+  let resize: { fieldId: number; width: number; startX: number; now: number } | null = null
   removers.push(
     interaction.addGesture({
       down(hit, event) {
@@ -157,10 +157,11 @@ export function installDrags(interaction: GridInteraction, actions: DragActions)
         if (hit.region !== 'header' || hit.part?.kind !== HitKind.ColumnEdge || !a) return false
         const column = a.columns[hit.part.col]
         if (!column || column.fieldId == null) return false
-        resize = { col: hit.part.col, fieldId: column.fieldId, width: column.width, startX: event.clientX, now: column.width }
+        resize = { fieldId: column.fieldId, width: column.width, startX: event.clientX, now: column.width }
         set((frame) => {
-          if (!resize) return
-          const at = frame.axes.columns[resize.col]
+          // Somebody else may have deleted or moved the column meanwhile.
+          const at = resize && frame.axes.columns.find((column) => column.fieldId === resize?.fieldId)
+          if (!resize || !at) return
           line(frame, at.x + resize.now - 1, 0, 2, Math.min(frame.axes.height, frame.viewport.scrollY + frame.viewport.height))
         })
         return true
@@ -177,7 +178,8 @@ export function installDrags(interaction: GridInteraction, actions: DragActions)
         const done = resize
         resize = null
         set(null)
-        if (done && done.now !== done.width) actions.resize(done.col, done.fieldId, done.now)
+        if (!done || done.now === done.width) return
+        if (axes()?.columns.some((column) => column.fieldId === done.fieldId)) actions.resize(done.fieldId, done.now)
       },
       cancel() {
         resize = null

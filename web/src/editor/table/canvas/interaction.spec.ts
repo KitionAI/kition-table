@@ -5,6 +5,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Axes, type AxesInput } from './axes'
 import { type BandKey, type DisplayList, type Hit, Layer, Opcode } from './displayList'
+import { type DragActions, installDrags } from './gestures'
 import { cellNear, fieldColumnCount, type GridHit, HitKind, hitTest, type HitSource, toScreen } from './hitTest'
 import { autoscrollVelocity, GridInteraction, type GridHandlers, samePart } from './interaction'
 import { controlBox, type OverlayStyle, overlayList, selectionOps } from './overlay'
@@ -368,6 +369,38 @@ it('keeps both dragged records when a row arrives under a stationary pointer at 
     grid.destroy()
     view.scroller.remove()
     vi.unstubAllGlobals()
+  }
+})
+
+// Case regressions/issue-width-drag-column-deleted.
+it('lets go of a column whose width is being dragged when somebody else deletes it', () => {
+  const view = fakeView()
+  let paint: ((ctx: unknown, dpr: number) => void) | null = null
+  const gridView = { ...view, setOverlay: (painter: typeof paint) => { paint = painter } }
+  const grid = new GridInteraction(gridView as unknown as ConstructorParameters<typeof GridInteraction>[0])
+  const resize = vi.fn()
+  installDrags(grid, { resize } as unknown as DragActions)
+  // The overlay without a canvas: only that its painters run.
+  const canvas = new Proxy({}, { get: () => () => {}, set: () => true })
+  const pointer = (type: string, x: number) => view.scroller.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: 10 }))
+  const drag = (columns: AxesInput['columns']) => {
+    gridView.currentAxes = new Axes(INPUT)
+    pointer('pointerdown', 397)
+    pointer('pointermove', 437)
+    gridView.currentAxes = new Axes({ ...INPUT, columns })
+    expect(() => paint?.(canvas, 1)).not.toThrow()
+    pointer('pointerup', 437)
+  }
+  try {
+    // The dragged column and the one after it are gone.
+    drag(INPUT.columns.filter((column) => column.fieldId !== 12 && column.fieldId !== null).slice(0, 1))
+    expect(resize).not.toHaveBeenCalled()
+    // One before it is gone: the width goes to the column dragged, wherever it is now.
+    drag(INPUT.columns.slice(1))
+    expect(resize.mock.calls).toEqual([[12, 190]])
+  } finally {
+    grid.destroy()
+    view.scroller.remove()
   }
 })
 

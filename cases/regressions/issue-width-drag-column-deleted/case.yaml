@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-width-drag-column-deleted
+feature: table.editor.grid
+intent: >-
+  A column whose width is being dragged is found by its field on every frame. When somebody else deleted
+  it the drag threw on each frame; when they deleted one before it the guide stood at the wrong column. A
+  deleted column's drag now changes nothing.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: the grid on a page without a canvas
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/editor/table/canvas/interaction.spec.ts]
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

@@ -987,7 +987,7 @@ export class GridEditing {
     return {
       // The engine lays out a drag handle only when the view neither sorts nor groups.
       canMoveRows: () => true,
-      resize: (_col, fieldId, width) => void this.write(() => this.data.patchFieldWidth(fieldId, width), LAYOUT),
+      resize: (fieldId, width) => void this.write(() => this.data.patchFieldWidth(fieldId, width), LAYOUT),
       freeze: (count) => void this.write(() => this.data.setFrozen(count), LAYOUT),
       moveColumns: (cols, drop) => {
         const axes = grid().view.currentAxes

@@ -95,6 +95,8 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 - A chart over a date field groups and names its records as the cells show the dates, and a line goes
   through them in time. It grouped by the text in the file, so one day could be two groups.
 - A date-time past the year 2100 has the same hour on a dashboard, in the date picker and in the grid.
+- Dragging a column's width while somebody else deletes the column no longer fails; the width goes to
+  no other column.
 - The document's picture is drawn again when the host brings a font it asked for: the first picture
   stayed without text.
 
