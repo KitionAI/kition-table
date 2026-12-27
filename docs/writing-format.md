@@ -41,7 +41,7 @@ No schema states a default; the parameter descriptions name the defaults that ex
 
 ## Commands
 
-26 commands, by menu.
+33 commands, by menu.
 
 ### Edit
 
@@ -158,6 +158,29 @@ No schema states a default; the parameter descriptions name the defaults that ex
   - `sourceTable` string, The table its widgets count, by its id (`table:…`).
   - `widgets` object[], Its widgets (the whole list: a widget left out is removed).
   - `layout` object[], Where each widget is, on a grid counted from 0: `{widgetId, x, y, width, height}`, the widget by its id.
+- `comment.list` (reads): Lists the comment threads with their anchors, resolved state and comments (with the people each mentions), oldest first: the `thread:…` and `comment:…` ids the other comment commands take. Changes nothing.
+  - `resolved` boolean, Only resolved threads (true) or only open ones (false)
+  - `author` string, Only threads with a comment by this principal
+- `comment.add` (writes): Starts a comment thread at `anchor` with its first comment and answers the thread's id, `{id: "thread:…"}`.
+  - `anchor` object, required, Where the thread is, in one table: { ids: ["record:…"], field: "field:…" } on cells of one field, { ids: [records…, fields…] } on a range of cells, { ids: [records] } on whole records, { ids: [fields] } on whole fields
+  - `body` string, required, The comment's text
+  - `mentions` object[], The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)
+- `comment.reply` (writes): Adds a comment at the end of the thread `id` and answers its id, `{id: "comment:…"}`.
+  - `id` string, required, The thread's id, `thread:…` as comment.list gives it
+  - `body` string, required, The reply's text
+  - `mentions` object[], The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)
+- `comment.edit` (writes): Changes the text of the comment `id` (`comment:…`) and the people it mentions (none when `mentions` is left out); only its author changes it.
+  - `id` string, required, The comment's id, `comment:…` as comment.list gives it
+  - `body` string, required, The comment's new text
+  - `mentions` object[], The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)
+- `comment.resolve` (writes): Marks the thread `id` resolved, or open again with `resolved: false`.
+  - `id` string, required, The thread's id, `thread:…` as comment.list gives it
+  - `resolved` boolean, false opens the thread again (true by default)
+- `comment.move` (writes): Anchors the thread `id` at another place. One who may only comment moves only a thread whose every comment is their own.
+  - `id` string, required, The thread's id, `thread:…` as comment.list gives it
+  - `anchor` object, required, Where the thread is, in one table: { ids: ["record:…"], field: "field:…" } on cells of one field, { ids: [records…, fields…] } on a range of cells, { ids: [records] } on whole records, { ids: [fields] } on whole fields
+- `comment.delete` (writes): Deletes the comment `id` (`comment:…`; deleting a thread's last comment deletes the thread) or the whole thread (`thread:…`). One who may edit the document deletes any; one who may only comment deletes their own comments, and a thread only when its every comment is their own.
+  - `id` string, required, A comment's id (`comment:…`), or a thread's (`thread:…`) to delete it whole
 
 ## Examples
 

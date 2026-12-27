@@ -337,6 +337,11 @@ fn undoable(origin: &Origin) -> bool {
     !matches!(origin.kind, OriginKind::System | OriginKind::Import)
 }
 
+/// The person of a session that names none, as a record's `createdBy` and a change's origin have them.
+const SESSION_PERSON: &str = "kit";
+/// The same person on a comment, as in every kit.
+const COMMENT_PERSON: &str = "person:local";
+
 /// The origin imported changes carry (`import:sync`), as the runtime's KDM state routes name it.
 fn import_origin() -> Origin {
     Origin::new(OriginKind::Import, kition_table_file::kdm::commit::IMPORT_PRINCIPAL)
@@ -352,7 +357,7 @@ impl TableDocument {
 impl TableDocument {
     fn from_file(mut file: TableFile, name: &str) -> Self {
         // A person's edits are undo steps; `import:sync` changes from co-editors never are.
-        file.set_origin(Origin::person("kit"));
+        file.set_origin(Origin::person(SESSION_PERSON));
         let saved_version = Some(file.kdm_state_version());
         Self {
             file,
@@ -1324,8 +1329,8 @@ impl TableDocument {
     }
 
     fn run_command(&mut self, command: &str, params: Value) -> Result<Value, String> {
-        // The shared comment commands (`kition_kit::comments`, the table's anchor): a person's in
-        // the editor; closed to agents (`agent.editorOnly`).
+        // The shared comment commands (`kition_kit::comments`, the table's anchor): one form for
+        // the editor and agents.
         if kition_kit::comments::COMMANDS.contains(&command) {
             return self.comment_command(command, &params);
         }
@@ -1398,8 +1403,10 @@ impl TableDocument {
             return comments::list(&self.file, params).map_err(String::from);
         }
         let origin = self.file.origin().clone();
-        // The person's name goes on their comments; an agent makes none (`agent.editorOnly`).
-        let caller = kition_kit::comments::Caller::serving(&origin, self.comment_role, self.comment_name.as_deref());
+        let unnamed = origin.kind == OriginKind::Person && origin.principal == SESSION_PERSON;
+        let by = if unnamed { Origin::person(COMMENT_PERSON) } else { origin.clone() };
+        // The person's name goes on their comments, an agent's own on its.
+        let caller = kition_kit::comments::Caller::serving(&by, self.comment_role, self.comment_name.as_deref());
         self.run_steps(false, |doc| {
             let mut refused = None;
             let written = doc.file.transact_as(&origin, |tx| {
@@ -1670,7 +1677,7 @@ impl KitDocument for TableDocument {
     /// the same bytes while the document does not change.
     fn save(&self, _name: Option<&str>) -> Result<Vec<u8>, String> {
         let bytes = self.file.content_bytes().map_err(error)?;
-        self.save_pending.set(Some(self.history.step));
+        self.save_pending.replace(Some((self.history.step, self.file.kdm_state_version())));
         Ok(bytes)
     }
 

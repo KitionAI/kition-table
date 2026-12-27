@@ -1,0 +1,20 @@
+format: 1
+id: table.review.comments/agent
+feature: table.review.comments
+intent: >-
+  An agent runs the seven comment commands as in every kit (KitCommon CM-C2a), through the shared
+  contract: it lists, starts, answers, edits, resolves, moves and deletes threads on cells and fields, its
+  comments are its own and carry its own name and the time they were written, it changes the words of no
+  other's, a thread whose record is deleted stays, and an undo takes back only its own write.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: conformance/basic.ktable
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table, test: comments_ready }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

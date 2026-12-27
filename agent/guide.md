@@ -118,10 +118,23 @@ Undo: `edit.undo {}`, `edit.redo {}` take back and put back your own steps.
 | Reading | `file.read {table \| view, limit?, cursor?}`: records whole, a page at a time; `next` is the step for the rest |
 | Files | `file.import {path, table?, writeMode?, sheet?}`, `attachment.add {table, name, mimeType, data}`, `attachment.get {hash}` |
 | Dashboards | `dashboard.add {title, sourceTable?, widgets?, layout?}`, `dashboard.set {id, …}`, `dashboard.delete {id}` |
+| Comments | `comment.list {resolved?}`, `comment.add {anchor, body}` → `{id}`, `comment.reply {id, body}`, `comment.edit {id, body}`, `comment.resolve {id, resolved?}`, `comment.move {id, anchor}`, `comment.delete {id}` (a comment, or a thread with all of its comments) |
 
 `before` names the neighbour a new or moved object goes before; left out, the end. Several
 records in one step are one undo step. The editor's other commands are refused with the one
 above that does the same.
+
+## Comments
+
+A thread is on a place of one table, its `anchor`:
+
+- a cell, or cells of one field: `{"ids": ["record:…"], "field": "field:…"}`;
+- a range of cells: `{"ids": ["record:…", "field:…"]}`, the records first, then the fields;
+- whole records or whole fields: `{"ids": ["record:…"]}`, `{"ids": ["field:…"]}`.
+
+`comment.list` reads the anchor back with its table (`page`); a thread whose records or fields were
+deleted stays, `orphaned: true`: `comment.move {id, anchor}` gives it a place again. `comment.edit`
+changes your own comments only; answer another's with `comment.reply`.
 
 ## A view's settings
 

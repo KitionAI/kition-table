@@ -323,8 +323,10 @@ ids, `{ id }` answers, a comment written as its caller and dated now), on the sh
 `CommentThread` and `Comment` objects beside the tables (`model/schema.json`). They answer as the
 SDK's commands do, not `{ "result", "change" }`. A write is one transaction of its caller, one undo
 step of theirs, and is saved in the file. A person who may only comment (a read-only session with
-comments, `collaboration.comments` in `kit.json`) runs the writes; an agent runs none of them yet
-(`agent.editorOnly`).
+comments, `collaboration.comments` in `kit.json`) runs the writes. An agent runs all seven, in the
+same form: it moves and deletes any thread or comment where it may edit the table, only its own where
+it may only comment, changes the words of its own comments alone, and gives no `author`, `name` or
+`created` (a comment is written as its caller and dated then).
 
 The anchor (`kdm.CommentAnchor`) names records and fields of one table by the ids `table_inspect`
 reads:

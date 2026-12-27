@@ -82,6 +82,9 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 - An export that names no table, of a file with several, says which table it holds and which it
   leaves out, with their ids and records. `table_export` of a new file with a filled second table
   wrote the empty starter table's header and said nothing about the other.
+- Agents work with comments: they list, start, answer, resolve, move and delete threads on cells,
+  records and fields, and change the words of their own. A comment is written as its caller: an agent
+  gives no `author`, `name` or `created`.
 - An undo back to what the file holds leaves nothing unsaved, an agent's step too. A failed agent call
   that was taken back left the table unsaved, and the agent's earlier steps could not be undone.
 - A draft that changes a record merges in though somebody changed another cell of the record meanwhile.

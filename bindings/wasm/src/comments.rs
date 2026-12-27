@@ -73,7 +73,7 @@ impl kition_kit::comments::Anchors for TableAnchors {
             "x-khp-type": "kdm.CommentAnchor",
             "description": "Where the thread is, in one table: { ids: [\"record:…\"], field: \"field:…\" } on cells of one field, { ids: [records…, fields…] } on a range of cells, { ids: [records] } on whole records, { ids: [fields] } on whole fields",
             "properties": {
-                "ids": { "type": "array", "items": { "type": "string" }, "description": "The records (`record:…`), then the fields (`field:…`), all of one table" },
+                "ids": { "type": "array", "items": { "type": "string" }, "required": true, "description": "The records (`record:…`), then the fields (`field:…`), all of one table" },
                 "field": { "type": "string", "description": "The field (`field:…`) of the cells, when the ids are records only" },
                 "page": { "type": "string", "description": "The table (`table:…`); filled in from the records and fields" },
                 "quote": { "type": "string", "description": "The words of the cell's text the thread is about, as they were when it was made (one record and `field` only)" },

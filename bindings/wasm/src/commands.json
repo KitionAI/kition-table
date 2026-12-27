@@ -15177,7 +15177,7 @@
     "title": "List comment threads",
     "description": "Lists the comment threads with their anchors, resolved state and comments (with the people each mentions), oldest first: the `thread:…` and `comment:…` ids the other comment commands take. Changes nothing.",
     "mutates": false,
-    "agent": false,
+    "agent": true,
     "params": {
       "resolved": {
         "type": "boolean",
@@ -15208,6 +15208,10 @@
               },
               "resolved": {
                 "type": "boolean"
+              },
+              "orphaned": {
+                "type": "boolean",
+                "description": "true when its place is gone from the document"
               },
               "comments": {
                 "type": "array",
@@ -15291,7 +15295,7 @@
     "title": "Add a comment",
     "description": "Starts a comment thread at `anchor` with its first comment and answers the thread's id, `{id: \"thread:…\"}`.",
     "mutates": true,
-    "agent": false,
+    "agent": true,
     "params": {
       "anchor": {
         "type": "object",
@@ -15332,7 +15336,7 @@
       },
       "name": {
         "type": "string",
-        "description": "The author's display name"
+        "description": "The author's display name: the caller's own. Only the host's own person gives it"
       },
       "author": {
         "type": "string",
@@ -15390,7 +15394,7 @@
     "title": "Reply to a comment",
     "description": "Adds a comment at the end of the thread `id` and answers its id, `{id: \"comment:…\"}`.",
     "mutates": true,
-    "agent": false,
+    "agent": true,
     "params": {
       "id": {
         "type": "string",
@@ -15404,7 +15408,7 @@
       },
       "name": {
         "type": "string",
-        "description": "The author's display name"
+        "description": "The author's display name: the caller's own. Only the host's own person gives it"
       },
       "author": {
         "type": "string",
@@ -15462,7 +15466,7 @@
     "title": "Edit a comment",
     "description": "Changes the text of the comment `id` (`comment:…`) and the people it mentions (none when `mentions` is left out); only its author changes it.",
     "mutates": true,
-    "agent": false,
+    "agent": true,
     "params": {
       "id": {
         "type": "string",
@@ -15518,7 +15522,7 @@
     "title": "Resolve a comment thread",
     "description": "Marks the thread `id` resolved, or open again with `resolved: false`.",
     "mutates": true,
-    "agent": false,
+    "agent": true,
     "params": {
       "id": {
         "type": "string",
@@ -15540,7 +15544,7 @@
     "title": "Move a comment thread",
     "description": "Anchors the thread `id` at another place. One who may only comment moves only a thread whose every comment is their own.",
     "mutates": true,
-    "agent": false,
+    "agent": true,
     "params": {
       "id": {
         "type": "string",
@@ -15594,7 +15598,7 @@
     "title": "Delete a comment",
     "description": "Deletes the comment `id` (`comment:…`; deleting a thread's last comment deletes the thread) or the whole thread (`thread:…`). One who may edit the document deletes any; one who may only comment deletes their own comments, and a thread only when its every comment is their own.",
     "mutates": true,
-    "agent": false,
+    "agent": true,
     "params": {
       "id": {
         "type": "string",

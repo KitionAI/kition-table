@@ -6,9 +6,20 @@
 //! parameters are read, so a command the engine gains later is the editor's until it is added to
 //! one of them.
 
-/// The shared commands an agent's tools run: the whole read (`table_inspect`), the export and the
-/// picture.
-pub const SHARED: &[&str] = &["file.inspect", "file.export", "file.render"];
+/// The shared commands an agent's tools run: the whole read (`table_inspect`), the export, the
+/// picture and the comments (KitCommon CM-C2a).
+pub const SHARED: &[&str] = &[
+    "file.inspect",
+    "file.export",
+    "file.render",
+    "comment.list",
+    "comment.add",
+    "comment.reply",
+    "comment.edit",
+    "comment.resolve",
+    "comment.move",
+    "comment.delete",
+];
 
 /// Whether an agent may call `command` ([`crate::agent_write::COMMANDS`] or [`SHARED`]).
 pub fn allowed(command: &str) -> bool {
