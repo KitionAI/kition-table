@@ -84,6 +84,10 @@ pub fn output_schema(error_spec: Value) -> Value {
     })
 }
 
+/// The UTF-8 mark a CSV file starts with: without it Excel on Windows reads the text in the
+/// computer's own encoding.
+const UTF8_MARK: char = '\u{feff}';
+
 /// The file `params` asks for: `{ format, extension, mime, name, tableId, bytes, data }`, and a
 /// `note` when it named none of several tables ([`left_out`]).
 pub fn export(file: &TableFile, params: &Value) -> Result<Value, String> {
@@ -104,7 +108,7 @@ pub fn export(file: &TableFile, params: &Value) -> Result<Value, String> {
     };
     let name = file.get_table(table_id).map_err(|_| format!("no table {table_id}"))?.title;
     let content = match *extension {
-        "csv" => records::export_csv(file, table_id).map_err(error)?.1,
+        "csv" => format!("{UTF8_MARK}{}", records::export_csv(file, table_id).map_err(error)?.1),
         _ => records::export_markdown(file, table_id).map_err(error)?["content"].as_str().unwrap_or_default().to_owned(),
     };
     let mut answer = json!({

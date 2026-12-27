@@ -37,6 +37,8 @@ fn answers_a_table_as_csv_bytes_without_changing_the_document() {
     assert_eq!((answer["format"].as_str(), answer["extension"].as_str(), answer["mime"].as_str()), (Some("csv"), Some("csv"), Some("text/csv")));
     let csv = text(&answer);
     assert!(csv.contains("\"Ada, Countess\"") && csv.contains("Grace | Hopper"), "{csv}");
+    // The UTF-8 mark, without which Excel on Windows shows the text garbled (case regressions/issue-csv-encodings).
+    assert!(csv.starts_with('\u{feff}'), "{csv}");
     assert_eq!(answer["bytes"], csv.len());
     assert_eq!(answer["tableId"], table);
     assert!(answer.get("path").is_none() && answer.get("result").is_none(), "the file is at the top level and the host names it: {answer}");
