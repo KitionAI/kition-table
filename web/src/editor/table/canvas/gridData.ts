@@ -28,6 +28,8 @@ export type GridData = {
   field(fieldId: number): DataField | undefined
   /** The table's fields in their order. */
   fields(): DataField[]
+  /** Whether the engine still has every field of `fieldIds`: `field` hears that somebody deleted one a moment later. */
+  holds(fieldIds: number[]): Promise<boolean>
   /** The records `ids` (in that order; ids that name no record are left out), with only `fieldNames` when given. */
   records(ids: number[], fieldNames?: string[]): Promise<GridRecord[]>
   /** One engine transaction: one undo step. */
@@ -98,6 +100,10 @@ export async function engineData(
     reload,
     field: (fieldId) => fields.get(fieldId),
     fields: () => [...fields.values()],
+    async holds(fieldIds) {
+      const table = (await call<{ tables: Array<{ id: number; fields: DataField[] }> }>('file.get', {})).tables.find((item) => item.id === tableId)
+      return fieldIds.every((id) => table?.fields.some((field) => field.id === id))
+    },
     async records(ids, fieldNames) {
       if (!ids.length) return []
       return JSON.parse(await engine.invoke<string>('gridRecords', JSON.stringify({ tableId, ids, ...(fieldNames ? { fields: fieldNames } : {}) }))) as GridRecord[]

@@ -284,4 +284,31 @@ describe('a drag across a change', () => {
     await drag(at(from), at(to))
     expect(names().indexOf('done')).toBe(to)
   })
+
+  // regressions/issue-width-drag-column-deleted: the engine knows of the deletion, the page not yet.
+  it('drags no column and no row that is gone when it ends', async () => {
+    const names = () => readFields().map((field) => field.name)
+    const at = (name: string): [number, number] => [left(name) + 100, 16]
+    const edge: Hit = { kind: HitKind.ColumnEdge, part: 0, index: 0, col: fields.findIndex((field) => field.name === 'stars'), row: -1, x: left('stars') + WIDTH - 5, y: 0, w: 5, h: HEADER }
+    view.cache.put(list(Layer.Header, [edge]))
+    const widths = vi.spyOn(editing.data, 'patchFieldWidth')
+    const from: [number, number] = [left('stars') + WIDTH - 3, 16]
+    await drag(from, [from[0] + 60, 16])
+    expect(widths).toHaveBeenCalledTimes(1)
+    const [stars, done] = [fieldId('stars'), fieldId('done')]
+    await drag(from, [from[0] + 90, 16], () => call('field.delete', { fieldId: stars }))
+    expect(widths).toHaveBeenCalledTimes(1)
+    await drag(at('done'), at('summary'), () => call('field.delete', { fieldId: done }))
+    expect(names().filter((name) => ['done', 'stars', 'summary'].includes(name))).toEqual(['summary'])
+
+    // The row it would come before is gone: it stays, and does not go to the end.
+    const C = call<{ id: number }>('record.add', { values: { title: 'C' } }).id
+    const D = call<{ id: number }>('record.add', { values: { title: 'D' } }).id
+    follow()
+    const handle: Hit = { kind: HitKind.DragHandle, part: 0, index: 0, col: -1, row: 0, x: 0, y: top(0) + 10, w: 20, h: 20 }
+    view.cache.put(list(Layer.RowHead, [handle]))
+    await drag([10, top(0) + 20], [10, top(1) + 30], () => call('record.delete', { recordId: C }))
+    expect(titles()).toEqual(['A', 'B', 'D'])
+    expect(items().at(-1)?.id).toBe(D)
+  })
 })

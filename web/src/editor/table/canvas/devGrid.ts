@@ -162,6 +162,7 @@ async function loggedData(engine: KitEngine, tableId: number, viewId: number | n
     ...data,
     field: data.field,
     fields: data.fields,
+    holds: data.holds,
     records: data.records,
     blob: data.blob,
     upload: upload

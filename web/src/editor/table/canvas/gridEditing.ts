@@ -987,7 +987,12 @@ export class GridEditing {
     return {
       // The engine lays out a drag handle only when the view neither sorts nor groups.
       canMoveRows: () => true,
-      resize: (fieldId, width) => void this.write(() => this.data.patchFieldWidth(fieldId, width), LAYOUT),
+      // A column or a row that is gone from the engine when the drag ends, which the page may hear a
+      // moment later, is not dragged: that is no error.
+      resize: (fieldId, width) =>
+        void this.write(async () => {
+          if (await this.data.holds([fieldId])) await this.data.patchFieldWidth(fieldId, width)
+        }, LAYOUT),
       freeze: (count) => void this.write(() => this.data.setFrozen(count), LAYOUT),
       moveColumns: (cols, drop) => {
         const axes = grid().view.currentAxes
@@ -997,7 +1002,7 @@ export class GridEditing {
         const toIndex = fieldDropIndex(all, shown, cols[0], cols[cols.length - 1], drop)
         if (toIndex == null) return
         const ids = cols.map((col) => shown[col])
-        void this.transact(async () => moveFieldOps(this.data.tableId, ids, toIndex), LAYOUT)
+        void this.transact(async () => ((await this.data.holds(ids)) ? moveFieldOps(this.data.tableId, ids, toIndex) : []), LAYOUT)
       },
       moveRow: (source, target, after) => {
         const rows = grid().rows
@@ -1009,8 +1014,8 @@ export class GridEditing {
           const ids = next == null ? [sourceId] : [sourceId, next]
           const records = await this.data.records(ids, [])
           const key = (id: number | undefined) => records.find((record) => record.id === id)?.rowKey ?? null
-          const moving = key(sourceId)
-          return moving ? moveRecordOps(this.data.tableId, moving, next == null ? null : key(next)) : []
+          const [moving, before] = [key(sourceId), key(next)]
+          return moving && (next == null || before) ? moveRecordOps(this.data.tableId, moving, before) : []
         }, cells([sourceId]))
       },
       fill: (bounds: CellBounds, span) => {

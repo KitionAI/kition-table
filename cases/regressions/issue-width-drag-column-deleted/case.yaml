@@ -4,7 +4,9 @@ feature: table.editor.grid
 intent: >-
   A column whose width is being dragged is found by its field on every frame. When somebody else deleted
   it the drag threw on each frame; when they deleted one before it the guide stood at the wrong column. A
-  deleted column's drag now changes nothing.
+  deleted column's drag now changes nothing, also when the engine knows of the deletion and the page does
+  not yet: that was an error. Nor does dragging a column or a row that is gone change anything, or a row
+  to before one that is.
 layer: gate
 dimension: function
 source:
@@ -14,7 +16,7 @@ source:
 input: []
 steps:
   - exec:
-      cmd: [pnpm, --dir, web, exec, vitest, run, src/editor/table/canvas/interaction.spec.ts]
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/editor/table/canvas/interaction.spec.ts, src/gridPress.spec.ts]
 expected:
   - { actual: "out:exit", compare: exit, value: 0 }
 since: "2026-12-26"

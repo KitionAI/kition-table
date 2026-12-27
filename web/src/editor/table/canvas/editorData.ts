@@ -35,6 +35,10 @@ export function editorData(options: EditorDataOptions): GridData {
     viewId,
     field: (fieldId) => options.fields().find((field) => field.id === fieldId),
     fields: () => [...options.fields()].sort((a, b) => a.order - b.order),
+    async holds(fieldIds) {
+      const table = (await dataSource.documents.get({ documentId })).tables?.find((item) => item.id === tableId)
+      return fieldIds.every((id) => table?.fields.some((field) => field.id === id))
+    },
     records: (ids, fieldNames) => (ids.length ? dataSource.grid.records({ tableId, ids, ...(fieldNames ? { fields: fieldNames } : {}) }) : Promise.resolve([])),
     async transact(ops) {
       if (ops.length) await writing(() => dataSource.transact({ documentId, ops }))
