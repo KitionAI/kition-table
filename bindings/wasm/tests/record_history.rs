@@ -282,7 +282,7 @@ fn checkpoints_without_a_snapshot_or_taken_in_this_session_are_skipped_and_the_s
     let told = title_updates(&history(&mut reopened, record, Some(json!([first, unread, third.clone(), third, in_session]))));
     assert_eq!(told.len(), 2, "{told:?}");
     let (before, after, actor, time) = told[0].clone();
-    assert_eq!((before, after, actor), (json!("Two"), json!("Three"), "helper".to_owned()), "the session's own edit keeps its author");
+    assert_eq!((before, after, actor), (json!("Two"), json!("Three"), "agent:helper".to_owned()), "the session's own edit keeps its author");
     assert!(time > 1_000_000_000_000, "and the time it was made, not a checkpoint's: {time}");
     assert_eq!(
         told[1],
