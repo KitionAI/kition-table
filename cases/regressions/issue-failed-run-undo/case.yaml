@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-failed-run-undo
+feature: table.agent.recover
+intent: >-
+  A table that an undo brings back to what its file holds has nothing unsaved, whoever's step it was.
+  After a failed agent call was taken back, the table counted as unsaved, and the agent's earlier steps
+  could not be undone.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: a table written in the test
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-kit, test: undo_steps, filter: an_undo_back_to_the_save_leaves_nothing_unsaved_whoever_s_step_it_was }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

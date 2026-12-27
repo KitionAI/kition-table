@@ -33,7 +33,7 @@
 //!   The KDM state's blob members (`blobs`, `blobsSince`, `addBlobs`) carry them to co-editors
 //!   beside the changes that name them.
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::sync::Arc;
 
 use base64::Engine as _;
@@ -159,7 +159,9 @@ pub const READ_METHODS: &[&str] = &[
 /// it left for undo; undo and redo go back to the steps they left. Each request is one undo step
 /// of the KDM state (see [`TableDocument::call`]), so these steps follow the KDM state's undo stack.
 /// A change undo does not revert (another KDM state's, or a `system` write) leaves the history:
-/// no step before it holds the document any more, so none of them is saved.
+/// no step before it holds the document any more, so none of them is saved. The agent's steps are
+/// not the person's history's either: whether an undo or a redo came back to what the file holds
+/// past one of them is read from the document ([`TableDocument::stepped`]).
 #[derive(Debug, Clone, Default)]
 struct History {
     step: u64,
@@ -224,8 +226,11 @@ pub struct TableDocument {
     revision: u64,
     /// Where the document is in its edit history ([`History`]), and so whether it is unsaved.
     history: History,
-    /// The history step the last `save` wrote, until `mark_saved` records it (`save` takes `&self`).
-    save_pending: Cell<Option<u64>>,
+    /// The version of the KDM state whose content the file holds; `None` when it holds none of them.
+    saved_version: Option<Version>,
+    /// The history step and the version the last `save` wrote, until `mark_saved` records them
+    /// (`save` takes `&self`).
+    save_pending: RefCell<Option<(u64, Version)>>,
     /// `TableChange`s of imported KDM state changes, as `table/changed` carries them, until taken.
     imported: Vec<Value>,
     /// What the document's picture shows (`preview.show`); not saved.
@@ -348,13 +353,15 @@ impl TableDocument {
     fn from_file(mut file: TableFile, name: &str) -> Self {
         // A person's edits are undo steps; `import:sync` changes from co-editors never are.
         file.set_origin(Origin::person("kit"));
+        let saved_version = Some(file.kdm_state_version());
         Self {
             file,
             doc: DocRef { document_id: DOCUMENT_ID, user_id: 0 },
             name: name.to_owned(),
             revision: 0,
             history: History { saved: Some(0), ..History::default() },
-            save_pending: Cell::new(None),
+            saved_version,
+            save_pending: RefCell::new(None),
             imported: Vec::new(),
             shown: kition_table_picture::Shown::default(),
             picture: RefCell::new(None),
@@ -533,6 +540,9 @@ impl TableDocument {
             _ if !undo_or_redo && persons && undoable(self.file.origin()) => self.history.edited(),
             _ => self.history.left(),
         }
+        if undo_or_redo && moved {
+            self.stepped();
+        }
         let mut result = result?;
         address::answer(&self.file, method, &mut result);
         let change = match change {
@@ -540,6 +550,20 @@ impl TableDocument {
             None => Value::Null,
         };
         Ok(json!({ "result": result, "change": change }))
+    }
+
+    /// After an undo or a redo: a document that holds what its file holds again is saved, whoever's
+    /// step was taken back (engine contract E4), so that a failed agent call that is taken back
+    /// leaves the agent's earlier steps to undo (KHP A53). Read at the objects written since the
+    /// save; the times a write leaves on them are no content (`KitModel` M4d).
+    fn stepped(&mut self) {
+        if !self.history.unsaved() {
+            return;
+        }
+        let Some(saved) = &self.saved_version else { return };
+        if self.file.kdm_state().diff_since(saved).is_ok_and(|diff| diff.is_empty()) {
+            self.history.saved = Some(self.history.step);
+        }
     }
 
     /// `change.list`: the records created, updated, and deleted since `params.version` (base64 of
@@ -882,9 +906,11 @@ impl TableDocument {
         })();
         match merged {
             Ok(took) => {
+                // The version is one of the stored line of changes now. When the stored KDM state took
+                // the file's state, the store lacks it: no version is saved. The editor reads the
+                // document whole when it opens: nothing to queue.
+                doc.saved_version = (!took).then(|| doc.file.kdm_state_version());
                 if took {
-                    // The stored KDM state took the file's state: the store lacks it. The editor
-                    // reads the document whole when it opens: nothing to queue.
                     doc.history.left();
                 }
                 Ok(doc)
@@ -1641,7 +1667,9 @@ impl KitDocument for TableDocument {
     }
 
     fn mark_saved(&mut self) {
-        self.history.saved = Some(self.save_pending.take().unwrap_or(self.history.step));
+        let (step, version) = self.save_pending.take().unwrap_or_else(|| (self.history.step, self.file.kdm_state_version()));
+        self.history.saved = Some(step);
+        self.saved_version = Some(version);
     }
 
     /// A file read again after an outside write: when it is this document and the session holds
@@ -1710,6 +1738,7 @@ impl KitDocument for TableDocument {
         self.history.left();
         // The session holds what the file holds.
         self.history.saved = Some(self.history.step);
+        self.saved_version = Some(self.file.kdm_state_version());
         if change != TableChange::default() {
             let mut value = change_json(&self.doc.document_id.to_string(), &import_origin(), &change);
             value["documentPath"] = Value::from(self.name.clone());

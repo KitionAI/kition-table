@@ -82,6 +82,8 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 - An export that names no table, of a file with several, says which table it holds and which it
   leaves out, with their ids and records. `table_export` of a new file with a filled second table
   wrote the empty starter table's header and said nothing about the other.
+- An undo back to what the file holds leaves nothing unsaved, an agent's step too. A failed agent call
+  that was taken back left the table unsaved, and the agent's earlier steps could not be undone.
 
 ## 0.2.2026122601
 
