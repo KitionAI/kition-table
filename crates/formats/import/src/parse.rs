@@ -9,7 +9,7 @@ use std::sync::OnceLock;
 use calamine::{Data, Ods, Reader, Sheet, SheetVisible, Xls, Xlsx, XlsxError};
 use kition_table_file::{checkbox_word, date_wall};
 use kition_time::Zone;
-use quick_xml::events::Event;
+use quick_xml::events::{BytesStart, Event};
 use regex::Regex;
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -426,9 +426,8 @@ impl Reach {
 type SheetRows = (Vec<Vec<String>>, Reach);
 
 /// Rows of the selected (or first visible) sheet, laid out from cell A1, of a workbook in `format`
-/// (one of [`WORKBOOK_FORMATS`]). A sheet of more than [`MAX_SHEET_CELLS`] is not laid out: the
-/// selected one of an Excel workbook is `refused`, and an OpenDocument workbook with any is an
-/// error, since its reader lays all of them out.
+/// (one of [`WORKBOOK_FORMATS`]). A sheet of more than [`MAX_SHEET_CELLS`] is not laid out: it is
+/// `refused` when it is the selected one, and the others are read without it.
 pub fn parse_workbook(raw: &[u8], format: &str, selected: &str) -> Result<ParsedWorkbook, String> {
     let cursor = Cursor::new(raw);
     let invalid = || format!("invalid {} workbook", format.to_uppercase());
@@ -439,10 +438,17 @@ pub fn parse_workbook(raw: &[u8], format: &str, selected: &str) -> Result<Parsed
             read_workbook(&sheets, selected, |name, wanted| laid_out_rows(&mut workbook, name, wanted))
         }
         "ods" => {
-            check_ods_sheets(raw)?;
+            // Its reader lays every sheet out as it opens the file: it is given the file without the
+            // rows of the sheets too large for that.
+            let large = large_ods_sheets(raw);
+            let emptied = if large.is_empty() { None } else { Some(with_sheets_emptied(raw, &large).ok_or_else(invalid)?) };
+            let cursor = Cursor::new(emptied.as_deref().unwrap_or(raw));
             let mut workbook: Ods<_> = calamine::open_workbook_from_rs(cursor).map_err(|_| invalid())?;
             let sheets = workbook.sheets_metadata().to_vec();
-            read_workbook(&sheets, selected, |name, wanted| laid_out_rows(&mut workbook, name, wanted))
+            read_workbook(&sheets, selected, |name, wanted| match large.get(name) {
+                Some(reach) => Ok((Vec::new(), *reach)),
+                None => laid_out_rows(&mut workbook, name, wanted),
+            })
         }
         _ => {
             let mut workbook: Xlsx<_> = calamine::open_workbook_from_rs(cursor).map_err(|_| invalid())?;
@@ -533,8 +539,8 @@ fn xlsx_rows(workbook: &mut Xlsx<Cursor<&[u8]>>, name: &str, wanted: bool) -> Re
     Ok((rows, reach))
 }
 
-/// A sheet of a workbook whose reader laid every sheet out when it opened it: `ods` once
-/// [`check_ods_sheets`] let it, and `xls`, whose format ends at row 65,536 and column 256.
+/// A sheet of a workbook whose reader laid every sheet out when it opened it: `ods`, but for its
+/// [`large_ods_sheets`], and `xls`, whose format ends at row 65,536 and column 256.
 fn laid_out_rows<'a, R: Reader<Cursor<&'a [u8]>>>(workbook: &mut R, name: &str, wanted: bool) -> Result<SheetRows, String> {
     let range = workbook.worksheet_range(name).map_err(|_| UNREADABLE_SHEET.to_owned())?;
     let Some((first_row, first_column)) = range.start() else { return Ok(SheetRows::default()) };
@@ -555,12 +561,17 @@ fn laid_out_rows<'a, R: Reader<Cursor<&'a [u8]>>>(workbook: &mut R, name: &str, 
     Ok((rows, reach))
 }
 
-/// Refuses an OpenDocument workbook with a sheet of more than [`MAX_SHEET_CELLS`], before its
-/// reader lays the sheets out: a cell or a row stands for as many as its `number-…-repeated` says.
-/// A file that cannot be read is left to the reader to refuse.
-fn check_ods_sheets(raw: &[u8]) -> Result<(), String> {
-    let Ok(mut archive) = zip::ZipArchive::new(Cursor::new(raw)) else { return Ok(()) };
-    let Ok(content) = archive.by_name("content.xml") else { return Ok(()) };
+/// The part of an OpenDocument file that holds the document.
+const ODS_CONTENT: &str = "content.xml";
+
+/// The sheets of an OpenDocument workbook of more than [`MAX_SHEET_CELLS`], by name, and how far
+/// the cells of each reach, known before its reader lays the sheets out: a cell or a row stands for
+/// as many as its `number-…-repeated` says. A file that cannot be read is left to the reader to
+/// refuse.
+fn large_ods_sheets(raw: &[u8]) -> HashMap<String, Reach> {
+    let mut large = HashMap::new();
+    let Ok(mut archive) = zip::ZipArchive::new(Cursor::new(raw)) else { return large };
+    let Ok(content) = archive.by_name(ODS_CONTENT) else { return large };
     let mut reader = quick_xml::Reader::from_reader(BufReader::new(content));
     let config = reader.config_mut();
     config.expand_empty_elements = true;
@@ -571,14 +582,11 @@ fn check_ods_sheets(raw: &[u8]) -> Result<(), String> {
     let mut buffer = Vec::new();
     loop {
         buffer.clear();
-        let Ok(event) = reader.read_event_into(&mut buffer) else { return Ok(()) };
+        let Ok(event) = reader.read_event_into(&mut buffer) else { return large };
         match event {
             Event::Start(element) => {
                 let decoder = reader.decoder();
-                let attribute = |name: &str| {
-                    let value = element.try_get_attribute(name).ok().flatten()?;
-                    value.decode_and_unescape_value(decoder).ok().map(Cow::into_owned)
-                };
+                let attribute = |name: &str| ods_attribute(&element, name, decoder);
                 let repeats = |name: &str| attribute(name).and_then(|count| count.parse::<u64>().ok()).unwrap_or(1);
                 match element.name().as_ref() {
                     b"table:table" => {
@@ -601,13 +609,55 @@ fn check_ods_sheets(raw: &[u8]) -> Result<(), String> {
                 row = row.saturating_add(repeated);
                 if used {
                     reach.cover(row.saturating_sub(1), 0);
-                    reach.check(&sheet)?;
+                    if !reach.fits() {
+                        large.insert(sheet.clone(), reach);
+                    }
                 }
             }
-            Event::Eof => return Ok(()),
+            Event::Eof => return large,
             _ => {}
         }
     }
+}
+
+fn ods_attribute(element: &BytesStart<'_>, name: &str, decoder: quick_xml::Decoder) -> Option<String> {
+    let value = element.try_get_attribute(name).ok().flatten()?;
+    value.decode_and_unescape_value(decoder).ok().map(Cow::into_owned)
+}
+
+/// The OpenDocument workbook `raw`, of the parts its reader looks at, with the sheets `emptied`
+/// kept and their rows left out; `None` when it cannot be read.
+fn with_sheets_emptied(raw: &[u8], emptied: &HashMap<String, Reach>) -> Option<Vec<u8>> {
+    let mut archive = zip::ZipArchive::new(Cursor::new(raw)).ok()?;
+    let mut out = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let options = zip::write::SimpleFileOptions::default();
+    for name in ["mimetype", "META-INF/manifest.xml"] {
+        if let Ok(mut part) = archive.by_name(name) {
+            out.start_file(name, options).ok()?;
+            std::io::copy(&mut part, &mut out).ok()?;
+        }
+    }
+    let mut reader = quick_xml::Reader::from_reader(BufReader::new(archive.by_name(ODS_CONTENT).ok()?));
+    reader.config_mut().check_end_names = false;
+    out.start_file(ODS_CONTENT, options).ok()?;
+    let mut writer = quick_xml::Writer::new(out);
+    let mut buffer = Vec::new();
+    let mut inside = false;
+    loop {
+        buffer.clear();
+        let event = reader.read_event_into(&mut buffer).ok()?;
+        match &event {
+            Event::Eof => break,
+            Event::End(element) if element.name().as_ref() == b"table:table" => inside = false,
+            _ if inside => continue,
+            Event::Start(element) if element.name().as_ref() == b"table:table" => {
+                inside = ods_attribute(element, "table:name", reader.decoder()).is_some_and(|name| emptied.contains_key(&name));
+            }
+            _ => {}
+        }
+        writer.write_event(event).ok()?;
+    }
+    writer.into_inner().finish().ok().map(Cursor::into_inner)
 }
 
 /// How many columns the row that reaches furthest has, up to its last cell that is not blank.
