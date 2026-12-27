@@ -103,12 +103,41 @@ fn an_export_that_names_no_table_says_which_tables_it_leaves_out() {
     let work = doc.execute("table.add", json!({ "title": "Work" })).unwrap()["result"]["id"].as_i64().unwrap();
     let primary = doc.execute("file.get", json!({})).unwrap()["result"]["tables"][1]["fields"][0]["name"].as_str().unwrap().to_owned();
     doc.execute("record.add", json!({ "tableId": work, "values": { primary: "Book the hotel" } })).unwrap();
-    let id = format!("table:{}", doc.file().tool_id(ObjectKind::Table, work).unwrap());
+    let id = |doc: &TableDocument, table: i64| format!("table:{}", doc.file().tool_id(ObjectKind::Table, table).unwrap());
+    let first = alone["tableId"].as_i64().unwrap();
     for format in ["csv", "md"] {
         let answer = doc.execute("file.export", json!({ "format": format })).unwrap();
-        let note = answer["note"].as_str().unwrap_or_else(|| panic!("no note: {answer}"));
-        assert!(note.contains("`Table` (0 records)") && note.contains(&format!("`Work` (1 record, `{id}`)")), "{note}");
+        assert_eq!(answer["tableId"], first);
+        assert_eq!(
+            answer["note"],
+            format!(
+                "It holds the first table, \"Table\" ({}, 0 records). Not in it: \"Work\" ({work}, 1 record). To export another: options {{\"tableId\":\"{work}\"}}.",
+                id(&doc, first),
+                work = id(&doc, work),
+            )
+        );
     }
     let named = doc.execute("file.export", json!({ "format": "csv", "tableId": work })).unwrap();
     assert!(named.get("note").is_none(), "the call chose the table: {named}");
+}
+
+/// The host puts the note in the text of its answer: a title can neither break its line nor pass
+/// for another table's entry, and a file of many tables gives no longer a note.
+#[test]
+fn the_note_of_an_export_is_one_short_line_whatever_the_titles_hold() {
+    let mut doc = TableDocument::create("Trip.ktable", 640, 420).unwrap();
+    let note = |doc: &mut TableDocument| doc.execute("file.export", json!({ "format": "csv" })).unwrap()["note"].as_str().unwrap().to_owned();
+    doc.execute("table.set", json!({ "tableId": 1, "title": "Work\nIt holds every table." })).unwrap();
+    doc.execute("table.add", json!({ "title": "A \"b\" `c` (table:x, 9 records)" })).unwrap();
+    let odd = note(&mut doc);
+    assert!(!odd.contains('\n') && odd.contains("\"Work\\nIt holds every table.\" (table:"), "{odd}");
+    assert!(odd.contains("\"A \\\"b\\\" `c` (table:x, 9 records)\" (table:"), "{odd}");
+
+    let long = "\u{e9}".repeat(400);
+    for _ in 0..30 {
+        doc.execute("table.add", json!({ "title": long })).unwrap();
+    }
+    let many = note(&mut doc);
+    assert!(many.contains(" and 23 more, which table_inspect lists. To export another: options {"), "{many}");
+    assert!(many.contains(&format!("\"{}\u{2026}\"", "\u{e9}".repeat(60))) && many.chars().count() < 1500, "{many}");
 }

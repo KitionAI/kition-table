@@ -6281,7 +6281,7 @@
           },
           "note": {
             "type": "string",
-            "description": "Only when the call named no table and the file has several: the table exported and those left out."
+            "description": "Only when the call named no table and the file has several: the table exported and those left out (the first 8), each with its title, id and records."
           },
           "error": {
             "type": "object",

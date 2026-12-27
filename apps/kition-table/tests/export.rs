@@ -4,13 +4,15 @@
 //! no file of its own.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use base64::Engine as _;
 use kition_headless::{Headless, HostFolder, KitInfo};
 use kition_kit::KitDocument;
 use kition_kit_server::protocol::Origin;
 use kition_kit_server::{KitBackend, OpenRequest};
+use kition_kits::tools::{self, CallOptions};
+use kition_kits::{KitDefinition, KitManager};
 use kition_table_kit::TableDocument;
 use serde_json::{Map, Value, json};
 
@@ -80,4 +82,36 @@ fn the_agent_exports_the_table_its_tools_answered() {
         assert!(reason.contains("tableId"), "{other}: {refused:?}");
     }
     let _ = std::fs::remove_dir_all(root);
+}
+
+/// `table_export` as an agent calls it, of a file whose empty starter table stands beside a filled
+/// one: its text and its `note` name the table the new file holds and the one it does not, by title
+/// and id, and the options it gives write that other table as they stand.
+#[tokio::test]
+async fn the_agents_export_says_which_table_it_wrote_and_how_to_write_another() {
+    let mut doc = TableDocument::create("Trip.ktable", 0, 0).unwrap();
+    doc.execute("table.add", json!({ "title": "Work\nplan", "fields": [{ "name": "task", "title": "Task", "kind": "text", "primary": true }] }))
+        .unwrap();
+    doc.execute("record.add", json!({ "tableId": 2, "values": { "task": "Book the hotel" } })).unwrap();
+    let tables = doc.inspect().unwrap()["tables"].clone();
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("Trip.ktable"), doc.saved_bytes().unwrap()).unwrap();
+    let kit = KitDefinition::from_manifest_text(MANIFEST).unwrap();
+    let kits = KitManager::new(Some(dir.path().to_owned()), vec![(kit, Some(PathBuf::from(env!("CARGO_BIN_EXE_kition-table"))))]);
+    let export = async |input: Value| tools::call_as(&kits, "table_export", &input, CallOptions::default(), "agent-me").await.unwrap().unwrap();
+
+    let answer = export(json!({ "path": "Trip.ktable", "to": "first.csv" })).await;
+    let note = answer.output["note"].as_str().unwrap_or_else(|| panic!("no note: {}", answer.output));
+    assert!(answer.summary.ends_with(note) && !answer.summary.contains('\n'), "{}", answer.summary);
+    let (holds, not) = note.split_once("Not in it: ").unwrap();
+    let id = |at: usize| tables[at]["id"].as_str().unwrap();
+    assert!(holds.contains(&format!("\"Table\" ({}, 0 records)", id(0))), "{note}");
+    assert!(not.contains(&format!("\"Work\\nplan\" ({}, 1 record)", id(1))), "{note}");
+
+    let options = note.split_once("options ").unwrap().1.trim_end_matches('.');
+    let options: Value = serde_json::from_str(options).unwrap_or_else(|error| panic!("{options}: {error}"));
+    let other = export(json!({ "path": "Trip.ktable", "to": "work.csv", "options": options })).await;
+    assert!(other.output.get("note").is_none(), "the call chose the table: {}", other.output);
+    assert_eq!(std::fs::read_to_string(dir.path().join("work.csv")).unwrap().trim_start_matches('\u{feff}'), "Task\nBook the hotel\n");
+    kits.shutdown().await;
 }

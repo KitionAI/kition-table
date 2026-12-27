@@ -8,7 +8,7 @@
 
 use base64::Engine as _;
 use kition_table_api::records;
-use kition_table_file::TableFile;
+use kition_table_file::{Table, TableFile};
 use serde_json::{Value, json};
 
 use crate::agent_ids::{self, Kind};
@@ -78,7 +78,7 @@ pub fn output_schema(error_spec: Value) -> Value {
             "tableId": { "type": "integer" },
             "bytes": { "type": "integer", "description": "The file's size." },
             "data": { "type": "string", "description": "The file's bytes, base64." },
-            "note": { "type": "string", "description": "Only when the call named no table and the file has several: the table exported and those left out." },
+            "note": { "type": "string", "description": "Only when the call named no table and the file has several: the table exported and those left out (the first 8), each with its title, id and records." },
             "error": error_spec,
         },
     })
@@ -95,9 +95,12 @@ pub fn export(file: &TableFile, params: &Value) -> Result<Value, String> {
             format!("cannot export `{format}`: the formats are csv or md")
         });
     };
-    let table_id = match params.get("tableId") {
-        None | Some(Value::Null) => file.list_tables().map_err(error)?.first().map(|table| table.id).ok_or("the document has no table to export")?,
-        Some(id) => id.as_i64().ok_or("`tableId` must be a table's id")?,
+    let (table_id, note) = match params.get("tableId") {
+        None | Some(Value::Null) => {
+            let tables = file.list_tables().map_err(error)?;
+            (tables.first().map(|table| table.id).ok_or("the document has no table to export")?, left_out(file, &tables)?)
+        }
+        Some(id) => (id.as_i64().ok_or("`tableId` must be a table's id")?, None),
     };
     let name = file.get_table(table_id).map_err(|_| format!("no table {table_id}"))?.title;
     let content = match *extension {
@@ -113,35 +116,42 @@ pub fn export(file: &TableFile, params: &Value) -> Result<Value, String> {
         "bytes": content.len(),
         "data": base64::engine::general_purpose::STANDARD.encode(content.as_bytes()),
     });
-    if params.get("tableId").is_none_or(Value::is_null)
-        && let Some(note) = left_out(file)?
-    {
+    if let Some(note) = note {
         answer["note"] = json!(note);
     }
     Ok(answer)
 }
 
-/// What an export left to take the first table says when there are others: an empty starter table
-/// beside a full one gives a file of its header alone. The host adds it to its answer.
-fn left_out(file: &TableFile) -> Result<Option<String>, String> {
-    let tables = file.list_tables().map_err(error)?;
-    let [first, others @ ..] = tables.as_slice() else { return Ok(None) };
-    if others.is_empty() {
-        return Ok(None);
-    }
-    let records = |table_id| {
-        let count = file.count_records(table_id).map_err(error)?;
-        Ok::<_, String>(if count == 1 { "1 record".to_owned() } else { format!("{count} records") })
+/// How many of the tables it leaves out a note names, and how many characters of a title.
+const NOTED: usize = 8;
+const NOTED_CHARS: usize = 60;
+
+/// What an export left to take the first of `tables` says when there are others: an empty starter
+/// table beside a full one gives a file of its header alone. The host puts it in the text of its
+/// answer, on one line, whatever the titles hold.
+fn left_out(file: &TableFile, tables: &[Table]) -> Result<Option<String>, String> {
+    let [first, others @ ..] = tables else { return Ok(None) };
+    let Some(next) = others.first() else { return Ok(None) };
+    let id = |table: &Table| agent_ids::of_local(file, Kind::Table, table.id);
+    let named = |table: &Table| -> Result<String, String> {
+        let mut title: String = table.title.chars().take(NOTED_CHARS).collect();
+        if title.len() < table.title.len() {
+            title.push('…');
+        }
+        let records = match file.count_records(table.id).map_err(error)? {
+            1 => "1 record".to_owned(),
+            count => format!("{count} records"),
+        };
+        // `{:?}`: quoted, a line break or a quote inside it escaped.
+        Ok(format!("{title:?} ({}, {records})", id(table).as_str().unwrap_or_default()))
     };
-    let mut rest = Vec::with_capacity(others.len());
-    for table in others {
-        let id = agent_ids::of_local(file, Kind::Table, table.id);
-        rest.push(format!("`{}` ({}, `{}`)", table.title, records(table.id)?, id.as_str().unwrap_or_default()));
+    let mut rest = others.iter().take(NOTED).map(named).collect::<Result<Vec<_>, _>>()?.join(", ");
+    if others.len() > NOTED {
+        rest.push_str(&format!(" and {} more, which table_inspect lists", others.len() - NOTED));
     }
     Ok(Some(format!(
-        "It holds the first table, `{}` ({}). Not in it: {}; `options: {{\"tableId\"}}` names another.",
-        first.title,
-        records(first.id)?,
-        rest.join(", ")
+        "It holds the first table, {}. Not in it: {rest}. To export another: options {}.",
+        named(first)?,
+        json!({ "tableId": id(next) })
     )))
 }

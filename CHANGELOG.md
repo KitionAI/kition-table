@@ -80,7 +80,7 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
   date. A filter a view holds is still written back as it was read. When somebody else changed the
   field to a kind that compares otherwise since the agent read it, the call is a conflict.
 - An export that names no table, of a file with several, says which table it holds and which it
-  leaves out, with their records and ids. `table_export` of a new file with a filled second table
+  leaves out, with their ids and records. `table_export` of a new file with a filled second table
   wrote the empty starter table's header and said nothing about the other.
 
 ## 0.2.2026122601
