@@ -4,6 +4,8 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+## 0.2.2026122801
+
 - What the grid copied pastes back cell for cell: a comma, a quote, a line break or an empty cell
   stays in its cell. A cell reading `Doe, Jane` was pasted into two and overwrote the one beside it,
   an unchecked checkbox came back checked and a rating as text. Line breaks alone paste nothing.
