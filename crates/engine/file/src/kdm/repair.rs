@@ -402,6 +402,29 @@ fn unique_names(tx: &mut Tx<'_>, ids: &[ObjectId]) -> Result<bool> {
     Ok(wrote)
 }
 
+/// The record and the single-link field that a draft (its merge changed `changed`) and the document
+/// it is merged into link to different records: `(record, field)`, the first by id.
+pub(super) fn set_apart(tx: &Tx<'_>, changed: &BTreeSet<ObjectId>) -> Result<Option<(ObjectId, ObjectId)>> {
+    let drafts: BTreeSet<&ObjectId> = changed.iter().filter(|id| is_a(tx, id, LINK)).collect();
+    if drafts.is_empty() {
+        return Ok(None);
+    }
+    let live = |link: &LinkEnds| is_a(tx, &link.from, RECORD) && is_a(tx, &link.to, RECORD) && is_a(tx, &link.field, FIELD);
+    let (made, stood): (Vec<LinkEnds>, Vec<LinkEnds>) =
+        all_links(tx)?.into_iter().filter(|link| live(link)).partition(|link| drafts.contains(&link.id));
+    let mut stands: HashMap<(ObjectId, ObjectId), BTreeSet<ObjectId>> = HashMap::new();
+    for link in stood {
+        stands.entry((link.from, link.field)).or_default().insert(link.to);
+    }
+    for link in made {
+        let at = (link.from, link.field);
+        if stands.get(&at).is_some_and(|to| !to.contains(&link.to)) && is_single_target(tx, &at.1)? {
+            return Ok(Some(at));
+        }
+    }
+    Ok(None)
+}
+
 /// Deletes links with a missing end, repeated links but the lowest id, and extra links of
 /// single-target fields but the lowest id. Runs after orphans are deleted, so links touching
 /// them go too. `links` is sorted by id and holds every link of each `(from, field)` it holds

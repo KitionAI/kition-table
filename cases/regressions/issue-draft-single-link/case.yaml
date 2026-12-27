@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-draft-single-link
+feature: table.collab.drafts
+intent: >-
+  A draft that links a record through a field of one link to another record than the document does
+  since is refused, in the comparison and at the merge, and changes nothing. One of the two links was
+  dropped without a word.
+layer: gate
+dimension: collab
+source:
+  kind: synthetic
+  from: a draft and a table that link one record each to another one
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-kit, test: session_members, filter: a_draft_that_links_a_record_elsewhere_than_the_document_does_is_refused }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

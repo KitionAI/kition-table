@@ -184,15 +184,18 @@ impl TableFile {
     /// before it, and a merge the repair takes back entirely records nothing (no change, the
     /// version stays, no undo step). A draft that changed a field this document changed since it
     /// was made, or an object this document deleted, is refused ([`TableFileError::Kdm`], `stale`)
-    /// and changes nothing. Answers the change and the undo scope the merge's step was recorded in
+    /// and changes nothing; so is one that links a record through a single-link field to another
+    /// record than this document does since. Answers the change and the undo scope the merge's step was recorded in
     /// (`DraftMerge::scope`: the person's, even for an agent's draft; `None` when no step was
     /// recorded).
     pub fn merge_kdm_state_changes(&mut self, changes: &[u8], origin: &Origin) -> Result<(TableChange, Option<UndoScope>)> {
         self.writable()?;
         let label = origin.encode();
         let previous = std::mem::replace(&mut self.origin, origin.clone());
-        let written =
-            self.write(&label, true, merge_step, None, |kdm_state| Ok(kdm_state.merge_changes_repaired(changes, origin, repair_merged)?.scope));
+        let written = self.write(&label, true, merge_step, None, |kdm_state| {
+            let was = kdm_state.fork(kdm_state.actor())?;
+            Ok(kdm_state.merge_changes_repaired(changes, origin, |tx, changed| repair_draft(tx, &was, changed))?.scope)
+        });
         self.origin = previous;
         written.map(|(scope, change, _)| (change, scope))
     }
@@ -203,14 +206,14 @@ impl TableFile {
     /// accepting the draft gives, the repair's writes included (a field renamed `name_2`, a link
     /// whose end is gone deleted). Refuses what the merge refuses.
     pub fn compare_kdm_state_changes(&self, changes: &[u8]) -> Result<kition_kdm::diff::StateDiff> {
-        Ok(self.kdm_state.compare_changes_repaired(changes, repair_merged)?)
+        Ok(self.kdm_state.compare_changes_repaired(changes, |tx, changed| repair_draft(tx, &self.kdm_state, changed))?)
     }
 
     /// The document's canonical state after taking a draft's changes in, repaired as
     /// [`TableFile::merge_kdm_state_changes`] repairs it, without changing anything
     /// (`KdmState::merged_state_repaired`).
     pub fn merged_kdm_state_state(&self, changes: &[u8]) -> Result<serde_json::Value> {
-        Ok(self.kdm_state.merged_state_repaired(changes, repair_merged)?)
+        Ok(self.kdm_state.merged_state_repaired(changes, |tx, changed| repair_draft(tx, &self.kdm_state, changed))?)
     }
 
     /// Makes `kdm_state` (the KDM state a host stored for this document, with its history, the file
@@ -589,6 +592,21 @@ fn write_in<R>(
 /// itself ([`TableFile::merge_kdm_state_changes`]), so the preview is what the merge gives.
 fn repair_merged(tx: &mut Tx<'_>, changed: &BTreeSet<ObjectId>) -> kition_kdm::Result<()> {
     repair::repair(tx, changed).map(|_| ()).map_err(|err| kition_kdm::KdmError::Engine(err.to_string()))
+}
+
+/// [`repair_merged`] of a draft: two values set in one register refuse the merge, and so do two
+/// records set in one single-link field, whose links are objects of their own that no rule of the
+/// KDM state compares. Without this the repair would keep one of the two and say nothing. The
+/// document was `was` before the merge.
+fn repair_draft(tx: &mut Tx<'_>, was: &KdmState, changed: &BTreeSet<ObjectId>) -> kition_kdm::Result<()> {
+    let engine = |err: TableFileError| kition_kdm::KdmError::Engine(err.to_string());
+    if let Some((record, field)) = repair::set_apart(tx, changed).map_err(engine)? {
+        return Err(kition_kdm::KdmError::Stale(format!(
+            "the draft collides with the document's changes since it was made: {record} links to one record through field {field}, and both set another one"
+        )));
+    }
+    repair_merged(tx, changed)?;
+    times::unchanged(tx, was, changed)
 }
 
 /// The changed objects a repair looks at: those with changes other than writes to keys of map

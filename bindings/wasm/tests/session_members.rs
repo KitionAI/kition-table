@@ -306,6 +306,42 @@ fn a_draft_the_repair_cancels_records_nothing_and_undo_takes_back_the_person_s_s
     assert!(doc.dirty());
 }
 
+// regressions/issue-draft-single-link
+#[test]
+fn a_draft_that_links_a_record_elsewhere_than_the_document_does_is_refused() {
+    let mut doc = document();
+    run(
+        &mut doc,
+        "field.add",
+        json!({ "tableId": 1, "name": "owner", "title": "Owner", "kind": "linkToRecord", "options": { "targetTable": 1, "allowMultiple": false } }),
+    );
+    add(&mut doc, "One");
+    add(&mut doc, "Two");
+    let (kept, _) = record_titled(&mut doc, "Kept");
+    let [one, two] = ["One", "Two"].map(|title| record_titled(&mut doc, title).1);
+    let link = |doc: &mut TableDocument, to: &str| run(doc, "record.set", json!({ "tableId": 1, "recordId": kept, "values": { "owner": [to] } }));
+    let linked = |doc: &TableDocument| -> Vec<String> {
+        let state = doc.file().kdm_state();
+        state.objects_of_type("Link").iter().map(|link| state.get(link, "to").unwrap().as_str().unwrap().to_owned()).collect()
+    };
+    let (mut draft, base) = draft(&doc);
+    link(&mut draft, &one);
+    let changes = draft.export_changes(&base).unwrap();
+    link(&mut doc, &two);
+    let (hash, version) = (state_hash(&doc), doc.version());
+    let refused = [doc.compare_changes(&changes).unwrap_err(), doc.merge_changes(&changes, &Origin::agent("helper")).unwrap_err()];
+    for refused in refused {
+        assert!(refused.contains("collides"), "{refused}");
+    }
+    assert_eq!((state_hash(&doc), doc.version()), (hash, version), "a refused draft changes nothing");
+    assert_eq!(linked(&doc), [two]);
+    // Both to the same record is one link.
+    link(&mut doc, &one);
+    doc.compare_changes(&changes).unwrap();
+    doc.merge_changes(&changes, &Origin::agent("helper")).unwrap();
+    assert_eq!(linked(&doc), [one]);
+}
+
 /// [`engine_view`] without the projection's write times (`createdAt`, `updatedAt`): the undo
 /// projects the renamed field's row again, at the time of the undo; the document's state, which
 /// the state hash covers, holds no such time.

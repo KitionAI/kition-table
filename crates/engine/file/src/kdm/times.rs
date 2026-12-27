@@ -221,6 +221,25 @@ fn write_times(tx: &mut Tx<'_>, targets: &BTreeSet<ObjectId>, now: i64) -> kitio
     Ok(())
 }
 
+/// A draft's merge that changed `changed`, of which the repair left nothing but the times the draft
+/// gave to records (each link it made is gone with the record it linked to): the records get back the
+/// times they had in `was`, before the merge, so that it changes nothing.
+pub(super) fn unchanged(tx: &mut Tx<'_>, was: &KdmState, changed: &BTreeSet<ObjectId>) -> kition_kdm::Result<()> {
+    let mut records = Vec::new();
+    for id in changed {
+        let record = tx.object_type(id).is_ok_and(|ty| ty == RECORD) && is(was, id, RECORD);
+        if record && tx.map_entries(id, "values")? == was.map_entries(id, "values")? {
+            records.push(id);
+        } else if tx.exists(id) || was.exists(id) {
+            return Ok(());
+        }
+    }
+    for id in records {
+        tx.set(id, UPDATED_AT, was.get(id, UPDATED_AT)?)?;
+    }
+    Ok(())
+}
+
 /// Stamps the times of what a local write of `origin` at `now` changed (`changed`, the changes of
 /// its step; `before`, read before it): in the undo step the write recorded, so that one undo
 /// takes the write and its times back together and redo is kept, else (a `system` write, which
