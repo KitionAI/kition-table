@@ -172,7 +172,7 @@ features:
       The KDM does not merge concurrent edits, so two people cannot edit one table at the same
       time. KDM states of one document take each other's changes in order, and an imported change
       reaches the table editor through the data source.
-    cases: [table.collab.live/two-editors, table.collab.live/ordered-editors, regressions/issue-lease-holder-color, regressions/issue-updated-at-goes-back]
+    cases: [table.collab.live/two-editors, table.collab.live/ordered-editors, regressions/issue-lease-holder-color, regressions/issue-updated-at-goes-back, regressions/issue-live-undo-unsaved]
     since: "2026-11-16"
   - id: table.editor.toolbar
     title: The grid toolbar (add record, fields, filter, sort, group, row height, freeze, search), in one row with the views

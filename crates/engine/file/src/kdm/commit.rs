@@ -371,7 +371,6 @@ impl TableFile {
         let label = self.origin.clone().with_label("undo").encode();
         // An undo can bring back what others changed meanwhile (a name since taken): repaired.
         let (outcome, change, _) = self.write(&label, true, no_step, None, |kdm_state| Ok(kdm_state.undo_in(scope)?))?;
-        self.passed = outcome.passed.len();
         Ok((outcome.is_done(), change))
     }
 
@@ -385,15 +384,7 @@ impl TableFile {
         self.writable()?;
         let label = self.origin.clone().with_label("redo").encode();
         let (outcome, change, _) = self.write(&label, true, no_step, None, |kdm_state| Ok(kdm_state.redo_in(scope)?))?;
-        self.passed = outcome.passed.len();
         Ok((outcome.is_done(), change))
-    }
-
-    /// How many steps the last undo or redo passed over (their objects gone since, so nothing to
-    /// take back) besides the one it took back, once: an editor that keeps its own list of steps
-    /// drops as many to stay in step with the KDM state's.
-    pub fn take_passed_steps(&mut self) -> usize {
-        std::mem::take(&mut self.passed)
     }
 
     /// Whether this handle's scope has a step to undo.
@@ -466,6 +457,7 @@ impl TableFile {
         self.writable()?;
         let live = kition_kdm::live_port::LiveRequest::from_import(changes);
         let ordered = live.is_some();
+        let agreed = matches!(live, Some(kition_kdm::live_port::LiveRequest::Accept(..)));
         let import = Origin::new(OriginKind::Import, IMPORT_PRINCIPAL);
         let previous = std::mem::replace(&mut self.origin, import.clone());
         let written = self.write(&import.encode(), !ordered, no_step, None, |kdm_state| {
@@ -479,7 +471,7 @@ impl TableFile {
         self.origin = previous;
         let ((), change, repaired) = written?;
         self.ordered |= ordered;
-        Ok(KdmStateImport { change, repaired })
+        Ok(KdmStateImport { change, repaired, agreed })
     }
 }
 
@@ -500,6 +492,8 @@ pub struct KdmStateImport {
     /// Whether the repair after the import wrote anything: changes of this KDM state's own that
     /// the peers lack, so they must be exported to them like a local edit.
     pub repaired: bool,
+    /// Whether it was the answer to changes this KDM state submitted to a live session.
+    pub agreed: bool,
 }
 
 /// Where a write's value holds the undo scope its step recorded, for the repair after it to join

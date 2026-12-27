@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-live-undo-unsaved
+feature: table.collab.live
+intent: >-
+  A change undone in a shared table before the room has answered it leaves nothing unsaved, and
+  neither does the answer, which changes nothing. The answer made the table unsaved again.
+layer: gate
+dimension: collab
+source:
+  kind: synthetic
+  from: a comment made and undone in a table that is edited live
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-kit, test: live_editing, filter: what_the_room_answers_leaves_a_table_undone_to_its_file_saved }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

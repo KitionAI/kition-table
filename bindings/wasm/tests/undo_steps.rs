@@ -94,6 +94,55 @@ fn an_undo_back_to_the_save_leaves_nothing_unsaved_whoever_s_step_it_was() {
     assert_eq!(tasks.value("notes"), "By the person");
 }
 
+// regressions/issue-failed-run-undo
+#[test]
+fn a_save_that_failed_leaves_the_file_as_it_was() {
+    let person = Origin::person("bo");
+    let mut tasks = Tasks::new();
+    let file = tasks.doc.saved_bytes().unwrap();
+    let mut tasks = Tasks { doc: TableDocument::open("Tasks.ktable", &file).unwrap(), ..tasks };
+    tasks.write("title", "Mine", &person);
+    tasks.doc.save(None).unwrap();
+    tasks.doc.save_dropped();
+    assert!(tasks.doc.dirty());
+    assert!(tasks.step("edit.undo", "person"));
+    assert!(!tasks.doc.dirty(), "the file holds One");
+
+    // Another program writes the file, and it is read again: it does not hold what the failed save gave.
+    let row = tasks.values()["id"].clone();
+    let written = |title: &str, bytes: &[u8]| {
+        let mut other = TableDocument::open("Tasks.ktable", bytes).unwrap();
+        other.execute("record.set", json!({ "tableId": 1, "recordId": row, "values": { "title": title } })).unwrap();
+        let bytes = other.saved_bytes().unwrap();
+        (TableDocument::open("Tasks.ktable", &bytes).unwrap(), bytes)
+    };
+    let (fresh, file) = written("Theirs", &file);
+    assert!(tasks.doc.reconcile_reread(&fresh).unwrap());
+    tasks.doc.mark_saved();
+    assert!(!tasks.doc.dirty(), "the table is the file read again");
+    tasks.write("title", "Mine", &person);
+    assert!(tasks.doc.dirty());
+    assert!(tasks.step("edit.undo", "person"));
+    assert_eq!(tasks.value("title"), "Theirs");
+    assert!(!tasks.doc.dirty());
+
+    // Beside a change of one's own the file is not taken in; and an undo of a step the file holds, after
+    // the file was read again, leaves something to save.
+    let (fresh, _) = written("Theirs again", &file);
+    tasks.write("notes", "My own", &person);
+    assert!(!tasks.doc.reconcile_reread(&fresh).unwrap());
+    assert!(tasks.doc.dirty());
+    assert_eq!((tasks.value("title"), tasks.value("notes")), (json!("Theirs"), json!("My own")));
+    let own = tasks.doc.save(None).unwrap();
+    tasks.doc.mark_saved();
+    let (fresh, _) = written("Theirs again", &own);
+    assert!(tasks.doc.reconcile_reread(&fresh).unwrap());
+    assert!(!tasks.doc.dirty());
+    assert!(tasks.step("edit.undo", "person"));
+    assert_eq!((tasks.value("title"), tasks.value("notes")), (json!("Theirs again"), json!("")));
+    assert!(tasks.doc.dirty(), "the file holds the notes");
+}
+
 // regressions/issue-host-change-in-person-undo
 #[test]
 fn a_host_s_change_is_no_step_of_the_person_s() {

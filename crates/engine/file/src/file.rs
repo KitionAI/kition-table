@@ -62,8 +62,6 @@ pub struct TableFile {
     pub(crate) ordered: bool,
     /// Why this handle refuses writes, when it does.
     pub(crate) read_only: Option<String>,
-    /// The steps the last undo or redo passed over ([`TableFile::take_passed_steps`]).
-    pub(crate) passed: usize,
     /// The earliest version the KDM state's change log reaches: the version it was loaded or
     /// adopted at (a KDM state holds the changes of its own session only).
     pub(crate) floor: Version,
@@ -177,7 +175,6 @@ impl TableFile {
             last_change: Vec::new(),
             ordered: false,
             read_only: None,
-            passed: 0,
             extra: Vec::new(),
             document_id,
             created_at,

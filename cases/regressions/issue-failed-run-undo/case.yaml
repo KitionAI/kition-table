@@ -4,7 +4,8 @@ feature: table.agent.recover
 intent: >-
   A table that an undo brings back to what its file holds has nothing unsaved, whoever's step it was.
   After a failed agent call was taken back, the table counted as unsaved, and the agent's earlier steps
-  could not be undone.
+  could not be undone. A save whose write failed is no save, also for the file read again after it, and
+  comments the host stored beside the file are no edit.
 layer: gate
 dimension: ai
 source:
@@ -14,6 +15,8 @@ source:
 input: []
 steps:
   - cargo-test: { package: kition-table-kit, test: undo_steps, filter: an_undo_back_to_the_save_leaves_nothing_unsaved_whoever_s_step_it_was }
+  - cargo-test: { package: kition-table-kit, test: undo_steps, filter: a_save_that_failed_leaves_the_file_as_it_was }
+  - cargo-test: { package: kition-table-kit, test: comments, filter: comments_the_host_stored_are_no_edit }
 expected:
   - { actual: "out:exit", compare: exit, value: 0 }
 since: "2026-12-26"

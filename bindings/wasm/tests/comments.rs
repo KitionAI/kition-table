@@ -5,6 +5,8 @@
 //! field are deleted stays, marked `orphaned`, and undo brings its place back.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
+use kition_kdm::comments_part::{CommentsRole, KitionComments};
+use kition_kit::comments::CommentMembers;
 use kition_table_kit::{KitDocument, TableDocument};
 use serde_json::{Value, json};
 
@@ -64,6 +66,29 @@ fn a_thread_on_a_cell_carries_its_quote_and_is_saved_in_the_file() {
     assert_eq!(read[0]["anchor"], listed[0]["anchor"]);
     assert_eq!(read[0]["resolved"], true);
     assert_eq!(read[0]["comments"].as_array().unwrap().len(), 2);
+}
+
+// regressions/issue-failed-run-undo
+#[test]
+fn comments_the_host_stored_are_no_edit() {
+    let (mut doc, rows, records, fields, _) = table();
+    let anchor = json!({ "ids": [records[1]], "field": fields["title"] });
+    run(&mut doc, "comment.add", json!({ "anchor": anchor, "body": "Which venue?", "author": "Ada", "name": "Ada" }));
+    let bytes = doc.saved_bytes().unwrap();
+    // The host kept who Ada is.
+    let mut list = run(&mut doc, "comment.list", json!({}));
+    list["threads"][0]["comments"][0]["author"] = json!("user:ada");
+    let part = KitionComments::from_list(CommentsRole::Mirror, &"0".repeat(64), &list).unwrap();
+
+    let mut opened = TableDocument::open("Plan.ktable", &bytes).unwrap();
+    opened.reconcile_comments(&part).unwrap();
+    assert_eq!(threads(&mut opened)[0]["comments"][0]["author"], "user:ada");
+    assert!(!opened.dirty(), "nobody edited the table");
+    run(&mut opened, "record.set", json!({ "tableId": 1, "recordId": rows[0], "values": { "title": "Edited" } }));
+    assert!(opened.dirty());
+    run(&mut opened, "edit.undo", json!({}));
+    assert!(!opened.dirty(), "the table is what was opened");
+    assert_eq!(threads(&mut opened)[0]["comments"][0]["author"], "user:ada");
 }
 
 #[test]
