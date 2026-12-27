@@ -101,7 +101,12 @@ Params: `DataImportExecuteRequest` with the file again:
   (`tableTitle`; a new table in the open document, its `path` unused: the kit holds one
   document). `documentId` is not checked.
 - `writeMode`: `append`, `replace` (the table's records are deleted first), or `upsert`
-  (`uniqueBy` field titles or names; rows without a key are skipped).
+  (`uniqueBy` field titles or names; rows without a key are skipped). An upsert writes the cells a
+  row has and leaves the record's others, also those an earlier row of the file wrote.
+- A checkbox field reads `true`, `yes`, `y`, `1`, `x`, `on`, `checked`, a check mark or a ticked box as
+  checked, and `false`, `no`, `n`, `0`, `off`, `unchecked`, a cross mark or an empty box as unchecked,
+  in either case, and the Chinese words for yes and no. A cell that says neither is left out, and the
+  answer has a warning `checkbox_unread` for its column (`column`, from 1) that counts such cells.
 - `schemaMode`: what becomes of the table's fields.
   - `preserve`: they stay, and a column no field has the title of becomes a new field.
   - `replace`: the file's columns become the table's fields, in order (a field past them is deleted,

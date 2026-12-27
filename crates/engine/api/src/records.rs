@@ -1,7 +1,7 @@
 //! Records, their history and links, and CSV/Markdown transfer.
 
 use kition_table_file::kdm::changes::HistoryPoint;
-use kition_table_file::{HistoryEntry, LinkRef, Record, TableFile, TableFileError};
+use kition_table_file::{HistoryEntry, LinkRef, Record, TableFile, TableFileError, checkbox_word};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
@@ -291,11 +291,7 @@ pub fn csv_value(field_type: &str, cell: &str) -> Option<Value> {
             Ok(number) if number.is_finite() => json!(number),
             _ => as_text(),
         },
-        "checkbox" => match text.to_lowercase().as_str() {
-            "true" | "yes" | "y" | "1" | "x" | "checked" => Value::Bool(true),
-            "false" | "no" | "n" | "0" | "unchecked" => Value::Bool(false),
-            _ => as_text(),
-        },
+        "checkbox" => checkbox_word(text).map_or_else(as_text, Value::Bool),
         "multiSelect" => {
             Value::Array(text.split(',').map(str::trim).filter(|item| !item.is_empty()).map(|item| Value::String(item.to_owned())).collect())
         }
@@ -375,5 +371,21 @@ mod tests {
         assert_eq!(stringify_cell(&json!({"x": 1})), "");
         assert_eq!(stringify_cell(&json!(true)), "true");
         assert_eq!(escape_markdown_cell("a|b\nc"), "a\\|b<br>c");
+    }
+
+    /// The words of `file.runImport` too (case regressions/issue-import-checkbox-words).
+    #[test]
+    fn a_csv_checkbox_is_read_in_the_words_files_write_it_with() {
+        for (text, value) in [
+            ("x", json!(true)),
+            ("On", json!(true)),
+            ("\u{2611}", json!(true)),
+            ("off", json!(false)),
+            ("\u{5426}", json!(false)),
+            ("maybe", json!("maybe")),
+        ] {
+            assert_eq!(csv_value("checkbox", text), Some(value), "{text}");
+        }
+        assert_eq!(csv_value("checkbox", " "), None);
     }
 }

@@ -2,8 +2,11 @@ format: 1
 id: regressions/issue-import-checkbox-words
 feature: table.import-export
 intent: >-
-  Importing 1 or 是 into a checkbox field unchecked the box, also of records an import updated. The
-  words files write a checkbox with are read, and a cell that says neither yes nor no is left out.
+  Importing 1 or a check mark into a checkbox field unchecked the box, also of records an import
+  updated. `file.runImport` and `file.importCsv` read the same words files write a checkbox with, and
+  a paste into the grid unchecks a box for the same ones. A cell that says neither yes nor no is left
+  out of an import, which counts it in its `warnings`: a record it updates keeps its box, also the one
+  an earlier row of the same import set.
 layer: gate
 source:
   kind: synthetic
@@ -11,8 +14,14 @@ source:
   license: owned
 input: []
 steps:
+  - cargo-test: { package: kition-table-file, test: checkbox_words }
+  - cargo-test: { package: kition-table-api, filter: a_csv_checkbox_is_read_in_the_words_files_write_it_with }
   - cargo-test: { package: kition-table-import, filter: a_checkbox_reads_the_words_files_write_it_with }
   - cargo-test: { package: kition-table-import, filter: an_upsert_reads_checkboxes_and_keeps_what_a_cell_does_not_say }
+  - cargo-test: { package: kition-table-import, filter: a_later_row_of_an_upsert_keeps_what_an_earlier_one_wrote }
+  - cargo-test: { package: kition-table-import, filter: an_upsert_clears_a_number_the_file_says_is_none }
+  - exec:
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/editor/table/canvas/editing.spec.ts, src/importDialog.spec.tsx]
 expected:
   - actual: out:exit
     compare: exit

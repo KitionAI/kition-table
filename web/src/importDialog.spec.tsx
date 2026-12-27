@@ -136,6 +136,28 @@ describe('the import dialog', () => {
     expect(execute).toHaveBeenCalledWith(expect.objectContaining({ prepared: expect.objectContaining({ preview: expect.objectContaining({ selectedSheet: 'Data' }) }) }))
   })
 
+  // Case regressions/issue-import-checkbox-words.
+  it('tells what only the run noticed once the import is done, and not again what the preview said', async () => {
+    const decoded = { code: 'decoded_text', message: 'The file is not UTF-8.', severity: 'warning' }
+    const unread = { code: 'checkbox_unread', message: '2 cells of the checkbox field "Listed" say neither yes nor no.', severity: 'warning' }
+    const notify = { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() }
+    const [execute, onOpenChange] = [vi.fn(), vi.fn()]
+    const host = { notify, fileImport: { prepare: async () => ({ file, preview: { ...preview, warnings: [decoded] } }), execute } } as unknown as TableHost
+    await mount(createElement(TableHostProvider, { value: host }, createElement(TableFileImportDialog, { file, open: true, onOpenChange, onCompleted: vi.fn(), target: { kind: 'newTable', documentId: 1 } })))
+    const run = async (warnings: unknown[]) => {
+      execute.mockResolvedValueOnce({ result: { warnings } })
+      await act(async () => {
+        ;[...byTestId('table-import-dialog')!.querySelectorAll('button')].find((button) => button.textContent === 'Import')!.click()
+        await Promise.resolve()
+      })
+      expect(onOpenChange).toHaveBeenLastCalledWith(false)
+    }
+    await run([decoded])
+    expect(notify.error).not.toHaveBeenCalled()
+    await run([decoded, unread])
+    expect(notify.error).toHaveBeenCalledExactlyOnceWith('Import warnings', { description: unread.message })
+  })
+
   it('has nothing to warn of when the file becomes a new table', async () => {
     await mount(dialog({ kind: 'newTable', documentId: 1 }).node)
     expect(byTestId('table-import-new-title')).not.toBeNull()

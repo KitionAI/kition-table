@@ -5,7 +5,7 @@
 use std::collections::{HashMap, HashSet};
 
 use kition_table_api::tables::{FieldSeed, TableSeed, ViewSeed, seed_to_spec};
-use kition_table_file::{FIELD_TYPES, Field, FieldPatch, FieldSpec, Record, TableFile, TableFileError, TableSpec};
+use kition_table_file::{FIELD_TYPES, Field, FieldPatch, FieldSpec, TableFile, TableFileError, TableSpec, checkbox_word};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -199,6 +199,7 @@ pub fn write_import(
         }
         (file.get_table(table.id).map_err(|e| e.to_string())?, created, updated)
     };
+    let warnings = checkbox_warnings(&table.fields, &fields, data);
     let (created, updated, skipped) = write_rows(file, table.id, &table.fields, &fields, data, &request)?;
     Ok(ImportResult {
         document_id,
@@ -210,7 +211,7 @@ pub fn write_import(
         rows_skipped: skipped,
         fields_created,
         fields_updated,
-        warnings: Vec::new(),
+        warnings,
     })
 }
 
@@ -345,26 +346,62 @@ pub fn values_key(fields: &[Field], values: &Map<String, Value>, unique_by: &[St
 /// Rows written per transaction by an import.
 pub const IMPORT_BATCH: usize = 500;
 
-/// Maps one source row through the same title and type resolution the import writes. A cell with
-/// nothing to write (empty, or no value of its field) is left out, so an update keeps what the
-/// record has.
-pub fn row_values(fields: &[Field], source_fields: &[ImportField], row: &[String]) -> Map<String, Value> {
+/// The field each source column fills, by its title; `None` for a column no field has the title of.
+fn column_fields<'f>(fields: &'f [Field], source_fields: &[ImportField]) -> Vec<Option<&'f Field>> {
     let by_title: HashMap<String, &Field> = fields.iter().map(|f| (f.title.trim().to_lowercase(), f)).collect();
-    source_fields
-        .iter()
-        .enumerate()
-        .filter_map(|(column, source)| {
-            let field = by_title.get(&source.title.trim().to_lowercase())?;
-            let cell = row.get(column).filter(|cell| !cell.is_empty())?;
+    source_fields.iter().map(|source| by_title.get(&source.title.trim().to_lowercase()).copied()).collect()
+}
+
+/// Maps one source row through the same title and type resolution the import writes. An empty cell
+/// is left out, and so is a checkbox's that says neither yes nor no ([`checkbox_warnings`] counts
+/// those): an update keeps what the record has.
+pub fn row_values(fields: &[Field], source_fields: &[ImportField], row: &[String]) -> Map<String, Value> {
+    column_fields(fields, source_fields)
+        .into_iter()
+        .zip(row)
+        .filter_map(|(field, cell)| {
+            let field = field.filter(|_| !cell.is_empty())?;
             let value = parse::coerce_value(cell, &field.field_type);
-            (!value.is_null()).then(|| (field.name.clone(), value))
+            let unsaid = field.field_type == "checkbox" && value.is_null();
+            (!unsaid).then(|| (field.name.clone(), value))
+        })
+        .collect()
+}
+
+/// The code of the warning about the cells of a checkbox field that say neither yes nor no.
+pub const CHECKBOX_UNREAD: &str = "checkbox_unread";
+
+/// A warning for each column with cells that say neither yes nor no of their checkbox, with how
+/// many there are: [`row_values`] leaves them out.
+fn checkbox_warnings(fields: &[Field], source_fields: &[ImportField], rows: &[Vec<String>]) -> Vec<ImportWarning> {
+    let unread = |column: usize| {
+        let cells = rows.iter().filter_map(|row| row.get(column));
+        cells.filter(|cell| !cell.is_empty() && checkbox_word(cell).is_none()).count()
+    };
+    let columns = column_fields(fields, source_fields).into_iter().enumerate();
+    columns
+        .filter_map(|(column, field)| Some((column, field.filter(|field| field.field_type == "checkbox")?)))
+        .filter_map(|(column, field)| {
+            let say = match unread(column) {
+                0 => return None,
+                1 => format!("1 cell of the checkbox field \"{}\" says neither yes nor no and was", field.title),
+                count => format!("{count} cells of the checkbox field \"{}\" say neither yes nor no and were", field.title),
+            };
+            Some(ImportWarning {
+                code: CHECKBOX_UNREAD.into(),
+                message: format!("{say} left out: the box of an updated record stays as it was, a new record's is unchecked."),
+                severity: "warning".into(),
+                row: 0,
+                column: i64::try_from(column + 1).unwrap_or_default(),
+            })
         })
         .collect()
 }
 
 /// Writes `rows` (data rows, no header) into the table: `replace` deletes its records first,
-/// `upsert` updates the record with the same key (and skips rows without one), and new records
-/// are created [`IMPORT_BATCH`] at a time. Answers (created, updated, skipped).
+/// `upsert` updates the record with the same key, only the cells the row has (and skips rows
+/// without a key), and new records are created [`IMPORT_BATCH`] at a time. Answers (created,
+/// updated, skipped).
 pub fn write_rows(
     file: &mut TableFile,
     table_id: i64,
@@ -378,12 +415,12 @@ pub fn write_rows(
         let keys: Vec<String> = file.list_records(table_id).map_err(map_err)?.into_iter().map(|record| record.row_key).collect();
         file.bulk_delete_records(table_id, &keys).map_err(map_err)?;
     }
-    let mut existing: HashMap<String, Record> = HashMap::new();
+    let mut existing: HashMap<String, i64> = HashMap::new();
     if !request.unique_by.is_empty() {
         for record in file.list_records(table_id).map_err(map_err)? {
             let key = values_key(fields, &record.values, &request.unique_by);
             if !key.is_empty() {
-                existing.insert(key, record);
+                existing.insert(key, record.id);
             }
         }
     }
@@ -399,9 +436,7 @@ pub fn write_rows(
                 continue;
             }
             if let Some(record) = existing.get(&key) {
-                let mut merged = record.values.clone();
-                merged.extend(values);
-                file.update_record(table_id, record.id, &merged, None).map_err(map_err)?;
+                file.update_record(table_id, *record, &values, None).map_err(map_err)?;
                 updated += 1;
                 continue;
             }

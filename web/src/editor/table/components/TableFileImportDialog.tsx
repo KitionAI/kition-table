@@ -8,6 +8,7 @@ import type {
 } from '../../types/dataImports'
 import {
   useTableHost,
+  useTableNotify,
   type PreparedTableFileImport,
   type TableFileImportTarget,
 } from '../ports/TableHost'
@@ -50,6 +51,7 @@ export function TableFileImportDialog({
 }) {
   const { t } = useTranslation('table')
   const { fileImport } = useTableHost()
+  const notify = useTableNotify()
   const [prepared, setPrepared] = useState<PreparedTableFileImport | null>(null)
   const [fieldTypes, setFieldTypes] = useState<DataImportField['kind'][]>([])
   const [writeMode, setWriteMode] = useState<DataImportWriteMode>('append')
@@ -113,6 +115,10 @@ export function TableFileImportDialog({
       })
       await onCompleted(completed.result)
       onOpenChange(false)
+      // What only the run could notice, such as cells the field type chosen here cannot hold.
+      const known = new Set(prepared.preview.warnings.map((warning) => warning.code))
+      const noticed = (completed.result.warnings ?? []).filter((warning) => !known.has(warning.code))
+      if (noticed.length) notify.error(t('fileImport.warnings'), { description: noticed.map((warning) => warning.message).join('\n') })
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : t('fileImport.importFailed'))
     } finally {

@@ -12,6 +12,7 @@
 pub mod assets;
 pub mod blobs;
 mod bulk;
+mod checkbox;
 pub mod collate;
 mod computed;
 pub mod container;
@@ -32,6 +33,7 @@ mod view_config;
 
 pub use blobs::{Blob, BlobInfo};
 pub use bulk::{BulkCopyResult, BulkDeleteResult};
+pub use checkbox::checkbox_word;
 pub use computed::formula_references;
 pub use dashboards::Dashboard;
 pub use dates::{cell_text_in, date_in, date_wall, is_date_type};

@@ -1,0 +1,5 @@
+{
+  "checked": ["true", "TRUE", "Yes", "y", "1", "x", "X", "on", " on ", "Checked", "\u662f", "\u2713", "\u2714", "\u2611"],
+  "unchecked": ["false", "FALSE", "No", "n", "0", "off", " Off", "Unchecked", "\u5426", "\u2717", "\u2718", "\u2610"],
+  "neither": ["maybe", "done", "2", "-", "n/a", "yes?", "10", "truex"]
+}

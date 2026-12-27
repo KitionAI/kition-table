@@ -67,9 +67,13 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
   numbers came in the order of their digits: 1.3, 1.5, 1.25 and -1, -5, -10. Grouped records of one
   value stay together: values that sort alike (`Apple` and `apple`) could split a group in two, and
   collapsing one of the two collapsed both.
-- Importing into a checkbox field reads `1`, `0`, `y`, `n`, `on`, `off`, `是`, `否`, `☑` and `☐` too. A cell
-  that says neither yes nor no is left out, so an update keeps the record's box. Anything but `true`
-  and `yes` unchecked it.
+- Importing into a checkbox field reads the words files write it with: `1`, `y`, `x`, `on`, a check mark
+  or a ticked box, and `0`, `n`, `off`, a cross mark or an empty box, besides `true` and `yes`, which
+  were the only ones that checked it. Pasting into the grid unchecks a box for the same ones. A cell that
+  says neither yes nor no is left out and counted in the import's `warnings`, which the editor shows, so
+  an update keeps the record's box.
+- An import that updates records writes the cells a row has and no others. Of two rows for one record the
+  second put back what the first had changed.
 - `tableView.add` and `tableView.set` from the agent tools refuse a filter operator the field's kind
   does not take, naming the ones it does. The call answered OK and the view left the condition out,
   so it showed every record: `contains` on a multiSelect field, `isGreater` on a date.

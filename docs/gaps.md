@@ -40,8 +40,8 @@ Found by reading the write handlers; not fixed yet:
 - `tableView.set` drops `filterTree` but keeps sorts and groups; `setField` writes its three
   parts in three commits; `setSorts` and `setGroups`
   answer the request rather than what was stored, and report validation errors as internal.
-- Upsert imports write each match from a snapshot taken before the first write; `file.importCsv` and
-  `file.runImport` map columns and convert cells differently.
+- `file.importCsv` and `file.runImport` map columns and convert cells differently (they read a checkbox
+  alike).
 - `ai.apply` writes into a field of any type with an `aiConfig`, reports a dropped computed write
   as done, and hashes the stored config rather than the one run.
 - `attachment.add` answers the first stored MIME type and name of identical bytes.

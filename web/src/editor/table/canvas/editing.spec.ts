@@ -2,6 +2,8 @@
 // selection covers, the clipboard text, the ops of a paste, a clear, a fill and the moves, where a
 // moved column lands among hidden fields, the drags' geometry (resize, column and row drops, the
 // freeze count, the fill span), and what an editor starts from.
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { DataField } from '../../types/dataDocument'
 import { Axes, type AxesInput } from './axes'
@@ -130,6 +132,15 @@ describe('the clipboard', () => {
     expect(value('4', RATING)).toBe(4)
     expect(value('4 stars', RATING)).toBe('4 stars')
     expect(value('', RATING)).toBeNull()
+  })
+
+  // Case regressions/issue-import-checkbox-words: the list the engine's imports are tested by.
+  it('unchecks a box for the words an import unchecks it for, and for no other text', () => {
+    const file = path.resolve(import.meta.dirname, '../../../../../crates/engine/file/tests/checkbox_words.json')
+    const words = JSON.parse(readFileSync(file, 'utf8')) as Record<'checked' | 'unchecked' | 'neither', string[]>
+    const value = (text: string) => (pasteOps(1, `${text}\tx`, [record(11, {})], [DONE, NOTES])[0] as { records: Array<{ values: GridRecord['values'] }> }).records[0].values.done
+    for (const text of words.unchecked) expect(value(text), text).toBe(false)
+    for (const text of [...words.checked, ...words.neither]) expect(value(text), text).toBe(true)
   })
 
   it('skips read-only and computed fields, and cells past the last field', () => {

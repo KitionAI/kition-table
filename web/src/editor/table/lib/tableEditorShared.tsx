@@ -293,9 +293,16 @@ export function extractClipboardFiles(clipboardData: DataTransfer | null) {
   return files
 }
 
+/**
+ * The words that say a box is not checked, the same ones an import reads (`checkbox_word`,
+ * `crates/engine/file/src/checkbox.rs`; both are tested by its `tests/checkbox_words.json`), and
+ * nothing: an empty cell.
+ */
+const UNCHECKED_WORD = /^(false|no|n|0|off|unchecked|\u5426|\u2717|\u2718|\u2610)?$/i
+
 export function coerceValue(field: DataField, raw: DataRecordValue): DataRecordValue {
   // A paste says it in words: a copied unchecked cell is "false". Any other text checks the box.
-  if (field.kind === 'checkbox') return typeof raw === 'string' ? !/^(false|no|n|0|unchecked)?$/i.test(raw.trim()) : Boolean(raw)
+  if (field.kind === 'checkbox') return typeof raw === 'string' ? !UNCHECKED_WORD.test(raw.trim()) : Boolean(raw)
   if (field.kind === 'rating' && typeof raw === 'string') {
     if (!raw.trim()) return null
     return Number.isFinite(Number(raw)) ? Number(raw) : raw

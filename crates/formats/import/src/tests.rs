@@ -249,21 +249,71 @@ fn run_upserts_by_key_and_adds_missing_fields() {
     assert_eq!(records[1].values[&team], "Blue");
 }
 
+/// A table of `csv`, with its id and the names of its fields.
+fn table_of(csv: &str) -> (TableFile, i64, Vec<String>) {
+    let mut file = new_file();
+    let target = json!({ "kind": "newTable", "tableTitle": "Stock" });
+    let created = run_as_import(&mut file, 1, "", &run_params(target, "append", "auto", csv)).unwrap();
+    let table_id = created["tableId"].as_i64().unwrap();
+    let names = file.get_table(table_id).unwrap().fields.iter().map(|field| field.name.clone()).collect();
+    (file, table_id, names)
+}
+
+/// An upsert of `csv` into the table by its first field, and its answer.
+fn upsert(file: &mut TableFile, table_id: i64, key: &str, csv: &str) -> Value {
+    let mut params = run_params(json!({ "kind": "existingTable", "tableId": table_id }), "upsert", "preserve", csv);
+    params["uniqueBy"] = json!([key]);
+    run_as_import(file, 1, "", &params).unwrap()
+}
+
+/// What the field `name` holds in each record.
+fn column(file: &TableFile, table_id: i64, name: &str) -> Vec<Value> {
+    file.list_records(table_id).unwrap().iter().map(|record| record.values.get(name).cloned().unwrap_or(Value::Null)).collect()
+}
+
 /// A checkbox's cell that says neither yes nor no leaves the record's box as it is.
 #[test]
 fn an_upsert_reads_checkboxes_and_keeps_what_a_cell_does_not_say() {
-    let mut file = new_file();
-    let target = json!({ "kind": "newTable", "tableTitle": "Stock" });
-    let created = run_as_import(&mut file, 1, "", &run_params(target, "append", "auto", "Name,Listed\nPen,yes\nInk,no\nPad,yes\n")).unwrap();
-    let table_id = created["tableId"].as_i64().unwrap();
-    let listed = file.get_table(table_id).unwrap().fields.iter().find(|f| f.title == "Listed").unwrap().clone();
-    assert_eq!(listed.field_type, "checkbox");
-    let mut params =
-        run_params(json!({ "kind": "existingTable", "tableId": table_id }), "upsert", "preserve", "Name,Listed\nPen,1\nInk,是\nPad,unknown\n");
-    params["uniqueBy"] = json!(["name"]);
-    run_as_import(&mut file, 1, "", &params).unwrap();
-    let boxes: Vec<Value> = file.list_records(table_id).unwrap().iter().map(|record| record.values[&listed.name].clone()).collect();
-    assert_eq!(boxes, [json!(true), json!(true), json!(true)]);
+    let (mut file, table_id, names) = table_of("Name,Listed\nPen,yes\nInk,no\nPad,yes\nCap,no\n");
+    assert_eq!(file.get_table(table_id).unwrap().fields[1].field_type, "checkbox");
+    let result = upsert(&mut file, table_id, "name", "Name,Listed\nPen,1\nInk,是\nPad,unknown\nCap,x\nPin,?\nNib,\n");
+    assert_eq!((&result["rowsUpdated"], &result["rowsCreated"]), (&json!(4), &json!(2)));
+    assert_eq!(column(&file, table_id, &names[1]), [json!(true), json!(true), json!(true), json!(true), Value::Null, Value::Null]);
+    // The answer counts the cells left out; an empty one is none of them.
+    let message = "2 cells of the checkbox field \"Listed\" say neither yes nor no and were left out: the box of an updated record stays as it was, a new record's is unchecked.";
+    assert_eq!(result["warnings"], json!([{ "code": "checkbox_unread", "message": message, "severity": "warning", "column": 2 }]));
+
+    let result = upsert(&mut file, table_id, "name", "Name,Listed\nPen,off\n");
+    assert_eq!(result["warnings"], json!([]));
+    assert_eq!(column(&file, table_id, &names[1])[0], json!(false));
+    // A row whose key is a checkbox that says nothing has no key.
+    let result = upsert(&mut file, table_id, "listed", "Name,Listed\nInk,unknown\n");
+    assert_eq!((&result["rowsSkipped"], &result["rowsUpdated"]), (&json!(1), &json!(0)));
+    assert!(
+        result["warnings"][0]["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("1 cell of the checkbox field \"Listed\" says neither yes nor no and was left out")
+    );
+}
+
+/// Two rows of one record: the second writes the cells it has and leaves what the first wrote.
+#[test]
+fn a_later_row_of_an_upsert_keeps_what_an_earlier_one_wrote() {
+    let (mut file, table_id, names) = table_of("Name,Listed,Score\nPen,yes,1\nInk,yes,1\n");
+    upsert(&mut file, table_id, "name", "Name,Listed,Score\nPen,0,2\nPen,unknown,\nInk,,5\nInk,no,\n");
+    assert_eq!(column(&file, table_id, &names[1]), [json!(false), json!(false)]);
+    assert_eq!(column(&file, table_id, &names[2]), [json!(2), json!(5)]);
+}
+
+/// Only an empty cell, or a checkbox's that says nothing, is left out: a number written as `NaN`
+/// is no number, and clears the one there was.
+#[test]
+fn an_upsert_clears_a_number_the_file_says_is_none() {
+    let (mut file, table_id, names) = table_of("Name,Score\nAda,7\nBob,8\n");
+    let result = upsert(&mut file, table_id, "name", "Name,Score\nAda,NaN\nBob,\n");
+    assert_eq!(result["warnings"], json!([]));
+    assert_eq!(column(&file, table_id, &names[1]), [Value::Null, json!(8)]);
 }
 
 #[test]
