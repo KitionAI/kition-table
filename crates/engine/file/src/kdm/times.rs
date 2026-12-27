@@ -6,21 +6,23 @@
 //! M29). A member that is not set is left out.
 //!
 //! `updatedAt` is when a write last changed the object itself: its own members; for a record also
-//! its cells and the texts of its long-text cells, for a field its choices, for a view its
-//! filters, sorts and groups. The lists of other objects a table or the base holds are not their
-//! own members (adding a record does not change its table), and a derived value recomputed is no
-//! write of the record. A local write stamps what it changed ([`stamp`]) in its own undo step;
+//! its cells, the texts of its long-text cells and the records it links to, for a field its
+//! choices, for a view its filters, sorts and groups. The lists of other objects a table or the base holds are not their
+//! own members (adding a record does not change its table), a derived value recomputed is no
+//! write of the record, and neither is a link gone with its field or with the record it linked to. A local write stamps what it changed ([`stamp`]) in its own undo step;
 //! imports, merges, undo and redo carry the times of the changes they bring, so KDM states agree.
 //! `updatedAt` only ever goes later ([`Tx::stamp`]): a write by a slower clock than the last one's
-//! leaves the time that stands, and while others edit the document an undo leaves it too.
+//! leaves the time that stands. While others edit the document an undo or a redo is a change of its
+//! own to them: it leaves the time that stands and then gets its own, as a write does.
 
 use std::collections::{BTreeSet, HashMap};
 
 use kition_kdm::{Changes, KdmError, KdmState, ObjectId, Origin, Tx, UndoScope};
 use serde_json::{Value, json};
 
-use super::model::{BASE, CELL_TEXT, CHOICE, FIELD, RECORD, TABLE, VIEW};
+use super::model::{BASE, CELL_TEXT, CHOICE, FIELD, LINK, RECORD, TABLE, VIEW};
 use crate::Result;
+use crate::index::Index;
 
 pub const CREATED_AT: &str = "createdAt";
 pub const UPDATED_AT: &str = "updatedAt";
@@ -108,15 +110,17 @@ pub fn settle(tx: &mut Tx<'_>, now: i64) -> kition_kdm::Result<()> {
 }
 
 /// The base's and its tables' own members before a write, to tell after it whether the write
-/// changed them or only the lists they hold.
-pub struct Before {
+/// changed them or only the lists they hold, and the index before it, which knows the links the
+/// write takes away.
+pub struct Before<'a> {
     base: Option<ObjectId>,
     own: HashMap<ObjectId, Vec<Value>>,
+    index: &'a Index,
 }
 
-impl Before {
-    /// Reads the own members of `base` and of the tables it lists.
-    pub fn read(kdm_state: &KdmState, base: Option<&ObjectId>) -> Result<Self> {
+impl<'a> Before<'a> {
+    /// Reads the own members of `base` and of the tables it lists; `index` holds `kdm_state`.
+    pub fn read(kdm_state: &KdmState, index: &'a Index, base: Option<&ObjectId>) -> Result<Self> {
         let mut own = HashMap::new();
         let base = base.filter(|base| is(kdm_state, base, BASE)).cloned();
         if let Some(base) = &base {
@@ -128,7 +132,17 @@ impl Before {
                 }
             }
         }
-        Ok(Self { base, own })
+        Ok(Self { base, own, index })
+    }
+
+    /// The record that linked through `link`, which the write deleted, to a record that is still
+    /// there, through a field that is.
+    fn unlinked(&self, kdm_state: &KdmState, link: &ObjectId) -> Option<ObjectId> {
+        let link = self.index.link(self.index.link_id(link)?)?;
+        let record = |id: i64| self.index.record(id).map(|row| &row.key).filter(|key| is(kdm_state, key, RECORD));
+        self.index.field(link.field).filter(|row| is(kdm_state, &row.object, FIELD))?;
+        record(link.to)?;
+        record(link.from).cloned()
     }
 }
 
@@ -142,19 +156,25 @@ fn own_members(kdm_state: &KdmState, id: &ObjectId, ty: &str) -> Result<Vec<Valu
 }
 
 /// The objects whose times a write that changed `changed` stamps (see the module documentation).
-fn targets(kdm_state: &KdmState, changed: &Changes, before: &Before) -> Result<BTreeSet<ObjectId>> {
+fn targets(kdm_state: &KdmState, changed: &Changes, before: &Before<'_>) -> Result<BTreeSet<ObjectId>> {
     let mut targets = BTreeSet::new();
     let mut owners: Option<HashMap<ObjectId, ObjectId>> = None;
     for id in changed.objects() {
-        // A deleted object keeps no times.
-        let Ok(ty) = kdm_state.object_type(id) else { continue };
+        // A deleted object keeps no times; a deleted link changed the record it linked from.
+        let Ok(ty) = kdm_state.object_type(id) else {
+            targets.extend(before.unlinked(kdm_state, id));
+            continue;
+        };
         let target = match ty.as_str() {
             BASE | TABLE => match before.own.get(id) {
                 Some(was) if *was == own_members(kdm_state, id, &ty)? && !kdm_state.get(id, CREATED_AT)?.is_null() => None,
                 _ => Some(id.clone()),
             },
             FIELD | VIEW | RECORD => Some(id.clone()),
-            CELL_TEXT => kdm_state.get(id, "record")?.as_str().map(ObjectId::from_string).filter(|record| is(kdm_state, record, RECORD)),
+            CELL_TEXT | LINK => {
+                let member = if ty == LINK { "from" } else { "record" };
+                kdm_state.get(id, member)?.as_str().map(ObjectId::from_string).filter(|record| is(kdm_state, record, RECORD))
+            }
             other if other == CHOICE || VIEW_ITEM_TYPES.contains(&other) => {
                 let owners = match &mut owners {
                     Some(owners) => owners,
@@ -206,7 +226,7 @@ fn write_times(tx: &mut Tx<'_>, targets: &BTreeSet<ObjectId>, now: i64) -> kitio
 /// takes the write and its times back together and redo is kept, else (a `system` write, which
 /// records no step) as a `system` change of its own, which no undo takes back and which keeps
 /// redo too.
-pub fn stamp(kdm_state: &mut KdmState, changed: &Changes, before: &Before, origin: &Origin, now: i64) -> Result<()> {
+pub fn stamp(kdm_state: &mut KdmState, changed: &Changes, before: &Before<'_>, origin: &Origin, now: i64) -> Result<()> {
     let targets = targets(kdm_state, changed, before)?;
     if targets.is_empty() {
         return Ok(());

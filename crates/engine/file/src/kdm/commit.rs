@@ -105,7 +105,7 @@ impl TableFile {
         let start = self.kdm_state.version();
         let outcome = (|| {
             let stamp = match &stamp {
-                Some(origin) => Some((origin, times::Before::read(&self.kdm_state, self.base.as_ref())?)),
+                Some(origin) => Some((origin, times::Before::read(&self.kdm_state, &self.index, self.base.as_ref())?)),
                 None => None,
             };
             write_in(&mut self.kdm_state, &mut self.repair_index, repair_after, in_step, stamp, now, step)
@@ -370,7 +370,7 @@ impl TableFile {
         self.writable()?;
         let label = self.origin.clone().with_label("undo").encode();
         // An undo can bring back what others changed meanwhile (a name since taken): repaired.
-        let (outcome, change, _) = self.write(&label, true, no_step, None, |kdm_state| Ok(kdm_state.undo_in(scope)?))?;
+        let (outcome, change, _) = self.write(&label, true, no_step, self.stepped_live(), |kdm_state| Ok(kdm_state.undo_in(scope)?))?;
         Ok((outcome.is_done(), change))
     }
 
@@ -383,8 +383,15 @@ impl TableFile {
     pub fn redo_in(&mut self, scope: UndoScope) -> Result<(bool, TableChange)> {
         self.writable()?;
         let label = self.origin.clone().with_label("redo").encode();
-        let (outcome, change, _) = self.write(&label, true, no_step, None, |kdm_state| Ok(kdm_state.redo_in(scope)?))?;
+        let (outcome, change, _) = self.write(&label, true, no_step, self.stepped_live(), |kdm_state| Ok(kdm_state.redo_in(scope)?))?;
         Ok((outcome.is_done(), change))
+    }
+
+    /// Who stamps the times of an undo or a redo: nobody, for it brings back the times of the step it
+    /// takes back; while others edit the document it is a change like any other to them, and its time
+    /// is now ([`times`]).
+    fn stepped_live(&self) -> Option<Origin> {
+        self.ordered.then(|| Origin::system("undo"))
     }
 
     /// Whether this handle's scope has a step to undo.
@@ -530,7 +537,7 @@ fn write_in<R>(
     index: &mut repair::RepairIndex,
     repair_after: bool,
     in_step: InStep<R>,
-    stamp: Option<(&Origin, times::Before)>,
+    stamp: Option<(&Origin, times::Before<'_>)>,
     now: i64,
     step: impl FnOnce(&mut KdmState) -> Result<R>,
 ) -> Result<(R, bool, Changes)> {

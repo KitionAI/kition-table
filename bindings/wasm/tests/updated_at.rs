@@ -150,3 +150,48 @@ fn a_record_s_time_only_goes_later() {
     }
     assert_eq!(ann.snapshot().unwrap(), bob.snapshot().unwrap());
 }
+
+// regressions/issue-updated-at-missed
+#[test]
+fn an_undo_in_a_shared_table_and_a_changed_link_are_changes_of_the_record() {
+    let (bytes, [one, two]) = saved();
+    let mut ann = TableDocument::open(FILE, &bytes).unwrap();
+    let mut bob = copy(&ann);
+    for doc in [&mut ann, &mut bob] {
+        apply(doc, LiveRequest::Start(0));
+    }
+    set(&mut bob, one, "notes", "Bob's");
+    submit(&mut bob, &mut ann, 1);
+    let mut last = updated(&mut bob, one);
+    for (seq, command) in [(2, "edit.undo"), (3, "edit.redo")] {
+        later();
+        run(&mut bob, command, json!({}));
+        submit(&mut bob, &mut ann, seq);
+        let now = updated(&mut bob, one);
+        assert!(now > last, "{command} is a change of the record: {now} after {last}");
+        assert_eq!(updated(&mut ann, one), now, "for Ann too");
+        last = now;
+    }
+    assert_eq!(ann.snapshot().unwrap(), bob.snapshot().unwrap());
+
+    let mut doc = TableDocument::open(FILE, &bytes).unwrap();
+    let options = json!({ "targetTable": 1, "allowMultiple": true });
+    let field =
+        run(&mut doc, "field.add", json!({ "tableId": 1, "name": "related", "title": "Related", "kind": "linkToRecord", "options": options }))["id"]
+            .clone();
+    let key = record(&mut doc, two)["rowKey"].clone();
+    let of_two = updated(&mut doc, two);
+    let mut last = updated(&mut doc, one);
+    for targets in [json!([key]), json!([]), json!([key])] {
+        later();
+        run(&mut doc, "recordLink.replace", json!({ "tableId": 1, "recordId": one, "fieldId": field, "targetRowKeys": targets }));
+        let now = updated(&mut doc, one);
+        assert!(now > last, "links {targets}: {now} after {last}");
+        last = now;
+    }
+    assert_eq!(updated(&mut doc, two), of_two, "nobody changed the record linked to");
+    // The link goes with the record it was to: nobody changed the one it was from.
+    later();
+    run(&mut doc, "record.delete", json!({ "tableId": 1, "recordId": two }));
+    assert_eq!(updated(&mut doc, one), last);
+}

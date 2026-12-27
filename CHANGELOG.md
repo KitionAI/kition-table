@@ -97,7 +97,8 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
   It was refused, over the record's time of change (`updatedAt`). The same cell changed on both sides
   is still refused.
 - A record's `updatedAt` only goes later. In a shared table a writer whose clock was behind, or an
-  undo, put it back, over the changes of others.
+  undo, put it back, over the changes of others. An undo or a redo there, and a changed link, set it as
+  any change does; it kept the time of the change before.
 - An `.ods` workbook with one sheet too large to read is imported without that sheet, as an Excel
   workbook is; it was refused whole.
 - The CSV file an agent exports starts with the UTF-8 mark too, as a person's does.

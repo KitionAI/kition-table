@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-updated-at-missed
+feature: table.collab.live
+intent: >-
+  A record's `updatedAt` is when it last changed. An undo or a redo in a shared table is a change of
+  the record to everybody else, and so is a changed link; both left the time of the change before.
+layer: gate
+dimension: collab
+source:
+  kind: synthetic
+  from: two copies of a table, and links written in one
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-kit, test: updated_at, filter: an_undo_in_a_shared_table_and_a_changed_link_are_changes_of_the_record }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"
