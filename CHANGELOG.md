@@ -68,6 +68,9 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 - Importing into a checkbox field reads `1`, `0`, `y`, `n`, `on`, `off`, `是`, `否`, `☑` and `☐` too. A cell
   that says neither yes nor no is left out, so an update keeps the record's box. Anything but `true`
   and `yes` unchecked it.
+- `tableView.add` and `tableView.set` from the agent tools refuse a filter operator the field's kind
+  does not take, naming the ones it does. The call answered OK and the view left the condition out,
+  so it showed every record: `contains` on a multiSelect field, `isGreater` on a date.
 
 ## 0.2.2026122601
 

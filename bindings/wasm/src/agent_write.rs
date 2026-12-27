@@ -12,6 +12,7 @@
 
 use std::sync::OnceLock;
 
+use kition_table_arrange::filter::editor_operators;
 use kition_table_file::{ObjectKind, TableFile};
 use serde_json::{Map, Value, json};
 
@@ -1006,7 +1007,7 @@ fn settings_calls(file: &TableFile, table: i64, view: i64, params: &Value) -> Re
     let mut calls = Vec::new();
     if let Some(filter) = params.get("filter") {
         let group = query_words::parse_group(filter, "filter")?;
-        fn tree(group: &Group, at: &str, field: &dyn Fn(&str, &str) -> Result<i64, String>) -> Result<Value, String> {
+        fn tree(group: &Group, at: &str, field: &dyn Fn(&str, &str, &str) -> Result<i64, String>) -> Result<Value, String> {
             let children = group
                 .children
                 .iter()
@@ -1016,7 +1017,7 @@ fn settings_calls(file: &TableFile, table: i64, view: i64, params: &Value) -> Re
                     Ok(match child {
                         Node::Group(group) => json!({ "group": tree(group, &at, field)? }),
                         Node::Condition(condition) => json!({ "condition": {
-                            "fieldId": field(&condition.field, &format!("{at}.field"))?,
+                            "fieldId": field(&condition.field, &condition.operator, &at)?,
                             "operator": condition.operator,
                             "value": condition.value.clone().unwrap_or(Value::Null),
                         } }),
@@ -1025,8 +1026,20 @@ fn settings_calls(file: &TableFile, table: i64, view: i64, params: &Value) -> Re
                 .collect::<Result<Vec<_>, String>>()?;
             Ok(json!({ "conjunction": group.conjunction, "children": children }))
         }
+        // A view leaves out a condition with an operator its field's kind does not offer, and
+        // shows every record: such a condition is refused here.
+        let condition_field = |value: &str, operator: &str, at: &str| -> Result<i64, String> {
+            let id = field_of_table(value, &format!("{at}.field"))?;
+            let kind = fields.iter().find(|field| field.id == id).map_or("", |field| field.field_type.as_str());
+            let offered = editor_operators(kind);
+            if offered.is_empty() || offered.contains(&operator) {
+                Ok(id)
+            } else {
+                Err(format!("`{at}.operator` is `{operator}`: a {kind} field is filtered with `{}`", offered.join("`, `")))
+            }
+        };
         let mut call = base.clone();
-        call["tree"] = if group.children.is_empty() { Value::Null } else { tree(&group, "filter", &field_of_table)? };
+        call["tree"] = if group.children.is_empty() { Value::Null } else { tree(&group, "filter", &condition_field)? };
         calls.push(("tableView.setFilterTree".to_owned(), call));
     }
     for (key, method) in [("sorts", "tableView.setSorts"), ("groups", "tableView.setGroups")] {

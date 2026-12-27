@@ -160,3 +160,42 @@ fn a_sort_or_grouping_in_another_form_is_refused_naming_the_entry() {
         doc.execute(command, call(json!([{ "fieldId": 1 }]))).unwrap();
     }
 }
+
+#[test]
+fn a_filter_operator_the_fields_kind_does_not_take_is_refused() {
+    let mut doc = TableDocument::create("Tasks.ktable", 0, 0).unwrap();
+    let table = typed(&doc, ObjectKind::Table, "table", 1);
+    let mut field = |title: &str, kind: &str| {
+        let params = json!({ "table": table, "title": title, "kind": kind });
+        as_agent(&mut doc, "field.add", params).unwrap()["id"].as_str().unwrap().to_owned()
+    };
+    let tags = field("Tags", "multiSelect");
+    let due = field("Due", "date");
+    let price = field("Price", "number");
+    let total = field("Total", "formula");
+    let condition = |field: &str, operator: &str, value: Value| json!({ "kind": "condition", "field": field, "operator": operator, "value": value });
+    let group = |child: Value| json!({ "kind": "group", "conjunction": "and", "children": [child] });
+    let view = as_agent(&mut doc, "tableView.add", json!({ "table": table, "title": "All" })).unwrap()["id"].clone();
+    // The view would leave each of these out and show every record.
+    for (field, operator, value, fitting) in [
+        (&tags, "contains", json!("c"), "hasAnyOf"),
+        (&due, "isGreater", json!("2024-01-01"), "isAfter"),
+        (&price, "contains", json!("1"), "isGreater"),
+        (&price, "isAnyOf", json!([1]), "isGreater"),
+    ] {
+        let filter = group(condition(field, operator, value.clone()));
+        for (command, params) in [
+            ("tableView.add", json!({ "table": table, "title": "Some", "filter": filter })),
+            ("tableView.set", json!({ "id": view, "filter": filter })),
+        ] {
+            let error = refused(&mut doc, true, command, params, "filter.children[0].operator");
+            assert!(error.contains(&format!("`{operator}`")) && error.contains(&format!("`{fitting}`")), "{error}");
+        }
+        let nested = json!({ "table": table, "title": "Some", "filter": group(group(condition(field, operator, value))) });
+        refused(&mut doc, true, "tableView.add", nested, "filter.children[0].children[0].operator");
+    }
+    // The operator of the field's kind runs, and a formula field takes any.
+    for (field, operator, value) in [(&tags, "hasAnyOf", json!(["c"])), (&due, "isAfter", json!("2024-01-01")), (&total, "contains", json!("1"))] {
+        as_agent(&mut doc, "tableView.set", json!({ "id": view, "filter": group(condition(field, operator, value)) })).unwrap();
+    }
+}
