@@ -44,9 +44,11 @@ describe('exportFile', () => {
     expect(calls.slice(2)).toEqual([['file.export', { format: 'csv', tableId: 1 }], ['file.export', { format: 'csv', tableId: 2 }]])
   })
 
-  it("marks a person's CSV file as UTF-8, so Excel on Windows shows its text; a Markdown file has no mark", async () => {
+  it("writes the engine's bytes as they are: the engine marks a CSV file as UTF-8", async () => {
     const document = { path: 'People.ktable', name: 'People.ktable' }
-    const [csv] = await exportTables(engine([]), document, 'csv', [{ id: 1, title: 'Staff' }], 1)
+    const marked = String.fromCharCode(0xef, 0xbb, 0xbf) + 'Name\r\n'
+    const answer = { format: 'csv', extension: 'csv', mime: 'x', name: 'People', tableId: 1, bytes: 9, data: btoa(marked) }
+    const [csv] = await exportTables(async () => JSON.stringify(answer), document, 'csv', [{ id: 1, title: 'Staff' }], 1)
     expect([...csv.bytes.subarray(0, 4)]).toEqual([0xef, 0xbb, 0xbf, 'N'.charCodeAt(0)])
     const [md] = await exportTables(engine([]), document, 'md', [{ id: 1, title: 'Staff' }], 1)
     expect(md.bytes[0]).toBe('N'.charCodeAt(0))
