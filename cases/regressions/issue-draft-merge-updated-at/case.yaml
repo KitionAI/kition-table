@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-draft-merge-updated-at
+feature: table.collab.drafts
+intent: >-
+  A draft that changes one cell of a record merges in though somebody changed another cell of the record
+  meanwhile: the record's time of change is no content, and the later one stays. It was refused, over the
+  time. The same cell changed on both sides is still refused, by the cell's name.
+layer: gate
+dimension: collab
+source:
+  kind: synthetic
+  from: a table written in the test
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-kit, test: updated_at, filter: a_draft_merges_in_beside_an_edit_of_the_same_record }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

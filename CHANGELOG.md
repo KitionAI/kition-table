@@ -84,6 +84,11 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
   wrote the empty starter table's header and said nothing about the other.
 - An undo back to what the file holds leaves nothing unsaved, an agent's step too. A failed agent call
   that was taken back left the table unsaved, and the agent's earlier steps could not be undone.
+- A draft that changes a record merges in though somebody changed another cell of the record meanwhile.
+  It was refused, over the record's time of change (`updatedAt`). The same cell changed on both sides
+  is still refused.
+- A record's `updatedAt` only goes later. In a shared table a writer whose clock was behind, or an
+  undo, put it back, over the changes of others.
 
 ## 0.2.2026122601
 

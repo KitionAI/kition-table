@@ -1,0 +1,152 @@
+//! When a record was last changed (`updatedAt`) where several write it: a draft that changes another cell
+//! of a record the document changed too still merges in, and the time only goes later, whatever clock a
+//! writer has and whoever undoes. (Two writes in one millisecond are the SDK's own test: `kition-kdm`, rule D3.)
+#![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
+
+use std::time::Duration;
+
+use kition_kdm::live_port::LiveRequest;
+use kition_table_file::container;
+use kition_table_kit::{KitDocument, Origin, TableDocument};
+use serde_json::{Value, json};
+
+const FILE: &str = "Times.ktable";
+
+/// A table with the records "One" and "Two", as saved, and their integer ids.
+fn saved() -> (Vec<u8>, [i64; 2]) {
+    let mut doc = TableDocument::create(FILE, 0, 0).unwrap();
+    let rows = ["One", "Two"].map(|title| run(&mut doc, "record.add", json!({ "tableId": 1, "values": { "title": title } }))["id"].as_i64().unwrap());
+    (doc.saved_bytes().unwrap(), rows)
+}
+
+fn run(doc: &mut TableDocument, command: &str, params: Value) -> Value {
+    doc.execute(command, params.clone()).unwrap_or_else(|error| panic!("{command} {params}: {error}"))["result"].clone()
+}
+
+fn set(doc: &mut TableDocument, row: i64, field: &str, text: &str) {
+    run(doc, "record.set", json!({ "tableId": 1, "recordId": row, "values": { field: text } }));
+}
+
+fn record(doc: &mut TableDocument, row: i64) -> Value {
+    let page = run(doc, "record.list", json!({ "tableId": 1 }));
+    page["items"].as_array().unwrap().iter().find(|record| record["id"] == row).unwrap().clone()
+}
+
+fn updated(doc: &mut TableDocument, row: i64) -> i64 {
+    record(doc, row)["updatedAt"].as_i64().unwrap()
+}
+
+/// Another copy of `doc` on its line of changes: a draft, or a co-editor.
+fn copy(doc: &TableDocument) -> TableDocument {
+    TableDocument::open_with_kdm_state(FILE, &doc.saved_bytes().unwrap(), &doc.snapshot().unwrap(), &[]).unwrap()
+}
+
+/// Lets the clock go on, so that the next write has a later time.
+fn later() {
+    std::thread::sleep(Duration::from_millis(5));
+}
+
+// regressions/issue-draft-merge-updated-at
+#[test]
+fn a_draft_merges_in_beside_an_edit_of_the_same_record() {
+    let merged = |theirs: (usize, &str), own: (usize, &str)| {
+        let (bytes, rows) = saved();
+        let mut doc = TableDocument::open(FILE, &bytes).unwrap();
+        let mut draft = copy(&doc);
+        let base = draft.version();
+        set(&mut draft, rows[theirs.0], theirs.1, "From the draft");
+        later();
+        set(&mut doc, rows[own.0], own.1, "Meanwhile");
+        let own_time = updated(&mut doc, rows[own.0]);
+        let answer = doc.merge_changes(&draft.export_changes(&base).unwrap(), &Origin::agent("helper"));
+        (doc, rows, own_time, answer)
+    };
+    for (theirs, own) in [((0, "notes"), (1, "title")), ((0, "notes"), (0, "title"))] {
+        let (mut doc, rows, own_time, answer) = merged(theirs, own);
+        answer.unwrap_or_else(|error| panic!("{theirs:?} beside {own:?}: {error}"));
+        assert_eq!(record(&mut doc, rows[theirs.0])["values"][theirs.1], "From the draft");
+        assert_eq!(record(&mut doc, rows[own.0])["values"][own.1], "Meanwhile");
+        assert!(updated(&mut doc, rows[own.0]) >= own_time, "the later of the two times stays");
+    }
+    // The same cell is still a collision, named by the cell and not by the time.
+    let (mut doc, rows, _, answer) = merged((0, "notes"), (0, "notes"));
+    let error = answer.unwrap_err();
+    assert!(!error.contains("updatedAt"), "{error}");
+    assert_eq!(record(&mut doc, rows[0])["values"]["notes"], "Meanwhile", "a refused draft changes nothing");
+}
+
+/// `bytes` with every `updatedAt` in 2099: what a writer with a clock far ahead left, so the clock
+/// here is the slow one.
+fn ahead(bytes: &[u8]) -> Vec<u8> {
+    let mut parts = container::read(bytes).unwrap();
+    let mut content = String::new();
+    for (at, part) in String::from_utf8(parts.content).unwrap().split("\"updatedAt\":\"").enumerate() {
+        if at == 0 {
+            content.push_str(part);
+        } else {
+            content.push_str("\"updatedAt\":\"2099");
+            content.push_str(part.get(4..).unwrap());
+        }
+    }
+    parts.content = content.into_bytes();
+    container::write(&parts).unwrap()
+}
+
+fn apply(doc: &mut TableDocument, request: LiveRequest) {
+    request.through(|wire| doc.import_changes(wire), str::to_owned).unwrap();
+}
+
+/// `author`'s changes reach `peer` through the room, as its change number `seq`.
+fn submit(author: &mut TableDocument, peer: &mut TableDocument, seq: u64) {
+    let bytes = LiveRequest::Export.through(|wire| author.export_changes(wire), str::to_owned).unwrap();
+    assert!(!bytes.is_empty());
+    apply(peer, LiveRequest::Receive(seq, bytes.clone(), None));
+    apply(author, LiveRequest::Accept(seq, bytes));
+}
+
+// regressions/issue-updated-at-goes-back
+#[test]
+fn a_record_s_time_only_goes_later() {
+    // A writer whose clock is behind the last one's.
+    let (bytes, [row, _]) = saved();
+    let bytes = ahead(&bytes);
+    let mut ann = TableDocument::open(FILE, &bytes).unwrap();
+    let last = updated(&mut ann, row);
+    assert!(last > 4_070_000_000_000, "in 2099: {last}");
+    set(&mut ann, row, "notes", "By a slower clock");
+    assert_eq!((record(&mut ann, row)["values"]["notes"].as_str(), updated(&mut ann, row)), (Some("By a slower clock"), last));
+
+    // Two people in one table: the same, and an undo.
+    let mut ann = TableDocument::open(FILE, &bytes).unwrap();
+    let mut bob = copy(&ann);
+    for doc in [&mut ann, &mut bob] {
+        apply(doc, LiveRequest::Start(0));
+    }
+    set(&mut bob, row, "notes", "By a slower clock");
+    submit(&mut bob, &mut ann, 1);
+    assert_eq!((updated(&mut ann, row), updated(&mut bob, row)), (last, last));
+    assert_eq!(ann.snapshot().unwrap(), bob.snapshot().unwrap());
+
+    let (bytes, [row, _]) = saved();
+    let mut ann = TableDocument::open(FILE, &bytes).unwrap();
+    let mut bob = copy(&ann);
+    for doc in [&mut ann, &mut bob] {
+        apply(doc, LiveRequest::Start(0));
+    }
+    later();
+    set(&mut bob, row, "notes", "Bob's");
+    submit(&mut bob, &mut ann, 1);
+    later();
+    set(&mut ann, row, "title", "Ann's");
+    submit(&mut ann, &mut bob, 2);
+    let anns = updated(&mut ann, row);
+    later();
+    run(&mut bob, "edit.undo", json!({}));
+    submit(&mut bob, &mut ann, 3);
+    for doc in [&mut ann, &mut bob] {
+        let now = record(doc, row);
+        assert_eq!((&now["values"]["title"], &now["values"]["notes"]), (&json!("Ann's"), &json!("")), "Bob took back his own");
+        assert!(now["updatedAt"].as_i64().unwrap() >= anns, "Ann's change still shows: {now}");
+    }
+    assert_eq!(ann.snapshot().unwrap(), bob.snapshot().unwrap());
+}

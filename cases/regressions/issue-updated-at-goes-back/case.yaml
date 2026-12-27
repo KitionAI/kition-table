@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-updated-at-goes-back
+feature: table.collab.live
+intent: >-
+  A record's `updatedAt` only goes later. A writer whose clock is behind left a time before the last
+  change, and an undo in a shared table put back the time before it, over the changes of others made
+  since.
+layer: gate
+dimension: collab
+source:
+  kind: synthetic
+  from: two copies of a table, one with a slow clock
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-kit, test: updated_at, filter: a_record_s_time_only_goes_later }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

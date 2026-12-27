@@ -159,7 +159,7 @@ features:
     priority: P1
     status: has
     paths: [bindings/wasm/src/web.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/model.rs, crates/engine/file/src/kdm/commit.rs, bindings/wasm/tests/session_members.rs, web/package.json, web/tests/drafts.mjs]
-    cases: [table.collab.drafts/engine-members, table.collab.drafts/editor, regressions/issue-draft-preview-repaired, regressions/issue-merge-changing-nothing, regressions/issue-merge-follow-up-in-step]
+    cases: [table.collab.drafts/engine-members, table.collab.drafts/editor, regressions/issue-draft-preview-repaired, regressions/issue-merge-changing-nothing, regressions/issue-merge-follow-up-in-step, regressions/issue-draft-merge-updated-at]
     since: "2026-11-25"
   - id: table.collab.live
     title: Two or more people edit one table at the same time, live
@@ -172,7 +172,7 @@ features:
       The KDM does not merge concurrent edits, so two people cannot edit one table at the same
       time. KDM states of one document take each other's changes in order, and an imported change
       reaches the table editor through the data source.
-    cases: [table.collab.live/two-editors, table.collab.live/ordered-editors, regressions/issue-lease-holder-color]
+    cases: [table.collab.live/two-editors, table.collab.live/ordered-editors, regressions/issue-lease-holder-color, regressions/issue-updated-at-goes-back]
     since: "2026-11-16"
   - id: table.editor.toolbar
     title: The grid toolbar (add record, fields, filter, sort, group, row height, freeze, search), in one row with the views

@@ -11,6 +11,8 @@
 //! own members (adding a record does not change its table), and a derived value recomputed is no
 //! write of the record. A local write stamps what it changed ([`stamp`]) in its own undo step;
 //! imports, merges, undo and redo carry the times of the changes they bring, so KDM states agree.
+//! `updatedAt` only ever goes later ([`Tx::stamp`]): a write by a slower clock than the last one's
+//! leaves the time that stands, and while others edit the document an undo leaves it too.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -75,7 +77,8 @@ pub fn members(created: i64, updated: i64) -> [(&'static str, Value); 2] {
 }
 
 /// Gives `id` the times of a write at `now`: `createdAt` when it has none, and `updatedAt` its
-/// `createdAt` when it had none (it is new), else `now`. Writes only what differs.
+/// `createdAt` when it had none (it is new), else `now`, unless it holds a later time. Writes only
+/// what differs.
 fn stamp_object(tx: &mut Tx<'_>, id: &ObjectId, now: i64) -> kition_kdm::Result<()> {
     tx.object_type(id)?;
     let created = match millis(&tx.get(id, CREATED_AT)?) {
@@ -86,10 +89,7 @@ fn stamp_object(tx: &mut Tx<'_>, id: &ObjectId, now: i64) -> kition_kdm::Result<
         }
     };
     let updated = if tx.get(id, UPDATED_AT)?.is_null() { created } else { now };
-    let value = json!(text(updated));
-    if tx.get(id, UPDATED_AT)? != value {
-        tx.set(id, UPDATED_AT, value)?;
-    }
+    tx.stamp(id, UPDATED_AT, json!(text(updated)))?;
     Ok(())
 }
 
