@@ -8,7 +8,7 @@
 use kition_kit::KitDocument;
 use kition_table_file::ObjectKind;
 use kition_table_kit::TableDocument;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 /// The gate a host sets for an agent's calls: everything may run, so what refuses is the kit.
 struct Agent;
@@ -161,29 +161,44 @@ fn a_sort_or_grouping_in_another_form_is_refused_naming_the_entry() {
     }
 }
 
+fn condition(field: &str, operator: &str, value: Value) -> Value {
+    json!({ "kind": "condition", "field": field, "operator": operator, "value": value })
+}
+
+fn all_of(children: Value) -> Value {
+    json!({ "kind": "group", "conjunction": "and", "children": children })
+}
+
+/// Adds a field to table 1, as an agent; its id.
+fn new_field(doc: &mut TableDocument, title: &str, kind: &str) -> String {
+    let table = typed(doc, ObjectKind::Table, "table", 1);
+    let field = as_agent(doc, "field.add", json!({ "table": table, "title": title, "kind": kind })).unwrap();
+    field["id"].as_str().unwrap().to_owned()
+}
+
 #[test]
 fn a_filter_operator_the_fields_kind_does_not_take_is_refused() {
     let mut doc = TableDocument::create("Tasks.ktable", 0, 0).unwrap();
     let table = typed(&doc, ObjectKind::Table, "table", 1);
-    let mut field = |title: &str, kind: &str| {
-        let params = json!({ "table": table, "title": title, "kind": kind });
-        as_agent(&mut doc, "field.add", params).unwrap()["id"].as_str().unwrap().to_owned()
-    };
-    let tags = field("Tags", "multiSelect");
-    let due = field("Due", "date");
-    let price = field("Price", "number");
-    let total = field("Total", "formula");
-    let condition = |field: &str, operator: &str, value: Value| json!({ "kind": "condition", "field": field, "operator": operator, "value": value });
-    let group = |child: Value| json!({ "kind": "group", "conjunction": "and", "children": [child] });
+    let tags = new_field(&mut doc, "Tags", "multiSelect");
+    let due = new_field(&mut doc, "Due", "date");
+    let price = new_field(&mut doc, "Price", "number");
+    let done = new_field(&mut doc, "Done", "checkbox");
+    let total = new_field(&mut doc, "Total", "formula");
     let view = as_agent(&mut doc, "tableView.add", json!({ "table": table, "title": "All" })).unwrap()["id"].clone();
     // The view would leave each of these out and show every record.
     for (field, operator, value, fitting) in [
-        (&tags, "contains", json!("c"), "hasAnyOf"),
-        (&due, "isGreater", json!("2024-01-01"), "isAfter"),
-        (&price, "contains", json!("1"), "isGreater"),
-        (&price, "isAnyOf", json!([1]), "isGreater"),
+        (&tags, "contains", Some(json!("c")), "hasAnyOf"),
+        (&due, "isGreater", Some(json!("2024-01-01")), "isAfter"),
+        (&price, "contains", Some(json!("1")), "isGreater"),
+        (&price, "isAnyOf", Some(json!([1])), "isGreater"),
+        (&done, "isEmpty", None, "is"),
     ] {
-        let filter = group(condition(field, operator, value.clone()));
+        let mut wrong = json!({ "kind": "condition", "field": field, "operator": operator });
+        if let Some(value) = value {
+            wrong["value"] = value;
+        }
+        let filter = all_of(json!([wrong]));
         for (command, params) in [
             ("tableView.add", json!({ "table": table, "title": "Some", "filter": filter })),
             ("tableView.set", json!({ "id": view, "filter": filter })),
@@ -191,11 +206,92 @@ fn a_filter_operator_the_fields_kind_does_not_take_is_refused() {
             let error = refused(&mut doc, true, command, params, "filter.children[0].operator");
             assert!(error.contains(&format!("`{operator}`")) && error.contains(&format!("`{fitting}`")), "{error}");
         }
-        let nested = json!({ "table": table, "title": "Some", "filter": group(group(condition(field, operator, value))) });
+        let nested = json!({ "table": table, "title": "Some", "filter": all_of(json!([all_of(json!([wrong]))])) });
         refused(&mut doc, true, "tableView.add", nested, "filter.children[0].children[0].operator");
     }
     // The operator of the field's kind runs, and a formula field takes any.
-    for (field, operator, value) in [(&tags, "hasAnyOf", json!(["c"])), (&due, "isAfter", json!("2024-01-01")), (&total, "contains", json!("1"))] {
-        as_agent(&mut doc, "tableView.set", json!({ "id": view, "filter": group(condition(field, operator, value)) })).unwrap();
+    for (field, operator, value) in
+        [(&tags, "hasAnyOf", json!(["c"])), (&due, "isAfter", json!("2024-01-01")), (&done, "is", json!(false)), (&total, "contains", json!("1"))]
+    {
+        let filter = all_of(json!([condition(field, operator, value)]));
+        let answer = as_agent(&mut doc, "tableView.set", json!({ "id": view, "filter": filter })).unwrap();
+        assert_eq!(answer["filter"], filter);
     }
+    // What the filter was refused for: the view shows the records it names, and only those.
+    let title = typed(&doc, ObjectKind::Field, "field", 1);
+    let priced = |amount: i64| json!({ "values": Map::from_iter([(title.clone(), json!("Item")), (price.clone(), json!(amount))]) });
+    as_agent(&mut doc, "record.add", json!({ "table": table, "records": [priced(5), priced(20)] })).unwrap();
+    let filter = all_of(json!([condition(&price, "isGreater", json!(10))]));
+    as_agent(&mut doc, "tableView.set", json!({ "id": view, "filter": filter })).unwrap();
+    let kept = as_agent(&mut doc, "file.read", json!({ "view": view })).unwrap();
+    let kept: Vec<&Value> = kept["records"].as_array().unwrap().iter().map(|record| &record["values"][&price]).collect();
+    assert_eq!(kept, [&json!(20)]);
+}
+
+#[test]
+fn a_filter_value_that_is_blank_is_refused() {
+    let mut doc = TableDocument::create("Tasks.ktable", 0, 0).unwrap();
+    let table = typed(&doc, ObjectKind::Table, "table", 1);
+    let title = typed(&doc, ObjectKind::Field, "field", 1);
+    let tags = new_field(&mut doc, "Tags", "multiSelect");
+    let total = new_field(&mut doc, "Total", "formula");
+    // A view leaves a condition with no value yet out, as the editor does while one is written.
+    for (field, operator, value) in
+        [(&title, "contains", json!("  ")), (&title, "is", json!("")), (&tags, "hasAnyOf", json!([])), (&total, "contains", json!(""))]
+    {
+        let filter = all_of(json!([condition(field, operator, value)]));
+        let error =
+            refused(&mut doc, true, "tableView.add", json!({ "table": table, "title": "Some", "filter": filter }), "filter.children[0].value");
+        assert!(error.contains(&format!("`{operator}`")) && error.contains("blank"), "{error}");
+    }
+    // Zero and no are values.
+    let price = new_field(&mut doc, "Price", "number");
+    let done = new_field(&mut doc, "Done", "checkbox");
+    let filter = all_of(json!([condition(&price, "is", json!(0)), condition(&done, "is", json!(false))]));
+    as_agent(&mut doc, "tableView.add", json!({ "table": table, "title": "Some", "filter": filter })).unwrap();
+}
+
+/// What a view holds is written back as it was read: also a condition its field's kind no longer
+/// takes, and one the editor's person has not finished.
+#[test]
+fn a_filter_a_view_holds_is_written_back_as_it_was_read() {
+    let mut doc = TableDocument::create("Tasks.ktable", 0, 0).unwrap();
+    let table = typed(&doc, ObjectKind::Table, "table", 1);
+    let title = typed(&doc, ObjectKind::Field, "field", 1);
+    let code = new_field(&mut doc, "Code", "text");
+    let view = typed(&doc, ObjectKind::View, "view", 1);
+    let old = condition(&code, "contains", json!("7"));
+    as_agent(&mut doc, "tableView.set", json!({ "id": view, "filter": all_of(json!([old])) })).unwrap();
+    as_agent(&mut doc, "field.set", json!({ "id": code, "kind": "number" })).unwrap();
+    let held = |doc: &mut TableDocument| {
+        let read = as_agent(doc, "file.inspect", json!({})).unwrap();
+        read["tables"][0]["views"].as_array().unwrap().iter().find(|other| other["id"] == view).unwrap()["filter"].clone()
+    };
+    let read = held(&mut doc);
+    assert_eq!(read, all_of(json!([old])));
+    let before = doc.saved_bytes().unwrap();
+    let answer = as_agent(&mut doc, "tableView.set", json!({ "id": view, "filter": read })).unwrap();
+    assert_eq!(answer["filter"], read);
+    assert_eq!(doc.saved_bytes().unwrap(), before, "the same filter changes nothing");
+
+    // It stays beside a new condition; the same words are refused where no view holds them.
+    let more = json!({ "kind": "group", "conjunction": "or", "children": [condition(&title, "is", json!("A")), all_of(json!([old]))] });
+    let answer = as_agent(&mut doc, "tableView.set", json!({ "id": view, "filter": more })).unwrap();
+    assert_eq!(answer["filter"], more);
+    let other = condition(&code, "contains", json!("8"));
+    refused(&mut doc, true, "tableView.set", json!({ "id": view, "filter": all_of(json!([old, other])) }), "filter.children[1].operator");
+    let copy = json!({ "table": table, "title": "Copy", "filter": all_of(json!([old])) });
+    refused(&mut doc, true, "tableView.add", copy, "filter.children[0].operator");
+
+    // The editor's own request stores what its person is still writing.
+    let unfinished = json!({ "conjunction": "and", "children": [
+        { "condition": { "fieldId": 1, "operator": "contains", "value": null } },
+        { "condition": { "fieldId": 1, "operator": "is", "value": "" } },
+        { "condition": { "fieldId": 1, "operator": "isGreater", "value": 1 } },
+    ] });
+    doc.execute("tableView.setFilterTree", json!({ "tableId": 1, "viewId": 1, "tree": unfinished })).unwrap();
+    let read = held(&mut doc);
+    assert_eq!(read["children"].as_array().unwrap().len(), 3, "{read}");
+    let answer = as_agent(&mut doc, "tableView.set", json!({ "id": view, "filter": read })).unwrap();
+    assert_eq!(answer["filter"], read);
 }

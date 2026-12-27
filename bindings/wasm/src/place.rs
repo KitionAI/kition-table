@@ -70,6 +70,12 @@ fn with_texts(file: &TableFile, mut premises: Vec<Premise>) -> Vec<Premise> {
     premises
 }
 
+/// A field's `~filterKind`: what a filter reads of its kind.
+fn filter_kind(file: &TableFile, field: &ObjectId) -> Value {
+    let kind = file.kdm_state().get(field, "kind").ok().map(|kind| kition_table_file::kdm::words::field_type_of(&kind));
+    json!(kind.map(|kind| kition_table_arrange::filter::filter_kind(&kind)))
+}
+
 /// Whether a field is a select, whose values name its choices.
 fn is_select(file: &TableFile, field: &ObjectId) -> bool {
     file.kdm_state()
@@ -166,16 +172,17 @@ pub fn derived(file: &TableFile, ids: &[Value], names: &[String]) -> Result<Vec<
             Ok(kition_kit::DerivedValues { id: json!(id.as_str()), values })
         })
         .collect::<Result<Vec<_>, String>>()?;
-    if names.is_empty() || names.iter().any(|n| n == "owner") {
-        for ty in ["Field", "Record"] {
-            for id in
-                file.kdm_state().objects_of_type(ty).into_iter().filter(|id| ids.is_empty() || ids.iter().any(|v| v.as_str() == Some(id.as_str())))
-            {
-                result.push(kition_kit::DerivedValues {
-                    id: json!(id.as_str()),
-                    values: serde_json::Map::from_iter([("owner".to_owned(), crate::dependencies::owner(file, id.as_str()))]),
-                });
-            }
+    let asked = |name: &str| names.is_empty() || names.iter().any(|n| n == name);
+    for (ty, facts) in [("Field", ["owner", "filterKind"].as_slice()), ("Record", &["owner"])] {
+        let facts: Vec<&str> = facts.iter().copied().filter(|name| asked(name)).collect();
+        if facts.is_empty() {
+            continue;
+        }
+        for id in file.kdm_state().objects_of_type(ty).into_iter().filter(|id| ids.is_empty() || ids.iter().any(|v| v.as_str() == Some(id.as_str())))
+        {
+            let value = |name: &str| if name == "owner" { crate::dependencies::owner(file, id.as_str()) } else { filter_kind(file, &id) };
+            let values = facts.iter().map(|name| ((*name).to_owned(), value(name))).collect();
+            result.push(kition_kit::DerivedValues { id: json!(id.as_str()), values });
         }
     }
     result.extend(crate::dependencies::derived(file, ids, names));

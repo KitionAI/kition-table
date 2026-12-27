@@ -377,3 +377,36 @@ async fn view_filter_sort_and_group_ids_hold_field_definitions() {
         }
     }
 }
+
+/// A condition's operator is one its field's kind takes, and the kind says how it compares (`01`
+/// is `1` in a number field and not in a text field): a filter an agent writes rests on that, and
+/// on no more of the kind (the test above: longText to text).
+#[tokio::test]
+async fn an_agents_filter_rests_on_what_its_fields_kinds_compare() {
+    for add in [true, false] {
+        for (field_id, kind, conflicts) in [(3, "number", true), (3, "singleSelect", true), (3, "url", false), (2, "text", false)] {
+            let f = Fixture::new(Guard::Premise);
+            let read = f.disk().inspect().unwrap()["tables"][0].clone();
+            let notes = read["fields"][2]["id"].clone();
+            let filter = json!({"kind":"group","conjunction":"and","children":[
+                {"kind":"group","conjunction":"or","children":[{"kind":"condition","field":notes,"operator":"is","value":"1"}]}]});
+            let (command, params) = if add {
+                ("tableView.add", json!({"table":read["id"],"title":"Ones","filter":filter}))
+            } else {
+                ("tableView.set", json!({"id":read["views"][0]["id"],"filter":filter}))
+            };
+            let basis = f.basis().await;
+            f.colleague("field.set", json!({"tableId":1,"fieldId":field_id,"kind":kind}));
+            let before = f.bytes();
+            let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}],"check":false})).await;
+            if conflicts {
+                let error = conflict(answer, "changed");
+                assert!(error["conflicts"].to_string().contains(notes.as_str().unwrap()), "{error}");
+                assert_eq!(before, f.bytes(), "{command} after the field became {kind}");
+            } else {
+                answer.unwrap_or_else(|error| panic!("{command} after field {field_id} became {kind}: {error}"));
+            }
+            f.kits.shutdown().await;
+        }
+    }
+}

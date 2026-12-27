@@ -151,10 +151,10 @@ pub fn options_json(file: &TableFile, options: &Map<String, Value>) -> Map<Strin
 pub fn view_json(file: &TableFile, table: &Table, view: &View) -> Result<Value, String> {
     let mut listed = json!({ "id": of_local(file, Kind::View, view.id), "title": view.title, "kind": view.view_type });
     let field = |id: i64| of_local(file, Kind::Field, id).as_str().map(str::to_owned).unwrap_or_default();
-    if let Some(tree) = file.load_filter_tree(view.id).map_err(error)?
-        && !tree.children.is_empty()
+    if let Some(filter) = filter_of(file, view.id)?
+        && !filter.children.is_empty()
     {
-        listed["filter"] = group_json(&group_of(&tree, &field));
+        listed["filter"] = group_json(&filter);
     }
     let ordering = |items: Vec<kition_table_file::ViewSort>| -> Vec<SortItem> {
         items.into_iter().map(|item| SortItem { field: field(item.field_id), direction: item.direction }).collect()
@@ -192,6 +192,12 @@ pub fn view_json(file: &TableFile, table: &Table, view: &View) -> Result<Value, 
         .collect();
     listed["columns"] = Value::Array(columns);
     Ok(listed)
+}
+
+/// The filter the view `view` holds, in the agent's words.
+pub(crate) fn filter_of(file: &TableFile, view: i64) -> Result<Option<Group>, String> {
+    let field = |id: i64| of_local(file, Kind::Field, id).as_str().map(str::to_owned).unwrap_or_default();
+    Ok(file.load_filter_tree(view).map_err(error)?.map(|tree| group_of(&tree, &field)))
 }
 
 /// A stored filter tree in the agent's words.

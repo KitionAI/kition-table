@@ -75,8 +75,10 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 - An import that updates records writes the cells a row has and no others. Of two rows for one record the
   second put back what the first had changed.
 - `tableView.add` and `tableView.set` from the agent tools refuse a filter operator the field's kind
-  does not take, naming the ones it does. The call answered OK and the view left the condition out,
-  so it showed every record: `contains` on a multiSelect field, `isGreater` on a date.
+  does not take, naming the ones it does, and a blank value. The call answered OK and the view left
+  the condition out, so it showed every record: `contains` on a multiSelect field, `isGreater` on a
+  date. A filter a view holds is still written back as it was read. When somebody else changed the
+  field to a kind that compares otherwise since the agent read it, the call is a conflict.
 - An export that names no table, of a file with several, says which table it holds and which it
   leaves out, with their records and ids. `table_export` of a new file with a filled second table
   wrote the empty starter table's header and said nothing about the other.

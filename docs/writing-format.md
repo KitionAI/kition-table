@@ -85,7 +85,7 @@ No schema states a default; the parameter descriptions name the defaults that ex
   - `id` string, required, The field, with its values, by its id (`field:…`).
 - `field.duplicate` (writes): Adds a copy of a field's kind, options and formula after it, titled with "copy", without values; answers the copy.
   - `id` string, required, The field whose kind, options and formula the copy takes (it goes after it, titled with "copy", without values), by its id (`field:…`).
-- `tableView.add` (writes): Creates a view of a table with its filter, sorts, groups and column settings; answers it with its id.
+- `tableView.add` (writes): Creates a view of a table with its filter (each condition with an operator its field's kind takes and a value that is not blank), sorts, groups and column settings; answers it with its id.
   - `table` string, required, The table it shows, by its id (`table:…`).
   - `title` string, required, The view's title.
   - `kind` string, one of `grid` | `kanban` | `calendar` | `gallery`, grid (left out), kanban, calendar or gallery.
@@ -95,7 +95,7 @@ No schema states a default; the parameter descriptions name the defaults that ex
   - `rowHeight` string, one of `short` | `medium` | `tall` | `extraTall`, The rows' height in a grid view.
   - `frozenColumnCount` integer, How many columns, from the first, stay in view while scrolling sideways; 0 for none.
   - `columns` object[], The columns' settings, as table_inspect reads them: a listed column takes exactly what its entry says (left out: shown, the default width), a column not listed keeps its settings. The columns' order is the table's fields' order (field.move).
-- `tableView.set` (writes): Changes a view's title, kind, filter, sorts, groups, row height, frozen columns or columns' settings; members not given stay.
+- `tableView.set` (writes): Changes a view's title, kind, filter (each condition with an operator its field's kind takes and a value that is not blank, or as the view holds it already), sorts, groups, row height, frozen columns or columns' settings; members not given stay.
   - `id` string, required, The view, by its id (`view:…`).
   - `title` string, Its new title.
   - `kind` string, one of `grid` | `kanban` | `calendar` | `gallery`, grid, kanban, calendar or gallery.

@@ -10,16 +10,17 @@
 //! Every other command of the kit is the editor's (`agent.editorOnly` in `kit.json`, each with
 //! the command here that does it).
 
+use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
-use kition_table_arrange::filter::editor_operators;
+use kition_table_arrange::filter::{active, editor_operators};
 use kition_table_file::{ObjectKind, TableFile};
 use serde_json::{Map, Value, json};
 
 use crate::TableDocument;
 use crate::agent_ids::{Kind, bare, local, of_local, owner, typed};
 use crate::agent_read::{OPTION_IDS, dashboard_json, field_json, table_json, view_json};
-use crate::query_words::{self, Group, Node};
+use crate::query_words::{self, Condition, Group, Node};
 
 /// The commands an agent runs.
 pub const COMMANDS: &[&str] = &[
@@ -661,9 +662,11 @@ pub fn describe(command: &str) -> Option<&'static str> {
         "field.delete" => "Deletes a field and its values.",
         "field.duplicate" => "Adds a copy of a field's kind, options and formula after it, titled with \"copy\", without values; answers the copy.",
         "field.move" => "Moves fields of a table before another field, or to the end; the columns of every view follow.",
-        "tableView.add" => "Creates a view of a table with its filter, sorts, groups and column settings; answers it with its id.",
+        "tableView.add" => {
+            "Creates a view of a table with its filter (each condition with an operator its field's kind takes and a value that is not blank), sorts, groups and column settings; answers it with its id."
+        }
         "tableView.set" => {
-            "Changes a view's title, kind, filter, sorts, groups, row height, frozen columns or columns' settings; members not given stay."
+            "Changes a view's title, kind, filter (each condition with an operator its field's kind takes and a value that is not blank, or as the view holds it already), sorts, groups, row height, frozen columns or columns' settings; members not given stay."
         }
         "tableView.delete" => "Deletes a view; the records stay.",
         "record.add" => "Adds records to a table, at the end or before another record; answers their ids.",
@@ -996,7 +999,35 @@ fn view_of(file: &TableFile, value: &Value, at: &str) -> Result<(i64, i64), Stri
     Ok((owner(file, Kind::View, view).ok_or("the view has no table")?, view))
 }
 
-/// A view's settings as the engine's requests set them, for the view `view` of table `table`.
+/// The fields the conditions of an agent's `filter` name, by the ids the file stores them under.
+pub(crate) fn filter_fields(file: &TableFile, filter: &Value) -> BTreeSet<String> {
+    let children = filter["children"].as_array().into_iter().flatten();
+    children
+        .flat_map(|child| {
+            let field = local(file, Kind::Field, &child["field"], "field").ok();
+            let mut fields = filter_fields(file, child);
+            fields.extend(field.and_then(|field| crate::place::resolve(file, "Field", &json!(field))));
+            fields
+        })
+        .collect()
+}
+
+/// Refuses a condition a view would leave out, showing the records it was to hide: one with an
+/// operator a field of type `kind` does not take, or with a blank value where it needs one.
+fn counts(kind: &str, operator: &str, value: &Value, at: &str) -> Result<(), String> {
+    let offered = editor_operators(kind);
+    if !offered.is_empty() && !offered.contains(&operator) {
+        return Err(format!("`{at}.operator` is `{operator}`: a {kind} field is filtered with `{}`", offered.join("`, `")));
+    }
+    if active(kind, operator, value) {
+        Ok(())
+    } else {
+        Err(format!("`{at}.value` is {value}, which is blank: `{operator}` compares the field with a value"))
+    }
+}
+
+/// A view's settings as the engine's requests set them, for the view `view` of table `table` (0:
+/// one that is not there yet).
 fn settings_calls(file: &TableFile, table: i64, view: i64, params: &Value) -> Result<Vec<(String, Value)>, String> {
     let base = json!({ "tableId": table, "viewId": view });
     let fields = file.list_fields(table).map_err(|error| error.to_string())?;
@@ -1006,8 +1037,12 @@ fn settings_calls(file: &TableFile, table: i64, view: i64, params: &Value) -> Re
     };
     let mut calls = Vec::new();
     if let Some(filter) = params.get("filter") {
-        let group = query_words::parse_group(filter, "filter")?;
-        fn tree(group: &Group, at: &str, field: &dyn Fn(&str, &str, &str) -> Result<i64, String>) -> Result<Value, String> {
+        // The conditions the view holds are taken as they were read: one can have been left out of
+        // the view since, by a change of its field's kind, or still wait for its value.
+        let held = if view == 0 { None } else { crate::agent_read::filter_of(file, view)? };
+        let held: Vec<Value> = held.iter().flat_map(query_words::conditions).map(query_words::condition_json).collect();
+        let group = query_words::parse_group_keeping(filter, "filter", &held)?;
+        fn tree(group: &Group, at: &str, condition: &dyn Fn(&Condition, &str) -> Result<Value, String>) -> Result<Value, String> {
             let children = group
                 .children
                 .iter()
@@ -1015,31 +1050,24 @@ fn settings_calls(file: &TableFile, table: i64, view: i64, params: &Value) -> Re
                 .map(|(index, child)| {
                     let at = format!("{at}.children[{index}]");
                     Ok(match child {
-                        Node::Group(group) => json!({ "group": tree(group, &at, field)? }),
-                        Node::Condition(condition) => json!({ "condition": {
-                            "fieldId": field(&condition.field, &condition.operator, &at)?,
-                            "operator": condition.operator,
-                            "value": condition.value.clone().unwrap_or(Value::Null),
-                        } }),
+                        Node::Group(group) => json!({ "group": tree(group, &at, condition)? }),
+                        Node::Condition(child) => json!({ "condition": condition(child, &at)? }),
                     })
                 })
                 .collect::<Result<Vec<_>, String>>()?;
             Ok(json!({ "conjunction": group.conjunction, "children": children }))
         }
-        // A view leaves out a condition with an operator its field's kind does not offer, and
-        // shows every record: such a condition is refused here.
-        let condition_field = |value: &str, operator: &str, at: &str| -> Result<i64, String> {
-            let id = field_of_table(value, &format!("{at}.field"))?;
-            let kind = fields.iter().find(|field| field.id == id).map_or("", |field| field.field_type.as_str());
-            let offered = editor_operators(kind);
-            if offered.is_empty() || offered.contains(&operator) {
-                Ok(id)
-            } else {
-                Err(format!("`{at}.operator` is `{operator}`: a {kind} field is filtered with `{}`", offered.join("`, `")))
+        let condition = |condition: &Condition, at: &str| -> Result<Value, String> {
+            let id = field_of_table(&condition.field, &format!("{at}.field"))?;
+            let value = condition.value.clone().unwrap_or(Value::Null);
+            if !held.contains(&query_words::condition_json(condition)) {
+                let kind = fields.iter().find(|field| field.id == id).map_or("", |field| field.field_type.as_str());
+                counts(kind, &condition.operator, &value, at)?;
             }
+            Ok(json!({ "fieldId": id, "operator": condition.operator, "value": value }))
         };
         let mut call = base.clone();
-        call["tree"] = if group.children.is_empty() { Value::Null } else { tree(&group, "filter", &condition_field)? };
+        call["tree"] = if group.children.is_empty() { Value::Null } else { tree(&group, "filter", &condition)? };
         calls.push(("tableView.setFilterTree".to_owned(), call));
     }
     for (key, method) in [("sorts", "tableView.setSorts"), ("groups", "tableView.setGroups")] {

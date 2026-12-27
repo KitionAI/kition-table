@@ -119,6 +119,12 @@ pub const SORT_FORM: &str = r#"{"field": "field:…", "direction": "ascending"}"
 
 /// A filter group as written (`at` names it in messages).
 pub fn parse_group(value: &Value, at: &str) -> Result<Group, String> {
+    parse_group_keeping(value, at, &[])
+}
+
+/// [`parse_group`] over a filter that is there already: a condition in `kept`, as [`group_json`]
+/// writes it, is taken as it was read, also one that still has no value.
+pub fn parse_group_keeping(value: &Value, at: &str, kept: &[Value]) -> Result<Group, String> {
     let map = object(value, at, GROUP_FORM)?;
     if map.get("kind") != Some(&json!("group")) {
         return Err(format!("`{at}.kind` is {}: a filter is a group, {GROUP_FORM}", map.get("kind").unwrap_or(&Value::Null)));
@@ -133,8 +139,8 @@ pub fn parse_group(value: &Value, at: &str) -> Result<Group, String> {
         .map(|(index, child)| {
             let at = format!("{at}.children[{index}]");
             match child.get("kind").and_then(Value::as_str) {
-                Some("group") => parse_group(child, &at).map(Node::Group),
-                Some("condition") => parse_condition(child, &at).map(Node::Condition),
+                Some("group") => parse_group_keeping(child, &at, kept).map(Node::Group),
+                Some("condition") => parse_condition(child, &at, kept.contains(child)).map(Node::Condition),
                 _ => Err(format!(
                     "`{at}.kind` is {}: a child is a condition (`\"condition\"`) or a group (`\"group\"`)",
                     child.get("kind").unwrap_or(&Value::Null)
@@ -147,7 +153,7 @@ pub fn parse_group(value: &Value, at: &str) -> Result<Group, String> {
 
 const CONDITION_FORM: &str = r#"{"kind": "condition", "field": "field:…", "operator": "is", "value": "Done"}"#;
 
-fn parse_condition(value: &Value, at: &str) -> Result<Condition, String> {
+fn parse_condition(value: &Value, at: &str, kept: bool) -> Result<Condition, String> {
     let map = object(value, at, CONDITION_FORM)?;
     only(map, at, &["kind", "field", "operator", "value"], CONDITION_FORM)?;
     let field = field(map, at)?.to_owned();
@@ -156,7 +162,7 @@ fn parse_condition(value: &Value, at: &str) -> Result<Condition, String> {
     if VALUELESS.contains(&operator.as_str()) && value.is_some() {
         return Err(format!("`{at}.value` is given, and `{operator}` compares with no value: leave `value` out"));
     }
-    if !VALUELESS.contains(&operator.as_str()) && value.as_ref().is_none_or(Value::is_null) {
+    if !kept && !VALUELESS.contains(&operator.as_str()) && value.as_ref().is_none_or(Value::is_null) {
         return Err(format!("`{at}` has no `value`: `{operator}` compares the field with a value"));
     }
     Ok(Condition { field, operator, value })
@@ -169,16 +175,31 @@ pub fn group_json(group: &Group) -> Value {
         .iter()
         .map(|child| match child {
             Node::Group(group) => group_json(group),
-            Node::Condition(condition) => {
-                let mut entry = json!({ "kind": "condition", "field": condition.field, "operator": condition.operator });
-                if let Some(value) = &condition.value {
-                    entry["value"] = value.clone();
-                }
-                entry
-            }
+            Node::Condition(condition) => condition_json(condition),
         })
         .collect();
     json!({ "kind": "group", "conjunction": group.conjunction, "children": children })
+}
+
+/// A condition as it is read and written.
+pub fn condition_json(condition: &Condition) -> Value {
+    let mut entry = json!({ "kind": "condition", "field": condition.field, "operator": condition.operator });
+    if let Some(value) = &condition.value {
+        entry["value"] = value.clone();
+    }
+    entry
+}
+
+/// The conditions of a filter, in all its groups.
+pub fn conditions(group: &Group) -> Vec<&Condition> {
+    group
+        .children
+        .iter()
+        .flat_map(|child| match child {
+            Node::Group(group) => conditions(group),
+            Node::Condition(condition) => vec![condition],
+        })
+        .collect()
 }
 
 /// A sort or grouping as written: a list of [`SortItem`]s (`at` names it in messages).
@@ -218,8 +239,8 @@ pub fn group_schema(description: &str) -> Value {
         "properties": {
             "kind": { "type": "string", "required": true, "enum": ["condition", "group"], "description": "`condition`, or `group` for a nested group (with `conjunction` and `children` instead of `field`, `operator` and `value`)." },
             "field": { "type": "string", "description": "A condition's field, by its id (`field:…`)." },
-            "operator": { "type": "string", "enum": OPERATORS, "description": "A condition's comparison. `isEmpty` and `isNotEmpty` take no `value`." },
-            "value": { "type": "json", "description": "What a condition compares with, written as the field's values are; left out for `isEmpty` and `isNotEmpty`." },
+            "operator": { "type": "string", "enum": OPERATORS, "description": "A condition's comparison, one the field's kind takes: another is refused, naming those it takes. `isEmpty` and `isNotEmpty` take no `value`." },
+            "value": { "type": "json", "description": "What a condition compares with, written as the field's values are, and not blank (`\"\"`, `[]`); left out for `isEmpty` and `isNotEmpty`." },
             "conjunction": { "type": "string", "enum": CONJUNCTIONS, "description": "A nested group's: `and` (every child holds) or `or` (one child holds)." },
             "children": { "type": "array", "items": { "type": "json" }, "description": "A nested group's conditions and groups." },
         },
@@ -265,6 +286,20 @@ mod tests {
         assert_eq!(group_json(&parse_group(&filter, "filter").unwrap_or_else(|error| panic!("{error}"))), filter);
         let sorts = json!([{ "field": "field:a", "direction": "descending" }]);
         assert_eq!(sorts_json(&parse_sorts(&sorts, "sorts").unwrap_or_else(|error| panic!("{error}"))), sorts);
+    }
+
+    #[test]
+    fn a_condition_that_is_there_without_a_value_is_taken_as_it_was_read() {
+        let unfinished = json!({ "kind": "condition", "field": "field:a", "operator": "contains" });
+        let filter = json!({ "kind": "group", "conjunction": "and", "children": [
+            { "kind": "group", "conjunction": "or", "children": [unfinished] },
+        ] });
+        let group = parse_group_keeping(&filter, "filter", std::slice::from_ref(&unfinished)).unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(group_json(&group), filter);
+        assert_eq!(conditions(&group).into_iter().map(condition_json).collect::<Vec<_>>(), [unfinished]);
+        // One that is not there is refused, on another field too.
+        let other = json!({ "kind": "condition", "field": "field:b", "operator": "contains" });
+        assert!(parse_group_keeping(&filter, "filter", &[other]).unwrap_err().contains("`filter.children[0].children[0]` has no `value`"));
     }
 
     #[test]

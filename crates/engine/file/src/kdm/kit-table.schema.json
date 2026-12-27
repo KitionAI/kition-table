@@ -46,7 +46,10 @@
       "toolId": { "field": "$id", "prefix": "field:" },
       "batchOps": { "*": { "direct": true } },
       "label": "title",
-      "derived": { "owner": { "description": "Owning table UUID", "premiseOnly": true } },
+      "derived": {
+        "owner": { "description": "Owning table UUID", "premiseOnly": true },
+        "filterKind": { "description": "What a filter reads of the field's kind: the operators it takes and how its values compare", "premiseOnly": true }
+      },
       "fields": {
         "name": { "kind": "string", "sample": false },
         "title": { "kind": "string" },

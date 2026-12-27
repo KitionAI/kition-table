@@ -1846,10 +1846,10 @@
                             "isOnOrBefore",
                             "isOnOrAfter"
                           ],
-                          "description": "A condition's comparison. `isEmpty` and `isNotEmpty` take no `value`."
+                          "description": "A condition's comparison, one the field's kind takes: another is refused, naming those it takes. `isEmpty` and `isNotEmpty` take no `value`."
                         },
                         "value": {
-                          "description": "What a condition compares with, written as the field's values are; left out for `isEmpty` and `isNotEmpty`."
+                          "description": "What a condition compares with, written as the field's values are, and not blank (`\"\"`, `[]`); left out for `isEmpty` and `isNotEmpty`."
                         },
                         "conjunction": {
                           "type": "string",
@@ -2490,10 +2490,10 @@
                             "isOnOrBefore",
                             "isOnOrAfter"
                           ],
-                          "description": "A condition's comparison. `isEmpty` and `isNotEmpty` take no `value`."
+                          "description": "A condition's comparison, one the field's kind takes: another is refused, naming those it takes. `isEmpty` and `isNotEmpty` take no `value`."
                         },
                         "value": {
-                          "description": "What a condition compares with, written as the field's values are; left out for `isEmpty` and `isNotEmpty`."
+                          "description": "What a condition compares with, written as the field's values are, and not blank (`\"\"`, `[]`); left out for `isEmpty` and `isNotEmpty`."
                         },
                         "conjunction": {
                           "type": "string",
@@ -5354,7 +5354,7 @@
   },
   "tableView.add": {
     "title": "Create a view",
-    "description": "Creates a view of a table with its filter, sorts, groups and column settings; answers it with its id.",
+    "description": "Creates a view of a table with its filter (each condition with an operator its field's kind takes and a value that is not blank), sorts, groups and column settings; answers it with its id.",
     "mutates": true,
     "agent": true,
     "params": {
@@ -5443,10 +5443,10 @@
                     "isOnOrBefore",
                     "isOnOrAfter"
                   ],
-                  "description": "A condition's comparison. `isEmpty` and `isNotEmpty` take no `value`."
+                  "description": "A condition's comparison, one the field's kind takes: another is refused, naming those it takes. `isEmpty` and `isNotEmpty` take no `value`."
                 },
                 "value": {
-                  "description": "What a condition compares with, written as the field's values are; left out for `isEmpty` and `isNotEmpty`."
+                  "description": "What a condition compares with, written as the field's values are, and not blank (`\"\"`, `[]`); left out for `isEmpty` and `isNotEmpty`."
                 },
                 "conjunction": {
                   "type": "string",
@@ -5656,10 +5656,10 @@
                       "isOnOrBefore",
                       "isOnOrAfter"
                     ],
-                    "description": "A condition's comparison. `isEmpty` and `isNotEmpty` take no `value`."
+                    "description": "A condition's comparison, one the field's kind takes: another is refused, naming those it takes. `isEmpty` and `isNotEmpty` take no `value`."
                   },
                   "value": {
-                    "description": "What a condition compares with, written as the field's values are; left out for `isEmpty` and `isNotEmpty`."
+                    "description": "What a condition compares with, written as the field's values are, and not blank (`\"\"`, `[]`); left out for `isEmpty` and `isNotEmpty`."
                   },
                   "conjunction": {
                     "type": "string",
@@ -5805,7 +5805,7 @@
   },
   "tableView.set": {
     "title": "Update a view",
-    "description": "Changes a view's title, kind, filter, sorts, groups, row height, frozen columns or columns' settings; members not given stay.",
+    "description": "Changes a view's title, kind, filter (each condition with an operator its field's kind takes and a value that is not blank, or as the view holds it already), sorts, groups, row height, frozen columns or columns' settings; members not given stay.",
     "mutates": true,
     "agent": true,
     "params": {
@@ -5893,10 +5893,10 @@
                     "isOnOrBefore",
                     "isOnOrAfter"
                   ],
-                  "description": "A condition's comparison. `isEmpty` and `isNotEmpty` take no `value`."
+                  "description": "A condition's comparison, one the field's kind takes: another is refused, naming those it takes. `isEmpty` and `isNotEmpty` take no `value`."
                 },
                 "value": {
-                  "description": "What a condition compares with, written as the field's values are; left out for `isEmpty` and `isNotEmpty`."
+                  "description": "What a condition compares with, written as the field's values are, and not blank (`\"\"`, `[]`); left out for `isEmpty` and `isNotEmpty`."
                 },
                 "conjunction": {
                   "type": "string",
@@ -6106,10 +6106,10 @@
                       "isOnOrBefore",
                       "isOnOrAfter"
                     ],
-                    "description": "A condition's comparison. `isEmpty` and `isNotEmpty` take no `value`."
+                    "description": "A condition's comparison, one the field's kind takes: another is refused, naming those it takes. `isEmpty` and `isNotEmpty` take no `value`."
                   },
                   "value": {
-                    "description": "What a condition compares with, written as the field's values are; left out for `isEmpty` and `isNotEmpty`."
+                    "description": "What a condition compares with, written as the field's values are, and not blank (`\"\"`, `[]`); left out for `isEmpty` and `isNotEmpty`."
                   },
                   "conjunction": {
                     "type": "string",

@@ -49,6 +49,24 @@ pub fn editor_operators(kind: &str) -> &'static [&'static str] {
     }
 }
 
+/// What a filter reads of a field's kind, one word for the kinds that take the same operators and
+/// compare alike: a field that changes between two of them passes the same records.
+pub fn filter_kind(kind: &str) -> &'static str {
+    match kind {
+        "text" | "longText" | "url" => "text",
+        "number" | "rating" | "autoNumber" => "number",
+        "date" | "datetime" | "createdTime" | "lastModifiedTime" => "date",
+        "user" | "createdBy" | "lastModifiedBy" => "user",
+        "singleSelect" => "singleSelect",
+        "multiSelect" => "multiSelect",
+        "checkbox" => "checkbox",
+        "attachment" => "attachment",
+        "linkToRecord" => "linkToRecord",
+        // Compared as text, with any operator.
+        _ => "other",
+    }
+}
+
 /// A filter tree in the editor's form (`{kind: "group", conjunction, children}` and
 /// `{kind: "condition", fieldName, operator, value}`) as the engine's, its fields by id
 /// (`fieldName` first, else `fieldId`; 0 for neither). `None` when it holds no group.
@@ -365,6 +383,31 @@ mod tests {
 
     fn one(field_name: &str, operator: &str, value: Value, values: Value) -> bool {
         keeps(group(vec![cond(field_name, operator, value)], "and"), values)
+    }
+
+    #[test]
+    fn kinds_a_filter_reads_alike_take_the_same_operators_and_compare_alike() {
+        let zone = Zone::default();
+        let values = [
+            Value::Null,
+            json!(""),
+            json!("Done"),
+            json!("01"),
+            json!(1),
+            json!(1.5),
+            json!(true),
+            json!("2026-06-13"),
+            json!("2026-06-13T18:30:00Z"),
+            json!(["a", "b"]),
+            json!([]),
+        ];
+        for a in kition_table_file::FIELD_TYPES {
+            for b in kition_table_file::FIELD_TYPES {
+                let alike = editor_operators(a) == editor_operators(b)
+                    && values.iter().all(|value| cell_of(a, Some(value), &zone) == cell_of(b, Some(value), &zone));
+                assert_eq!(filter_kind(a) == filter_kind(b), alike, "{a} and {b}");
+            }
+        }
     }
 
     #[test]

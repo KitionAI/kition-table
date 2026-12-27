@@ -1267,6 +1267,16 @@ impl TableDocument {
                 }
             });
         }
+        // Which operators a condition may have, and what it compares, follow its field's kind.
+        if matches!(command, "tableView.add" | "tableView.set")
+            && let (Some(filter), Some(under)) = (params.get("filter"), &mut merged)
+        {
+            under.premises.extend(
+                agent_write::filter_fields(&self.file, filter)
+                    .into_iter()
+                    .map(|field| kition_kit::Premise::on(json!(field)).fields(["~filterKind"]).positions(Vec::<String>::new())),
+            );
+        }
         Ok(merged)
     }
 }

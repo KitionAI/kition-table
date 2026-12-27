@@ -134,7 +134,8 @@ above that does the same.
   (`"2026-06-13"`): for `file.read` and a picture a time's day is its day in UTC, and in the editor
   the day it shows in the person's time zone. A read answers a time as it is stored:
   `2026-06-14T02:30:00+08:00` is on `2026-06-13` in UTC.
-  A field takes the operators of its kind; another is refused:
+  A field takes the operators of its kind; another is refused, and so is a blank value (`""`,
+  `[]`). What a view holds already is taken back as it was read:
   - `text`, `longText`, `url`: `is`, `isNot`, `contains`, `doesNotContain`, `isEmpty`, `isNotEmpty`
   - `number`, `rating`, `autoNumber`: `is`, `isNot`, `isGreater`, `isGreaterEqual`, `isLess`,
     `isLessEqual`, `isEmpty`, `isNotEmpty`

@@ -6,7 +6,9 @@ intent: >-
   take, naming the condition and the operators that do, before anything changes. Before, the call
   answered OK and the view left the condition out, so it showed every record (`contains` on a
   multiSelect field, `isGreater` on a date), and an agent could report or edit unfiltered records
-  as filtered.
+  as filtered. A blank value is refused for the same reason, and what a view holds is written back
+  as it was read, also after its field's kind changed. The write rests on what a filter reads of
+  its fields' kinds: another person's change of it since the agent's read is a conflict.
 layer: gate
 dimension: ai
 source:
@@ -16,6 +18,11 @@ source:
 input: []
 steps:
   - cargo-test: { package: kition-table-kit, test: strict_params, filter: a_filter_operator_the_fields_kind_does_not_take_is_refused }
+  - cargo-test: { package: kition-table-kit, test: strict_params, filter: a_filter_value_that_is_blank_is_refused }
+  - cargo-test: { package: kition-table-kit, test: strict_params, filter: a_filter_a_view_holds_is_written_back_as_it_was_read }
+  - cargo-test: { package: kition-table-kit, filter: a_condition_that_is_there_without_a_value_is_taken_as_it_was_read }
+  - cargo-test: { package: kition-table-arrange, filter: kinds_a_filter_reads_alike_take_the_same_operators_and_compare_alike }
+  - cargo-test: { package: kition-table, test: outside, filter: an_agents_filter_rests_on_what_its_fields_kinds_compare }
 expected:
   - {actual: out:exit, compare: exit, value: 0}
 since: "2026-12-25"
