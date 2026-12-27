@@ -92,3 +92,17 @@ fn column_layout_changes_are_in_the_kdm_state_receipt() {
     assert_eq!(fields["result"]["items"][0]["position"], 0, "undo removes the layout from the projection");
     assert_eq!(fields["result"]["items"][0]["frozen"], false);
 }
+
+// regressions/issue-save-over-a-workbook
+#[test]
+fn a_table_is_not_saved_under_the_name_of_another_file() {
+    let doc = TableDocument::create("Budget.ktable", 0, 0).unwrap();
+    let bytes = doc.save(None).unwrap();
+    for name in ["Budget.ktable", "BUDGET.KTABLE", "folder/Budget.ktable"] {
+        assert_eq!(doc.save(Some(name)).unwrap(), bytes, "{name}");
+    }
+    for name in ["Budget.ods", "Budget.ktable.xlsx", "Budget"] {
+        let refused = doc.save(Some(name)).unwrap_err();
+        assert!(refused.contains(".ktable") && refused.contains(name), "{refused}");
+    }
+}

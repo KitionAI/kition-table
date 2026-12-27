@@ -1553,8 +1553,12 @@ impl KitDocument for TableDocument {
     }
 
     /// The document's content as a `.ktable` file ([`TableFile::content_bytes`]): no history,
-    /// the same bytes while the document does not change.
-    fn save(&self, _name: Option<&str>) -> Result<Vec<u8>, String> {
+    /// the same bytes while the document does not change. Refuses the `name` of another file: a
+    /// workbook that a table was imported from is not replaced with that one table.
+    fn save(&self, name: Option<&str>) -> Result<Vec<u8>, String> {
+        if let Some(name) = name.filter(|name| !std::path::Path::new(name).extension().is_some_and(|ext| ext.eq_ignore_ascii_case("ktable"))) {
+            return Err(format!("a table is a .ktable file, not {name:?}"));
+        }
         let bytes = self.file.content_bytes().map_err(error)?;
         self.saved.gave(self.file.kdm_state());
         Ok(bytes)

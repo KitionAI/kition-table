@@ -91,6 +91,8 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
   when the room's answer comes after the undo.
 - A table file another program wrote keeps what that program put into it beside the table when it is read
   again. The next save took it out.
+- A table is not saved under the name of another kind of file: a workbook a table was imported from
+  could be replaced with that one table.
 - A draft that changes a record merges in though somebody changed another cell of the record meanwhile.
   It was refused, over the record's time of change (`updatedAt`). The same cell changed on both sides
   is still refused.

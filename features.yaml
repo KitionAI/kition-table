@@ -151,7 +151,7 @@ features:
     priority: P0
     status: has
     paths: [crates/engine/file/src/content.rs, crates/engine/file/src/container.rs, bindings/wasm/src/lib.rs, bindings/wasm/tests/content_file.rs, apps/kition-table/tests/content_file.rs, crates/engine/file/tests/samples.rs]
-    cases: [table.file.content-only/no-history, table.file.content-only/host-snapshot-refused, regressions/issue-reread-loses-file-members]
+    cases: [table.file.content-only/no-history, table.file.content-only/host-snapshot-refused, regressions/issue-reread-loses-file-members, regressions/issue-save-over-a-workbook]
     since: "2026-11-23"
   - id: table.collab.drafts
     title: "The engine merges and compares drafts, restores a checkpoint's state, answers receipts and the object model itself (engine contract 2, rule K3a)"
