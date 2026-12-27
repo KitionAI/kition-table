@@ -64,7 +64,9 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
   text of the record that had come under the pointer. Nor does a click take back a tick or a rating
   another person gave a moment before.
 - A view sorted or grouped by a number field orders numbers by their value. Decimals and negative
-  numbers came in the order of their digits: 1.3, 1.5, 1.25 and -1, -5, -10.
+  numbers came in the order of their digits: 1.3, 1.5, 1.25 and -1, -5, -10. Grouped records of one
+  value stay together: values that sort alike (`Apple` and `apple`) could split a group in two, and
+  collapsing one of the two collapsed both.
 - Importing into a checkbox field reads `1`, `0`, `y`, `n`, `on`, `off`, `是`, `否`, `☑` and `☐` too. A cell
   that says neither yes nor no is left out, so an update keeps the record's box. Anything but `true`
   and `yes` unchecked it.

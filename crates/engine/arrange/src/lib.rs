@@ -10,7 +10,8 @@
 //!
 //! Ordering compares a number field by value and every other field's text naturally (runs of digits
 //! as numbers, case ignored, [`value::natural_cmp`]); empty cells come first. Records that tie keep
-//! the table's order.
+//! the table's order, and the records of one group stay together: groups whose values sort alike
+//! (`Apple` and `apple`) follow one another.
 
 pub mod arranged;
 pub mod axis;

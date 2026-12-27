@@ -7,7 +7,7 @@
 
 use std::collections::BTreeSet;
 
-use kition_table_arrange::{Arranged, Arrangement, Axis, group_id};
+use kition_table_arrange::{Arranged, Arrangement, Axis, GroupHeader, group_id};
 use kition_table_file::{CreateOptions, Field, FieldSpec, TableFile, TableSpec};
 use serde_json::{Map, Value, json};
 
@@ -303,9 +303,57 @@ fn numbers_sort_by_their_value() {
 #[test]
 fn numbers_kept_as_text_sort_with_the_others() {
     // A text field changed to a number field keeps its texts; what is typed later is a number.
-    let rows = [json!(5), json!("3"), json!(10), json!("-1.5"), json!("-1.25"), json!("n/a")];
-    let rows: Vec<Value> = rows.iter().map(|n| json!({ "title": n.to_string().replace('"', ""), "amount": n })).collect();
-    assert_eq!(by_amount(&rows, false), ["-1.5", "-1.25", "3", "5", "10", "n/a"]);
+    let rows = [json!(5), json!("3"), json!(10), json!("\u{1}"), json!("-1.5"), json!("-1.25"), json!(1.3), json!("1.25"), json!(0), json!("n/a")];
+    let rows: Vec<Value> = rows.iter().map(|n| json!({ "title": n.as_str().map_or_else(|| n.to_string(), str::to_owned), "amount": n })).collect();
+    assert_eq!(by_amount(&rows, false), ["-1.5", "-1.25", "0", "1.25", "1.3", "3", "5", "10", "\u{1}", "n/a"]);
+}
+
+/// Asserts that a view of `values` grouped by their field (of type `kind`) and sorted by the title
+/// has one header for each value, `expected` (its id and its records' titles), also after an edit
+/// brings each record to where it is, and that the picture's records come in the same order.
+fn assert_groups(kind: &str, values: &[Value], expected: &[(&str, &[&str])]) {
+    let rows: Vec<Value> = values.iter().enumerate().map(|(at, value)| json!({ "title": format!("r{at}"), "by": value })).collect();
+    let (mut file, id, fields) = table(&[("title", "text"), ("by", kind)], &rows);
+    let arrangement = Arrangement { sorts: vec![(field(&fields, "title").clone(), true)], ..grouped(&fields, &["by"]) };
+    let records = file.list_records(id).unwrap();
+    let title = |id: i64| records.iter().find(|record| record.id == id).unwrap().values["title"].as_str().unwrap().to_owned();
+    let read = |axis: &Axis| -> Vec<(String, Vec<String>)> {
+        let ids = |group: &GroupHeader| axis.ids[group.at as usize..][..group.count as usize].iter().map(|id| title(*id)).collect();
+        axis.groups.iter().map(|group| (group.id.clone(), ids(group))).collect()
+    };
+    let expected: Vec<(String, Vec<String>)> =
+        expected.iter().map(|(id, titles)| ((*id).to_owned(), titles.iter().map(|title| (*title).to_owned()).collect())).collect();
+    let mut arranged = Arranged::new(&file, id, &fields, &arrangement, "").unwrap();
+    assert_eq!(read(&arranged.axis(1, &BTreeSet::new())), expected);
+    let shown: Vec<i64> = arrangement.apply(&fields, records.clone()).iter().map(|record| record.id).collect();
+    assert_eq!(shown, arranged.ids().collect::<Vec<_>>());
+    for (record, value) in records.iter().zip(values) {
+        for value in [&Value::Null, value] {
+            file.update_record(id, record.id, json!({ "by": value }).as_object().unwrap(), None).unwrap();
+            arranged.relocate(&file, &BTreeSet::from([record.row_key.clone()])).unwrap();
+        }
+        assert_eq!(read(&arranged.axis(1, &BTreeSet::new())), expected);
+    }
+}
+
+#[test]
+fn each_value_of_a_number_field_is_one_group() {
+    let values = [json!(2), json!("2.0"), json!(2), json!("2"), json!(1.5), json!("2.0"), json!(-3), json!(2.0)];
+    assert_groups(
+        "number",
+        &values,
+        &[("g0:-3", &["r6"]), ("g0:1.5", &["r4"]), ("g0:\"2\"", &["r3"]), ("g0:2", &["r7", "r2", "r0"]), ("g0:\"2.0\"", &["r5", "r1"])],
+    );
+}
+
+#[test]
+fn texts_that_sort_alike_are_a_group_each() {
+    let values = [json!("apple"), json!("Apple"), json!("item 01"), json!("apple"), json!("item 1"), json!("Apple"), json!("item 01")];
+    assert_groups(
+        "text",
+        &values,
+        &[("g0:\"Apple\"", &["r5", "r1"]), ("g0:\"apple\"", &["r3", "r0"]), ("g0:\"item 01\"", &["r6", "r2"]), ("g0:\"item 1\"", &["r4"])],
+    );
 }
 
 #[test]

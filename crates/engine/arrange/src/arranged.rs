@@ -42,8 +42,6 @@ pub struct Arranged {
     fields: Vec<(i64, String)>,
     filter: Option<Filter>,
     order: Order,
-    /// The names of the fields the view groups by, outermost first.
-    groups: Vec<String>,
     search: Option<Search>,
     /// The fields whose values a whole arrangement reads: the order's and the filter's.
     reads: Vec<String>,
@@ -59,7 +57,6 @@ impl Arranged {
     pub fn new(file: &TableFile, table_id: i64, fields: &[Field], arrangement: &Arrangement, query: &str) -> Result<Self, String> {
         let filter = arrangement.compiled_filter(fields);
         let order = arrangement.order();
-        let groups: Vec<String> = arrangement.groups.iter().map(|(field, _)| field.name.clone()).collect();
         let search = Search::new(query, fields, &arrangement.zone);
         let mut reads: Vec<String> = Vec::new();
         for name in order.names() {
@@ -75,7 +72,6 @@ impl Arranged {
             fields: fields.iter().map(|field| (field.id, field.name.clone())).collect(),
             filter,
             order,
-            groups,
             search,
             reads,
             rows: Vec::new(),
@@ -117,9 +113,8 @@ impl Arranged {
             if self.filter.as_ref().is_some_and(|filter| !filter.keeps(&record.values)) {
                 continue;
             }
-            let row = self.order.row_keyed(record, &self.groups, |at| {
-                read_at.get(at).copied().flatten().and_then(|read| cells.get(read)).map(|cell| cell.key.clone())
-            });
+            let row =
+                self.order.row_keyed(record, |at| read_at.get(at).copied().flatten().and_then(|read| cells.get(read)).map(|cell| cell.key.clone()));
             self.keys.insert(record.row_key.clone(), record.id);
             rows.push(row);
         }
@@ -137,7 +132,7 @@ impl Arranged {
         if search && self.search.as_ref().is_some_and(|found| !found.matches(&record.values)) {
             return None;
         }
-        Some(self.order.row(record, &self.groups))
+        Some(self.order.row(record))
     }
 
     /// Moves the records with `rowKeys` (created, changed or deleted since the arrangement) to

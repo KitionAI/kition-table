@@ -111,7 +111,7 @@ impl Arrangement {
 
     /// The order of the records: the groups' fields, then the sorts'.
     pub fn order(&self) -> Order {
-        Order::new(self.groups.iter().chain(&self.sorts).map(|(field, descending)| (field, *descending)).collect())
+        Order::new(&self.groups, &self.sorts)
     }
 
     /// `records` as the view shows them: the ones its filter keeps, in its order. Records that
@@ -122,7 +122,7 @@ impl Arrangement {
         let mut kept: Vec<(Row, Record)> = records
             .into_iter()
             .filter(|record| filter.as_ref().is_none_or(|filter| filter.keeps(&record.values)))
-            .map(|record| (order.row(&record, &[]), record))
+            .map(|record| (order.row(&record), record))
             .collect();
         kept.sort_by(|(a, _), (b, _)| order.cmp(a, b));
         kept.into_iter().map(|(_, record)| record).collect()

@@ -19,25 +19,16 @@ pub fn truthy(value: &Value) -> bool {
 
 pub use kition_table_file::collate::{natural_cmp, sort_key};
 
-/// The sort key of a number field's cell that holds a number, or text that reads as one (a text
-/// field changed to a number field keeps its texts): it orders by value under [`natural_cmp`]
-/// (`-10` before `-1`, `1.25` before `1.3`), after an empty cell and before any other text.
-///
-/// The key is a control character, then the bits of the number, highest first, as sixteen letters
-/// (letters, since runs of digits would compare as numbers). The bits are flipped so that their
-/// order is the numbers'.
-pub(crate) fn number_key(value: &Value) -> Option<Box<str>> {
-    let value = match value {
+/// The number of a number field's cell: a number, or text that reads as one (a text field changed
+/// to a number field keeps its texts). `None` for any other value, and for one no number is
+/// written as (`inf`).
+pub(crate) fn finite_number(value: &Value) -> Option<f64> {
+    match value {
         Value::Number(number) => number.as_f64(),
-        Value::String(text) => text.trim().parse::<f64>().ok(),
+        Value::String(text) => text.trim().parse().ok(),
         _ => None,
     }
-    .filter(|number| number.is_finite())?;
-    // `-0` is `0`.
-    let bits = (value + 0.0).to_bits();
-    let ordered = if bits >> 63 == 1 { !bits } else { bits | 1 << 63 };
-    let letters = (0..16).rev().map(|at| char::from(b'a' + (ordered >> (at * 4) & 0xf) as u8));
-    Some(std::iter::once('\u{1}').chain(letters).collect::<String>().into_boxed_str())
+    .filter(|number: &f64| number.is_finite())
 }
 
 /// Whether two cells hold the same value for grouping: equal JSON, numbers by their value.
