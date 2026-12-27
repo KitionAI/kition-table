@@ -4,7 +4,7 @@ import type {
   DataRecord,
   DataRecordValue,
 } from '../../types/dataDocument'
-import { formatTableFieldValue, isTableDateField, parseTableDate } from '../../table/lib/dateFormatting'
+import { formatTableFieldValue, isTableDateField, parseTableDate, tableDateInstant } from '../../table/lib/dateFormatting'
 
 export type DashboardMetricResult = {
   kind: 'metric'
@@ -82,13 +82,14 @@ export function executeDashboardWidgetQuery(
   if (groupFieldName) {
     const counts = new Map<string, number>()
     const groupField = fields.find((field) => field.name === groupFieldName)
-    // The earliest date of each group, which a line follows: its label may start with the day or the month.
+    // The earliest instant of each group, which a line follows: its label may start with the day or the
+    // month, and the hour the clocks go back is there twice.
     const dates = new Map<string, number>()
     filtered.forEach((record) => {
       const value = record.values?.[groupFieldName] ?? null
       const label = displayGroupValue(groupField, value, labels)
       const date = groupField && isTableDateField(groupField) ? parseTableDate(value) : null
-      if (date) dates.set(label, Math.min(dates.get(label) ?? Infinity, date.wall))
+      if (date) dates.set(label, Math.min(dates.get(label) ?? Infinity, tableDateInstant(date)))
       const increment = widget.query.aggregation === 'countTrue'
         ? Number(isTruthyValue(record.values?.[widget.query.fieldName || ''] ?? null))
         : 1

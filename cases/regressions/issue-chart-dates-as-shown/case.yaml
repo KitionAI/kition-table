@@ -4,8 +4,8 @@ feature: table.dashboards
 intent: >-
   A chart over a date field names its groups as the cells show the dates and counts together what they
   show alike, in the editor (in the page's time zone) and in the picture (in UTC); a line goes through
-  them in time, whatever the format starts with. It grouped by the stored text, so one day in two time
-  zones was two groups.
+  them in time, whatever the format starts with and in the hour the clocks go back too. It grouped by
+  the stored text, so one day in two time zones was two groups.
 layer: gate
 dimension: function
 source:

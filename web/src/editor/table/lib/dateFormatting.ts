@@ -72,6 +72,12 @@ export function parseTableDate(value: unknown): TableDate | null {
   return inPageZone(wall - (hours * 60 + minutes) * (offset.startsWith('-') ? -1 : 1) * 60_000)
 }
 
+/** The instant of a date (Unix milliseconds): one written without an offset is a clock reading of the page's own. */
+export function tableDateInstant({ wall, offset }: TableDate): number {
+  const instant = wall - (offset || engineOffset(wall)) * 60_000
+  return offset ? instant : wall - engineOffset(instant) * 60_000
+}
+
 function defaultDateFormat(type: DataFieldType): DataDateFormat {
   return type === 'date' ? 'yearMonthDaySlash' : 'yearMonthDayTimeSlash'
 }

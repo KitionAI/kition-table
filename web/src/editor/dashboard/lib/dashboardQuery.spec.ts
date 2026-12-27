@@ -71,6 +71,22 @@ describe('executeDashboardWidgetQuery', () => {
     expect(chart('line')).toMatchObject({ points: [{ label: '25/12/2026', value: 1 }, { label: '26/12/2026', value: 1 }, {}, {}, {}] })
   })
 
+  // Case regressions/issue-chart-dates-as-shown.
+  it('goes through the hour the clocks go back in the order of the instants', () => {
+    const at = [{ name: 'at', title: 'At', kind: 'datetime' }] as DataField[]
+    // In New York 01:50 before the clocks go back, 01:10 after; and two times without an offset.
+    const times = ['2026-11-01T06:10:00Z', '2026-11-01T05:50:00Z', '2026-11-01T03:00', '2026-10-31T23:00']
+    const dated = times.map((time, index) => ({ id: index + 1, values: { at: time } })) as unknown as DataRecord[]
+    vi.stubEnv('TZ', 'America/New_York')
+    const chart = executeDashboardWidgetQuery({ id: 'hours', title: 'Hours', kind: 'line', query: { aggregation: 'count', groupByFieldName: 'at' } }, dated, at)
+    expect(chart.kind === 'series' ? chart.points.map((point) => point.label) : []).toEqual([
+      '2026/10/31 23:00',
+      '2026/11/01 01:50',
+      '2026/11/01 01:10',
+      '2026/11/01 03:00',
+    ])
+  })
+
   it('counts filtered and boolean metric values', () => {
     const completed: DataDashboardWidget = {
       id: 'completed',
