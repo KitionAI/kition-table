@@ -459,10 +459,11 @@ export function getFieldTone(field: DataField) {
  * The rows and cells of a pasted text. Cells are separated by tabs, as the grid
  * (`serializeCells`) and spreadsheets copy them, so a text without a tab is one cell a line, its
  * commas included; only two or more rows of as many cells each (two at least) are read as CSV.
- * Line breaks alone hold no cell.
+ * Line breaks alone hold no cell, and the mark a text copied from a file may start with is no part
+ * of its first cell.
  */
 export function parsePastedTable(text: string): string[][] {
-  const lines = text.replace(/\r\n?/g, '\n').replace(/\n$/, '')
+  const lines = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/\n$/, '')
   if (!/[^\n]/.test(lines)) return []
   if (!lines.includes('\t')) {
     const rows = delimitedRows(lines, ',', false)

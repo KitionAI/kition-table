@@ -7,7 +7,8 @@ intent: >-
   it: the engine writes it, and the editor writes the engine's bytes as they are. The import reads a UTF-16 file with its mark, and one
   Excel saved in the computer's own encoding, GB18030 (GBK) or Windows-1252, for which it warns which
   of the two it took it for; bytes that are none of them are refused, and so is a damaged file whose
-  mark says it is UTF-8.
+  mark says it is UTF-8. Pasted with the text, the mark is no part of it: the cells of the first row
+  were taken for one.
 layer: gate
 source:
   kind: issue
@@ -16,7 +17,7 @@ source:
 input: []
 steps:
   - exec:
-      cmd: [pnpm, --dir, web, exec, vitest, run, src/exportFile.spec.ts]
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/exportFile.spec.ts, src/editor/table/canvas/editing.spec.ts]
   - cargo-test: { package: kition-table-kit, test: file_export, filter: answers_a_table_as_csv_bytes_without_changing_the_document }
   - cargo-test:
       package: kition-table-import

@@ -121,6 +121,14 @@ describe('the clipboard', () => {
     expect(values('a,b\n""\nc,d')).toEqual([{ title: 'a,b' }, { title: null }, { title: 'c,d' }])
   })
 
+  // Case regressions/issue-csv-encodings: an exported CSV starts with the mark, and so may what is copied from it.
+  it('takes the mark at the start of a copied file for no part of its text', () => {
+    const values = (text: string) => (pasteOps(1, text, [1, 2].map((id) => record(id, {})), [TITLE, NOTES])[0] as { records: Array<{ values: GridRecord['values'] }> }).records.map((each) => each.values)
+    expect(values('\uFEFF"Last, First",Age\nAda,37')).toEqual([{ title: 'Last, First', notes: 'Age' }, { title: 'Ada', notes: '37' }])
+    expect(values('\uFEFF"a, b"\tx\nc\ty')).toEqual([{ title: 'a, b', notes: 'x' }, { title: 'c', notes: 'y' }])
+    expect(pasteOps(1, '\uFEFF\n', [record(1, {})], [TITLE])).toEqual([])
+  })
+
   it('writes nothing for line breaks alone', () => {
     for (const text of ['', '\n', '\r\n\r\n', '\n\n\n']) expect(pasteOps(1, text, [record(11, { title: 'kept' })], [TITLE]), JSON.stringify(text)).toEqual([])
   })
