@@ -55,6 +55,22 @@ describe('executeDashboardWidgetQuery', () => {
     expect(count('2026-12-25')).toEqual({ kind: 'metric', value: 0 })
   })
 
+  // Case regressions/issue-chart-dates-as-shown.
+  it('groups dates as their cells show them, a line through them in time', () => {
+    const at = [{ name: 'at', title: 'At', kind: 'datetime', options: { dateFormat: 'dayMonthYearSlash' } }] as unknown as DataField[]
+    // In Shanghai 26 December 07:00 and 10:00, 2 January; no date; no value.
+    const times = ['2026-12-25T23:00:00Z', '2026-12-26T10:00:00+08:00', '2027-01-02T04:00:00Z', 'soon', null]
+    const dated = times.map((time, index) => ({ id: index + 1, values: { at: time } })) as unknown as DataRecord[]
+    const chart = (kind: 'line' | 'bar') => executeDashboardWidgetQuery(
+      { id: 'days', title: 'Days', kind, query: { aggregation: 'count', groupByFieldName: 'at' } }, dated, at)
+    vi.stubEnv('TZ', 'Asia/Shanghai')
+    const days = [{ label: '26/12/2026', value: 2 }, { label: '02/01/2027', value: 1 }, { label: 'Empty', value: 1 }, { label: 'soon', value: 1 }]
+    expect(chart('line')).toEqual({ kind: 'series', points: days })
+    expect(chart('bar')).toEqual({ kind: 'series', points: days })
+    vi.stubEnv('TZ', 'UTC')
+    expect(chart('line')).toMatchObject({ points: [{ label: '25/12/2026', value: 1 }, { label: '26/12/2026', value: 1 }, {}, {}, {}] })
+  })
+
   it('counts filtered and boolean metric values', () => {
     const completed: DataDashboardWidget = {
       id: 'completed',

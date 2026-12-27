@@ -8,10 +8,11 @@
 //! (`tableView.setField`).
 
 use std::cmp::Ordering;
+use std::collections::HashMap;
 
 use kition_table_arrange::filter::day_of;
 use kition_table_arrange::{Arranged, Arrangement};
-use kition_table_file::{Dashboard, Field, Record, Table, TableFile, View, is_date_type};
+use kition_table_file::{Dashboard, Field, Record, Table, TableFile, View, cell_text_in, date_wall, is_date_type};
 use kition_time::Zone;
 use serde_json::{Map, Value};
 
@@ -292,9 +293,13 @@ pub fn answer(widget: &Value, fields: &[Field], records: &[Record]) -> Answer {
     let Some(group) = query.get("groupByFieldName").and_then(Value::as_str).filter(|name| !name.is_empty()) else {
         return Answer::Metric(filtered.iter().map(|record| weight(record)).sum());
     };
+    let group_field = fields.iter().find(|field| field.name == group);
     let mut counts: Vec<(String, f64)> = Vec::new();
+    // The earliest date of each group, which a line follows: its label may start with the day or the month.
+    let mut dates: HashMap<String, i64> = HashMap::new();
     for record in &filtered {
-        let label = match record.values.get(group) {
+        let value = record.values.get(group);
+        let label = match value {
             None | Some(Value::Null) => "Empty".to_owned(),
             Some(Value::String(text)) if text.is_empty() => "Empty".to_owned(),
             Some(Value::Array(items)) => {
@@ -302,8 +307,13 @@ pub fn answer(widget: &Value, fields: &[Field], records: &[Record]) -> Answer {
                 if joined.is_empty() { "Empty".to_owned() } else { joined }
             }
             Some(Value::Object(_)) => "Attachment".to_owned(),
-            Some(other) => display(Some(other)),
+            // In a date field, what the cell shows (in UTC, as the picture draws it).
+            Some(_) => group_field.map_or_else(|| display(value), |field| cell_text_in(field, value, &Zone::default())),
         };
+        let date = value.filter(|_| group_field.is_some_and(|field| is_date_type(&field.field_type)));
+        if let Some((wall, _)) = date.and_then(|value| date_wall(value, &Zone::default())) {
+            dates.entry(label.clone()).and_modify(|first| *first = wall.min(*first)).or_insert(wall);
+        }
         match counts.iter_mut().find(|(known, _)| *known == label) {
             Some((_, count)) => *count += weight(record),
             None => counts.push((label, weight(record))),
@@ -317,7 +327,8 @@ pub fn answer(widget: &Value, fields: &[Field], records: &[Record]) -> Answer {
             return ia.unwrap_or(usize::MAX).cmp(&ib.unwrap_or(usize::MAX));
         }
         if line {
-            return natural_cmp(a, b);
+            let date = |label: &String| dates.get(label).copied().unwrap_or(i64::MAX);
+            return date(a).cmp(&date(b)).then_with(|| natural_cmp(a, b));
         }
         vb.partial_cmp(va).unwrap_or(Ordering::Equal).then_with(|| a.cmp(b))
     });
@@ -359,5 +370,31 @@ mod tests {
         assert_eq!(count("at", "is", json!("2026-12-26T10:00:00Z")), Answer::Metric(1.0));
         assert_eq!(count("at", "is", json!("soon")), Answer::Metric(1.0));
         assert_eq!(count("note", "is", json!("2026-12-25")), Answer::Metric(0.0));
+    }
+
+    /// A chart over a date field names its groups as the cells show them and counts together what they
+    /// show alike; a line goes through them in time, whatever the format starts with (case
+    /// regressions/issue-chart-dates-as-shown).
+    #[test]
+    fn a_chart_groups_dates_as_their_cells_show_them() {
+        let options = Map::from_iter([("dateFormat".to_owned(), json!("dayMonthYearSlash"))]);
+        let fields = [Field { name: "at".into(), field_type: "datetime".into(), options, ..Field::default() }];
+        let records: Vec<Record> = ["2026-12-25T23:00:00Z", "2026-12-26T02:00:00+08:00", "2027-01-02T09:00:00Z", "soon", ""]
+            .iter()
+            .map(|at| Record {
+                id: 0,
+                document_id: String::new(),
+                table_id: 0,
+                row_key: String::new(),
+                order: 0,
+                values: Map::from_iter([("at".to_owned(), json!(at))]),
+                created_at: 0,
+                updated_at: 0,
+            })
+            .collect();
+        let series = |kind: &str| answer(&json!({ "kind": kind, "query": { "aggregation": "count", "groupByFieldName": "at" } }), &fields, &records);
+        let points = |points: &[(&str, f64)]| Answer::Series(points.iter().map(|(label, count)| ((*label).to_owned(), *count)).collect());
+        assert_eq!(series("line"), points(&[("25/12/2026", 2.0), ("02/01/2027", 1.0), ("Empty", 1.0), ("soon", 1.0)]));
+        assert_eq!(series("bar"), points(&[("25/12/2026", 2.0), ("02/01/2027", 1.0), ("Empty", 1.0), ("soon", 1.0)]));
     }
 }

@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-chart-dates-as-shown
+feature: table.dashboards
+intent: >-
+  A chart over a date field names its groups as the cells show the dates and counts together what they
+  show alike, in the editor (in the page's time zone) and in the picture (in UTC); a line goes through
+  them in time, whatever the format starts with. It grouped by the stored text, so one day in two time
+  zones was two groups.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: records written in the test
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/editor/dashboard/lib/dashboardQuery.spec.ts]
+  - cargo-test: { package: kition-table-picture, filter: a_chart_groups_dates_as_their_cells_show_them }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

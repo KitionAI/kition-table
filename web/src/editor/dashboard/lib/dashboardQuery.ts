@@ -4,7 +4,7 @@ import type {
   DataRecord,
   DataRecordValue,
 } from '../../types/dataDocument'
-import { isTableDateField, parseTableDate } from '../../table/lib/dateFormatting'
+import { formatTableFieldValue, isTableDateField, parseTableDate } from '../../table/lib/dateFormatting'
 
 export type DashboardMetricResult = {
   kind: 'metric'
@@ -81,8 +81,14 @@ export function executeDashboardWidgetQuery(
   const groupFieldName = widget.query.groupByFieldName
   if (groupFieldName) {
     const counts = new Map<string, number>()
+    const groupField = fields.find((field) => field.name === groupFieldName)
+    // The earliest date of each group, which a line follows: its label may start with the day or the month.
+    const dates = new Map<string, number>()
     filtered.forEach((record) => {
-      const label = displayGroupValue(record.values?.[groupFieldName] ?? null, labels)
+      const value = record.values?.[groupFieldName] ?? null
+      const label = displayGroupValue(groupField, value, labels)
+      const date = groupField && isTableDateField(groupField) ? parseTableDate(value) : null
+      if (date) dates.set(label, Math.min(dates.get(label) ?? Infinity, date.wall))
       const increment = widget.query.aggregation === 'countTrue'
         ? Number(isTruthyValue(record.values?.[widget.query.fieldName || ''] ?? null))
         : 1
@@ -98,6 +104,8 @@ export function executeDashboardWidgetQuery(
           return (leftIndex ?? Number.MAX_SAFE_INTEGER) - (rightIndex ?? Number.MAX_SAFE_INTEGER)
         }
         if (widget.kind === 'line') {
+          const [leftDate, rightDate] = [dates.get(left.label) ?? Infinity, dates.get(right.label) ?? Infinity]
+          if (leftDate !== rightDate) return leftDate < rightDate ? -1 : 1
           return left.label.localeCompare(right.label, undefined, { numeric: true })
         }
         return right.value - left.value || left.label.localeCompare(right.label)
@@ -138,9 +146,10 @@ function isTruthyValue(value: DataRecordValue) {
   return Boolean(value)
 }
 
-function displayGroupValue(value: DataRecordValue, labels: DashboardGroupLabels) {
+/** The name of a record's group: in a date field the text its cell shows. */
+function displayGroupValue(field: DataField | undefined, value: DataRecordValue, labels: DashboardGroupLabels) {
   if (value == null || value === '') return labels.empty
   if (Array.isArray(value)) return value.join(', ') || labels.empty
   if (typeof value === 'object') return labels.attachment
-  return String(value)
+  return field && isTableDateField(field) ? formatTableFieldValue(field, value) : String(value)
 }
