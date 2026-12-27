@@ -71,6 +71,9 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 - `tableView.add` and `tableView.set` from the agent tools refuse a filter operator the field's kind
   does not take, naming the ones it does. The call answered OK and the view left the condition out,
   so it showed every record: `contains` on a multiSelect field, `isGreater` on a date.
+- An export that names no table, of a file with several, says which table it holds and which it
+  leaves out, with their records and ids. `table_export` of a new file with a filled second table
+  wrote the empty starter table's header and said nothing about the other.
 
 ## 0.2.2026122601
 

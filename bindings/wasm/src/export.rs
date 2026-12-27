@@ -78,12 +78,14 @@ pub fn output_schema(error_spec: Value) -> Value {
             "tableId": { "type": "integer" },
             "bytes": { "type": "integer", "description": "The file's size." },
             "data": { "type": "string", "description": "The file's bytes, base64." },
+            "note": { "type": "string", "description": "Only when the call named no table and the file has several: the table exported and those left out." },
             "error": error_spec,
         },
     })
 }
 
-/// The file `params` asks for: `{ format, extension, mime, name, tableId, bytes, data }`.
+/// The file `params` asks for: `{ format, extension, mime, name, tableId, bytes, data }`, and a
+/// `note` when it named none of several tables ([`left_out`]).
 pub fn export(file: &TableFile, params: &Value) -> Result<Value, String> {
     let format = params["format"].as_str().unwrap_or_default();
     let Some((extension, mime)) = EXPORT_FORMATS.iter().find(|(extension, _)| *extension == format) else {
@@ -102,7 +104,7 @@ pub fn export(file: &TableFile, params: &Value) -> Result<Value, String> {
         "csv" => records::export_csv(file, table_id).map_err(error)?.1,
         _ => records::export_markdown(file, table_id).map_err(error)?["content"].as_str().unwrap_or_default().to_owned(),
     };
-    Ok(json!({
+    let mut answer = json!({
         "format": extension,
         "extension": extension,
         "mime": mime,
@@ -110,5 +112,36 @@ pub fn export(file: &TableFile, params: &Value) -> Result<Value, String> {
         "tableId": table_id,
         "bytes": content.len(),
         "data": base64::engine::general_purpose::STANDARD.encode(content.as_bytes()),
-    }))
+    });
+    if params.get("tableId").is_none_or(Value::is_null)
+        && let Some(note) = left_out(file)?
+    {
+        answer["note"] = json!(note);
+    }
+    Ok(answer)
+}
+
+/// What an export left to take the first table says when there are others: an empty starter table
+/// beside a full one gives a file of its header alone. The host adds it to its answer.
+fn left_out(file: &TableFile) -> Result<Option<String>, String> {
+    let tables = file.list_tables().map_err(error)?;
+    let [first, others @ ..] = tables.as_slice() else { return Ok(None) };
+    if others.is_empty() {
+        return Ok(None);
+    }
+    let records = |table_id| {
+        let count = file.count_records(table_id).map_err(error)?;
+        Ok::<_, String>(if count == 1 { "1 record".to_owned() } else { format!("{count} records") })
+    };
+    let mut rest = Vec::with_capacity(others.len());
+    for table in others {
+        let id = agent_ids::of_local(file, Kind::Table, table.id);
+        rest.push(format!("`{}` ({}, `{}`)", table.title, records(table.id)?, id.as_str().unwrap_or_default()));
+    }
+    Ok(Some(format!(
+        "It holds the first table, `{}` ({}). Not in it: {}; `options: {{\"tableId\"}}` names another.",
+        first.title,
+        records(first.id)?,
+        rest.join(", ")
+    )))
 }

@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-export-names-tables
+feature: table.import-export
+intent: >-
+  An export that names no table still writes the first table, and for a file of several says so in
+  its `note`, naming that table and the ones it leaves out with their records and ids. Before, the
+  export of a file whose empty starter table stands beside a filled one wrote the header alone and
+  said nothing about the other table.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: table_export of a file with an empty starter table and a filled second table
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-kit, test: file_export, filter: an_export_that_names_no_table_says_which_tables_it_leaves_out }
+expected:
+  - {actual: out:exit, compare: exit, value: 0}
+since: "2026-12-25"
