@@ -71,7 +71,7 @@ fn an_agent_s_step_is_refused_the_editor_s_form_and_commands() {
     let refused = as_agent(&mut doc, "record.set", json!({ "tableId": 1, "recordId": 1, "values": { "title": "x" } })).unwrap_err();
     assert!(refused.contains("tableId"), "{refused}");
     let ops = json!([{ "op": "records.create", "tableId": 1, "records": [{ "title": "x" }] }]);
-    for (command, params) in [("edit.transact", json!({ "ops": ops })), ("record.list", json!({ "tableId": 1 })), ("comment.list", json!({}))] {
+    for (command, params) in [("edit.transact", json!({ "ops": ops })), ("record.list", json!({ "tableId": 1 })), ("table.list", json!({}))] {
         let refused = as_agent(&mut doc, command, params).unwrap_err();
         assert!(refused.contains("agent.editorOnly"), "{command}: {refused}");
     }
