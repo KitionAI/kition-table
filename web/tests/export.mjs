@@ -168,8 +168,9 @@ try {
   // The agent's export (kit.json `agent.export`): the open editor runs the engine's command, which
   // answers the file for the host to write.
   const agent = await page.evaluate(async () => (await window.devHost.connection().ai.run([{ command: 'file.export', params: { format: 'csv' } }], false)).completed[0].result)
-  const agentText = agent?.data ? new TextDecoder().decode(Buffer.from(agent.data, 'base64')) : ''
-  step('the agent\'s export command answers the CSV bytes', agent?.extension === 'csv' && agentText === csvText, JSON.stringify(agent).slice(0, 160))
+  // `csvText` is without the UTF-8 mark (TextDecoder takes one off): the file has exactly one.
+  const marked = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(csvText)]).toString('base64')
+  step('the agent\'s export command answers the CSV bytes, one UTF-8 mark before them', agent?.extension === 'csv' && agent.data === marked, JSON.stringify(agent).slice(0, 160))
   const dirty = await page.evaluate(() => window.devHost.changes.filter((state) => state.dirty).length)
   step('exporting does not change the table', dirty === 0, `${dirty} dirty changes`)
 
