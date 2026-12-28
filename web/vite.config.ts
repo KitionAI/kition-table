@@ -14,7 +14,7 @@ export default defineConfig({
   plugins: [react()],
   css: { postcss: { plugins: [tailwindcss(tailwindConfig), autoprefixer()] } },
   resolve: {
-    // One React for the page, also when KITION_LINK=1 links @kition/base from kition-sdk.
+    // One React for the page, also when KITION_LINK=1 links @kition/base from kition-base.
     dedupe: ['react', 'react-dom'],
     // ES module builds first, also in the specs, where Node would otherwise take a CommonJS build
     // that requires its own checkout's React.
@@ -30,7 +30,7 @@ export default defineConfig({
   worker: { format: 'es' },
   server: {
     port: 5189,
-    fs: { allow: [web, path.join(web, '..', 'kit.json'), path.join(web, '..', '..', 'kition-sdk'), path.join(web, '..', '..', 'kition-tessera')] },
+    fs: { allow: [web, path.join(web, '..', 'kit.json'), path.join(web, '..', '..', 'kition-base'), path.join(web, '..', '..', 'kition-tessera')] },
   },
   build: {
     outDir: 'dist',
@@ -47,6 +47,6 @@ export default defineConfig({
     include: ['src/**/*.spec.ts', 'src/**/*.spec.tsx'],
     // Checkouts that KITION_LINK=1 links have a React of their own: transform them, so the dedupe
     // above gives the specs one React.
-    server: { deps: { inline: [/kition-sdk/, /kition-tessera/] } },
+    server: { deps: { inline: [/kition-base/, /kition-tessera/] } },
   },
 })

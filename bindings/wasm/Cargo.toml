@@ -36,7 +36,7 @@ serde_json = { workspace = true }
 
 [features]
 # The object model's `KdmStatePort` for the headless executable (`apps/kition-table`). Off in the
-# WebAssembly build: it brings kition-sdk's session (the KDM session) into the module.
+# WebAssembly build: it brings kition-base's session (the KDM session) into the module.
 headless = ["kition-kit/session"]
 
 # wasm-opt shrinks the module (`-Oz` keeps opt-level 3 speed in the code and drops what is

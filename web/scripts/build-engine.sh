@@ -13,4 +13,4 @@ wasm-pack build bindings/wasm --target web --release --no-typescript --out-dir "
 rm -f "$web/public/engine/.gitignore" "$web/public/engine/package.json"
 # The files the kit brings that are not in the engine (kit.json `resources`), and their lock, where a
 # page reads them that no host keeps them for: the fonts, each once a table's text needs it.
-node "${KITION_SDK_DIR:-$repo/../kition-sdk}/tools/resources.mjs" folder --kit "$repo" --out "$web/public"
+node "${KITION_BASE_DIR:-$repo/../kition-base}/tools/resources.mjs" folder --kit "$repo" --out "$web/public"

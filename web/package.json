@@ -8,7 +8,7 @@
   "packageManager": "pnpm@10.34.9",
   "scripts": {
     "engine": "sh scripts/build-engine.sh",
-    "fonts": "node ../../kition-sdk/tools/resources.mjs folder --kit .. --out public",
+    "fonts": "node ../../kition-base/tools/resources.mjs folder --kit .. --out public",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
@@ -27,7 +27,7 @@
     "test:grid:editing": "node tests/gridEditing.mjs chromium && node tests/gridEditing.mjs webkit",
     "test:grid:fonts": "node tests/lazyFonts.mjs chromium && node tests/lazyFonts.mjs webkit",
     "test:perf": "node tests/perf.mjs chromium",
-    "test:contract": "node ../../kition-sdk/tools/check-manifest.mjs ../kit.json --module public/engine"
+    "test:contract": "node ../../kition-base/tools/check-manifest.mjs ../kit.json --module public/engine"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.3",

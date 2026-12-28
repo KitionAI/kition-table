@@ -44,7 +44,7 @@ are generated in `bindings/wasm/src/agent.rs`:
 the agent's and the editor's, keyed by id, with its title, description, `mutates`, `agent`
 (whether an agent may call it), `params` (the parameter schema, each node in JSON Schema terms,
 `required: true` on the parameters a call must give) and `output` (its answer as JSON Schema).
-The vocabulary check (kition-sdk `tools/vocabulary.mjs`) reads it; it is not shipped to agents.
+The vocabulary check (kition-base `tools/vocabulary.mjs`) reads it; it is not shipped to agents.
 
 Both files are checked by tests; after changing a command or a request type, run
 `KITION_TABLE_WRITE_COMMANDS=1 cargo test -p kition-table-kit -- shipped_commands_file committed_catalogue`. The tests in
