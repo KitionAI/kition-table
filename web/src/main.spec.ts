@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest'
 import manifest from '../../kit.json'
 
 const { connectHost } = vi.hoisted(() => ({ connectHost: vi.fn((_kit: { id: string; agent?: unknown }) => new Promise<never>(() => {})) }))
-vi.mock('@kition/sdk/editor', async (original) => ({ ...(await original<Record<string, unknown>>()), connectHost }))
+vi.mock('@kition/base/editor', async (original) => ({ ...(await original<Record<string, unknown>>()), connectHost }))
 vi.mock('./App', () => ({ App: () => null }))
 
 it("gives the editor the manifest's agent face, with what the kit keeps for a person", async () => {

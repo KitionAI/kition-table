@@ -14,7 +14,7 @@ import {
 import { cn } from '../../../lib/cn'
 
 import { ToolbarPopover } from './TableEditorOverlays'
-import { Button, IconButton, MenuButton, MenuItem, Select, TextInput } from '@kition/sdk/editor'
+import { Button, IconButton, MenuButton, MenuItem, Select, TextInput } from '@kition/base/editor'
 import { MenuSelect, RadioGroup } from '@kition/tessera/ui'
 
 function FieldConfigRowMenu({

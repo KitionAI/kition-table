@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { GripHorizontalIcon as GripHorizontal } from '@kition/tessera/icons/react'
-import { BarChart, LineChart, PieChart } from '@kition/sdk/editor'
+import { BarChart, LineChart, PieChart } from '@kition/base/editor'
 
 import type { DashboardQueryResult } from '../lib/dashboardQuery'
 import type { DataDashboardWidget, DataField, DataRecordValue } from '../../types/dataDocument'

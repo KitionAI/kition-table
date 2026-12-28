@@ -10,7 +10,7 @@ import {
   viewIconComponent,
   viewTypeOptions,
 } from '../lib/tableEditorShared'
-import { Button, IconButton, MenuButton, MenuItem, MenuSeparator } from '@kition/sdk/editor'
+import { Button, IconButton, MenuButton, MenuItem, MenuSeparator } from '@kition/base/editor'
 
 export function TableEditorToolbarHeader({
   readOnly = false,

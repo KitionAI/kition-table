@@ -5,7 +5,7 @@
  * table editor shown (`TableEditorCommands`) or on the file (a new table, a new dashboard, the
  * sidebar). Labels are English here and translated by `tablePhrases`.
  */
-import type { MenuRow } from '@kition/sdk/editor'
+import type { MenuRow } from '@kition/base/editor'
 import type { TableEditorCommands } from './editor'
 
 const row = (path: string[], label: string, command: string, shortcut: string | null = null): MenuRow => ({ path, label, command, shortcut })

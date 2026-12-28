@@ -14,7 +14,7 @@
  * them by its integers, which `collaborationIds` translates both ways.
  */
 import { createContext, useContext } from 'react'
-import type { CommentAnchor } from '@kition/sdk/editor'
+import type { CommentAnchor } from '@kition/base/editor'
 
 export const RECORD = 'record:'
 export const FIELD = 'field:'

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Segmented } from '@kition/sdk/editor'
+import { Segmented } from '@kition/base/editor'
 
 export type LongTextShowAs = 'text' | 'markdown'
 

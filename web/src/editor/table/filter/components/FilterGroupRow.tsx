@@ -5,7 +5,7 @@ import { cn } from '../../../../lib/cn'
 import { createEmptyFilterCondition, createEmptyFilterGroup, type FilterGroup, type FilterNode } from '../types'
 import { ConjunctionSelect } from './ConjunctionSelect'
 import { FilterConditionRow } from './FilterConditionRow'
-import { Button, IconButton } from '@kition/sdk/editor'
+import { Button, IconButton } from '@kition/base/editor'
 
 const MAX_DEPTH = 2
 

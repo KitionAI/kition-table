@@ -1,4 +1,4 @@
-import { assetHashOf, assetRef, getAsset, hostKeepsAssets, putAsset, type HostConnection } from '@kition/sdk/editor'
+import { assetHashOf, assetRef, getAsset, hostKeepsAssets, putAsset, type HostConnection } from '@kition/base/editor'
 import type { DataAttachment } from './editor'
 
 /**

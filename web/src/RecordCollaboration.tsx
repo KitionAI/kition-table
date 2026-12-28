@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { CollaborationOverlay, kitPresence, type CollaborationLocate, type KitPresence } from '@kition/sdk/editor'
+import { CollaborationOverlay, kitPresence, type CollaborationLocate, type KitPresence } from '@kition/base/editor'
 import { cellObject, type TableCollaboration } from './collaboration'
 import { textRect, usePeerPlaces } from './GridCollaboration'
 import { useTableDataSource } from './editor/table/ports/TableDataSource'

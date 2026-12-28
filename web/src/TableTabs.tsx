@@ -22,7 +22,7 @@ import {
   CheckIcon as Check,
 } from '@kition/tessera/icons/react'
 import { useTranslation } from 'react-i18next'
-import { IconButton, KitElement, MenuButton, MenuItem, catalogTabs, fileTab, registerCommandIcons, useConfirm, useKitEditor, type FrameTab, type MenuAction, type MenuRow } from '@kition/sdk/editor'
+import { IconButton, KitElement, MenuButton, MenuItem, catalogTabs, fileTab, registerCommandIcons, useConfirm, useKitEditor, type FrameTab, type MenuAction, type MenuRow } from '@kition/base/editor'
 import { createStarterDataDashboard, useTableEditorCommands, type DataImportResult, type TableEditorCommandsStore } from './editor'
 import { TableFileImportDialog } from './editor/TableFileImportDialog'
 import type { EngineTableDataSource } from './dataSource'

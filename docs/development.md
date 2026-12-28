@@ -36,7 +36,7 @@ that was not there before.
 | `bindings/` | `wasm`: `kition-table-kit`, the engine behind the `KitDocument` contract (the editor's engine) |
 | `apps/` | `kition-table`: the headless executable (this kit's headless program; other kits keep it in `bindings/headless`) |
 | `model/` | `schema.json`: the document's KDM schema (`kit.json` `model.schema`), compiled into `bindings/wasm` |
-| `web/` | The kit's editor on `@kition/sdk/editor` |
+| `web/` | The kit's editor on `@kition/base/editor` |
 | `agent/` | The agent guide, the command list and the check catalogue |
 | `conformance/` | One fixture per check code, and the reference renders |
 | `cases/` | The test cases of the feature catalogue (`features.yaml`, beside `kit.json`, the kit manifest) |
@@ -208,11 +208,11 @@ The headless picture, previews and exports always follow the font size. The grid
 to 13 px, under the axis's floor, where both settings are the same; `tests/widths.mjs` checks 16
 and 20 px too and prints what the page found.
 
-The editor depends on kition-sdk's `@kition/sdk` and Kition Tessera's `@kition/tessera` from npm,
+The editor depends on kition-sdk's `@kition/base` and Kition Tessera's `@kition/tessera` from npm,
 at the versions the committed `web/pnpm-lock.yaml` pins. To work against local checkouts instead,
 clone `kition-sdk` and `kition-tessera` beside this repository (or set `KITION_SDK` and
-`KITION_TESSERA`), run `pnpm install` in each of them, build `@kition/sdk` (its exports are the
-built `dist/`: `pnpm build` in kition-sdk's `packages/sdk`; `@kition/tessera`, kition-tessera's
+`KITION_TESSERA`), run `pnpm install` in each of them, build `@kition/base` (its exports are the
+built `dist/`: `pnpm build` in kition-sdk's `packages/base`; `@kition/tessera`, kition-tessera's
 `packages`, is its TypeScript source and needs no build), and then run `KITION_LINK=1 pnpm install`
 here: `web/.pnpmfile.cjs` links them. The linked install rewrites `web/pnpm-lock.yaml`;
 do not commit that. A plain `pnpm install` (or `pnpm install --frozen-lockfile`) always installs

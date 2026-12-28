@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { useFrameComments } from '@kition/sdk/editor'
+import { useFrameComments } from '@kition/base/editor'
 import { openFileChooser } from '@kition/tessera/ui'
 import type {
   DataField,

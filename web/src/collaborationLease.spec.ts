@@ -3,7 +3,7 @@
 // and another person holds it now, the commit is refused and the person is told, instead of the
 // value overwriting theirs unseen.
 import { describe, expect, it, vi } from 'vitest'
-import type { HostConnection } from '@kition/sdk/editor'
+import type { HostConnection } from '@kition/base/editor'
 import { LeaseRefused, TableCollaboration } from './collaboration'
 
 function fakeHost() {

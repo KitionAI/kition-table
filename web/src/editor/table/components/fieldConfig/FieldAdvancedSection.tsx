@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { fieldColorTones } from '../../lib/tableEditorShared'
-import { ColorGrid, Select } from '@kition/sdk/editor'
+import { ColorGrid, Select } from '@kition/base/editor'
 
 const TONE_BG: Record<string, string> = {
   gray: 'var(--secondary)',

@@ -6,7 +6,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), warning: vi.fn(), info: vi.fn() }))
-vi.mock('@kition/sdk/editor', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), toast }))
+vi.mock('@kition/base/editor', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), toast }))
 
 import * as fromFiles from './fromFiles'
 import { MAX_FILES, planFromAnswer } from './fromFiles'

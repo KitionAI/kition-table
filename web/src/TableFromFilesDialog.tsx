@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Modal, ModalContent, ModalDescription, ModalFooter, ModalHeader, ModalTitle, Textarea, toast } from '@kition/sdk/editor'
+import { Button, Modal, ModalContent, ModalDescription, ModalFooter, ModalHeader, ModalTitle, Textarea, toast } from '@kition/base/editor'
 import { FileButton } from '@kition/tessera/ui'
 import { FromFilesError, MAX_FILES, type FromFilesProgress, type FromFilesResult } from './fromFiles'
 

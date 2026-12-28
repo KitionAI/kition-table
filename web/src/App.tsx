@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { I18nextProvider } from 'react-i18next'
 import type { i18n } from 'i18next'
 import { StringsProvider } from '@kition/tessera/ui'
-import { ConfirmProvider, EditorFrame, HistoryButtons, KitEditorProvider, createKitStrings, listCheckpoints, readCheckpoint, useKitEditorState, useKitSession, type CommentsOptions, type ExportOptions, type HostConnection } from '@kition/sdk/editor'
+import { ConfirmProvider, EditorFrame, HistoryButtons, KitEditorProvider, createKitStrings, listCheckpoints, readCheckpoint, useKitEditorState, useKitSession, type CommentsOptions, type ExportOptions, type HostConnection } from '@kition/base/editor'
 import { TableDataSourceProvider, TableEditorCommandsProvider, TableHostProvider, useTableEditorCommandsStore } from './editor'
 import { TableEditor } from './editor/TableEditor'
 import { DashboardEditor } from './editor/DashboardEditor'
@@ -35,7 +35,7 @@ const SESSION = { agentLeaseScope } as const
  */
 const STORED_HISTORY_POINTS = 10
 
-/** The theme's `.dark` class follows the host's color scheme (@kition/sdk/editor sets `data-color-scheme`). */
+/** The theme's `.dark` class follows the host's color scheme (@kition/base/editor sets `data-color-scheme`). */
 function useDarkClass() {
   useEffect(() => {
     const root = document.documentElement

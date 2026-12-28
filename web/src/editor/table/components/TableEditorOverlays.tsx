@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ArrowDownIcon as ArrowDown, ArrowUpIcon as ArrowUp, CopyIcon as Copy, RotateCcwClockIcon as History, ImageIcon, LayoutTemplateIcon as LayoutTemplate, Link2Icon as Link2, MessageSquarePlusIcon as MessageSquarePlus, SendIcon as Send, SparklesIcon as Sparkles, TrashIcon as Trash2 } from '@kition/tessera/icons/react'
 import type { DataRecord } from '../../types/dataDocument'
 import { cn } from '../../../lib/cn'
-import { Button, ContextMenu, MenuItem, MenuSeparator } from '@kition/sdk/editor'
+import { Button, ContextMenu, MenuItem, MenuSeparator } from '@kition/base/editor'
 import { AnchoredPanel, MenuCountItem } from '@kition/tessera/ui'
 
 /**

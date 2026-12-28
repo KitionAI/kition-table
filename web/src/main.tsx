@@ -1,9 +1,9 @@
 import { createRoot } from 'react-dom/client'
-import { connectHost, createKitStrings, defineKitUi } from '@kition/sdk/editor'
+import { connectHost, createKitStrings, defineKitUi } from '@kition/base/editor'
 // The editor's stylesheet first (its theme variables, Tailwind, and the `.data-*` classes), then
-// @kition/sdk/editor's, so the shell keeps its own look over Tailwind's reset.
+// @kition/base/editor's, so the shell keeps its own look over Tailwind's reset.
 import './styles/index.css'
-import '@kition/sdk/editor/styles.css'
+import '@kition/base/editor/styles.css'
 import './app.css'
 import { App } from './App'
 import { CAPABILITIES } from './capabilities'

@@ -8,7 +8,7 @@
  * (`document.comments`). `window.commentHostSeed` (set before the page loads) is the file to open,
  * with the KDM state an earlier page saved (`commentHost.saved()`).
  */
-import { mountKit, type KitConnection } from '@kition/sdk/host'
+import { mountKit, type KitConnection } from '@kition/base/host'
 
 type Seed = { file: string; version: string; snapshot?: string; blobs?: string; fileStamp?: string }
 

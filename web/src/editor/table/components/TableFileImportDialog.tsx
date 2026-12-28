@@ -13,7 +13,7 @@ import {
   type TableFileImportTarget,
 } from '../ports/TableHost'
 import { importTitle } from '../lib/importFiles'
-import { Button, Modal, ModalBody, ModalCloseButton, ModalContent, ModalFooter, ModalHeader, ModalTitle, Select, TextInput } from '@kition/sdk/editor'
+import { Button, Modal, ModalBody, ModalCloseButton, ModalContent, ModalFooter, ModalHeader, ModalTitle, Select, TextInput } from '@kition/base/editor'
 
 const IMPORT_FIELD_TYPES: DataImportField['kind'][] = [
   'text',

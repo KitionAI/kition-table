@@ -26,7 +26,7 @@ import { isAttachmentAIConfig } from '../../types/aiConfig'
 
 import { AttachmentCell } from './AttachmentCell'
 import { buttonConfig, buttonUrl } from '../lib/buttonAction'
-import { Select } from '@kition/sdk/editor'
+import { Select } from '@kition/base/editor'
 
 type LinkRefLike = { rowKey?: string; display?: string }
 type UserRefLike = { id?: string; name?: string; avatar?: string }

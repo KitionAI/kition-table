@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { ArrowDownAZIcon as ArrowDownAZ, ArrowLeftFromLineIcon as ArrowLeftFromLine, ArrowRightFromLineIcon as ArrowRightFromLine, CopyIcon as Copy, DownloadIcon as Download, EyeOffIcon as EyeOff, FunnelIcon as Filter, GroupIcon as Group, MessageSquarePlusIcon as MessageSquarePlus, PencilIcon as Pencil, PinOffIcon as PinOff, SendIcon as Send, SparklesIcon as Sparkles, TrashIcon as Trash2 } from '@kition/tessera/icons/react'
 import type { DataField } from '../../types/dataDocument'
-import { ContextMenu, MenuItem, MenuSeparator } from '@kition/sdk/editor'
+import { ContextMenu, MenuItem, MenuSeparator } from '@kition/base/editor'
 
 type Position = { x: number; y: number }
 

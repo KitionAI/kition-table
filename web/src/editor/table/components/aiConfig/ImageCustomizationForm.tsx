@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Checkbox, Select, Textarea } from '@kition/sdk/editor'
+import { Checkbox, Select, Textarea } from '@kition/base/editor'
 import { NumberInput } from '@kition/tessera/ui'
 import type { DataField } from '../../../types/dataDocument'
 import type { AttachmentAIConfig, DataFieldAIImageUseCase } from '../../../types/aiConfig'

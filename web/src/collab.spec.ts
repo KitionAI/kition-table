@@ -5,7 +5,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { editsDocument } from '@kition/sdk/editor'
+import { editsDocument } from '@kition/base/editor'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { CAPABILITIES } from './capabilities'
 import { READS, createWorkerTableDataSource, type TableEngineAccess } from './dataSource'
@@ -134,7 +134,7 @@ describe('co-editing a table', () => {
 
 it('guards complete writes on the two KDM states by record, field and table identity', async () => {
   const { TableCollaboration, LeaseRefused } = await import('./collaboration')
-  const { kitLeases } = await import('@kition/sdk/editor')
+  const { kitLeases } = await import('@kition/base/editor')
   const a = TableDocument.create('Shared.ktable', 0, 0)
   const run = (doc: Doc, method: string, params: Record<string,unknown> = {}) => JSON.parse(doc.execute(method,JSON.stringify(params))).result
   const row = run(a,'record.add',{tableId:1,values:{title:'one'}})
@@ -193,7 +193,7 @@ it('guards complete writes on the two KDM states by record, field and table iden
 
 it("takes for an agent's step the leases the person's edit takes, refusing it while another session holds one", async () => {
   const { TableCollaboration, agentLeaseScope, installTableLeases } = await import('./collaboration')
-  const { kitLeases } = await import('@kition/sdk/editor')
+  const { kitLeases } = await import('@kition/base/editor')
   const doc = TableDocument.create('Agent.ktable', 0, 0)
   const run = (method: string, params: Record<string, unknown> = {}) => JSON.parse(doc.execute(method, JSON.stringify(params))).result
   const row = run('record.add', { tableId: 1, values: { title: 'one' } })

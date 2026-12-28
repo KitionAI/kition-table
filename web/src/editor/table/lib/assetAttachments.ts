@@ -1,4 +1,4 @@
-import { assetHashOf, assetRef } from '@kition/sdk/editor'
+import { assetHashOf, assetRef } from '@kition/base/editor'
 
 /**
  * Attachments are assets the host keeps (Kit UI protocol section 7k, `asset.put` and `asset.get`):

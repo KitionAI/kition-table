@@ -7,7 +7,7 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronLeftIcon as ChevronLeft, ChevronRightIcon as ChevronRight, CopyIcon as Copy, DownloadIcon as Download, RefreshCcwIcon as RefreshCcw, RotateCcwIcon as RotateCcw, RotateCwIcon as RotateCw, XIcon as X, ZoomInIcon as ZoomIn, ZoomOutIcon as ZoomOut } from '@kition/tessera/icons/react'
-import { ContextMenu, IconButton, MenuItem, Modal, ModalContent, ModalTitle } from '@kition/sdk/editor'
+import { ContextMenu, IconButton, MenuItem, Modal, ModalContent, ModalTitle } from '@kition/base/editor'
 import { Gallery, type IconComponent } from '@kition/tessera/ui'
 import type { DataAttachment } from '../../types/dataDocument'
 import { resolveTableFileURL, useTableHost, useTableNotify, type TableHost } from '../ports/TableHost'

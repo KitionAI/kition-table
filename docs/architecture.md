@@ -17,7 +17,7 @@ and the headless kit fit together. How to build and test it is in [development.m
 | `crates/view/*` | The picture and the grid: fonts (`fonts`), the grid's layout (`grid`), its display list and rasterizer (`display`), the whole picture (`picture`) |
 | `bindings/wasm` | `kition-table-kit`: `TableDocument` (`KitDocument`, engine contract 2, extras) |
 | `apps/kition-table` | `kition-table`: the engine served headless over the Kit Protocol, with the object model |
-| `web/` | The editor on `@kition/sdk/editor`: the table editor, its UI primitives, theme and strings (`web/locales/<locale>/`) |
+| `web/` | The editor on `@kition/base/editor`: the table editor, its UI primitives, theme and strings (`web/locales/<locale>/`) |
 | `model/schema.json` | The document's KDM schema |
 | `agent/` | The agent guide, the command list and the check catalogue |
 | `cases/`, `features.yaml`, `conformance/` | The feature catalogue, its test cases, and one fixture per check code |
@@ -41,7 +41,7 @@ and the headless kit fit together. How to build and test it is in [development.m
   value by value, is in [format.md](format.md). The session keeps its change log; the host stores the
   snapshot and its checkpoints, and a record's history before the session is told between
   consecutive checkpoints. Only files of schema version 1 are read.
-- **In the page.** The editor (`web/`) is built on the SDK's `@kition/sdk/editor`. The engine runs
+- **In the page.** The editor (`web/`) is built on the SDK's `@kition/base/editor`. The engine runs
   as WebAssembly in a Web Worker; hosts embed the editor in a sandboxed frame over the Kit UI
   protocol, and name a table or dashboard to open with a view (`document.view` when the editor
   opens, `document/reveal` after): `{ "path": "tables/<id>" }` or `{ "path": "dashboards/<id>" }`.

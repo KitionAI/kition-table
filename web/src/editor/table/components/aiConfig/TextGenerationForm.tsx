@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Checkbox, Textarea } from '@kition/sdk/editor'
+import { Checkbox, Textarea } from '@kition/base/editor'
 import type { TextAIConfig } from '../../../types/aiConfig'
 
 type TextGenConfig = Extract<TextAIConfig, { kind: 'textGeneration' }>

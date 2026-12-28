@@ -7,7 +7,7 @@ import { cn } from '../../../lib/cn'
 
 import { DataCellDisplay, DataInlineCell } from './TableEditorCells'
 import { GalleryCover } from './GalleryCover'
-import { Badge, Button, IconButton } from '@kition/sdk/editor'
+import { Badge, Button, IconButton } from '@kition/base/editor'
 import { Gallery } from '@kition/tessera/ui'
 
 export function KanbanView({

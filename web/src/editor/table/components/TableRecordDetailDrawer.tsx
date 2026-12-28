@@ -11,7 +11,7 @@ import { displayValue } from '../lib/tableEditorShared'
 import { buildRecordDeepLink } from '../lib/recordUrl'
 
 import { DataCellDisplay, DataInlineCell, LinkFieldEditor } from './TableEditorCells'
-import { Button, Disclosure, IconButton, Sheet } from '@kition/sdk/editor'
+import { Button, Disclosure, IconButton, Sheet } from '@kition/base/editor'
 
 export function RecordDetailDrawer({
   readOnly = false,

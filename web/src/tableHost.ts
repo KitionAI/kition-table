@@ -1,4 +1,4 @@
-import { toast } from '@kition/sdk/editor'
+import { toast } from '@kition/base/editor'
 import type { TableHost } from './editor'
 import { engineAIHost } from './aiFields'
 import type { EngineTableDataSource } from './dataSource'
@@ -38,7 +38,7 @@ export function aiUnavailable(services: Pick<HostServices, 'acts' | 'action'>, m
 }
 
 /**
- * What the table editor asks of its app, in a kit: toasts through @kition/sdk/editor; attachments by URL only
+ * What the table editor asks of its app, in a kit: toasts through @kition/base/editor; attachments by URL only
  * where a URL loads by itself (`http(s):`, `data:`, `blob:`), while attachments the host keeps
  * (`kition-asset:`) go through the data source (`attachments.read`, `attachments.put`); CSV, TSV, and workbook import
  * through the engine. What needs the host is offered only when the host lists it (Kit UI protocol

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Checkbox } from '@kition/sdk/editor'
+import { Checkbox } from '@kition/base/editor'
 import type { FilterValue } from '../../types'
 
 export function ValueCheckbox({

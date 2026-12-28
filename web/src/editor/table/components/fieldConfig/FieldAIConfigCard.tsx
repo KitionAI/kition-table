@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SparklesIcon as Sparkles } from '@kition/tessera/icons/react'
-import { Button, Disclosure } from '@kition/sdk/editor'
+import { Button, Disclosure } from '@kition/base/editor'
 
 import type { DataField } from '../../../types/dataDocument'
 import type { AnyAIConfig } from '../../../types/aiConfig'

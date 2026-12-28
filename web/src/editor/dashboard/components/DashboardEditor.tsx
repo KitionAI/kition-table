@@ -23,7 +23,7 @@ import type {
   DataRecord,
   DataTable,
 } from '../../types/dataDocument'
-import { Button } from '@kition/sdk/editor'
+import { Button } from '@kition/base/editor'
 
 const ResponsiveDashboardGrid = WidthProvider(Responsive)
 type DashboardBreakpoint = 'lg' | 'md' | 'sm' | 'xs' | 'xxs'

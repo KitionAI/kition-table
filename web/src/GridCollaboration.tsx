@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { CollaborationOverlay, useHistoryAuthors, useLeases, usePresence, type CollaborationLocate, type KitPresence, type KitPresenceCaret, type PresenceRect } from '@kition/sdk/editor'
-import { PRESENCE_SELECTION_LIMIT } from '@kition/sdk/protocol'
+import { CollaborationOverlay, useHistoryAuthors, useLeases, usePresence, type CollaborationLocate, type KitPresence, type KitPresenceCaret, type PresenceRect } from '@kition/base/editor'
+import { PRESENCE_SELECTION_LIMIT } from '@kition/base/protocol'
 import { cellObject, scopeOf, type LocalPlace, type TableCollaboration } from './collaboration'
 import type { GridInteraction } from './editor/table/canvas/interaction'
 import type { GridEditing } from './editor/table/canvas/gridEditing'

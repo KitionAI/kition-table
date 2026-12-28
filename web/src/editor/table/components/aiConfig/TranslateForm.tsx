@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Checkbox, Select } from '@kition/sdk/editor'
+import { Checkbox, Select } from '@kition/base/editor'
 import type { DataField } from '../../../types/dataDocument'
 import type { TextAIConfig } from '../../../types/aiConfig'
 import { SourceFieldPicker } from './sourceFieldPicker'

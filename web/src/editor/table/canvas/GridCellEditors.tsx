@@ -2,7 +2,7 @@
  * The grid's popup cell editors: a date cell's compact calendar and time menu,
  * and a choice cell's list. `GridEditing` asks for one with a `CellPopup` (the field, the value,
  * the cell's client rectangle) and writes what it commits; they sit over the cell in the page,
- * outside the canvas. Primitives and theme are the editor's own (@kition/sdk/editor's popover, the
+ * outside the canvas. Primitives and theme are the editor's own (@kition/base/editor's popover, the
  * editor's Tailwind tokens), strings its `table` namespace.
  *
  * The date editor keeps today's behaviour: it opens on the calendar; a day commits at once (the
@@ -11,7 +11,7 @@
  * types, arrows move through it and Enter picks; a single choice commits on the pick, a multiple
  * choice toggles and commits when the list closes. Escape closes either without writing.
  */
-import { Popover, PopoverContent, PopoverTrigger } from '@kition/sdk/editor'
+import { Popover, PopoverContent, PopoverTrigger } from '@kition/base/editor'
 import { CalendarDaysIcon as CalendarDays, CheckIcon, ChevronLeftIcon as ChevronLeft, ChevronRightIcon as ChevronRight, Clock3Icon as Clock3 } from '@kition/tessera/icons/react'
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'

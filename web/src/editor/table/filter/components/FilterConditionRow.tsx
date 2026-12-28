@@ -1,6 +1,6 @@
 import { TrashIcon as Trash2 } from '@kition/tessera/icons/react'
 import { useTranslation } from 'react-i18next'
-import { IconButton } from '@kition/sdk/editor'
+import { IconButton } from '@kition/base/editor'
 import type { DataField } from '../../../types/dataDocument'
 import { coerceConditionOnChange } from '../coerce'
 import type { FilterCondition } from '../types'

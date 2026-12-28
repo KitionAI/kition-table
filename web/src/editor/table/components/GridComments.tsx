@@ -14,7 +14,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Popover, PopoverAnchor, PopoverContent } from '@kition/tessera/ui'
-import { CommentMarker, isMac, useFrameComments, type CommentAnchor } from '@kition/sdk/editor'
+import { CommentMarker, isMac, useFrameComments, type CommentAnchor } from '@kition/base/editor'
 import type { DataField } from '../../types/dataDocument'
 import type { GridView as GridCanvas } from '../canvas/gridView'
 import type { GridInteraction } from '../canvas/interaction'

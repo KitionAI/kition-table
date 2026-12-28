@@ -6,7 +6,7 @@ import {
   selectPalette,
   selectToneColors,
 } from '../../lib/tableEditorShared'
-import { Button, IconButton, MenuButton, MenuItem, TextInput } from '@kition/sdk/editor'
+import { Button, IconButton, MenuButton, MenuItem, TextInput } from '@kition/base/editor'
 import { SwatchButton } from '@kition/tessera/ui'
 
 type SelectTone = (typeof selectPalette)[number]

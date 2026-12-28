@@ -1,4 +1,4 @@
-import { colourOf, kitLeases, withObjectLease, type HostConnection, type KitEngine, type LeaseOutcome } from '@kition/sdk/editor'
+import { colourOf, kitLeases, withObjectLease, type HostConnection, type KitEngine, type LeaseOutcome } from '@kition/base/editor'
 
 type Params = Record<string, unknown>
 export type LocalPlace = { record?: number; field?: number; table?: number; view?: number; document?: boolean; dashboard?: string; widget?: string }

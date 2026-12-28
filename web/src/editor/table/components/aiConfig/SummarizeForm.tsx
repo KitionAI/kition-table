@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Checkbox } from '@kition/sdk/editor'
+import { Checkbox } from '@kition/base/editor'
 import { NumberInput } from '@kition/tessera/ui'
 import type { DataField } from '../../../types/dataDocument'
 import type { TextAIConfig } from '../../../types/aiConfig'

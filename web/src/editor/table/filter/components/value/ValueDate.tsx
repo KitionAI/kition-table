@@ -1,5 +1,5 @@
 import type { FilterValue } from '../../types'
-import { TextInput } from '@kition/sdk/editor'
+import { TextInput } from '@kition/base/editor'
 
 export function ValueDate({
   value,

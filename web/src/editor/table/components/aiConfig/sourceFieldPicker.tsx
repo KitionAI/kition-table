@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Select } from '@kition/sdk/editor'
+import { Select } from '@kition/base/editor'
 import type { DataField } from '../../../types/dataDocument'
 
 export function SourceFieldPicker({

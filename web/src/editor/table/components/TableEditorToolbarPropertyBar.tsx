@@ -19,7 +19,7 @@ import {
   TableEditorMultiSortControl,
   TableEditorRowHeightControl,
 } from './TableEditorToolbarControls'
-import { Button, TextInput } from '@kition/sdk/editor'
+import { Button, TextInput } from '@kition/base/editor'
 import { OverflowStrip } from '@kition/tessera/ui'
 import { useLayoutEffect, useRef, useState } from 'react'
 

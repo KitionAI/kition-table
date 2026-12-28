@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Select } from '@kition/sdk/editor'
+import { Select } from '@kition/base/editor'
 import type { ModelCapability } from '../../../types/base'
 import { useTableHost } from '../../ports/TableHost'
 

@@ -19,7 +19,7 @@ import {
   type DataInlineViewMode,
 } from '../lib/tableEditorShared'
 import type { TableAction } from '../lib/tableActions'
-import { useConfirm } from '@kition/sdk/editor'
+import { useConfirm } from '@kition/base/editor'
 
 type UseTableStructureActionsArgs = {
   documentPath: string

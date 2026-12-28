@@ -5,7 +5,7 @@ import { act, createElement, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@kition/sdk/editor', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), useKitEditor: () => ({ opens: () => () => undefined }) }))
+vi.mock('@kition/base/editor', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), useKitEditor: () => ({ opens: () => () => undefined }) }))
 
 import type { DataTable } from './editor'
 import { TableFileImportDialog } from './editor/table/components/TableFileImportDialog'

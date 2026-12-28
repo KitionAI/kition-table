@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Switch } from '@kition/sdk/editor'
+import { Switch } from '@kition/base/editor'
 
 export function FieldValidationSection({
   readonly,

@@ -1,4 +1,4 @@
-import { isOpenableUrl } from '@kition/sdk/editor'
+import { isOpenableUrl } from '@kition/base/editor'
 import type { DataField } from '../../types/dataDocument'
 
 /** What a button field does: open a URL, or run one of the app's workflows on the record. */

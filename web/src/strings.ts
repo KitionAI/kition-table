@@ -1,7 +1,7 @@
-import type { Catalog } from '@kition/sdk/editor'
+import type { Catalog } from '@kition/base/editor'
 
 /**
- * The strings the shell hands @kition/sdk/editor (`createKitStrings`), which also hands them to
+ * The strings the shell hands @kition/base/editor (`createKitStrings`), which also hands them to
  * Tessera's components (the frame's StringsProvider, with no locale of its own): the shell's own
  * (`en-US`), and in every locale the editor ships, the texts Tessera's components draw by key
  * (`locales/<locale>/tessera.json`: a close button's name, a menu's search, "No data", …). Without
