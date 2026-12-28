@@ -44,6 +44,14 @@ describe('parseFilterTree', () => {
     ] }
     expect(parseFilterTree(raw)).toBeNull()
   })
+  // regressions/issue-filter-number-list
+  it('keeps a list of numbers as their text, which is how it is compared', () => {
+    const tree = (value: unknown) => ({ kind: 'group', id: 'g', conjunction: 'and', children: [
+      { kind: 'condition', id: 'c', fieldName: 'owner', operator: 'isAnyOf', value },
+    ] })
+    expect(parseFilterTree(tree([1, 'Ann', true]))).toEqual(tree(['1', 'Ann', 'true']))
+    expect(parseFilterTree(tree([{ id: 1 }]))).toBeNull()
+  })
   it('returns null when raw is null/undefined/not-object', () => {
     expect(parseFilterTree(null)).toBeNull()
     expect(parseFilterTree(undefined)).toBeNull()

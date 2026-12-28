@@ -42,6 +42,8 @@ function isConjunction(v: unknown): v is FilterConjunction {
   return v === 'and' || v === 'or'
 }
 
+const isPlain = (value: unknown) => value === null || ['string', 'number', 'boolean'].includes(typeof value)
+
 function parseNode(raw: unknown): FilterNode | null {
   if (!raw || typeof raw !== 'object') return null
   const obj = raw as Record<string, unknown>
@@ -49,14 +51,10 @@ function parseNode(raw: unknown): FilterNode | null {
     if (typeof obj.id !== 'string') return null
     if (typeof obj.fieldName !== 'string') return null
     if (typeof obj.operator !== 'string' || !KNOWN_OPERATORS.has(obj.operator as FilterOperator)) return null
-    const value = obj.value
-    const isValueOk =
-      value === null ||
-      typeof value === 'string' ||
-      typeof value === 'number' ||
-      typeof value === 'boolean' ||
-      (Array.isArray(value) && value.every((x) => typeof x === 'string'))
-    if (!isValueOk) return null
+    // A list is compared by its items' text, so an agent's `[1]` is the `['1']` the menu writes.
+    const listed = Array.isArray(obj.value)
+    if (!(listed ? (obj.value as unknown[]).every(isPlain) : isPlain(obj.value))) return null
+    const value = listed ? (obj.value as unknown[]).map((item) => String(item ?? '')) : obj.value
     return {
       id: obj.id,
       kind: 'condition',

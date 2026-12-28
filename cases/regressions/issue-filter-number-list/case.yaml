@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-filter-number-list
+feature: table.views.arrangement
+intent: >-
+  A filter whose list holds numbers (`isAnyOf [1]`), which an agent may write, stays in the editor's
+  filter menu as the text it is compared by. The menu showed no filter, and the next condition
+  replaced the whole one.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: a filter tree written in the test
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/editor/table/filter/tree.spec.ts]
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-27"
