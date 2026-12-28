@@ -93,6 +93,21 @@ fn describe(list: &DisplayList, resources: &Resources, op: &Op) -> Option<String
     })
 }
 
+// regressions/issue-picture-groups-by-value
+#[test]
+fn values_that_show_one_text_are_a_group_each() {
+    let (size, stage) = (field(2, "size", "number", json!({})), field(3, "stage", "text", json!({})));
+    let columns = vec![column(field(1, "title", "text", json!({}))), column(size.clone()), column(stage.clone())];
+    let values = [json!({ "size": 2, "stage": "A" }), json!({ "size": 2.0, "stage": "B" }), json!({ "size": "2", "stage": "A" })];
+    let records: Vec<Record> = values.into_iter().enumerate().map(|(id, values)| record(id as i64, values)).collect();
+    let groups = vec![size, stage];
+    let headers: Vec<(usize, usize, usize)> = rows(&view(&columns, &records, &groups, 40.0))
+        .into_iter()
+        .filter_map(|row| if let Row::Group { depth, record, count, .. } = row { Some((depth, record, count)) } else { None })
+        .collect();
+    assert_eq!(headers, [(0, 0, 2), (1, 0, 1), (1, 1, 1), (0, 2, 1), (1, 2, 1)], "no group's header comes twice under one other");
+}
+
 /// One record's row: its cells' ops, per column.
 fn one_row(fields: Vec<Field>, values: Value, row_height: f32) -> (Grid, Vec<Vec<String>>) {
     fonts();

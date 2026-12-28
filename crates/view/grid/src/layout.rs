@@ -4,11 +4,12 @@
 //! columns' divider, and the focus outline. Sizes are the editor's.
 
 use kition_table_display::{Align, Axis, DisplayList, Header, HitKind, Key, Layer, Line, Op, Resources};
+use kition_table_file::collate::same_value;
 use kition_table_file::{Field, Record};
 use serde_json::Value;
 
 use crate::cells::{self, Area, Out, chip};
-use crate::format::{choices, display, tone};
+use crate::format::{choices, tone};
 use crate::text::Shaper;
 use crate::theme::{BODY, Mode, REGULAR, TINY, Theme};
 
@@ -90,9 +91,10 @@ pub struct Geometry {
     pub height: f32,
 }
 
-fn group_key(field: &Field, record: &Record) -> String {
-    let text = display(record.values.get(&field.name));
-    if text.is_empty() { "Empty".to_owned() } else { text }
+/// Whether two records are in one group of the first `level` + 1 fields: their values are the same,
+/// as the editor's groups are, not only the text they show.
+fn one_group(groups: &[Field], level: usize, a: &Record, b: &Record) -> bool {
+    groups.iter().take(level + 1).all(|field| same_value(a.values.get(&field.name), b.values.get(&field.name)))
 }
 
 /// The view's rows in display order: a header where a group starts, the records, and an add row
@@ -100,25 +102,21 @@ fn group_key(field: &Field, record: &Record) -> String {
 pub fn rows(view: &View<'_>) -> Vec<Row> {
     let depth = view.groups.len();
     let mut rows = Vec::with_capacity(view.records.len() + 2);
-    let mut previous: Vec<String> = Vec::new();
+    let mut previous: Option<&Record> = None;
     let mut number = 0;
     for (index, record) in view.records.iter().enumerate() {
-        let keys: Vec<String> = view.groups.iter().map(|field| group_key(field, record)).collect();
-        let changed = if previous.is_empty() { Some(0) } else { keys.iter().zip(&previous).position(|(key, before)| key != before) };
-        if let Some(level) = changed.filter(|_| depth > 0) {
-            if !previous.is_empty() {
+        let changed = (0..depth).find(|level| previous.is_none_or(|before| !one_group(view.groups, *level, before, record)));
+        if let Some(level) = changed {
+            if previous.is_some() {
                 rows.push(Row::Append);
             }
             for (level, _) in view.groups.iter().enumerate().skip(level) {
-                let count = view.records[index..]
-                    .iter()
-                    .take_while(|other| view.groups.iter().take(level + 1).zip(&keys).all(|(field, key)| &group_key(field, other) == key))
-                    .count();
+                let count = view.records[index..].iter().take_while(|other| one_group(view.groups, level, record, other)).count();
                 rows.push(Row::Group { depth: level, field: level, record: index, count });
             }
             number = 0;
         }
-        previous = keys;
+        previous = Some(record);
         number += 1;
         let shown = if depth > 0 { number } else { view.first + index };
         rows.push(Row::Record { index, number: shown });

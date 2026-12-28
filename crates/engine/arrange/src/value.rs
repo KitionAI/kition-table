@@ -17,7 +17,7 @@ pub fn truthy(value: &Value) -> bool {
     }
 }
 
-pub use kition_table_file::collate::{natural_cmp, sort_key};
+pub use kition_table_file::collate::{natural_cmp, same_value, sort_key};
 
 /// The number of a number field's cell: a number, or text that reads as one (a text field changed
 /// to a number field keeps its texts). `None` for any other value, and for one no number is
@@ -29,18 +29,6 @@ pub(crate) fn finite_number(value: &Value) -> Option<f64> {
         _ => None,
     }
     .filter(|number: &f64| number.is_finite())
-}
-
-/// Whether two cells hold the same value for grouping: equal JSON, numbers by their value.
-pub fn same_value(a: Option<&Value>, b: Option<&Value>) -> bool {
-    match (a.unwrap_or(&Value::Null), b.unwrap_or(&Value::Null)) {
-        (Value::Number(x), Value::Number(y)) => x.as_f64() == y.as_f64(),
-        (Value::Array(x), Value::Array(y)) => x.len() == y.len() && x.iter().zip(y).all(|(x, y)| same_value(Some(x), Some(y))),
-        (Value::Object(x), Value::Object(y)) => {
-            x.len() == y.len() && x.iter().zip(y).all(|((xk, xv), (yk, yv))| xk == yk && same_value(Some(xv), Some(yv)))
-        }
-        (x, y) => x == y,
-    }
 }
 
 /// A value as JavaScript's `JSON.stringify` writes it (numbers as `String(n)` writes them), for

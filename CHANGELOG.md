@@ -4,6 +4,11 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- A filter whose list holds numbers (`isAnyOf [1]`) stays in the filter menu. The menu showed none, and adding
+  a condition there replaced it.
+- The picture of a grouped view has the editor's groups, one for each value. Two values that show the same text
+  were one group there, and the groups inside it came twice.
+
 ## 0.2.2026122801
 
 - What the grid copied pastes back cell for cell: a comma, a quote, a line break or an empty cell

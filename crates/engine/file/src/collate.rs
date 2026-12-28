@@ -81,3 +81,15 @@ pub fn natural_cmp(a: &str, b: &str) -> Ordering {
         }
     }
 }
+
+/// Whether two cells hold the same value for grouping: equal JSON, numbers by their value.
+pub fn same_value(a: Option<&Value>, b: Option<&Value>) -> bool {
+    match (a.unwrap_or(&Value::Null), b.unwrap_or(&Value::Null)) {
+        (Value::Number(x), Value::Number(y)) => x.as_f64() == y.as_f64(),
+        (Value::Array(x), Value::Array(y)) => x.len() == y.len() && x.iter().zip(y).all(|(x, y)| same_value(Some(x), Some(y))),
+        (Value::Object(x), Value::Object(y)) => {
+            x.len() == y.len() && x.iter().zip(y).all(|((xk, xv), (yk, yv))| xk == yk && same_value(Some(xv), Some(yv)))
+        }
+        (x, y) => x == y,
+    }
+}
