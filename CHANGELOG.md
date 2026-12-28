@@ -4,6 +4,8 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+## 0.2.2026122821
+
 - A filter whose list holds numbers (`isAnyOf [1]`) stays in the filter menu. The menu showed none, and adding
   a condition there replaced it.
 - The picture of a grouped view has the editor's groups, one for each value. Two values that show the same text
