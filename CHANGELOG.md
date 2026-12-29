@@ -4,6 +4,8 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- In a shared table, undoing the deletion of a record leaves the modified time of the records that link to it.
+
 ## 0.2.2026122913
 
 - Changes since 0.2.2026122801.

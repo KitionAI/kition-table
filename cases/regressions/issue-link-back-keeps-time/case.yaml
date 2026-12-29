@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-link-back-keeps-time
+feature: table.collab.live
+intent: >-
+  In a shared table a link that goes or comes back with the record it is to, or with its field, is
+  no change of the record it is from, whose `updatedAt` stays. A link made together with a new
+  record is one.
+layer: gate
+dimension: collab
+source:
+  kind: synthetic
+  from: a linked record and a link field, each deleted, undone and redone in a table edited live
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-kit, test: updated_at, filter: a_link_that_comes_back_with_the_record_it_is_to_leaves_the_time_of_the_record_it_is_from }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-29"

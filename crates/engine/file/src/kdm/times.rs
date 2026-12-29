@@ -9,7 +9,8 @@
 //! its cells, the texts of its long-text cells and the records it links to, for a field its
 //! choices, for a view its filters, sorts and groups. The lists of other objects a table or the base holds are not their
 //! own members (adding a record does not change its table), a derived value recomputed is no
-//! write of the record, and neither is a link gone with its field or with the record it linked to. A local write stamps what it changed ([`stamp`]) in its own undo step;
+//! write of the record, and neither is a link that goes or comes back with its field or with the
+//! record it links to. A local write stamps what it changed ([`stamp`]) in its own undo step;
 //! imports, merges, undo and redo carry the times of the changes they bring, so KDM states agree.
 //! `updatedAt` only ever goes later ([`Tx::stamp`]): a write by a slower clock than the last one's
 //! leaves the time that stands. While others edit the document an undo or a redo is a change of its
@@ -111,7 +112,7 @@ pub fn settle(tx: &mut Tx<'_>, now: i64) -> kition_kdm::Result<()> {
 
 /// The base's and its tables' own members before a write, to tell after it whether the write
 /// changed them or only the lists they hold, and the index before it, which knows the links the
-/// write takes away.
+/// write takes away and the objects deleted before.
 pub struct Before<'a> {
     base: Option<ObjectId>,
     own: HashMap<ObjectId, Vec<Value>>,
@@ -144,6 +145,14 @@ impl<'a> Before<'a> {
         record(link.to)?;
         record(link.from).cloned()
     }
+
+    /// Whether `link`, which the write made, came back with the record it is to or with its field: an
+    /// object deleted before the write, whose id the index keeps. One the write made is new to it.
+    fn came_back(&self, kdm_state: &KdmState, link: &ObjectId) -> Result<bool> {
+        let end = |name: &str| -> Result<ObjectId> { Ok(ObjectId::from_string(kdm_state.get(link, name)?.as_str().unwrap_or_default())) };
+        let (to, field) = (self.index.record_ids().id(&end("to")?), self.index.field_ids().id(&end("field")?));
+        Ok(to.is_some_and(|id| self.index.record(id).is_none()) || field.is_some_and(|id| self.index.field(id).is_none()))
+    }
 }
 
 fn is(kdm_state: &KdmState, id: &ObjectId, ty: &str) -> bool {
@@ -171,6 +180,7 @@ fn targets(kdm_state: &KdmState, changed: &Changes, before: &Before<'_>) -> Resu
                 _ => Some(id.clone()),
             },
             FIELD | VIEW | RECORD => Some(id.clone()),
+            LINK if before.came_back(kdm_state, id)? => None,
             CELL_TEXT | LINK => {
                 let member = if ty == LINK { "from" } else { "record" };
                 kdm_state.get(id, member)?.as_str().map(ObjectId::from_string).filter(|record| is(kdm_state, record, RECORD))

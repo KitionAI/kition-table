@@ -195,3 +195,34 @@ fn an_undo_in_a_shared_table_and_a_changed_link_are_changes_of_the_record() {
     run(&mut doc, "record.delete", json!({ "tableId": 1, "recordId": two }));
     assert_eq!(updated(&mut doc, one), last);
 }
+
+// regressions/issue-link-back-keeps-time
+#[test]
+fn a_link_that_comes_back_with_the_record_it_is_to_leaves_the_time_of_the_record_it_is_from() {
+    let (bytes, [one, two]) = saved();
+    let mut doc = TableDocument::open(FILE, &bytes).unwrap();
+    let link =
+        |name: &str, title: &str, options: Value| json!({ "tableId": 1, "name": name, "title": title, "kind": "linkToRecord", "options": options });
+    let field = run(&mut doc, "field.add", link("related", "Related", json!({ "targetTable": 1, "allowMultiple": true })))["id"].clone();
+    let key = record(&mut doc, two)["rowKey"].clone();
+    run(&mut doc, "recordLink.replace", json!({ "tableId": 1, "recordId": one, "fieldId": field, "targetRowKeys": [key] }));
+    apply(&mut doc, LiveRequest::Start(0));
+    let links = |doc: &mut TableDocument| record(doc, one)["values"]["related"].as_array().map_or(0, Vec::len);
+    let last = updated(&mut doc, one);
+    let deletes = [("record.delete", json!({ "tableId": 1, "recordId": two })), ("field.delete", json!({ "tableId": 1, "fieldId": field }))];
+    for (command, params) in deletes {
+        for (command, params, left) in [(command, params, 0), ("edit.undo", json!({}), 1), ("edit.redo", json!({}), 0), ("edit.undo", json!({}), 1)] {
+            later();
+            run(&mut doc, command, params);
+            assert_eq!((links(&mut doc), updated(&mut doc, one)), (left, last), "{command}: nobody changed the record");
+        }
+    }
+
+    // A record added with its link, which the linked record shows from the other side, changes both.
+    run(&mut doc, "field.add", link("back", "Back", json!({ "targetTable": 1, "allowMultiple": true, "symmetricField": field })));
+    let of_one = record(&mut doc, one)["rowKey"].clone();
+    later();
+    run(&mut doc, "record.add", json!({ "tableId": 1, "values": { "title": "New", "back": [of_one] } }));
+    assert_eq!(links(&mut doc), 2);
+    assert!(updated(&mut doc, one) > last, "the record got a link to the new one");
+}
