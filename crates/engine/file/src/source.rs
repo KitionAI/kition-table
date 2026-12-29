@@ -254,7 +254,7 @@ impl TableFile {
         self.writable()?;
         let base = self.require_base()?;
         let spec = TableSpec { fields: spec.fields.iter().map(|field| self.field_spec_in(field)).collect::<Result<Vec<_>>>()?, ..spec.clone() };
-        let created_by = self.actor();
+        let created_by = self.created_by();
         let (ids, _) = self.commit(|tx| {
             let ids = model::create_table(tx, &base, &spec, None)?;
             if records > 0 {
@@ -503,7 +503,7 @@ impl TableFile {
             links.push(link_cells);
         }
         let table_object = table_object(&self.index, table_id)?;
-        let created_by = self.actor();
+        let created_by = self.created_by();
         let (ids, _) = self.commit(|tx| {
             let ids = model::create_records(tx, &table_object, None, &cells, now_millis(), &created_by)?;
             link_records(tx, &ids, &links)?;

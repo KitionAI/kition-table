@@ -599,7 +599,7 @@ A test checks that it is what the kit stores, but for the ids and times it makes
       "createdAt": "2026-12-06T10:00:00.000Z", "updatedAt": "2026-12-06T10:00:00.000Z"
     },
     "r1": {
-      "$type": "Record", "values": { "f1": "Write the plan", "f2": "c1" }, "createdBy": "kit",
+      "$type": "Record", "values": { "f1": "Write the plan", "f2": "c1" }, "createdBy": "person:local",
       "createdAt": "2026-12-06T10:05:00.000Z", "updatedAt": "2026-12-06T10:05:00.000Z"
     }
   }
@@ -619,5 +619,5 @@ A test checks that it is what the kit stores, but for the ids and times it makes
 - `c1` to `c3`: the status field's options, in order, without colours.
 - `v1`: the table's one view, a grid named `All`, with no settings.
 - `r1`: the record: its title as text, and its status as the id of the option `To do`. Its notes
-  are empty, so it has no cell for them and no `CellText`. `createdBy` names who added it: `kit`,
-  the person of a session that names none.
+  are empty, so it has no cell for them and no `CellText`. `createdBy` names who added it:
+  `person:local`, the person of a session that names none.

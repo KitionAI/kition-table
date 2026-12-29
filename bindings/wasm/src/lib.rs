@@ -258,7 +258,7 @@ fn decode_version(text: &str) -> Result<Version, String> {
     Version::decode(&bytes).map_err(error)
 }
 
-/// The person of a session that names none, as a record's `createdBy` and a change's origin have them.
+/// The person of a session that names none, as a change's origin has them.
 const SESSION_PERSON: &str = "kit";
 /// The same person on a comment, as in every kit.
 const COMMENT_PERSON: &str = "person:local";
@@ -278,7 +278,7 @@ impl TableDocument {
 impl TableDocument {
     fn from_file(mut file: TableFile, name: &str) -> Self {
         // A person's edits are undo steps; `import:sync` changes from co-editors never are.
-        file.set_origin(Origin::person(SESSION_PERSON));
+        file.set_unnamed_person();
         Self {
             saved: SavedState::opened(file.kdm_state()),
             file,
@@ -362,11 +362,7 @@ impl TableDocument {
         let Some(origin) = as_origin.or_else(|| method_origin(method)) else {
             return self.run(method, &params);
         };
-        let previous = self.file.origin().clone();
-        self.file.set_origin(origin);
-        let answer = self.run(method, &params);
-        self.file.set_origin(previous);
-        answer
+        TableFile::with_origin(self, |doc| &mut doc.file, origin, |doc| doc.run(method, &params))
     }
 
     /// One request by method name, without the bookkeeping of [`TableDocument::run`]: its answer.
@@ -639,11 +635,7 @@ impl TableDocument {
     /// origin's call is an agent's: in the published form, refused the editor's commands
     /// (`agent.editorOnly`); any other origin's is in the editor's form.
     pub fn execute_as(&mut self, command: &str, params: Value, origin: &Origin) -> Result<Value, String> {
-        let previous = self.file.origin().clone();
-        self.file.set_origin(origin.clone());
-        let answer = self.execute(command, params);
-        self.file.set_origin(previous);
-        answer
+        TableFile::with_origin(self, |doc| &mut doc.file, origin.clone(), |doc| doc.execute(command, params))
     }
 
     /// What a write with `basis` of `command` rests on beyond its premises, as `covered` tells it

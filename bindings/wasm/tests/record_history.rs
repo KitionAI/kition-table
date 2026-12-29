@@ -330,3 +330,27 @@ fn an_agents_change_is_the_agents_not_the_persons() {
     let updates = title_updates(&history(&mut doc, record, None));
     assert_eq!(updates.iter().map(|(_, _, actor, _)| actor.as_str()).collect::<Vec<_>>(), ["person:local", "agent:local"]);
 }
+
+// regressions/issue-created-by-local
+/// A record that a command adds is by `person:local` where the session names no person; a record
+/// another session wrote keeps the name it has.
+#[test]
+fn a_person_nobody_named_is_the_local_person() {
+    let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/basic.ktable");
+    let mut doc = TableDocument::open(FILE, &std::fs::read(file).unwrap()).unwrap();
+    let created_by = |doc: &TableDocument| -> Vec<String> {
+        let state = doc.file().kdm_state();
+        let table = &state.objects_of_type("Table")[0];
+        let records = state.list(table, "records").unwrap();
+        records.iter().map(|item| state.get(item, "createdBy").unwrap().as_str().unwrap().to_owned()).collect()
+    };
+    assert_eq!(created_by(&doc), ["kit", "kit"], "in the table's order; the two records of the sample keep the name they have");
+    run(&mut doc, "record.add", json!({ "tableId": 1, "values": { "title": "Mine" } }));
+    let add = json!({ "tableId": 1, "values": { "title": "Ann's" } });
+    doc.execute_as("record.add", add, &Origin::person("person:ann")).unwrap();
+    let add = json!({ "tableId": 1, "values": { "title": "Of one who is called so" } });
+    doc.execute_as("record.add", add, &Origin::person("kit")).unwrap();
+    let expected = ["kit", "kit", "person:local", "person:ann", "kit"];
+    assert_eq!(created_by(&doc), expected);
+    assert_eq!(created_by(&TableDocument::open(FILE, &doc.saved_bytes().unwrap()).unwrap()), expected, "and so in the file");
+}

@@ -80,7 +80,7 @@ impl TableFile {
                 Ok(by_field_id(&names, &json::object(&row.values)))
             })
             .collect::<Result<_>>()?;
-        let created_by = self.actor();
+        let created_by = self.created_by();
         let (ids, _) = self.commit(|tx| model::create_records(tx, &table, at.as_ref(), &rows, now_millis(), &created_by))?;
         Ok(BulkCopyResult {
             copied_count: i64::try_from(ids.len()).unwrap_or(i64::MAX),

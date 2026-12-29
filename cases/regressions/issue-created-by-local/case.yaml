@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-created-by-local
+feature: table.records
+intent: >-
+  A record that a command adds in a session that names nobody has `person:local` as its
+  `createdBy`, as a comment has. A person who is named is named, and a record keeps the name it was
+  written with.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: conformance/basic.ktable, with a record added by nobody named and one by Ann
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-kit, test: record_history, filter: a_person_nobody_named_is_the_local_person }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-29"

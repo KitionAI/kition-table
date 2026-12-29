@@ -53,6 +53,8 @@ pub struct Info {
 pub struct TableFile {
     pub(crate) kdm_state: KdmState,
     pub(crate) origin: Origin,
+    /// Who added a record that a command makes, where that is not the origin's principal ([`TableFile::set_unnamed_person`]).
+    pub(crate) author: Option<&'static str>,
     pub(crate) base: Option<ObjectId>,
     /// The bases and links incremental repairs need, kept from write to write.
     pub(crate) repair_index: repair::RepairIndex,
@@ -171,6 +173,7 @@ impl TableFile {
             session_start: kdm_state.version(),
             kdm_state,
             origin: Origin::system("unknown"),
+            author: None,
             base,
             last_change: Vec::new(),
             ordered: false,

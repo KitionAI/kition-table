@@ -28,6 +28,21 @@ impl TableFile {
     /// undo step.
     pub fn set_origin(&mut self, origin: Origin) {
         self.origin = origin;
+        self.author = None;
+    }
+
+    /// The origin of a person nobody named, `person:kit`; a record they add is by `person:local`, as a comment is.
+    pub fn set_unnamed_person(&mut self) {
+        self.set_origin(Origin::person("kit"));
+        self.author = Some("person:local");
+    }
+
+    /// Runs `step` with `origin`, and puts back the one there was.
+    pub fn with_origin<T, R>(this: &mut T, file: impl Fn(&mut T) -> &mut TableFile, origin: Origin, step: impl FnOnce(&mut T) -> R) -> R {
+        let previous = (std::mem::replace(&mut file(this).origin, origin), file(this).author.take());
+        let answer = step(this);
+        (file(this).origin, file(this).author) = previous;
+        answer
     }
 
     pub fn origin(&self) -> &Origin {
@@ -78,11 +93,18 @@ impl TableFile {
         .map(|(value, change, _)| (value, change))
     }
 
-    /// The history label of this handle's writes, and who added the records they make: the
+    /// The history label of this handle's writes, and who added the records they make unless
+    /// [`TableFile::created_by`] says another name: the
     /// principal, an agent acting for a person (`person:<p>`) as `agent:<p>` (the SDK's rule for a
     /// comment's author), or nothing for `system` writes (as the legacy writers left it).
     pub fn actor(&self) -> String {
         if self.origin.kind == OriginKind::System { String::new() } else { kition_kit::comments::author_of(&self.origin) }
+    }
+
+    /// Who added a record that this handle's commands make: the [`TableFile::actor`], or
+    /// `person:local` for a person nobody named ([`TableFile::set_unnamed_person`]).
+    pub(crate) fn created_by(&self) -> String {
+        self.author.map_or_else(|| self.actor(), str::to_owned)
     }
 
     /// Runs `step` as one write (see the module documentation); with `repair_after`, what it
@@ -263,7 +285,7 @@ impl TableFile {
         self.writable()?;
         let resolved = ops.iter().map(|op| self.resolve_op(op)).collect::<Result<Vec<_>>>()?;
         let now = now_millis();
-        let created_by = self.actor();
+        let created_by = self.created_by();
         self.commit_cells(
             |tx| {
                 for op in &resolved {
