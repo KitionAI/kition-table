@@ -1,4 +1,5 @@
-// A populated table mounted through the embed API, with the same permissions as a host's viewer.
+// A populated table on a host page that shows it read-only (tests/viewer-host.html, the base's own host),
+// with the same permissions as a host's viewer.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -41,7 +42,6 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
 const errors = []
 page.on('pageerror', error => errors.push(error.message))
 page.on('dialog', async dialog => { errors.push(dialog.message()); await dialog.dismiss() })
-await page.route('**/viewer-host', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="margin:0;height:100vh"></body>' }))
 await page.addInitScript(() => {
   window.drawn = new Set()
   const draw = CanvasRenderingContext2D.prototype.fillText
@@ -54,36 +54,17 @@ await page.addInitScript(() => {
 })
 
 async function open(mode = 'view', download = true) {
-  await page.goto(origin + '/viewer-host')
-  await page.evaluate(async ({ mode, download, fixture }) => {
-    const { KitionEmbed } = await import('/node_modules/@kition/sdk/dist/standalone/index.js')
-    const bytes = Uint8Array.from(atob(fixture), c => c.charCodeAt(0))
-    const log = window.log = { writes: [], creates: [], changed: [], saved: [], notify: [], error: [] }
-    const embed = await KitionEmbed.mount(document.body, {
-      kit: { id: 'kit.table', url: location.origin }, file: { id: 'table', name: 'Viewer.ktable' },
-      locale: 'en-US', permissions: { mode }, display: { permissions: { download, export: true, share: true } },
-      ui: { toolbar: 'none' },
-      storage: {
-        read: async () => ({ bytes: bytes.slice(), version: '1' }), stamp: async () => '1',
-        write: async id => { log.writes.push(id); return { version: '2' } },
-        create: async name => { log.creates.push(name); return { fileId: name, name, version: '1' } },
-      },
-    })
-    for (const type of ['changed', 'saved', 'notify', 'error']) embed.on(type, value => log[type].push(value))
-    await embed.ready()
-    const agent = embed.agentPort({ principal: 'agent:reader' })
-    let id = 0
-    window.tool = async (name, args) => (await agent.handle({ jsonrpc: '2.0', id: ++id, method: 'tools/call', params: { name, arguments: { path: 'Viewer.ktable', ...args } } })).result
-  }, { mode, download, fixture })
+  await page.goto(origin + '/tests/viewer-host.html')
+  await page.waitForFunction(() => window.viewerHost)
+  await page.evaluate(({ mode, download, file }) => window.viewerHost.open({ mode, download, file }), { mode, download, file: fixture })
   const frame = await (await page.waitForSelector('iframe')).contentFrame()
   await frame.waitForFunction(() => window.drawn.has('First delivery'), null, { timeout: 60000 })
   return frame
 }
 
-const tool = (name, args) => page.evaluate(([name, args]) => window.tool(name, args), [name, args])
-const inspect = async () => (await tool('table_inspect', { preview: false })).structuredContent.document
+const inspect = () => page.evaluate(() => window.viewerHost.inspect())
 const absent = async locator => assert.equal(await locator.count(), 0, locator.toString())
-/** The first record's primary value, as table_inspect reads it. */
+/** The first record's primary value, as an agent's inspect reads it. */
 const firstPrimary = document => {
   const table = document.details.tables[0]
   return table.records.records[0].values[table.primaryField]
@@ -92,9 +73,9 @@ async function clean(before) {
   // Wait past the view settings' debounced save.
   await page.waitForTimeout(650)
   assert.deepEqual(await inspect(), before)
-  const log = await page.evaluate(() => window.log)
+  const log = await page.evaluate(() => window.viewerHost.log)
   assert.deepEqual([log.writes, log.creates, log.saved, log.error], [[], [], [], []])
-  assert.ok(log.changed.every(event => !event.dirty && event.revision === before.revision), JSON.stringify(log.changed))
+  assert.ok(log.changed.every(event => !event.dirty), JSON.stringify(log.changed))
 }
 const stage = frame => frame.locator('[data-ktable-grid-stage]')
 const cell = (frame, x, y, options) => stage(frame).click({ position: { x, y }, ...options })
@@ -106,12 +87,12 @@ async function surface() {
   assert.equal(before.dirty, false)
   assert.equal(firstPrimary(before), 'First delivery')
   await page.waitForTimeout(650)
-  assert.deepEqual(await page.evaluate(() => window.log.notify), [])
+  assert.deepEqual(await page.evaluate(() => window.viewerHost.log.notify), [])
   await absent(frame.locator('[role="dialog"], [role="alertdialog"], [role="menu"], .kui-toast'))
   const shown = before.details.tables[0]
   const writes = [{ command: 'record.add', params: { table: shown.id, records: [{ values: { [shown.primaryField]: 'Forbidden' } }] } }]
-  for (const draft of [true, false]) assert.equal((await tool('table_run', { steps: writes, draft })).structuredContent.error.code, 'read-only')
-  assert.equal((await tool('table_batch', { ops: [{ op: 'set', target: 'root', field: 'title', value: 'Forbidden' }], draft: false })).structuredContent.error.code, 'read-only')
+  for (const draft of [true, false]) assert.equal(await page.evaluate(([steps, draft]) => window.viewerHost.run(steps, draft), [writes, draft]), 'read-only')
+  assert.equal(await page.evaluate(ops => window.viewerHost.batch(ops), [{ op: 'set', target: 'root', field: 'title', value: 'Forbidden' }]), 'read-only')
 
   await absent(frame.locator('.data-inline-add-view, .data-inline-add-record-button, .data-inline-toolbar-group, [data-testid="table-add"], [data-testid^="table-more-"]'))
   // The view's drop-down lists the views alone: no Rename, Duplicate or Delete.

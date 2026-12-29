@@ -39,7 +39,7 @@ Every feature and every case belongs to one or more of these dimensions.
 | `unit` | Not executed on its own: the case points at an existing test (`cargo-test` or `exec` step) that the full checks (the kit's CI run, see How to run) already include. kition-base's `tools/check-steps.mjs` checks that the test exists, so the catalogue links to it | (inside the full checks) | Not done: the kit's CI run fails; cannot merge |
 | `gate` | Every commit, every PR, before a task is done (the tests its `cargo-test`, `exec` and `flow` steps name, which the full checks include; all before merge) | The whole kit ≤ `gate_budget_s` (600) on a maintainer's machine | Not done; cannot merge |
 | `corpus` | Weekly, on a maintainer's machine at night | Hours | Weekly report; important failures become issues and then regression cases |
-| `eval` | Only when a maintainer starts it (kition-sdk's `tools/eval-cases.mjs`): never from a hook, the gate, the pre-finish check, a schedule, CI, or by an agent on its own | Tokens are recorded, not capped | Success rate per kit and model in the run's report; the matrix reads the latest maintainer run |
+| `eval` | Only when a maintainer starts it (kition-base's `tools/eval-cases.mjs`): never from a hook, the gate, the pre-finish check, a schedule, CI, or by an agent on its own | Tokens are recorded, not capped | Success rate per kit and model in the run's report; the matrix reads the latest maintainer run |
 
 ## How to run
 
