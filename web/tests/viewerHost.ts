@@ -1,10 +1,11 @@
 /**
  * A host for `tests/hand/viewer.mjs`, on the base's own host (`@kition/base/host`): it opens a table
  * for a person who may only view it, or edit it, with what the page lets them take out, and records
- * everything the kit asks of it. `window.viewerHost.open` mounts the kit; `agent` runs what an agent
- * would, and answers the reason of a refusal.
+ * everything the kit asks of it, and every error of the host, while it opens and after.
+ * `window.viewerHost.open` mounts the kit; `run` and `batch` do what an agent would, and answer a
+ * refusal as the kit gives it.
  */
-import { mountKit, type KitConnection } from '@kition/base/host'
+import { mountKit, type KitConnection, type KitHostHandlers } from '@kition/base/host'
 
 type Reading = { mode: 'view' | 'edit'; download: boolean; file: string }
 
@@ -16,6 +17,31 @@ const log = {
   saved: [] as string[],
   notify: [] as unknown[],
   error: [] as string[],
+}
+
+const failed = (error: unknown) => {
+  log.error.push(error instanceof Error ? error.message : String(error))
+}
+// What fails in the host once the table is open: no caller hears it, so it is told here.
+window.addEventListener('error', (event) => failed(event.error ?? event.message))
+window.addEventListener('unhandledrejection', (event) => failed(event.reason))
+
+/** `handlers`, each of whose failures is told before the kit is given it. */
+function told(handlers: KitHostHandlers): KitHostHandlers {
+  const watched = Object.entries(handlers).map(([name, handler]) => {
+    if (typeof handler !== 'function') return [name, handler]
+    return [name, (...given: unknown[]) => {
+      try {
+        const answer = (handler as (...given: unknown[]) => unknown)(...given)
+        if (answer instanceof Promise) answer.catch(failed)
+        return answer
+      } catch (error) {
+        failed(error)
+        throw error
+      }
+    }]
+  })
+  return Object.fromEntries(watched) as KitHostHandlers
 }
 
 /** What a page that shows documents gives its frame: no downloads for a person who may not take the file. */
@@ -56,7 +82,7 @@ const host = {
         locale: 'en-US',
         shortcuts: [],
         ui: { hide: ['tab:*'] },
-        handlers: {
+        handlers: told({
           read: () => ({ bytes: bytes.slice().buffer, version, size: bytes.byteLength }),
           stamp: () => ({ version }),
           write: ({ path, mode: kind }) => {
@@ -71,27 +97,32 @@ const host = {
           notify: (notice) => {
             log.notify.push(notice)
           },
-        },
+        }),
       })
     } catch (error) {
-      log.error.push(error instanceof Error ? error.message : String(error))
+      failed(error)
       throw error
     }
   },
   inspect: () => opened().ai.inspect(),
-  /** Runs `steps` as an agent would; the reason it was refused for, or null when it ran. */
-  run: (steps: Parameters<KitConnection['ai']['run']>[0], draft: boolean) => refusal(opened().ai.run(steps, false, draft ? { draft } : undefined)),
-  /** Edits the objects as an agent's script would; the reason it was refused for, or null when it did. */
-  batch: (ops: unknown[]) => refusal(opened().model.batch({ origin: { kind: 'agent', principal: 'agent:reader', label: 'Agent' }, ops } as Parameters<KitConnection['model']['batch']>[0])),
+  /** Runs `steps` as an agent would: the refusal, or null when they ran. */
+  run: (steps: Parameters<KitConnection['ai']['run']>[0], draft: boolean) => refusal(opened().ai.run(steps, false, draft ? { draft } : undefined), 'reason'),
+  /** Edits the objects as an agent's script would: the refusal, or null when they were edited. */
+  batch: (ops: unknown[]) => refusal(opened().model.batch({ origin: { kind: 'agent', principal: 'agent:reader', label: 'Agent' }, ops } as Parameters<KitConnection['model']['batch']>[0]), 'code'),
 }
 
-async function refusal(run: Promise<unknown>): Promise<string | null> {
+/**
+ * How a call was refused. Its `code` is the word the kit's error carries in its data, under `word`
+ * (`reason` for a run, `code` for a batch: what an agent's tools make their `error.code` of), and
+ * null for an error without one, whatever its message says.
+ */
+async function refusal(run: Promise<unknown>, word: 'reason' | 'code'): Promise<{ error: { code: string | null; message: string } } | null> {
   try {
     await run
     return null
   } catch (error) {
-    const data = (error as { data?: { code?: string; reason?: string } }).data
-    return data?.code ?? data?.reason ?? (error instanceof Error ? error.message : String(error))
+    const code = (error as { data?: Record<string, unknown> } | null)?.data?.[word]
+    return { error: { code: typeof code === 'string' ? code : null, message: error instanceof Error ? error.message : String(error) } }
   }
 }
 

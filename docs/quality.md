@@ -312,7 +312,7 @@ list such a file under `protected` in `features.yaml`.
 ## Expected results in this repository
 
 Besides `cases/**/expected/`, these are expected results: only a maintainer approves a change
-to them, and kition-sdk's `tools/check-expected.mjs` lists every change (its `**/expected/**`
+to them, and kition-base's `tools/check-expected.mjs` lists every change (its `**/expected/**`
 glob covers them).
 
 - `conformance/expected/`: the reference renders of the conformance documents and their tolerance.
