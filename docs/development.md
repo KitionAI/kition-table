@@ -126,12 +126,12 @@ On a developer machine, run only the fast checks (`cargo fmt --all -- --check`, 
 (`.github/workflows/ci.yml`, which calls Kition's reusable `kit-ci.yml`); a change is done when
 the CI run of HEAD passes and HEAD is on `origin/main` (Kition's `scripts/kit-ci.sh`).
 
-The cases under `cases/` are run by kition-sdk's case runner; eval cases (`cases/table.agent.*`)
+The gating cases under `cases/` name the kit's own tests, which that CI run runs; eval cases (`cases/table.agent.*`)
 have a real model edit a table through the kits' MCP server and are started only by a maintainer
 (docs/quality.md). Check them without a model from a kition-base checkout beside this repository:
 
 ```sh
-node ../kition-sdk/tools/eval-cases.mjs --repo . --dry-run   # each case fails before and passes after its solution
+node ../kition-base/tools/eval-cases.mjs --repo . --dry-run   # each case fails before and passes after its solution
 ```
 
 `kit.json` is checked with kition-base's `tools/check-manifest.mjs`, and `conformance/` holds the

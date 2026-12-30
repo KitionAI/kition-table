@@ -75,7 +75,7 @@ async function clean(before) {
   assert.deepEqual(await inspect(), before)
   const log = await page.evaluate(() => window.viewerHost.log)
   assert.deepEqual([log.writes, log.creates, log.saved, log.error], [[], [], [], []])
-  assert.ok(log.changed.every(event => !event.dirty), JSON.stringify(log.changed))
+  assert.ok(log.changed.every(event => !event.dirty && event.revision === before.revision), JSON.stringify(log.changed))
 }
 const stage = frame => frame.locator('[data-ktable-grid-stage]')
 const cell = (frame, x, y, options) => stage(frame).click({ position: { x, y }, ...options })
@@ -91,8 +91,8 @@ async function surface() {
   await absent(frame.locator('[role="dialog"], [role="alertdialog"], [role="menu"], .kui-toast'))
   const shown = before.details.tables[0]
   const writes = [{ command: 'record.add', params: { table: shown.id, records: [{ values: { [shown.primaryField]: 'Forbidden' } }] } }]
-  for (const draft of [true, false]) assert.equal(await page.evaluate(([steps, draft]) => window.viewerHost.run(steps, draft), [writes, draft]), 'read-only')
-  assert.equal(await page.evaluate(ops => window.viewerHost.batch(ops), [{ op: 'set', target: 'root', field: 'title', value: 'Forbidden' }]), 'read-only')
+  for (const draft of [true, false]) assert.equal((await page.evaluate(([steps, draft]) => window.viewerHost.run(steps, draft), [writes, draft])).error.code, 'read-only')
+  assert.equal((await page.evaluate(ops => window.viewerHost.batch(ops), [{ op: 'set', target: 'root', field: 'title', value: 'Forbidden' }])).error.code, 'read-only')
 
   await absent(frame.locator('.data-inline-add-view, .data-inline-add-record-button, .data-inline-toolbar-group, [data-testid="table-add"], [data-testid^="table-more-"]'))
   // The view's drop-down lists the views alone: no Rename, Duplicate or Delete.
