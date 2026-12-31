@@ -4,6 +4,8 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+## 0.2.2026123007
+
 - In a shared table, undoing the deletion of a record leaves the modified time of the records that link to it.
 - A record that a command adds where nobody is named has `person:local` as its `createdBy`, as a comment has.
 
