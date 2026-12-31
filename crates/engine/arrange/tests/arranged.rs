@@ -366,3 +366,43 @@ fn digits_in_a_text_field_keep_their_natural_order() {
     let titles: Vec<&str> = axis.ids.iter().map(|id| records.iter().find(|r| r.id == *id).unwrap().values["title"].as_str().unwrap()).collect();
     assert_eq!(titles, ["1.9", "1.10", "item 9", "item 10"]);
 }
+
+#[test]
+fn dates_sort_by_time_across_offsets() {
+    let rows = [json!({ "title": "Later", "due": "2026-06-13T18:30:00Z" }), json!({ "title": "Earlier", "due": "2026-06-14T02:15:00+08:00" })];
+    let (file, id, fields) = table(&[("title", "text"), ("due", "datetime")], &rows);
+    let records = file.list_records(id).unwrap();
+    for (descending, expected) in [(false, ["Earlier", "Later"]), (true, ["Later", "Earlier"])] {
+        let arrangement = Arrangement { sorts: vec![(field(&fields, "due").clone(), descending)], ..Arrangement::default() };
+        let grid = axis(&file, id, &fields, &arrangement, "", &[]);
+        let read = arrangement.apply(&fields, records.clone());
+        assert_eq!(read.iter().map(|record| &record.values["title"]).collect::<Vec<_>>(), expected);
+        assert_eq!(grid.ids, read.iter().map(|record| record.id).collect::<Vec<_>>());
+    }
+}
+
+#[test]
+fn dates_sort_with_milliseconds_and_keep_ties_in_table_order() {
+    let rows = [
+        json!({ "due": "2026-06-14T02:30:00+08:00" }),
+        json!({ "due": 1781375400000_i64 }),
+        json!({ "due": "2026-06-13T18:30:00Z" }),
+        json!({ "due": "2026-06-13" }),
+        json!({ "due": "2026-06-13 18:15" }),
+        json!({ "due": "n/a" }),
+        json!({}),
+    ];
+    let (file, id, fields) = table(&[("title", "text"), ("due", "date")], &rows);
+    let records = file.list_records(id).unwrap();
+    for (descending, positions) in [(false, [6, 3, 4, 0, 1, 2, 5]), (true, [5, 0, 1, 2, 4, 3, 6])] {
+        let arrangement = Arrangement { sorts: vec![(field(&fields, "due").clone(), descending)], ..Arrangement::default() };
+        let expected = positions.map(|at| records[at].id);
+        assert_eq!(axis(&file, id, &fields, &arrangement, "", &[]).ids, expected);
+    }
+}
+
+#[test]
+fn dates_sort_in_groups_and_after_edits() {
+    let values = [json!("2026-06-13T18:30:00Z"), json!("2026-06-14T02:15:00+08:00"), json!("2026-06-13T18:30:00Z")];
+    assert_groups("datetime", &values, &[("g0:\"2026-06-14T02:15:00+08:00\"", &["r1"]), ("g0:\"2026-06-13T18:30:00Z\"", &["r2", "r0"])]);
+}

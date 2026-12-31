@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-kition-table-9
+feature: table.views.arrangement
+intent: >-
+  A date field sorts chronologically, including instants written with different offsets or as
+  Unix milliseconds. The grid and a read agree, and an edited record moves to its new place.
+layer: gate
+source:
+  kind: issue
+  from: "KitionAI/kition-table#9"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-arrange, test: arranged, filter: dates_sort_ }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2027-01-01"

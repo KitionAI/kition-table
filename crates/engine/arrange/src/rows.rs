@@ -4,7 +4,8 @@
 use std::cmp::Ordering;
 use std::sync::Arc;
 
-use kition_table_file::{Field, Record};
+use kition_table_file::{Field, Record, date_wall, is_date_type};
+use kition_time::Zone;
 use serde_json::Value;
 
 use crate::filter::NUMBER_TYPES;
@@ -15,7 +16,7 @@ use crate::value::{display, finite_number, js_json, natural_cmp, same_value, sor
 enum Key {
     /// Its text's sort key, shared with the file's cache of cells.
     Text(Arc<str>),
-    /// The number of a number field's cell ([`finite_number`]).
+    /// A number field's value or a date's Unix milliseconds.
     Number(f64),
 }
 
@@ -78,8 +79,14 @@ pub struct Order {
 struct OrderField {
     name: String,
     descending: bool,
-    /// Its cells order by their value, not by their text.
-    numeric: bool,
+    kind: OrderKind,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum OrderKind {
+    Text,
+    Number,
+    Date,
 }
 
 impl Order {
@@ -89,7 +96,13 @@ impl Order {
         let fields = groups.iter().chain(sorts).map(|(field, descending)| OrderField {
             name: field.name.clone(),
             descending: *descending,
-            numeric: NUMBER_TYPES.contains(&field.field_type.as_str()),
+            kind: if is_date_type(&field.field_type) {
+                OrderKind::Date
+            } else if NUMBER_TYPES.contains(&field.field_type.as_str()) {
+                OrderKind::Number
+            } else {
+                OrderKind::Text
+            },
         });
         Self { fields: fields.collect(), groups: groups.len() }
     }
@@ -110,7 +123,12 @@ impl Order {
     pub fn row_keyed(&self, record: &Record, known: impl Fn(usize) -> Option<Arc<str>>) -> Row {
         let value = |field: &OrderField| record.values.get(&field.name);
         let key = |(at, field): (usize, &OrderField)| {
-            let number = if field.numeric { value(field).and_then(finite_number) } else { None };
+            let number = match field.kind {
+                OrderKind::Text => None,
+                OrderKind::Number => value(field).and_then(finite_number),
+                // Compare instants in UTC, keeping days and offset-free times as written.
+                OrderKind::Date => value(field).and_then(|v| date_wall(v, &Zone::default())).map(|(ms, _)| ms as f64),
+            };
             number.map_or_else(|| Key::Text(known(at).unwrap_or_else(|| Arc::from(sort_key(&display(value(field)))))), Key::Number)
         };
         Row {
