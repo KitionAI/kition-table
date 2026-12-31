@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-kition-table-7
+feature: table.import-export
+intent: >-
+  An upsert compares the fields of a key and the choices of a multi-select field separately.
+  A choice containing a space stays distinct from two choices, and a row with no choices for its key is skipped.
+layer: gate
+source:
+  kind: issue
+  from: "KitionAI/kition-table#7"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-import, filter: an_upsert_matches_each_ }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2027-01-01"
