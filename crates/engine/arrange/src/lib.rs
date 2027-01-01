@@ -8,8 +8,8 @@
 //! from it through the engine (`gridOpen`, `gridSync`, `gridHits`), the agent's `read` arranges
 //! with it, and so does the picture.
 //!
-//! Ordering compares a number field by value and every other field's text naturally (runs of digits
-//! as numbers, case ignored, [`value::natural_cmp`]); empty cells come first. Records that tie keep
+//! Ordering compares numbers by value, dates by time, and other fields by their text naturally
+//! (runs of digits as numbers, case ignored, [`value::natural_cmp`]); empty cells come first. Records that tie keep
 //! the table's order, and the records of one group stay together: groups whose values sort alike
 //! (`Apple` and `apple`) follow one another.
 

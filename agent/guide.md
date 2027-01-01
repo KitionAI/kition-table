@@ -160,7 +160,9 @@ changes your own comments only; answer another's with `comment.reply`.
     `isNotEmpty`
   - `checkbox`: `is`; `attachment`: `isEmpty`, `isNotEmpty`; any other kind: any operator
 - `sorts`, `groups`: `[{"field", "direction": "ascending" | "descending"}]`, first to last; `[]`
-  for none. A kanban view's columns are its first group's field.
+  for none. Date fields sort chronologically. Unix milliseconds and times with an offset compare in
+  UTC. A date or a time without an offset compares as written. A kanban view's columns are its first
+  group's field.
 - `rowHeight`: `short`, `medium`, `tall`, `extraTall`. `frozenColumnCount`: 0 or more.
 - `columns`: `[{"field", "hidden"?, "width"?}]`. A listed column takes what its entry says
   (`hidden` left out: shown; `width` left out: 180); a column not listed keeps its settings. The
