@@ -316,6 +316,25 @@ fn an_upsert_matches_new_keys_in_the_same_batch() {
     assert_eq!((&result["rowsCreated"], &result["rowsUpdated"]), (&json!(1), &json!(1)));
 }
 
+/// Keys that come again while their records wait take the later cells, in the order of the file.
+#[test]
+fn an_upsert_matches_new_keys_that_come_again_and_again() {
+    let (mut file, table_id, names) = table_of("Item,Qty,Color\nPen,1,Black\n");
+    let orders = 2 * write::IMPORT_BATCH;
+    let mut csv = String::from("Item,Qty,Color\n");
+    for i in 0..orders {
+        csv.push_str(&format!("Item {i},1,Blue\nItem {i},{i},\n"));
+    }
+    csv.push_str("Item 0,,Red\nPen,7,\n");
+    let result = upsert(&mut file, table_id, "Item", &csv);
+    assert_eq!((&result["rowsCreated"], &result["rowsUpdated"]), (&json!(orders), &json!(orders + 2)));
+    let records = file.list_records(table_id).unwrap();
+    assert_eq!(records.len(), orders + 1);
+    assert_eq!(records[0].values[&names[1]], 7);
+    assert_eq!((&records[1].values[&names[1]], &records[1].values[&names[2]]), (&json!(0), &json!("Red")));
+    assert!(records[2..].iter().enumerate().all(|(at, record)| record.values[&names[1]] == at + 1 && record.values[&names[2]] == "Blue"));
+}
+
 #[test]
 fn an_upsert_matches_new_keys_after_a_full_batch() {
     let (mut file, table_id, names) = table_of("Item,Qty,Color\nPen,1,Black\n");

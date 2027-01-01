@@ -426,9 +426,8 @@ pub fn write_rows(
     for row in rows {
         let values = row_values(fields, source_fields, row);
         let key = upsert.then(|| values_key(fields, &values, &request.unique_by));
-        // Write a pending record before updating it, so the usual field checks apply to each row.
         // create_records returns the records in input order.
-        if pending.len() >= IMPORT_BATCH || key.as_ref().is_some_and(|key| pending_keys.contains_key(key)) {
+        if pending.len() >= IMPORT_BATCH {
             let records = file.create_records(table_id, &pending).map_err(map_err)?;
             existing.extend(pending_keys.drain().map(|(key, index)| (key, records[index].id)));
             pending.clear();
@@ -436,6 +435,13 @@ pub fn write_rows(
         if let Some(key) = key {
             if key.is_empty() {
                 skipped += 1;
+                continue;
+            }
+            // The record this row updates is not written yet: it takes the row's cells while it waits.
+            // Writing it first would be a transaction for each key that comes again.
+            if let Some(waiting) = pending_keys.get(&key).and_then(|at| pending.get_mut(*at)) {
+                waiting.extend(values);
+                updated += 1;
                 continue;
             }
             if let Some(record) = existing.get(&key) {
