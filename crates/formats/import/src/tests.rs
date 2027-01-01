@@ -306,6 +306,74 @@ fn a_later_row_of_an_upsert_keeps_what_an_earlier_one_wrote() {
     assert_eq!(column(&file, table_id, &names[2]), [json!(2), json!(5)]);
 }
 
+#[test]
+fn an_upsert_matches_new_keys_in_the_same_batch() {
+    let (mut file, table_id, names) = table_of("Item,Qty,Color\nPen,1,Black\n");
+    let result = upsert(&mut file, table_id, "Item", "Item,Qty,Color\nInk,4,Blue\nInk,6,\n");
+    assert_eq!(column(&file, table_id, &names[0]), [json!("Pen"), json!("Ink")], "{result}");
+    assert_eq!(column(&file, table_id, &names[1]), [json!(1), json!(6)]);
+    assert_eq!(column(&file, table_id, &names[2]), [json!("Black"), json!("Blue")]);
+    assert_eq!((&result["rowsCreated"], &result["rowsUpdated"]), (&json!(1), &json!(1)));
+}
+
+#[test]
+fn an_upsert_matches_new_keys_after_a_full_batch() {
+    let (mut file, table_id, names) = table_of("Item,Qty,Color\nPen,1,Black\n");
+    let mut csv = String::from("Item,Qty,Color\n");
+    for i in 0..write::IMPORT_BATCH {
+        csv.push_str(&format!("Item {i},4,Blue\n"));
+    }
+    csv.push_str("Item 0,6,\nPen,,Red\n,7,Gray\n");
+    let result = upsert(&mut file, table_id, "Item", &csv);
+    assert_eq!(result["rowsCreated"], write::IMPORT_BATCH);
+    assert_eq!(result["rowsUpdated"], 2);
+    assert_eq!(result["rowsSkipped"], 1);
+    let records = file.list_records(table_id).unwrap();
+    assert_eq!(records.len(), write::IMPORT_BATCH + 1);
+    assert_eq!(records[0].values[&names[2]], "Red");
+    assert_eq!(records[1].values[&names[0]], "Item 0");
+    assert_eq!(records[1].values[&names[1]], 6);
+    assert_eq!(records[1].values[&names[2]], "Blue");
+    assert!(records[2..].iter().all(|record| record.values[&names[1]] == 4));
+}
+
+#[test]
+fn an_upsert_matches_each_part_of_a_key_separately() {
+    // Two different pairs read alike if joined with a unit separator.
+    for (seed, csv) in [("a,b\u{1f}c,10\n", "a\u{1f}b,c,99\n"), ("", "a,b\u{1f}c,10\na\u{1f}b,c,99\n")] {
+        let (mut file, id, names) = table_of(&format!("Item,Store,Qty\nPen,Center,2\n{seed}"));
+        let mut params = run_params(json!({ "kind": "existingTable", "tableId": id }), "upsert", "preserve", &format!("Item,Store,Qty\n{csv}"));
+        params["uniqueBy"] = json!(["Item", "Store"]);
+        let result = run_as_import(&mut file, 1, "", &params).unwrap();
+        assert_eq!(result["rowsUpdated"], 0, "{csv:?}");
+        assert_eq!(column(&file, id, &names[0]), ["Pen", "a", "a\u{1f}b"]);
+        assert_eq!(column(&file, id, &names[1]), ["Center", "b\u{1f}c", "c"]);
+        assert_eq!(column(&file, id, &names[2]), [json!(2), json!(10), json!(99)]);
+    }
+}
+
+#[test]
+fn an_upsert_matches_each_choice_in_a_key_separately() {
+    let mut file = new_file();
+    let mut seed = run_params(json!({ "kind": "newTable", "tableTitle": "Stock" }), "append", "auto", "Colors,Qty\nDark Blue,10\n");
+    seed["fieldOverrides"] = json!([{ "index": 0, "kind": "multiSelect" }]);
+    let id = run_as_import(&mut file, 1, "", &seed).unwrap()["tableId"].as_i64().unwrap();
+    let fields = file.get_table(id).unwrap().fields;
+    let result = upsert(&mut file, id, "Colors", "Colors,Qty\n\"Dark,Blue\",99\n\"Dark,Blue\",100\n");
+    assert_eq!(column(&file, id, &fields[0].name), [json!(["Dark Blue"]), json!(["Dark", "Blue"])]);
+    assert_eq!(column(&file, id, &fields[1].name), [json!(10), json!(100)]);
+    assert_eq!((&result["rowsCreated"], &result["rowsUpdated"]), (&json!(1), &json!(1)));
+
+    // Commas alone select nothing. Commas around a real choice leave it as the key.
+    let empty = upsert(&mut file, id, "Colors", "Colors,Qty\n\",\",10\n\",,\",99\n");
+    assert_eq!(empty["rowsSkipped"], 2, "{empty}");
+    assert_eq!((&empty["rowsCreated"], &empty["rowsUpdated"]), (&json!(0), &json!(0)));
+    assert_eq!(column(&file, id, &fields[1].name), [json!(10), json!(100)]);
+    let valid = upsert(&mut file, id, "Colors", "Colors,Qty\n\",Dark Blue,\",0\n");
+    assert_eq!(valid["rowsUpdated"], 1);
+    assert_eq!(column(&file, id, &fields[1].name), [json!(0), json!(100)]);
+}
+
 /// Only an empty cell, or a checkbox's that says nothing, is left out: a number written as `NaN`
 /// is no number, and clears the one there was.
 #[test]

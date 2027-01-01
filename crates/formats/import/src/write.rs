@@ -309,18 +309,6 @@ pub fn prepare_schema(
     Ok((created, updated))
 }
 
-/// Text form used for upsert keys, like the legacy `%v` formatting.
-fn key_text(value: Option<&Value>) -> String {
-    match value {
-        None | Some(Value::Null) => "<nil>".to_owned(),
-        Some(Value::String(text)) => text.clone(),
-        Some(Value::Number(n)) => n.as_f64().map(crate::format_float).unwrap_or_else(|| n.to_string()),
-        Some(Value::Bool(b)) => b.to_string(),
-        Some(Value::Array(items)) => format!("[{}]", items.iter().map(|v| key_text(Some(v))).collect::<Vec<_>>().join(" ")),
-        Some(other) => other.to_string(),
-    }
-}
-
 /// The upsert key of `values` over the `uniqueBy` fields (by title or name, case-insensitive);
 /// empty when a key field is unknown or empty.
 pub fn values_key(fields: &[Field], values: &Map<String, Value>, unique_by: &[String]) -> String {
@@ -334,13 +322,19 @@ pub fn values_key(fields: &[Field], values: &Map<String, Value>, unique_by: &[St
         let Some(name) = names.get(&title.trim().to_lowercase()) else {
             return String::new();
         };
-        let value = key_text(values.get(name)).trim().to_owned();
-        if value.is_empty() || value == "<nil>" {
-            return String::new();
-        }
-        parts.push(value);
+        // Keep scalar matching by text, but retain the boundaries of choices and fields.
+        // A choice can contain spaces, and a text field can contain any separator.
+        let part = match values.get(name) {
+            None => return String::new(),
+            Some(value) if is_empty(value) => return String::new(),
+            Some(Value::String(text)) => Value::String(text.trim().to_owned()),
+            Some(Value::Number(n)) => Value::String(n.as_f64().map(crate::format_float).unwrap_or_else(|| n.to_string())),
+            Some(Value::Bool(b)) => Value::String(b.to_string()),
+            Some(value) => value.clone(),
+        };
+        parts.push(part);
     }
-    parts.join("\u{1f}")
+    if parts.is_empty() { String::new() } else { Value::Array(parts).to_string() }
 }
 
 /// Rows written per transaction by an import.
@@ -400,7 +394,7 @@ fn checkbox_warnings(fields: &[Field], source_fields: &[ImportField], rows: &[Ve
 
 /// Writes `rows` (data rows, no header) into the table: `replace` deletes its records first,
 /// `upsert` updates the record with the same key, only the cells the row has (and skips rows
-/// without a key), and new records are created [`IMPORT_BATCH`] at a time. Answers (created,
+/// without a key), and new records are created up to [`IMPORT_BATCH`] at a time. Answers (created,
 /// updated, skipped).
 pub fn write_rows(
     file: &mut TableFile,
@@ -416,7 +410,8 @@ pub fn write_rows(
         file.bulk_delete_records(table_id, &keys).map_err(map_err)?;
     }
     let mut existing: HashMap<String, i64> = HashMap::new();
-    if !request.unique_by.is_empty() {
+    let upsert = request.write_mode == "upsert";
+    if upsert {
         for record in file.list_records(table_id).map_err(map_err)? {
             let key = values_key(fields, &record.values, &request.unique_by);
             if !key.is_empty() {
@@ -427,10 +422,18 @@ pub fn write_rows(
     let (mut created, mut updated, mut skipped) = (0, 0, 0);
     // New records are written in batches: one transaction each, not one per row.
     let mut pending: Vec<Map<String, Value>> = Vec::new();
+    let mut pending_keys: HashMap<String, usize> = HashMap::new();
     for row in rows {
         let values = row_values(fields, source_fields, row);
-        if request.write_mode == "upsert" {
-            let key = values_key(fields, &values, &request.unique_by);
+        let key = upsert.then(|| values_key(fields, &values, &request.unique_by));
+        // Write a pending record before updating it, so the usual field checks apply to each row.
+        // create_records returns the records in input order.
+        if pending.len() >= IMPORT_BATCH || key.as_ref().is_some_and(|key| pending_keys.contains_key(key)) {
+            let records = file.create_records(table_id, &pending).map_err(map_err)?;
+            existing.extend(pending_keys.drain().map(|(key, index)| (key, records[index].id)));
+            pending.clear();
+        }
+        if let Some(key) = key {
             if key.is_empty() {
                 skipped += 1;
                 continue;
@@ -440,13 +443,10 @@ pub fn write_rows(
                 updated += 1;
                 continue;
             }
+            pending_keys.insert(key, pending.len());
         }
         pending.push(values);
         created += 1;
-        if pending.len() >= IMPORT_BATCH {
-            file.create_records(table_id, &pending).map_err(map_err)?;
-            pending.clear();
-        }
     }
     if !pending.is_empty() {
         file.create_records(table_id, &pending).map_err(map_err)?;

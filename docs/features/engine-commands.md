@@ -104,7 +104,10 @@ Params: `DataImportExecuteRequest` with the file again:
   document). `documentId` is not checked.
 - `writeMode`: `append`, `replace` (the table's records are deleted first), or `upsert`
   (`uniqueBy` field titles or names; rows without a key are skipped). An upsert writes the cells a
-  row has and leaves the record's others, also those an earlier row of the file wrote.
+  row has and leaves the record's others, also those an earlier row of the file wrote. A key first
+  seen in the file creates one record. Later rows with that key update it. Each field in the key
+  is compared separately, as is each choice in a multi-select field. A multi-select key with no
+  choices (for example, a cell containing only commas) counts as missing.
 - A checkbox field reads `true`, `yes`, `y`, `1`, `x`, `on`, `checked`, a check mark or a ticked box as
   checked, and `false`, `no`, `n`, `0`, `off`, `unchecked`, a cross mark or an empty box as unchecked,
   in either case, and the Chinese words for yes and no. A cell that says neither is left out, and the

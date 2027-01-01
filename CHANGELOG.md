@@ -4,6 +4,11 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- When an import updates records by key, a second row for a key first seen in the file updates
+  the record the first row created. It used to create a duplicate. A key also keeps its fields and
+  choices distinct, so a choice named `Dark Blue` no longer matches the two choices `Dark` and `Blue`.
+  An import skips a row with no choices in a multi-select key, even if the cell contains commas.
+
 ## 0.2.2026123007
 
 - In a shared table, undoing the deletion of a record leaves the modified time of the records that link to it.

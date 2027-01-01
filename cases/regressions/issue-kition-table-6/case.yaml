@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-kition-table-6
+feature: table.import-export
+intent: >-
+  When a key first appears in the file being imported, a later row with that key updates
+  the same record and keeps the cells it leaves blank, even across a batch boundary.
+layer: gate
+source:
+  kind: issue
+  from: "KitionAI/kition-table#6"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-table-import, filter: an_upsert_matches_new_keys }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2027-01-01"
