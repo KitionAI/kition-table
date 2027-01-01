@@ -86,6 +86,7 @@ features:
       - regressions/issue-agent-origin-form
       - regressions/issue-agent-ids-fixes-author
       - regressions/issue-agent-person-undo
+      - regressions/issue-create-takes-no-size
     since: "2026-12-11"
   - id: table.agent.conversation
     title: An agent builds and refines a view over a conversation

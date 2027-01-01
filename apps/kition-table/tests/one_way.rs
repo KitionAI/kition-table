@@ -610,3 +610,17 @@ fn corpus_files() {
         std::fs::write(Path::new(CORPUS).join(name), bytes).unwrap();
     }
 }
+
+/// regressions/issue-create-takes-no-size: a table document has no size of its own, so `table_create` lists no
+/// `size` and refuses one (`agent.createSize: false`); it took one and made the same file.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_table_takes_no_size() {
+    let mut f = Fixture::new();
+    let create = tools::offered(&f.kits).into_iter().find(|tool| tool.name == "table_create").unwrap();
+    assert!(create.input_schema["properties"].get("size").is_none(), "{}", create.input_schema);
+    let refused = f.refused("table_create", json!({ "path": "Wide.ktable", "size": { "width": 1280, "height": 720 } })).await;
+    assert!(refused.contains("no size of their own") && refused.contains("Nothing was created"), "{refused}");
+    assert!(!f.workspace.path().join("Wide.ktable").exists());
+    f.ok("table_create", json!({ "path": "Wide.ktable" })).await;
+    f.shutdown().await;
+}

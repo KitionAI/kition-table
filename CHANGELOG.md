@@ -11,6 +11,7 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 
 - Date and time fields sort and group chronologically. A time written with an offset could come
   after a later time, and dates held as Unix milliseconds sorted apart from dates held as text.
+- `table_create` takes no `size`, and refuses one: a table document has no size of its own. It took a size and made the same file without it.
 
 ## 0.2.2026123007
 

@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-create-takes-no-size
+feature: table.agent.one-way
+intent: >-
+  A table document has no size of its own: table_create lists no `size` and refuses one, and
+  nothing is made. It took a size, made the same file without it and answered that it was done.
+layer: gate
+source:
+  kind: synthetic
+  from: "agents' calls of the published kits, compared with the files they wrote"
+  license: owned
+input: []
+steps:
+  - cargo-test:
+      package: kition-table
+      test: one_way
+      filter: a_new_table_takes_no_size
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2027-01-01"
+timeout_s: 120
