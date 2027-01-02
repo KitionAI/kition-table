@@ -4,6 +4,8 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+## 0.2.2027010117
+
 - When an import updates records by key, a second row for a key first seen in the file updates
   the record the first row created. It used to create a duplicate. A key also keeps its fields and
   choices distinct, so a choice named `Dark Blue` no longer matches the two choices `Dark` and `Blue`.
