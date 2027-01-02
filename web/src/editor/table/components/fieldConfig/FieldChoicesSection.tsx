@@ -53,12 +53,13 @@ export function FieldChoicesSection({
       </div>
       <div className="data-inline-choice-list">
         {choices.map((choice, index) => {
-          const choiceKey = `${choice}-${index}`
           const tone =
             normalizeChoiceTone(choiceTones[choice] || '') ||
-            getSelectTone(choice || choiceKey)
+            getSelectTone(choice || `-${index}`)
           return (
-            <div key={choiceKey} className="data-inline-choice-row">
+            // The key is the option's place, never its name: a key that changes with each letter
+            // makes the row anew, and the box being typed in loses the focus.
+            <div key={index} className="data-inline-choice-row">
               <GripVertical className="size-4 text-muted-foreground" />
               <MenuButton
                 label={t('fieldChoices.optionColor')}

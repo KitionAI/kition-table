@@ -39,6 +39,15 @@ const dateField: DataField = {
   isPrimary: false,
   options: { dateFormat: 'yearMonthDayTimeSlash' },
 }
+const selectField: DataField = {
+  ...baseField,
+  id: 4,
+  name: 'status',
+  title: 'Status',
+  kind: 'singleSelect',
+  isPrimary: false,
+  options: { choices: ['Plan', 'In progress', 'Done'], choiceTones: { Plan: { preset: 'red' }, Done: { preset: 'green' } } },
+}
 
 async function mount(node: ReturnType<typeof createElement>) {
   container = document.createElement('div')
@@ -241,5 +250,44 @@ describe('FieldConfigPanel', () => {
     await act(async () => { save.click() })
 
     expect(onSave.mock.calls[0][0].options.dateFormat).toBe('dayMonthYearSlash')
+  })
+
+  // Regression (cases/regressions/issue-option-name-typing): each letter made the option's row
+  // anew, so its box lost the focus and the letters after the first went nowhere.
+  it('an option name keeps the focus while it is typed, letter by letter', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined)
+    await mount(
+      createElement(FieldConfigPanel, {
+        field: selectField,
+        fields: [baseField, selectField],
+        busy: false,
+        onClose: () => {},
+        onSave,
+      }),
+    )
+    const optionBoxes = () => Array.from(container.querySelectorAll<HTMLInputElement>('input[placeholder="Option name"]'))
+    // A letter goes to the box that has the focus, as from a keyboard; with none it goes nowhere.
+    const type = async (letter: string) => {
+      const target = document.activeElement
+      if (!(target instanceof HTMLInputElement)) return
+      await act(async () => {
+        const nativeSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+        nativeSetter?.call(target, target.value + letter)
+        target.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    }
+
+    const box = optionBoxes()[0]
+    await act(async () => { box.focus() })
+    for (const letter of 'ned') await type(letter)
+
+    expect(optionBoxes().map((input) => input.value)).toEqual(['Planned', 'In progress', 'Done'])
+    expect(optionBoxes()[0]).toBe(box)
+    expect(document.activeElement).toBe(box)
+
+    const save = Array.from(container.querySelectorAll('button')).find((button) => button.textContent?.trim() === 'Save')!
+    await act(async () => { save.click() })
+    expect(onSave.mock.calls[0][0].options.choices).toEqual(['Planned', 'In progress', 'Done'])
+    expect(onSave.mock.calls[0][0].options.choiceTones).toMatchObject({ Planned: { preset: 'red' }, Done: { preset: 'green' } })
   })
 })

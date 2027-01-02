@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-option-name-typing
+feature: table.schema
+intent: >-
+  The name of a single- or multiple-choice field's option is typed in the field's settings without
+  a stop: its box keeps the focus from letter to letter, and Save stores the whole name with the
+  option's colour. Each letter made the option's row anew, so the box lost the focus after one
+  letter and had to be clicked again for the next.
+layer: gate
+dimension: function
+source:
+  kind: issue
+  from: a person's report with a recording, Windows 11
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, vitest, run, src/editor/table/components/TableFieldConfigPanel.spec.tsx]
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2027-01-02"

@@ -4,6 +4,8 @@ Changes to Kition Table, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- The name of an option can be typed without a stop in a field's settings. The box lost the focus after each letter.
+
 ## 0.2.2027010117
 
 - When an import updates records by key, a second row for a key first seen in the file updates
